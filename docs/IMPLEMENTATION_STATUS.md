@@ -1,22 +1,23 @@
 # Implementation status
 
-## In this first foundation
-- Java 17 Maven backend structure.
-- Browser chat interface with responsive layout.
-- UML-only backend keyword guard.
-- UML-specific system prompt.
-- OpenRouter chat completion client.
-- PlantUML fenced-block extraction and workspace save.
-- No arbitrary shell command tool.
-- Setup, architecture, security and teacher-requirements documentation.
+## In the current repository
+- Java 17 Maven backend and responsive browser chat UI.
+- OpenRouter chat-completion integration.
+- UML-only backend request gate; unrelated prompts are rejected before the provider call.
+- UML-specific system prompt in the HTTP server.
+- PlantUML extraction and workspace save in the web API.
+- Additional workspace-safe PlantUML adapter under `devharness.uml`.
+- Dedicated `GenerateUmlTool` adapters for validated `.puml` output.
+- Positive/negative domain-guard tests and PlantUML workspace tests added.
+- Address-book use-case, class, activity and sequence PlantUML examples.
+- Security, architecture, teacher requirements and DevHarness source-map documentation.
+- Arbitrary shell execution is not exposed by the web server.
 
-## Still to complete
-- Import/port the actual DevHarness source from the uploaded ZIP and preserve its Agent/AgentFactory, ToolRegistry, conversation, compaction, memory and sub-agent architecture. The ZIP archives themselves have not yet been committed to GitHub.
-- Implement a dedicated `GenerateUmlTool` registered with the agent tool registry.
-- Improve domain classification with positive and negative test cases; keyword matching is intentionally a starter heuristic.
-- Add authenticated multi-user sessions and persistent conversation history.
-- Add PlantUML rendering/preview and downloadable files.
-- Add unit and integration tests, screenshots, deployment configuration and CI.
-- Verify build and runtime using JDK 17+ and Maven.
+## Still required before calling this a completed DevHarness-based agent
+- Port the actual DevHarness `Agent`, `AgentFactory`, `ToolRegistry`, tool-calling loop, conversation context, compaction and JSON memory into the running server. The present web API still uses a simple completion request and does not yet preserve the original agent runtime.
+- Register UML generation in the ported DevHarness tool registry and wire workspace read/list/write tools.
+- Import or otherwise preserve the supplied Modelio project archive in a usable repository form.
+- Add conversation persistence/session handling, diagram rendering/preview and downloadable artifacts.
+- Add complete integration tests and verify Maven build/runtime using JDK 17+.
 
-Do not treat this foundation as a completed production release.
+Do not treat this as a production release until the remaining items are implemented and verified.
