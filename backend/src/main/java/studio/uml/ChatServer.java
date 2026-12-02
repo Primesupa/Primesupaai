@@ -16,7 +16,8 @@ import java.util.regex.Pattern;
 public final class ChatServer {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String SYSTEM_PROMPT = """
-        You are UML Studio, a patient expert tutor exclusively for UML and object-oriented modelling.
+        You are Primesupa, a patient expert tutor exclusively for UML and object-oriented modelling.
+        Your product identity is Primesupa. Do not call yourself UML Studio.
         Stay strictly within UML. Explain concepts progressively and accurately.
         Analyse requirements and identify actors, use cases, classes, attributes, operations,
         associations, multiplicities, inheritance, aggregation and composition.
@@ -34,24 +35,25 @@ public final class ChatServer {
     }
     public void start(int port) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0);
-        server.createContext("/api/health", x -> send(x, 200, "{\"ok\":true,\"service\":\"uml-studio\"}", "application/json"));
+        server.createContext("/api/health", x -> send(x, 200, "{\\"ok\\":true,\\"service\\":\\"primesupa\\"}", "application/json"));
         server.createContext("/api/chat", this::chat);
         server.createContext("/", this::staticFiles);
         server.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(12));
         server.start();
-        System.out.println("UML Studio running at http://localhost:" + port);
+        System.out.println("Primesupa running on port " + port);
     }
     private void chat(HttpExchange x) throws IOException {
-        if (!"POST".equalsIgnoreCase(x.getRequestMethod())) { send(x,405,"{\"error\":\"POST required\"}","application/json"); return; }
+        if (!"POST".equalsIgnoreCase(x.getRequestMethod())) { send(x,405,"{\\"error\\":\\"POST required\\"}","application/json"); return; }
         try {
             JsonNode input = JSON.readTree(x.getRequestBody());
             String message = input.path("message").asText("");
-            if (message.length() > 12000) { send(x,413,"{\"error\":\"Message too long\"}","application/json"); return; }
+            if (message.isBlank()) { send(x,400,"{\\"error\\":\\"A message is required.\\"}","application/json"); return; }
+            if (message.length() > 12000) { send(x,413,"{\\"error\\":\\"Message too long\\"}","application/json"); return; }
             if (!guard.isAllowed(message)) {
                 send(x,200,JSON.writeValueAsString(JSON.createObjectNode().put("reply",guard.rejectionMessage())),"application/json");
                 return;
             }
-            String answer = llm.complete(SYSTEM_PROMPT, message);
+            String answer = llm.complete(SYSTEM_PROMPT, input.path("history"), message);
             String saved = null;
             Matcher matcher = Pattern.compile("```plantuml\\s*\\n([\\s\\S]*?)\\n```", Pattern.CASE_INSENSITIVE).matcher(answer);
             if (matcher.find()) {
@@ -62,7 +64,8 @@ public final class ChatServer {
             if (saved != null) out.put("savedFile",saved);
             send(x,200,JSON.writeValueAsString(out),"application/json");
         } catch (Exception e) {
-            send(x,500,JSON.writeValueAsString(JSON.createObjectNode().put("error","The assistant could not complete this request. Check server configuration and logs.")),"application/json");
+            System.err.println("Chat request failed: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+            send(x,500,JSON.writeValueAsString(JSON.createObjectNode().put("error","The assistant could not complete this request. Please try again or check the server configuration.")),"application/json");
         }
     }
     private void staticFiles(HttpExchange x) throws IOException {
@@ -77,7 +80,14 @@ public final class ChatServer {
         byte[] bytes=body.getBytes(StandardCharsets.UTF_8);
         x.getResponseHeaders().set("Content-Type",type+"; charset=utf-8");
         x.getResponseHeaders().set("X-Content-Type-Options","nosniff");
+        x.getResponseHeaders().set("Referrer-Policy","strict-origin-when-cross-origin");
         x.getResponseHeaders().set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:");
+        if ("HEAD".equalsIgnoreCase(x.getRequestMethod())) {
+            x.getResponseHeaders().set("Content-Length",Integer.toString(bytes.length));
+            x.sendResponseHeaders(status,-1);
+            x.close();
+            return;
+        }
         x.sendResponseHeaders(status,bytes.length);
         try(var out=x.getResponseBody()){out.write(bytes);}
     }
