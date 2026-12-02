@@ -93,7 +93,7 @@ function addMessage(role, text, savedFile) {
 function setBusy(busy) {
   sending = busy;
   sendButton.disabled = busy;
-  sendButton.querySelector("span").textContent = busy ? "Working" : "Send";
+  sendButton.setAttribute("aria-label", busy ? "Sending message" : "Send message");
   form.setAttribute("aria-busy", String(busy));
 }
 async function submit(text) {
@@ -163,3 +163,5 @@ document.addEventListener("keydown", event => {
     document.querySelector("#newChat").click();
   }
 });
+
+document.querySelector("#newChatMobile").addEventListener("click", () => document.querySelector("#newChat").click());
