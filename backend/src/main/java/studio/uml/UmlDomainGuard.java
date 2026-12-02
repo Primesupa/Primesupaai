@@ -5,31 +5,46 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** Backend domain boundary. The model is never called for requests rejected here. */
+/**
+ * Backend domain boundary. This check runs before the LLM provider is called.
+ * Keep the allow-list intentionally focused on UML and object-oriented modelling.
+ */
 public final class UmlDomainGuard {
     private static final List<String> TERMS = List.of(
-        "uml", "plantuml", "diagram", "use case", "use-case", "cas d'utilisation",
-        "class diagram", "diagramme de classes", "sequence diagram", "diagramme de sequence",
-        "activity diagram", "diagramme d'activites", "state diagram", "diagramme d'etats",
-        "state machine", "machine a etats", "component diagram", "deployment diagram",
-        "package diagram", "acteur", "actor", "multiplicity", "multiplicite",
-        "association", "aggregation", "aggregation", "composition", "inheritance",
-        "heritage", "generalisation", "generalization", "dependency", "dependance",
-        "interface", "class", "classe", "object", "objet", "lifeline", "message",
-        "sequence", "activity", "activite", "plant uml", "entity relationship",
-        "modele", "modelisation", "modelling", "modeling"
+        "uml", "plantuml", "plant uml", "diagram", "diagramme",
+        "use case", "use-case", "cas d'utilisation", "class diagram", "diagramme de classes",
+        "sequence diagram", "diagramme de sequence", "activity diagram", "diagramme d'activites",
+        "state diagram", "state machine", "machine a etats", "component diagram",
+        "deployment diagram", "package diagram", "object diagram", "communication diagram",
+        "actor", "acteur", "multiplicity", "multiplicite", "association", "aggregation",
+        "composition", "inheritance", "heritage", "generalisation", "generalization",
+        "dependency", "dependance", "interface", "class", "classe", "object", "objet",
+        "lifeline", "message", "encapsulation", "polymorphism", "polymorphisme",
+        "abstraction", "abstrait", "modelling", "modeling", "modelisation", "modele",
+        "modelio", "requirement analysis", "analyse des besoins", "system sequence"
+    );
+
+    private static final Pattern GENERIC_MODEL_REQUEST = Pattern.compile(
+        "\\b(create|draw|generate|design|model|analyse|analyze|explain|review|"
+        + "validate|convert|describe|identify|concevoir|generer|expliquer|analyser)\\b",
+        Pattern.CASE_INSENSITIVE
     );
 
     public boolean isAllowed(String userMessage) {
         if (userMessage == null || userMessage.isBlank()) return false;
         String normalized = Normalizer.normalize(userMessage, Normalizer.Form.NFD)
             .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
-        return TERMS.stream().anyMatch(term -> normalized.contains(term));
+        boolean hasUmlSignal = TERMS.stream().anyMatch(normalized::contains);
+        if (hasUmlSignal) return true;
+        return GENERIC_MODEL_REQUEST.matcher(normalized).find()
+            && (normalized.contains("software system") || normalized.contains("application requirements")
+                || normalized.contains("system requirements") || normalized.contains("use cases")
+                || normalized.contains("classes and relationships"));
     }
 
     public String rejectionMessage() {
-        return "I'm UML Studio, an assistant specialised exclusively in UML and object-oriented modelling. " +
-               "I can help with UML concepts, diagrams, PlantUML, and modelling analysis. " +
-               "Please rephrase your request as a UML-related task.";
+        return "I'm UML Studio, an assistant specialised exclusively in UML and object-oriented modelling. "
+            + "I can explain UML concepts, analyse system requirements, create UML diagrams, and work with PlantUML. "
+            + "Please rephrase your request as a UML-related task.";
     }
 }
