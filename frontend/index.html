@@ -1,6 +1,93 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101311"><title>UML Studio — Modelling assistant</title><link rel="stylesheet" href="/styles.css"></head>
-<body><div class="shell"><aside class="rail"><div class="brand"><div class="brand-mark">U</div><span>UML<span class="muted">STUDIO</span></span></div><div class="rail-label">WORKSPACE</div><button class="new-chat" id="newChat">＋ <span>New conversation</span></button><div class="rail-note"><span class="pulse"></span> UML domain guard active</div><div class="rail-bottom"><div class="avatar">US</div><div><b>UML Assistant</b><small>Private workspace</small></div></div></aside>
-<main class="main"><header><div><div class="eyebrow">MODELLING WORKSPACE</div><h1>Good evening. Let's model something.</h1><p>Turn requirements into clear, structured UML diagrams.</p></div><div class="status"><i></i> SYSTEM READY</div></header>
-<section class="content"><div class="welcome" id="welcome"><div class="orb">⌘</div><h2>What are we modelling today?</h2><p>Ask a UML question, describe a system, or generate a diagram with PlantUML.</p><div class="suggestions"><button data-prompt="Create a UML use-case diagram for an online library system.">Use-case diagram <span>↗</span></button><button data-prompt="Analyse a library system and propose a UML class diagram with relationships and multiplicities.">Class diagram <span>↗</span></button><button data-prompt="Create a UML sequence diagram for a student logging into a university portal.">Sequence diagram <span>↗</span></button><button data-prompt="Explain the difference between aggregation and composition in UML with examples.">UML concepts <span>↗</span></button></div></div><div class="messages" id="messages"></div></section>
-<form class="composer" id="chatForm"><div class="input-wrap"><textarea id="message" rows="1" placeholder="Describe your system or ask a UML question..." required></textarea><button class="send" type="submit" aria-label="Send message">↑</button></div><div class="composer-foot"><span>UML-only assistant · PlantUML supported</span><span>Enter to send · Shift + Enter for newline</span></div></form></main></div><script src="/app.js"></script></body></html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111511">
+  <meta name="description" content="Primesupa — a focused workspace for UML modelling and software design.">
+  <title>Primesupa — UML workspace</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <a class="brand" href="/" aria-label="Primesupa home">
+        <span class="brand-symbol">P<span>.</span></span>
+        <span class="brand-copy"><strong>PRIMESUPA</strong><small>UML WORKSPACE</small></span>
+      </a>
+      <div class="sidebar-section">
+        <div class="section-label">WORKSPACE</div>
+        <button class="new-chat" id="newChat"><span class="plus">＋</span><span>New conversation</span><kbd>⌘ K</kbd></button>
+        <div class="nav-caption">YOUR SPACE</div>
+        <a class="nav-item active" href="/" aria-current="page"><span class="nav-icon">▦</span> Modelling studio</a>
+        <div class="nav-item muted-nav"><span class="nav-icon">◇</span> Diagram library <span class="soon">SOON</span></div>
+      </div>
+      <div class="sidebar-bottom">
+        <div class="guard-status"><span class="status-dot"></span><span><b>UML guard active</b><small>Focused modelling mode</small></span></div>
+        <div class="profile">
+          <div class="profile-avatar">P</div>
+          <div class="profile-copy"><b>Primesupa</b><small>Personal workspace</small></div>
+          <span class="profile-more">•••</span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <div class="breadcrumb"><span>Workspace</span><span class="crumb-sep">/</span><b>Modelling studio</b></div>
+        <div class="top-actions">
+          <div class="system-status"><span class="status-dot"></span> ALL SYSTEMS NORMAL</div>
+          <button class="icon-button theme-toggle" id="themeToggle" type="button" aria-label="Switch to light mode" title="Switch theme">
+            <svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+            <svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <section class="workspace">
+        <div class="hero" id="welcome">
+          <div class="hero-kicker"><span class="kicker-line"></span> YOUR MODELLING PARTNER</div>
+          <h1><span id="greeting">Good evening.</span><br>Let's make the structure clear.</h1>
+          <p class="hero-description">From a first requirement to a complete UML model.<br class="desktop-break"> Think it through, map it out, make it understandable.</p>
+          <div class="feature-row">
+            <span><i class="feature-mark">✳</i> UML-focused reasoning</span>
+            <span><i class="feature-mark">⌁</i> PlantUML generation</span>
+            <span><i class="feature-mark">◷</i> Clear explanations</span>
+          </div>
+          <div class="starter-heading"><span>START WITH A DIAGRAM</span><span class="starter-rule"></span></div>
+          <div class="starter-grid">
+            <button class="starter-card" data-prompt="Create a UML use-case diagram for an online library system. Identify actors, use cases, and their relationships.">
+              <span class="card-icon">◎</span><span class="card-text"><b>Use-case diagram</b><small>Actors, goals and interactions</small></span><span class="card-arrow">↗</span>
+            </button>
+            <button class="starter-card" data-prompt="Analyse a library management system and create a detailed UML class diagram with attributes, operations, relationships and multiplicities.">
+              <span class="card-icon">▤</span><span class="card-text"><b>Class diagram</b><small>Classes and relationships</small></span><span class="card-arrow">↗</span>
+            </button>
+            <button class="starter-card" data-prompt="Create a UML sequence diagram for a student logging into a university portal. Show the main participants and messages.">
+              <span class="card-icon">⇄</span><span class="card-text"><b>Sequence diagram</b><small>Messages over time</small></span><span class="card-arrow">↗</span>
+            </button>
+            <button class="starter-card" data-prompt="Explain the difference between aggregation and composition in UML, with a simple example and when to use each.">
+              <span class="card-icon">⌘</span><span class="card-text"><b>Understand a concept</b><small>Learn with practical examples</small></span><span class="card-arrow">↗</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="conversation" id="conversation" hidden>
+          <div class="conversation-heading"><div><span class="hero-kicker">LIVE SESSION</span><h2>Modelling conversation</h2></div><span class="session-indicator"><i></i> ACTIVE</span></div>
+          <div class="messages" id="messages" aria-live="polite"></div>
+        </div>
+
+        <form class="composer" id="chatForm">
+          <div class="composer-top"><span class="composer-label"><span class="composer-spark">✳</span> ASK PRIMESUPA</span><span class="composer-hint">Be as detailed as you like</span></div>
+          <div class="input-row">
+            <textarea id="message" rows="1" maxlength="12000" placeholder="Describe a system, ask about UML, or paste your requirements…" required aria-label="Your UML request"></textarea>
+            <button class="send-button" type="submit" aria-label="Send message"><span>Send</span><b>↑</b></button>
+          </div>
+          <div class="composer-footer"><span><kbd>Enter</kbd> to send <span class="footer-dot">·</span> <kbd>Shift + Enter</kbd> for a new line</span><span>UML ONLY <i></i> PRIVATE SESSION</span></div>
+        </form>
+        <footer class="page-footer"><span>PRIMESUPA <span class="footer-dot">/</span> UML MODELLING ENVIRONMENT</span><span>Designed for clarity.</span></footer>
+      </section>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
