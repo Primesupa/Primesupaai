@@ -71,7 +71,7 @@ public final class ChatServer {
             }
             String answer = llm.complete(SYSTEM_PROMPT, input.path("history"), message);
             String saved = null;
-            Matcher matcher = Pattern.compile("`plantuml\\s*\\R([\\s\\S]*?)\\R`",
+            Matcher matcher = Pattern.compile("```plantuml\\s*\\R([\\s\\S]*?)\\R```",
                 Pattern.CASE_INSENSITIVE).matcher(answer);
             if (matcher.find()) {
                 String fileName = input.path("fileName").asText("uml-diagram.puml");
