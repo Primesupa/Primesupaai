@@ -71,7 +71,7 @@ public final class ChatServer {
                     if ("user".equals(item.path("role").asText(""))) {
                         String previous = item.path("content").asText("");
                         if (!previous.isBlank() && previous.length() <= 12000) {
-                            guardContext.append("\\n").append(previous);
+                            guardContext.append("\n").append(previous);
                         }
                     }
                 }
