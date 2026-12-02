@@ -30,65 +30,93 @@ public final class ChatServer {
     private final OpenRouterClient llm;
     private final GenerateUmlTool generator;
     private final Path frontend;
+
     public ChatServer(OpenRouterClient llm, WorkspaceService workspace, Path frontend) {
-        this.llm = llm; this.generator = new GenerateUmlTool(workspace); this.frontend = frontend;
+        this.llm = llm;
+        this.generator = new GenerateUmlTool(workspace);
+        this.frontend = frontend;
     }
+
     public void start(int port) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0);
-        server.createContext("/api/health", x -> send(x, 200, "{\\"ok\\":true,\\"service\\":\\"primesupa\\"}", "application/json"));
+        server.createContext("/api/health", x ->
+            send(x, 200, "{\"ok\":true,\"service\":\"primesupa\"}", "application/json"));
         server.createContext("/api/chat", this::chat);
         server.createContext("/", this::staticFiles);
         server.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(12));
         server.start();
         System.out.println("Primesupa running on port " + port);
     }
+
     private void chat(HttpExchange x) throws IOException {
-        if (!"POST".equalsIgnoreCase(x.getRequestMethod())) { send(x,405,"{\\"error\\":\\"POST required\\"}","application/json"); return; }
+        if (!"POST".equalsIgnoreCase(x.getRequestMethod())) {
+            send(x, 405, "{\"error\":\"POST required\"}", "application/json");
+            return;
+        }
         try {
             JsonNode input = JSON.readTree(x.getRequestBody());
             String message = input.path("message").asText("");
-            if (message.isBlank()) { send(x,400,"{\\"error\\":\\"A message is required.\\"}","application/json"); return; }
-            if (message.length() > 12000) { send(x,413,"{\\"error\\":\\"Message too long\\"}","application/json"); return; }
+            if (message.isBlank()) {
+                send(x, 400, "{\"error\":\"A message is required.\"}", "application/json");
+                return;
+            }
+            if (message.length() > 12000) {
+                send(x, 413, "{\"error\":\"Message too long\"}", "application/json");
+                return;
+            }
             if (!guard.isAllowed(message)) {
-                send(x,200,JSON.writeValueAsString(JSON.createObjectNode().put("reply",guard.rejectionMessage())),"application/json");
+                send(x, 200, JSON.writeValueAsString(
+                    JSON.createObjectNode().put("reply", guard.rejectionMessage())), "application/json");
                 return;
             }
             String answer = llm.complete(SYSTEM_PROMPT, input.path("history"), message);
             String saved = null;
-            Matcher matcher = Pattern.compile("```plantuml\\s*\\n([\\s\\S]*?)\\n```", Pattern.CASE_INSENSITIVE).matcher(answer);
+            Matcher matcher = Pattern.compile("`plantuml\\s*\\R([\\s\\S]*?)\\R`",
+                Pattern.CASE_INSENSITIVE).matcher(answer);
             if (matcher.find()) {
                 String fileName = input.path("fileName").asText("uml-diagram.puml");
                 saved = generator.execute(fileName, matcher.group(1)).getFileName().toString();
             }
-            ObjectNode out = JSON.createObjectNode().put("reply",answer);
-            if (saved != null) out.put("savedFile",saved);
-            send(x,200,JSON.writeValueAsString(out),"application/json");
+            ObjectNode out = JSON.createObjectNode().put("reply", answer);
+            if (saved != null) out.put("savedFile", saved);
+            send(x, 200, JSON.writeValueAsString(out), "application/json");
         } catch (Exception e) {
             System.err.println("Chat request failed: " + e.getClass().getSimpleName() + ": " + e.getMessage());
-            send(x,500,JSON.writeValueAsString(JSON.createObjectNode().put("error","The assistant could not complete this request. Please try again or check the server configuration.")),"application/json");
+            send(x, 500, JSON.writeValueAsString(JSON.createObjectNode().put("error",
+                "The assistant could not complete this request. Please try again or check the server configuration.")),
+                "application/json");
         }
     }
+
     private void staticFiles(HttpExchange x) throws IOException {
         String path = x.getRequestURI().getPath();
         if (path.equals("/")) path = "/index.html";
         Path file = frontend.resolve(path.substring(1)).normalize();
-        if (!file.startsWith(frontend.normalize()) || !Files.isRegularFile(file)) { send(x,404,"Not found","text/plain"); return; }
-        String type = file.toString().endsWith(".css") ? "text/css" : file.toString().endsWith(".js") ? "text/javascript" : "text/html";
-        send(x,200,Files.readString(file),type);
+        if (!file.startsWith(frontend.normalize()) || !Files.isRegularFile(file)) {
+            send(x, 404, "Not found", "text/plain");
+            return;
+        }
+        String type = file.toString().endsWith(".css") ? "text/css"
+            : file.toString().endsWith(".js") ? "text/javascript" : "text/html";
+        send(x, 200, Files.readString(file), type);
     }
-    private static void send(HttpExchange x,int status,String body,String type) throws IOException {
-        byte[] bytes=body.getBytes(StandardCharsets.UTF_8);
-        x.getResponseHeaders().set("Content-Type",type+"; charset=utf-8");
-        x.getResponseHeaders().set("X-Content-Type-Options","nosniff");
-        x.getResponseHeaders().set("Referrer-Policy","strict-origin-when-cross-origin");
-        x.getResponseHeaders().set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:");
+
+    private static void send(HttpExchange x, int status, String body, String type) throws IOException {
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        x.getResponseHeaders().set("Content-Type", type + "; charset=utf-8");
+        x.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+        x.getResponseHeaders().set("Referrer-Policy", "strict-origin-when-cross-origin");
+        x.getResponseHeaders().set("Content-Security-Policy",
+            "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:");
         if ("HEAD".equalsIgnoreCase(x.getRequestMethod())) {
-            x.getResponseHeaders().set("Content-Length",Integer.toString(bytes.length));
-            x.sendResponseHeaders(status,-1);
+            x.getResponseHeaders().set("Content-Length", Integer.toString(bytes.length));
+            x.sendResponseHeaders(status, -1);
             x.close();
             return;
         }
-        x.sendResponseHeaders(status,bytes.length);
-        try(var out=x.getResponseBody()){out.write(bytes);}
+        x.sendResponseHeaders(status, bytes.length);
+        try (var out = x.getResponseBody()) {
+            out.write(bytes);
+        }
     }
 }
