@@ -3,40 +3,46 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#111511">
-  <meta name="description" content="Primesupa — a focused workspace for UML modelling and software design.">
-  <title>Primesupa — UML workspace</title>
+  <meta name="theme-color" content="#212121">
+  <meta name="description" content="Primesupa — your focused UML modelling assistant.">
+  <title>Primesupa — UML assistant</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar" aria-label="Main navigation">
       <a class="brand" href="/" aria-label="Primesupa home">
-        <span class="brand-symbol">P<span>.</span></span>
-        <span class="brand-copy"><strong>PRIMESUPA</strong><small>UML WORKSPACE</small></span>
+        <span class="brand-symbol">P</span><span class="brand-name">Primesupa</span>
       </a>
-      <div class="sidebar-section">
-        <div class="section-label">WORKSPACE</div>
-        <button class="new-chat" id="newChat"><span class="plus">＋</span><span>New conversation</span><kbd>⌘ K</kbd></button>
-        <div class="nav-caption">YOUR SPACE</div>
-        <a class="nav-item active" href="/" aria-current="page"><span class="nav-icon">▦</span> Modelling studio</a>
-        <div class="nav-item muted-nav"><span class="nav-icon">◇</span> Diagram library <span class="soon">SOON</span></div>
-      </div>
+      <button class="new-chat" id="newChat" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span>New chat</span><kbd>Ctrl K</kbd>
+      </button>
+      <div class="sidebar-label">WORKSPACE</div>
+      <a class="side-link selected" href="/" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
+        Modelling studio
+      </a>
+      <div class="sidebar-label second-label">QUICK START</div>
+      <button class="side-prompt" data-prompt="Create a UML use-case diagram for an online library system. Identify actors, use cases, and their relationships."><span>◎</span> Use-case diagram</button>
+      <button class="side-prompt" data-prompt="Analyse a library management system and create a detailed UML class diagram with attributes, operations, relationships and multiplicities."><span>▤</span> Class diagram</button>
+      <button class="side-prompt" data-prompt="Create a UML sequence diagram for a student logging into a university portal. Show the main participants and messages."><span>⇄</span> Sequence diagram</button>
       <div class="sidebar-bottom">
-        <div class="guard-status"><span class="status-dot"></span><span><b>UML guard active</b><small>Focused modelling mode</small></span></div>
-        <div class="profile">
-          <div class="profile-avatar">P</div>
-          <div class="profile-copy"><b>Primesupa</b><small>Personal workspace</small></div>
-          <span class="profile-more">•••</span>
-        </div>
+        <div class="guard-card"><span class="guard-icon">✓</span><span><b>UML-focused mode</b><small>Ready to help you model</small></span><span class="online-dot"></span></div>
+        <div class="profile"><span class="profile-avatar">P</span><span class="profile-name">Primesupa<small>Personal workspace</small></span><span class="profile-menu">···</span></div>
       </div>
     </aside>
 
     <main class="main-panel">
       <header class="topbar">
-        <div class="breadcrumb"><span>Workspace</span><span class="crumb-sep">/</span><b>Modelling studio</b></div>
+        <div class="topbar-left">
+          <span class="mobile-brand">Primesupa</span>
+          <span class="model-pill"><span class="model-dot"></span> Primesupa <span class="model-caption">· UML assistant</span><span class="chevron">⌄</span></span>
+        </div>
         <div class="top-actions">
-          <div class="system-status"><span class="status-dot"></span> ALL SYSTEMS NORMAL</div>
+          <button class="mobile-new" id="newChatMobile" type="button" aria-label="New chat" title="New chat">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
           <button class="icon-button theme-toggle" id="themeToggle" type="button" aria-label="Switch to light mode" title="Switch theme">
             <svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
             <svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>
@@ -45,46 +51,40 @@
       </header>
 
       <section class="workspace">
-        <div class="hero" id="welcome">
-          <div class="hero-kicker"><span class="kicker-line"></span> YOUR MODELLING PARTNER</div>
-          <h1><span id="greeting">Good evening.</span><br>Let's make the structure clear.</h1>
-          <p class="hero-description">From a first requirement to a complete UML model.<br class="desktop-break"> Think it through, map it out, make it understandable.</p>
-          <div class="feature-row">
-            <span><i class="feature-mark">✳</i> UML-focused reasoning</span>
-            <span><i class="feature-mark">⌁</i> PlantUML generation</span>
-            <span><i class="feature-mark">◷</i> Clear explanations</span>
-          </div>
-          <div class="starter-heading"><span>START WITH A DIAGRAM</span><span class="starter-rule"></span></div>
+        <div class="welcome" id="welcome">
+          <div class="welcome-mark">P</div>
+          <h1 id="greeting">Good evening.</h1>
+          <p class="welcome-subtitle">What would you like to model today?</p>
           <div class="starter-grid">
             <button class="starter-card" data-prompt="Create a UML use-case diagram for an online library system. Identify actors, use cases, and their relationships.">
-              <span class="card-icon">◎</span><span class="card-text"><b>Use-case diagram</b><small>Actors, goals and interactions</small></span><span class="card-arrow">↗</span>
+              <span class="starter-icon">◎</span><span><b>Use-case diagram</b><small>Actors, goals and interactions</small></span><span class="starter-arrow">↗</span>
             </button>
             <button class="starter-card" data-prompt="Analyse a library management system and create a detailed UML class diagram with attributes, operations, relationships and multiplicities.">
-              <span class="card-icon">▤</span><span class="card-text"><b>Class diagram</b><small>Classes and relationships</small></span><span class="card-arrow">↗</span>
+              <span class="starter-icon">▤</span><span><b>Class diagram</b><small>Classes and relationships</small></span><span class="starter-arrow">↗</span>
             </button>
             <button class="starter-card" data-prompt="Create a UML sequence diagram for a student logging into a university portal. Show the main participants and messages.">
-              <span class="card-icon">⇄</span><span class="card-text"><b>Sequence diagram</b><small>Messages over time</small></span><span class="card-arrow">↗</span>
+              <span class="starter-icon">⇄</span><span><b>Sequence diagram</b><small>Messages over time</small></span><span class="starter-arrow">↗</span>
             </button>
             <button class="starter-card" data-prompt="Explain the difference between aggregation and composition in UML, with a simple example and when to use each.">
-              <span class="card-icon">⌘</span><span class="card-text"><b>Understand a concept</b><small>Learn with practical examples</small></span><span class="card-arrow">↗</span>
+              <span class="starter-icon">⌘</span><span><b>Learn a UML concept</b><small>Clear explanations and examples</small></span><span class="starter-arrow">↗</span>
             </button>
           </div>
         </div>
 
         <div class="conversation" id="conversation" hidden>
-          <div class="conversation-heading"><div><span class="hero-kicker">LIVE SESSION</span><h2>Modelling conversation</h2></div><span class="session-indicator"><i></i> ACTIVE</span></div>
           <div class="messages" id="messages" aria-live="polite"></div>
         </div>
 
-        <form class="composer" id="chatForm">
-          <div class="composer-top"><span class="composer-label"><span class="composer-spark">✳</span> ASK PRIMESUPA</span><span class="composer-hint">Be as detailed as you like</span></div>
-          <div class="input-row">
-            <textarea id="message" rows="1" maxlength="12000" placeholder="Describe a system, ask about UML, or paste your requirements…" required aria-label="Your UML request"></textarea>
-            <button class="send-button" type="submit" aria-label="Send message"><span>Send</span><b>↑</b></button>
-          </div>
-          <div class="composer-footer"><span><kbd>Enter</kbd> to send <span class="footer-dot">·</span> <kbd>Shift + Enter</kbd> for a new line</span><span>UML ONLY <i></i> PRIVATE SESSION</span></div>
-        </form>
-        <footer class="page-footer"><span>PRIMESUPA <span class="footer-dot">/</span> UML MODELLING ENVIRONMENT</span><span>Designed for clarity.</span></footer>
+        <div class="composer-area">
+          <form class="composer" id="chatForm">
+            <textarea id="message" rows="1" maxlength="12000" placeholder="Message Primesupa…" required aria-label="Message Primesupa"></textarea>
+            <div class="composer-bottom">
+              <span class="composer-context"><span class="context-dot"></span> UML modelling</span>
+              <div class="composer-actions"><span class="enter-hint">↵ Enter to send</span><button class="send-button" type="submit" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button></div>
+            </div>
+          </form>
+          <p class="disclaimer">Primesupa can make mistakes. Review generated diagrams before using them.</p>
+        </div>
       </section>
     </main>
   </div>
