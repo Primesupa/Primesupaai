@@ -64,7 +64,19 @@ public final class ChatServer {
                 send(x, 413, "{\"error\":\"Message too long\"}", "application/json");
                 return;
             }
-            if (!guard.isAllowed(message)) {
+            StringBuilder guardContext = new StringBuilder(message);
+            JsonNode history = input.path("history");
+            if (history.isArray()) {
+                for (JsonNode item : history) {
+                    if ("user".equals(item.path("role").asText(""))) {
+                        String previous = item.path("content").asText("");
+                        if (!previous.isBlank() && previous.length() <= 12000) {
+                            guardContext.append("\\n").append(previous);
+                        }
+                    }
+                }
+            }
+            if (!guard.isAllowed(guardContext.toString())) {
                 send(x, 200, JSON.writeValueAsString(
                     JSON.createObjectNode().put("reply", guard.rejectionMessage())), "application/json");
                 return;
