@@ -1,0 +1,31 @@
+@startuml
+left to right direction
+actor "User" as User
+rectangle "Address Book Application" {
+  usecase "Create address book" as UC1
+  usecase "Open address book" as UC2
+  usecase "Save address book" as UC3
+  usecase "Save as" as UC4
+  usecase "Close address book" as UC5
+  usecase "Add contact" as UC6
+  usecase "Edit contact" as UC7
+  usecase "Delete contact" as UC8
+  usecase "Sort contacts" as UC9
+  usecase "Print mailing labels" as UC10
+  usecase "Quit application" as UC11
+  usecase "Confirm save changes" as UC12
+}
+User --> UC1
+User --> UC2
+User --> UC3
+User --> UC4
+User --> UC5
+User --> UC6
+User --> UC7
+User --> UC8
+User --> UC9
+User --> UC10
+User --> UC11
+UC5 .> UC12 : <<extend>>
+UC11 .> UC12 : <<extend>>
+@enduml
