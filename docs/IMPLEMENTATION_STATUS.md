@@ -11,7 +11,7 @@
 - Setup, architecture, security and teacher-requirements documentation.
 
 ## Still to complete
-- Port the original DevHarness classes and preserve its Agent/AgentFactory, ToolRegistry, conversation, compaction, memory and sub-agent architecture.
+- Import/port the actual DevHarness source from the uploaded ZIP and preserve its Agent/AgentFactory, ToolRegistry, conversation, compaction, memory and sub-agent architecture. The ZIP archives themselves have not yet been committed to GitHub.
 - Implement a dedicated `GenerateUmlTool` registered with the agent tool registry.
 - Improve domain classification with positive and negative test cases; keyword matching is intentionally a starter heuristic.
 - Add authenticated multi-user sessions and persistent conversation history.
