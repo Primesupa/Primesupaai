@@ -1,0 +1,34 @@
+@startuml
+title Address Book — Domain Model
+class AddressBook {
+  -name: String
+  -currentFileName: String
+  -modified: boolean
+  +addContact(contact: Contact)
+  +editContact(contact: Contact)
+  +removeContact(contact: Contact)
+  +sortBySurname()
+  +sortByPostalCode()
+  +save()
+  +saveAs(fileName: String)
+}
+class Contact {
+  -firstName: String
+  -lastName: String
+  -street: String
+  -postalCode: String
+  -city: String
+  -email: String
+  -phone: String
+}
+class AddressBookApplication {
+  -activeBook: AddressBook
+  +newBook()
+  +openBook(fileName: String)
+  +closeBook()
+  +quit()
+  +printMailingLabels()
+}
+AddressBookApplication "1" o-- "0..1" AddressBook : active book
+AddressBook "1" *-- "0..*" Contact : contains
+@enduml
