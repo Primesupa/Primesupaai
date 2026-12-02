@@ -53,7 +53,7 @@ public final class UmlDomainGuard {
     }
 
     public String rejectionMessage() {
-        return "I'm UML Studio, an assistant specialised exclusively in UML and object-oriented modelling. "
+        return "I'm Primesupa, an assistant specialised exclusively in UML and object-oriented modelling. "
             + "I can explain UML concepts, analyse system requirements, create UML diagrams, and work with PlantUML. "
             + "Please rephrase your request as a UML-related task.";
     }
