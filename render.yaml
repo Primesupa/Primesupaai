@@ -1,0 +1,25 @@
+projects:
+  - name: UML Studio
+    environments:
+      - name: production
+        services:
+          - type: web
+            name: uml-studio
+            runtime: docker
+            plan: free
+            region: frankfurt
+            repo: https://github.com/Primesupa/Ai-Agent
+            branch: main
+            dockerfilePath: ./Dockerfile
+            dockerContext: .
+            healthCheckPath: /api/health
+            autoDeployTrigger: commit
+            envVars:
+              - key: OPENROUTER_API_KEY
+                sync: false
+              - key: OPENROUTER_MODEL
+                value: openrouter/auto
+              - key: PORT
+                value: "10000"
+              - key: WORKSPACE_DIR
+                value: workspace
