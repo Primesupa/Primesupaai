@@ -7,6 +7,7 @@ const sendButton = document.querySelector(".send-button");
 const themeToggle = document.querySelector("#themeToggle");
 const root = document.documentElement;
 let sending = false;
+let conversationHistory = [];
 
 function applyTheme(theme) {
   const selected = theme === "light" ? "light" : "dark";
@@ -14,15 +15,11 @@ function applyTheme(theme) {
   themeToggle.setAttribute("aria-label", selected === "dark" ? "Switch to light mode" : "Switch to dark mode");
   try { localStorage.setItem("primesupa-theme", selected); } catch (_) {}
 }
-
 try {
   const savedTheme = localStorage.getItem("primesupa-theme");
   applyTheme(savedTheme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
 } catch (_) { applyTheme("dark"); }
-
-themeToggle.addEventListener("click", () => {
-  applyTheme(root.dataset.theme === "dark" ? "light" : "dark");
-});
+themeToggle.addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark"));
 
 const hour = new Date().getHours();
 document.querySelector("#greeting").textContent = hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening.";
@@ -31,15 +28,13 @@ function showConversation() {
   welcome.hidden = true;
   conversation.hidden = false;
 }
-
 function appendTextWithCode(container, text) {
   const parts = String(text || "").split(/```([\w-]*)\n([\s\S]*?)```/g);
   for (let i = 0; i < parts.length; i += 3) {
-    const plain = parts[i];
-    if (plain) {
+    if (parts[i]) {
       const paragraph = document.createElement("p");
       paragraph.className = "message-copy";
-      paragraph.textContent = plain.trim();
+      paragraph.textContent = parts[i].trim();
       container.append(paragraph);
     }
     if (i + 2 < parts.length) {
@@ -70,7 +65,6 @@ function appendTextWithCode(container, text) {
     }
   }
 }
-
 function addMessage(role, text, savedFile) {
   showConversation();
   const article = document.createElement("article");
@@ -96,14 +90,12 @@ function addMessage(role, text, savedFile) {
   article.scrollIntoView({ behavior: "smooth", block: "end" });
   return article;
 }
-
 function setBusy(busy) {
   sending = busy;
   sendButton.disabled = busy;
   sendButton.querySelector("span").textContent = busy ? "Working" : "Send";
   form.setAttribute("aria-busy", String(busy));
 }
-
 async function submit(text) {
   const prompt = text.trim();
   if (!prompt || sending) return;
@@ -120,12 +112,15 @@ async function submit(text) {
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: prompt })
+      body: JSON.stringify({ message: prompt, history: conversationHistory.slice(-16) })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "The request could not be completed.");
+    const reply = data.reply || "The assistant returned an empty response.";
     pending.remove();
-    addMessage("assistant", data.reply || "The assistant returned an empty response.", data.savedFile);
+    addMessage("assistant", reply, data.savedFile);
+    conversationHistory.push({ role: "user", content: prompt }, { role: "assistant", content: reply });
+    if (conversationHistory.length > 16) conversationHistory = conversationHistory.slice(-16);
   } catch (error) {
     pending.remove();
     addMessage("assistant", "I couldn't complete that request. " + (error.message || "Please try again in a moment."));
@@ -134,12 +129,10 @@ async function submit(text) {
     input.focus();
   }
 }
-
 function resizeInput() {
   input.style.height = "auto";
   input.style.height = Math.min(input.scrollHeight, 190) + "px";
 }
-
 form.addEventListener("submit", event => {
   event.preventDefault();
   submit(input.value);
@@ -157,6 +150,7 @@ document.querySelectorAll("[data-prompt]").forEach(button => {
 document.querySelector("#newChat").addEventListener("click", () => {
   if (sending) return;
   messages.replaceChildren();
+  conversationHistory = [];
   conversation.hidden = true;
   welcome.hidden = false;
   input.value = "";
