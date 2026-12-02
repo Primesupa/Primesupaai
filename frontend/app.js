@@ -1,4 +1,171 @@
-const form=document.querySelector("#chatForm"),input=document.querySelector("#message"),messages=document.querySelector("#messages"),welcome=document.querySelector("#welcome"),send=document.querySelector(".send");let history=[];
-function addMessage(role,text,saved){welcome.hidden=true;const el=document.createElement("article");el.className="message "+role;const tag=document.createElement("div");tag.className="tag";tag.textContent=role==="user"?"YOU":"UML STUDIO";el.append(tag);const body=document.createElement("div");body.textContent=text;el.append(body);if(saved){const note=document.createElement("div");note.className="saved";note.textContent="✓ Saved to workspace: "+saved;el.append(note)}messages.append(el);el.scrollIntoView({behavior:"smooth",block:"end"});}
-async function submit(text){if(!text.trim())return;addMessage("user",text);input.value="";send.disabled=true;const pending=document.createElement("article");pending.className="message assistant";pending.textContent="Thinking through the model…";messages.append(pending);try{const res=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text})});const data=await res.json();pending.remove();if(!res.ok)throw new Error(data.error||"Request failed");addMessage("assistant",data.reply||"No response.",data.savedFile);history.push({role:"user",content:text},{role:"assistant",content:data.reply});}catch(e){pending.remove();addMessage("assistant","I couldn't reach the assistant. Check that the Java server is running and the OpenRouter key is configured. ("+e.message+")");}finally{send.disabled=false;input.focus();}}
-form.addEventListener("submit",e=>{e.preventDefault();submit(input.value)});input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>submit(b.dataset.prompt)));document.querySelector("#newChat").addEventListener("click",()=>{messages.replaceChildren();welcome.hidden=false;history=[];input.focus()});
+const form = document.querySelector("#chatForm");
+const input = document.querySelector("#message");
+const messages = document.querySelector("#messages");
+const welcome = document.querySelector("#welcome");
+const conversation = document.querySelector("#conversation");
+const sendButton = document.querySelector(".send-button");
+const themeToggle = document.querySelector("#themeToggle");
+const root = document.documentElement;
+let sending = false;
+
+function applyTheme(theme) {
+  const selected = theme === "light" ? "light" : "dark";
+  root.dataset.theme = selected;
+  themeToggle.setAttribute("aria-label", selected === "dark" ? "Switch to light mode" : "Switch to dark mode");
+  try { localStorage.setItem("primesupa-theme", selected); } catch (_) {}
+}
+
+try {
+  const savedTheme = localStorage.getItem("primesupa-theme");
+  applyTheme(savedTheme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+} catch (_) { applyTheme("dark"); }
+
+themeToggle.addEventListener("click", () => {
+  applyTheme(root.dataset.theme === "dark" ? "light" : "dark");
+});
+
+const hour = new Date().getHours();
+document.querySelector("#greeting").textContent = hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening.";
+
+function showConversation() {
+  welcome.hidden = true;
+  conversation.hidden = false;
+}
+
+function appendTextWithCode(container, text) {
+  const parts = String(text || "").split(/```([\w-]*)\n([\s\S]*?)```/g);
+  for (let i = 0; i < parts.length; i += 3) {
+    const plain = parts[i];
+    if (plain) {
+      const paragraph = document.createElement("p");
+      paragraph.className = "message-copy";
+      paragraph.textContent = plain.trim();
+      container.append(paragraph);
+    }
+    if (i + 2 < parts.length) {
+      const codeWrap = document.createElement("div");
+      codeWrap.className = "code-block";
+      const codeHead = document.createElement("div");
+      codeHead.className = "code-head";
+      const language = document.createElement("span");
+      language.textContent = parts[i + 1] || "CODE";
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "copy-code";
+      copy.textContent = "Copy code";
+      const pre = document.createElement("pre");
+      const code = document.createElement("code");
+      code.textContent = parts[i + 2].trim();
+      copy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(code.textContent);
+          copy.textContent = "Copied";
+          setTimeout(() => { copy.textContent = "Copy code"; }, 1400);
+        } catch (_) { copy.textContent = "Select code to copy"; }
+      });
+      codeHead.append(language, copy);
+      pre.append(code);
+      codeWrap.append(codeHead, pre);
+      container.append(codeWrap);
+    }
+  }
+}
+
+function addMessage(role, text, savedFile) {
+  showConversation();
+  const article = document.createElement("article");
+  article.className = "message " + role;
+  const meta = document.createElement("div");
+  meta.className = "message-meta";
+  const author = document.createElement("span");
+  author.textContent = role === "user" ? "YOU" : "PRIMESUPA";
+  const time = document.createElement("time");
+  time.textContent = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(new Date());
+  meta.append(author, time);
+  const body = document.createElement("div");
+  body.className = "message-body";
+  appendTextWithCode(body, text);
+  article.append(meta, body);
+  if (savedFile) {
+    const note = document.createElement("div");
+    note.className = "saved-note";
+    note.textContent = "✓ Saved to workspace: " + savedFile;
+    article.append(note);
+  }
+  messages.append(article);
+  article.scrollIntoView({ behavior: "smooth", block: "end" });
+  return article;
+}
+
+function setBusy(busy) {
+  sending = busy;
+  sendButton.disabled = busy;
+  sendButton.querySelector("span").textContent = busy ? "Working" : "Send";
+  form.setAttribute("aria-busy", String(busy));
+}
+
+async function submit(text) {
+  const prompt = text.trim();
+  if (!prompt || sending) return;
+  addMessage("user", prompt);
+  input.value = "";
+  resizeInput();
+  const pending = document.createElement("article");
+  pending.className = "message assistant pending";
+  pending.innerHTML = '<div class="message-meta"><span>PRIMESUPA</span><span>THINKING</span></div><div class="thinking"><i></i><i></i><i></i><span>Working through your model…</span></div>';
+  messages.append(pending);
+  pending.scrollIntoView({ behavior: "smooth", block: "end" });
+  setBusy(true);
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: prompt })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "The request could not be completed.");
+    pending.remove();
+    addMessage("assistant", data.reply || "The assistant returned an empty response.", data.savedFile);
+  } catch (error) {
+    pending.remove();
+    addMessage("assistant", "I couldn't complete that request. " + (error.message || "Please try again in a moment."));
+  } finally {
+    setBusy(false);
+    input.focus();
+  }
+}
+
+function resizeInput() {
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 190) + "px";
+}
+
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  submit(input.value);
+});
+input.addEventListener("input", resizeInput);
+input.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    form.requestSubmit();
+  }
+});
+document.querySelectorAll("[data-prompt]").forEach(button => {
+  button.addEventListener("click", () => submit(button.dataset.prompt));
+});
+document.querySelector("#newChat").addEventListener("click", () => {
+  if (sending) return;
+  messages.replaceChildren();
+  conversation.hidden = true;
+  welcome.hidden = false;
+  input.value = "";
+  resizeInput();
+  input.focus();
+});
+document.addEventListener("keydown", event => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    document.querySelector("#newChat").click();
+  }
+});
