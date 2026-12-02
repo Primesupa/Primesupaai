@@ -5,10 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/**
- * Backend domain boundary. This check runs before the LLM provider is called.
- * Keep the allow-list intentionally focused on UML and object-oriented modelling.
- */
+/** Backend domain boundary. This check runs before the LLM provider is called. */
 public final class UmlDomainGuard {
     private static final List<String> TERMS = List.of(
         "uml", "plantuml", "plant uml", "diagram", "diagramme",
@@ -18,9 +15,8 @@ public final class UmlDomainGuard {
         "deployment diagram", "package diagram", "object diagram", "communication diagram",
         "actor", "acteur", "multiplicity", "multiplicite", "association", "aggregation",
         "composition", "inheritance", "heritage", "generalisation", "generalization",
-        "dependency", "dependance", "interface", "class", "classe", "object", "objet",
-        "lifeline", "message", "encapsulation", "polymorphism", "polymorphisme",
-        "abstraction", "abstrait", "modelling", "modeling", "modelisation", "modele",
+        "dependency", "dependance", "interface", "lifeline", "encapsulation",
+        "polymorphism", "polymorphisme", "abstraction", "abstrait",
         "modelio", "requirement analysis", "analyse des besoins", "system sequence"
     );
 
@@ -28,6 +24,9 @@ public final class UmlDomainGuard {
         "\\b(create|draw|generate|design|model|analyse|analyze|explain|review|"
         + "validate|convert|describe|identify|concevoir|generer|expliquer|analyser)\\b",
         Pattern.CASE_INSENSITIVE
+    );
+    private static final Pattern CLASS_TERM = Pattern.compile(
+        "\\b(class|classes|classe|classes)\\b", Pattern.CASE_INSENSITIVE
     );
 
     public boolean isAllowed(String userMessage) {
@@ -39,7 +38,8 @@ public final class UmlDomainGuard {
         return GENERIC_MODEL_REQUEST.matcher(normalized).find()
             && (normalized.contains("software system") || normalized.contains("application requirements")
                 || normalized.contains("system requirements") || normalized.contains("use cases")
-                || normalized.contains("classes and relationships"));
+                || normalized.contains("classes and relationships") || CLASS_TERM.matcher(normalized).find()
+                   && normalized.contains("relationship"));
     }
 
     public String rejectionMessage() {
