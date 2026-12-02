@@ -1,0 +1,37 @@
+@startuml
+class AddressBook {
+  - fileName: String
+  - contacts: List<Contact>
+  - modified: boolean
+  + addContact(contact: Contact): void
+  + updateContact(contact: Contact): void
+  + removeContact(contactId: UUID): void
+  + sortBySurname(): void
+  + sortByPostalCode(): void
+  + save(): void
+  + saveAs(path: String): void
+  + close(): void
+}
+class Contact {
+  - id: UUID
+  - firstName: String
+  - lastName: String
+  - street: String
+  - city: String
+  - postalCode: String
+  + updateDetails(): void
+  + mailingLabel(): String
+}
+class AddressBookApplication {
+  - currentBook: AddressBook
+  + newBook(): void
+  + openBook(path: String): void
+  + quit(): void
+}
+AddressBook "1" *-- "0..*" Contact : contains
+AddressBookApplication "1" --> "0..1" AddressBook : current
+note right of AddressBook
+Only one address book may be open at a time.
+Unsaved changes require confirmation before close or quit.
+end note
+@enduml
