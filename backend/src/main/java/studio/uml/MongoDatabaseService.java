@@ -80,7 +80,7 @@ public final class MongoDatabaseService implements AutoCloseable {
         db.getCollection("sessions").createIndex(Indexes.ascending("tokenHash"),
             new IndexOptions().unique(true).name("sessions_token_hash_unique"));
         db.getCollection("sessions").createIndex(Indexes.ascending("expiresAt"),
-            new IndexOptions().expireAfter(0, TimeUnit.SECONDS).name("sessions_expiry_ttl"));
+            new IndexOptions().expireAfter(0L, TimeUnit.SECONDS).name("sessions_expiry_ttl"));
         db.getCollection("conversations").createIndex(
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.descending("updatedAt")),
             new IndexOptions().name("conversations_owner_updated"));
@@ -95,7 +95,7 @@ public final class MongoDatabaseService implements AutoCloseable {
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.ascending("status")),
             new IndexOptions().name("actions_owner_status"));
         db.getCollection("pending_actions").createIndex(Indexes.ascending("expiresAt"),
-            new IndexOptions().expireAfter(0, TimeUnit.SECONDS).name("actions_expiry_ttl"));
+            new IndexOptions().expireAfter(0L, TimeUnit.SECONDS).name("actions_expiry_ttl"));
         db.getCollection("audit_events").createIndex(
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.descending("createdAt")),
             new IndexOptions().name("audit_owner_created"));
