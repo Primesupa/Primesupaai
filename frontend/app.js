@@ -119,7 +119,7 @@ async function submit(text) {
   resizeInput();
   const pending = document.createElement("article");
   pending.className = "message assistant pending";
-  pending.innerHTML = '<div class="message-meta"><span>PRIMESUPA</span><span>THINKING</span></div><div class="thinking"><i></i><i></i><i></i><span>Working through your model…</span></div>';
+  pending.innerHTML = '<div class="message-meta"><span>PRIMESUPA</span><span>THINKING</span></div><div class="thinking"><i></i><i></i><i></i><span>Thinking through your question…</span></div>';
   messages.append(pending);
   pending.scrollIntoView({ behavior: "smooth", block: "end" });
   setBusy(true);
