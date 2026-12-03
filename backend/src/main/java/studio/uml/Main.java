@@ -21,7 +21,6 @@ public final class Main {
         }
         env.putAll(System.getenv());
         String key = env.getOrDefault("GEMINI_API_KEY", "");
-        if (key.isBlank()) throw new IllegalStateException("Set GEMINI_API_KEY in .env or environment.");
         int port = Integer.parseInt(env.getOrDefault("PORT", "8080"));
         Path root = Path.of(env.getOrDefault("WORKSPACE_DIR", "workspace")).toAbsolutePath().normalize();
         Path frontend = Path.of("frontend").toAbsolutePath().normalize();
