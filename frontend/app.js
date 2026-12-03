@@ -285,10 +285,18 @@ const CHAT_STORE_KEY = "primesupa-chat-history-v1";
 let savedChats = [];
 let activeChatId = null;
 let activeChatTitle = "New chat";
+let showArchivedChats = false;
+const historySearch = document.querySelector("#historySearch");
+const historyClear = document.querySelector("#clearChatHistory");
+function saveChatCollection() {
+  try { localStorage.setItem(CHAT_STORE_KEY, JSON.stringify(savedChats)); } catch (_) {}
+}
 function loadSavedChats() {
   try {
     const parsed = JSON.parse(localStorage.getItem(CHAT_STORE_KEY) || "[]");
-    savedChats = Array.isArray(parsed) ? parsed.slice(0, 40) : [];
+    savedChats = Array.isArray(parsed) ? parsed.slice(0, 40).map(chat => ({
+      ...chat, pinned: Boolean(chat.pinned), archived: Boolean(chat.archived)
+    })) : [];
   } catch (_) { savedChats = []; }
   renderChatHistory();
 }
@@ -296,27 +304,115 @@ function persistCurrentChat() {
   if (!conversationHistory.length) return;
   const firstUser = conversationHistory.find(item => item.role === "user");
   const title = activeChatTitle === "New chat" ? (firstUser?.content || "New chat").slice(0, 42) : activeChatTitle;
-  const record = { id: activeChatId || String(Date.now()), title, history: conversationHistory.slice(-16), updatedAt: Date.now() };
-  activeChatId = record.id;
-  activeChatTitle = title;
+  const existing = savedChats.find(item => item.id === activeChatId);
+  const record = {
+    id: activeChatId || String(Date.now()), title,
+    history: conversationHistory.slice(-16), updatedAt: Date.now(),
+    pinned: existing?.pinned || false, archived: existing?.archived || false
+  };
+  activeChatId = record.id; activeChatTitle = title;
   savedChats = [record, ...savedChats.filter(item => item.id !== record.id)].slice(0, 40);
-  try { localStorage.setItem(CHAT_STORE_KEY, JSON.stringify(savedChats)); } catch (_) {}
-  renderChatHistory();
+  saveChatCollection(); renderChatHistory();
+}
+function exportChat(chat) {
+  const lines = [chat.title || "Primesupa chat", "Exported " + new Date().toLocaleString(), ""];
+  (chat.history || []).forEach(item => {
+    lines.push((item.role === "user" ? "You" : "Primesupa") + ":", String(item.content || ""), "");
+  });
+  const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+  downloadTextBlob(blob, (chat.title || "primesupa-chat").replace(/[^\w-]+/g, "-").slice(0, 48) + ".txt");
+}
+function closeHistoryMenus(except) {
+  historyHost.querySelectorAll(".history-menu").forEach(menu => { if (menu !== except) menu.hidden = true; });
+  historyHost.querySelectorAll(".history-more").forEach(button => {
+    if (button.nextElementSibling !== except) button.setAttribute("aria-expanded", "false");
+  });
+}
+function createHistoryRow(chat) {
+  const row = document.createElement("div");
+  row.className = "history-row" + (chat.id === activeChatId ? " active" : "") + (chat.pinned ? " is-pinned" : "");
+  const open = document.createElement("button");
+  open.type = "button"; open.className = "history-item"; open.title = chat.title || "New chat";
+  const label = document.createElement("span"); label.className = "history-title"; label.textContent = chat.title || "New chat";
+  open.append(label);
+  if (chat.pinned) {
+    const pin = document.createElement("span"); pin.className = "history-pin"; pin.textContent = "◆";
+    pin.setAttribute("aria-label", "Pinned chat"); open.append(pin);
+  }
+  open.addEventListener("click", () => openSavedChat(chat.id));
+  const more = document.createElement("button");
+  more.type = "button"; more.className = "history-more"; more.textContent = "···";
+  more.title = "Chat options"; more.setAttribute("aria-label", "Options for " + (chat.title || "chat"));
+  more.setAttribute("aria-haspopup", "menu"); more.setAttribute("aria-expanded", "false");
+  const menu = document.createElement("div"); menu.className = "history-menu"; menu.setAttribute("role", "menu"); menu.hidden = true;
+  const addAction = (labelText, action, danger = false) => {
+    const item = document.createElement("button");
+    item.type = "button"; item.className = "history-menu-item" + (danger ? " danger" : "");
+    item.textContent = labelText; item.setAttribute("role", "menuitem");
+    item.addEventListener("click", event => {
+      event.stopPropagation(); menu.hidden = true; more.setAttribute("aria-expanded", "false"); action();
+    });
+    menu.append(item);
+  };
+  addAction(chat.pinned ? "Unpin chat" : "Pin chat", () => {
+    chat.pinned = !chat.pinned; saveChatCollection(); renderChatHistory();
+  });
+  addAction("Rename", () => {
+    const next = window.prompt("Rename this chat", chat.title || "");
+    if (next === null) return;
+    const clean = next.trim().slice(0, 80);
+    if (!clean) return;
+    chat.title = clean;
+    if (chat.id === activeChatId) activeChatTitle = clean;
+    saveChatCollection(); renderChatHistory();
+  });
+  addAction(chat.archived ? "Move to recent chats" : "Archive chat", () => {
+    chat.archived = !chat.archived; saveChatCollection(); renderChatHistory();
+  });
+  addAction("Export as .txt", () => exportChat(chat));
+  addAction("Delete", () => {
+    if (!window.confirm("Delete '" + (chat.title || "this chat") + "'? This cannot be undone.")) return;
+    savedChats = savedChats.filter(item => item.id !== chat.id);
+    if (activeChatId === chat.id) {
+      activeChatId = null; activeChatTitle = "New chat"; conversationHistory = [];
+      messages.replaceChildren(); conversation.hidden = true; welcome.hidden = false;
+    }
+    saveChatCollection(); renderChatHistory();
+  }, true);
+  more.addEventListener("click", event => {
+    event.stopPropagation();
+    const willOpen = menu.hidden; closeHistoryMenus(menu); menu.hidden = !willOpen;
+    more.setAttribute("aria-expanded", String(willOpen));
+  });
+  row.append(open, more, menu);
+  return row;
 }
 function renderChatHistory() {
   if (!historyHost) return;
   historyHost.replaceChildren();
-  if (!savedChats.length) {
-    const empty = document.createElement("div"); empty.className = "history-empty"; empty.textContent = "Your recent chats will appear here"; historyHost.append(empty); return;
+  const query = (historySearch?.value || "").trim().toLocaleLowerCase();
+  const matches = chat => (chat.title || "New chat").toLocaleLowerCase().includes(query);
+  const pinned = savedChats.filter(chat => chat.pinned && !chat.archived && matches(chat)).sort((a,b) => b.updatedAt - a.updatedAt);
+  const recent = savedChats.filter(chat => !chat.pinned && !chat.archived && matches(chat)).sort((a,b) => b.updatedAt - a.updatedAt);
+  const archived = savedChats.filter(chat => chat.archived && matches(chat)).sort((a,b) => b.updatedAt - a.updatedAt);
+  const section = (title, chats) => {
+    if (!chats.length) return;
+    const heading = document.createElement("div"); heading.className = "history-group-label"; heading.textContent = title;
+    historyHost.append(heading); chats.forEach(chat => historyHost.append(createHistoryRow(chat)));
+  };
+  section("PINNED", pinned); section("RECENT", recent);
+  if (archived.length) {
+    const toggle = document.createElement("button"); toggle.type = "button"; toggle.className = "history-archive-toggle";
+    toggle.textContent = (showArchivedChats ? "▾" : "▸") + "  Archived (" + archived.length + ")";
+    toggle.setAttribute("aria-expanded", String(showArchivedChats));
+    toggle.addEventListener("click", () => { showArchivedChats = !showArchivedChats; renderChatHistory(); });
+    historyHost.append(toggle);
+    if (showArchivedChats) archived.forEach(chat => historyHost.append(createHistoryRow(chat)));
   }
-  savedChats.forEach(chat => {
-    const button = document.createElement("button");
-    button.type = "button"; button.className = "history-item" + (chat.id === activeChatId ? " active" : "");
-    const label = document.createElement("span"); label.textContent = chat.title || "New chat";
-    button.append(label);
-    button.addEventListener("click", () => openSavedChat(chat.id));
-    historyHost.append(button);
-  });
+  if (!pinned.length && !recent.length && (!archived.length || !showArchivedChats)) {
+    const empty = document.createElement("div"); empty.className = "history-empty";
+    empty.textContent = query ? "No chats match your search" : "Your recent chats will appear here"; historyHost.append(empty);
+  }
 }
 function openSavedChat(id) {
   if (sending) return;
@@ -324,12 +420,19 @@ function openSavedChat(id) {
   if (!chat) return;
   activeChatId = chat.id; activeChatTitle = chat.title || "New chat";
   conversationHistory = Array.isArray(chat.history) ? chat.history.slice(-16) : [];
-  messages.replaceChildren();
-  conversationHistory.forEach(item => addMessage(item.role, item.content));
-  welcome.hidden = conversationHistory.length > 0;
-  conversation.hidden = conversationHistory.length === 0;
+  messages.replaceChildren(); conversationHistory.forEach(item => addMessage(item.role, item.content));
+  welcome.hidden = conversationHistory.length > 0; conversation.hidden = conversationHistory.length === 0;
   renderChatHistory();
 }
+historySearch?.addEventListener("input", renderChatHistory);
+historyClear?.addEventListener("click", () => {
+  if (!savedChats.length || !window.confirm("Delete all saved chats from this browser? This cannot be undone.")) return;
+  savedChats = []; activeChatId = null; activeChatTitle = "New chat"; conversationHistory = [];
+  messages.replaceChildren(); conversation.hidden = true; welcome.hidden = false;
+  saveChatCollection(); renderChatHistory();
+});
+document.addEventListener("click", event => { if (!event.target.closest("#chatHistory")) closeHistoryMenus(); });
+document.addEventListener("keydown", event => { if (event.key === "Escape") closeHistoryMenus(); });
 loadSavedChats();
 document.querySelector("#newChat").addEventListener("click", () => {
   if (sending) return;
