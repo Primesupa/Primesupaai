@@ -6,9 +6,9 @@
 - Primesupa general-purpose assistant identity with UML/software engineering speciality.
 - Google Gemini API integration using `gemini-3.5-flash-lite` by default.
 - No paid-provider fallback; free quota/rate-limit errors are surfaced to the user.
-- Server-side identity, calculator and unit-conversion routes.
+- Gemini-selected, allow-listed calculator and unit-conversion tools.
 - Curated UML, OOP, requirements, behavioural-diagram, PlantUML, programming and learning notes loaded into the system context.
-- Explicit/freshness-sensitive web research through the bounded Tavily integration.
+- Gemini-selected web research through the bounded Tavily integration.
 - Optional image input through Gemini inline image data.
 - PlantUML fenced-block extraction and workspace-scoped source saving.
 - Dark/light theme, responsive chat layout, local recent-chat history and image editor integration.
@@ -19,8 +19,8 @@
 - Chat history is stored in browser localStorage; it is not durable server-side storage and does not synchronize between devices.
 - There is no login, account identity, per-user authorization or per-user workspace isolation.
 - Generated PlantUML files are local to the running container unless persistent storage is configured.
-- The model integration is a single generateContent request, not a multi-step model-driven tool-call loop.
-- Web research is an independent pre-model retrieval step; the model does not dynamically select tools.
+- Gemini uses a bounded native function-calling loop with up to six tool rounds and eight tool calls per request.
+- Gemini dynamically selects among the declared tools; the server validates and executes only allow-listed functions.
 - Image input is supported; general document extraction/RAG is not yet implemented.
 - PlantUML source is saved, but diagrams are not rendered or visually validated server-side.
 - The service is a public demonstration and must not be treated as a confidential personal workspace.
@@ -28,10 +28,10 @@
 ## Architecture priorities
 
 1. Protect the public API from accidental abuse with bounded request concurrency and rate limits.
-2. Add provider request-shaping tests and deterministic conversation-history tests.
+2. Add Gemini request/response contract tests, simulated tool-call loop tests and deterministic conversation-history tests.
 3. Introduce authenticated users and durable conversations before adding persistent personal memory.
 4. Add private document ingestion and retrieval with per-user authorization and source citations.
-5. Add a typed, allow-listed tool registry with bounded execution, explicit approval for side effects and audit events.
+5. Extend the tool registry with per-tool deadlines, resource budgets, provenance and approval policies for future side effects.
 6. Add diagram rendering in an isolated service only after validating resource limits and output sanitization.
 7. Add production monitoring and persistent storage appropriate to the deployment platform.
 
