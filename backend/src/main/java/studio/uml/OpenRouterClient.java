@@ -14,7 +14,7 @@ public final class OpenRouterClient {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final String key, model;
     private final HttpClient http = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(20))
+        .connectTimeout(Duration.ofSeconds(8))
         .followRedirects(HttpClient.Redirect.NORMAL)
         .build();
 
@@ -32,19 +32,19 @@ public final class OpenRouterClient {
         ObjectNode body = JSON.createObjectNode();
         body.put("model", model);
         body.put("temperature", 0.2);
-        body.put("max_tokens", 3500);
+        body.put("max_tokens", 2200);
         ArrayNode messages = body.putArray("messages");
         messages.addObject().put("role", "system").put("content", systemPrompt);
 
         if (history != null && history.isArray()) {
-            int start = Math.max(0, history.size() - 10);
+            int start = Math.max(0, history.size() - 6);
             int historyChars = 0;
             for (int i = start; i < history.size(); i++) {
                 JsonNode item = history.get(i);
                 String role = item.path("role").asText("");
                 String content = item.path("content").asText("");
                 if (("user".equals(role) || "assistant".equals(role))
-                    && !content.isBlank() && content.length() <= 3000 && historyChars + content.length() <= 12000) {
+                    && !content.isBlank() && content.length() <= 1800 && historyChars + content.length() <= 6000) {
                     messages.addObject().put("role", role).put("content", content);
                     historyChars += content.length();
                 }
@@ -53,7 +53,7 @@ public final class OpenRouterClient {
         messages.addObject().put("role", "user").put("content", userText);
 
         HttpRequest request = HttpRequest.newBuilder(URI.create("https://openrouter.ai/api/v1/chat/completions"))
-            .timeout(Duration.ofSeconds(90))
+            .timeout(Duration.ofSeconds(55))
             .header("Authorization", "Bearer " + key)
             .header("Content-Type", "application/json")
             .header("HTTP-Referer", "https://uml-studio-6lko.onrender.com")
