@@ -183,8 +183,15 @@ function setBusy(busy) {
   form.setAttribute("aria-busy", String(busy));
 }
 function isExplicitSaveRequest(text) {
-  return /\b(save|download|export)\b.{0,45}\b(this|that|it|answer|response|reply|as a file|file|document|txt|text)\b/i.test(text)
-    || /\b(create|make)\b.{0,35}\b(a|an)\s+\.(txt|md|json|csv)\b/i.test(text);
+  const request = String(text || "").trim();
+  if (!request) return false;
+  const directAction = /\\b(save|download|export)\\b/i.test(request);
+  const namedOutput = /\\b(as|into|to)\\s+(a\\s+)?(file|document|download|attachment|pdf|docx|rtf|csv|json|html|xml|xlsx|pptx|txt|markdown)\\b/i.test(request);
+  const explicitObject = /\\b(this|that|it|the answer|the response|the reply|the result)\\b/i.test(request);
+  const directFileAsk = /\\b(give|send|make|create|generate)\\b.{0,50}\\b(me\\s+)?(a\\s+)?(downloadable|download|file|document|pdf|docx|txt|markdown|csv|json)\\b/i.test(request);
+  return (directAction && (namedOutput || explicitObject || /\\b(file|document|pdf|docx|txt|markdown|csv|json)\\b/i.test(request)))
+    || directFileAsk
+    || /\\b(make|create|generate)\\b.{0,45}\\b(a|an)\\s+\\.(txt|md|pdf|docx|csv|json)\\b/i.test(request);
 }
 async function submit(text, imageAttachment = null) {
   const prompt = text.trim();
