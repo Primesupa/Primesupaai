@@ -280,7 +280,7 @@ public final class ChatServer {
 
     private static String answerCurrentTime(String message) {
         String text = message.strip().toLowerCase(java.util.Locale.ROOT);
-        if (!text.matches(".*\\\\b(what time is it|current time|time right now|what's the time|whats the time|tell me the time|time now)\\\\b.*")) return null;
+        if (!text.matches(".*\\b(what time is it|current time|time right now|what's the time|whats the time|tell me the time|time now)\\b.*")) return null;
         ZonedDateTime now = ZonedDateTime.now(java.time.ZoneId.of("Africa/Algiers"));
         String time = now.format(DateTimeFormatter.ofPattern("HH:mm"));
         String date = now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", java.util.Locale.ENGLISH));
