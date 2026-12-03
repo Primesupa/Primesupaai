@@ -12,7 +12,7 @@ Primesupa is a general-purpose AI chat application backed by Google Gemini. It c
 - Project identity: Primesupa introduces itself as Primesupa and identifies Supacactus as the creator/owner. It does not volunteer the model provider; if directly asked, it transparently identifies Google Gemini as the current provider.
 - Beginner-friendly teaching instructions with English/French support and guidance for common Arabic/French technical vocabulary.
 - Curated UML, OOP, requirements, behavioural diagrams, PlantUML, programming/debugging, general learning and critical-thinking notes loaded from `knowledge/*.md` at server startup.
-- Deterministic project-owner identity answer (Supacactus).
+- Product identity and creator information are provided to Gemini as trusted application context.
 - Safe deterministic calculator for basic arithmetic expressions.
 - Allow-listed unit converter for common distance, mass and temperature conversions.
 - PlantUML generation and validated saving of complete `.puml` blocks to the configured workspace.
