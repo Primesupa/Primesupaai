@@ -98,7 +98,8 @@ public final class OpenRouterClient {
 
     private static String safeMessage(String value) {
         if (value == null || value.isBlank()) return "No additional details were provided.";
-        return value.replaceAll("[\\r\\n\\t]+", " ").replaceAll("(?i)sk-or-v1-[a-z0-9]+", "[redacted]")
-            .substring(0, Math.min(value.length(), 300));
+        String cleaned = value.replaceAll("[\\r\\n\\t]+", " ")
+            .replaceAll("(?i)sk-or-v1-[a-z0-9]+", "[redacted]");
+        return cleaned.substring(0, Math.min(cleaned.length(), 300));
     }
 }
