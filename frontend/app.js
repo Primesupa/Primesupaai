@@ -137,7 +137,8 @@ async function submit(text) {
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: prompt, history: conversationHistory.slice(-16) })
+      body: JSON.stringify({ message: prompt, history: conversationHistory.slice(-16) }),
+      signal: AbortSignal.timeout(100000)
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "The request could not be completed.");
@@ -148,7 +149,10 @@ async function submit(text) {
     if (conversationHistory.length > 16) conversationHistory = conversationHistory.slice(-16);
   } catch (error) {
     pending.remove();
-    addMessage("assistant", "I couldn't complete that request. " + (error.message || "Please try again in a moment."));
+    const timedOut = error.name === "TimeoutError" || error.name === "AbortError";
+    addMessage("assistant", timedOut
+      ? "This research or model request took too long. The provider may be busy or Render may be waking up. Please try again."
+      : "I couldn't complete that request. " + (error.message || "Please try again in a moment."));
   } finally {
     setBusy(false);
     input.focus();
