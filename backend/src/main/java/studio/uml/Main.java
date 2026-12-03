@@ -28,6 +28,10 @@ public final class Main {
         MongoDatabaseService database = new MongoDatabaseService(
             env.getOrDefault("MONGODB_URI", ""), env.getOrDefault("MONGODB_DATABASE", "primesupa"));
         Runtime.getRuntime().addShutdownHook(new Thread(database::close));
+        if (database.isConfigured()) {
+            database.initializeSchema();
+            System.out.println("MongoDB schema indexes are ready.");
+        }
         new ChatServer(new GeminiClient(key, model),
             new WorkspaceService(root), frontend, env.getOrDefault("TAVILY_API_KEY", ""), database).start(port);
     }
