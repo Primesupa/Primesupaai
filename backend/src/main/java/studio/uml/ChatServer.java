@@ -113,6 +113,8 @@ public final class ChatServer {
     private final CalculatorTool calculator = new CalculatorTool();
     private final AssistantIdentityTool identity = new AssistantIdentityTool();
     private final UnitConversionTool unitConverter = new UnitConversionTool();
+    private final ResearchIntent researchIntent = new ResearchIntent();
+    private final WebResearchTool webResearch;
     private final OpenRouterClient llm;
     private final GenerateUmlTool generator;
     private final Path frontend;
@@ -237,13 +239,13 @@ public final class ChatServer {
                 return;
             }
 
-            if (!guard.isAllowed(guardContext.toString())) {
+            boolean useResearch = researchIntent.shouldResearch(message, history);\n            String activeSystemPrompt = systemPrompt;\n            if (useResearch) {\n                String researchContext = webResearch.research(message);\n                activeSystemPrompt += "\\n\\n" + researchContext\n                    + "\\n\\nRESEARCH RESPONSE REQUIREMENTS: Write a structured answer suited to the question. Cite every material factual claim with the matching [n] source marker. Include a Sources section with Markdown links using the exact URLs. Compare sources where multiple sources address the same claim; explain disagreements, freshness, and gaps. Label verified facts separately from interpretation or uncertainty. Do not cite a source for claims it does not support.";\n            }\n\n            if (!guard.isAllowed(guardContext.toString())) {
                 send(x, 200, JSON.writeValueAsString(
                     JSON.createObjectNode().put("reply", guard.rejectionMessage())), "application/json");
                 return;
             }
 
-            String answer = llm.complete(systemPrompt, history, message);
+            String answer = llm.complete(activeSystemPrompt, history, message);
             String saved = null;
             Matcher matcher = Pattern.compile("```plantuml\\s*\\R([\\s\\S]*?)\\R```",
                 Pattern.CASE_INSENSITIVE).matcher(answer);
