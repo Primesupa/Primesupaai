@@ -25,7 +25,7 @@ public final class UmlDomainGuard {
         "polymorphisme", "abstraction", "actor", "acteur", "include relationship",
         "extend relationship"
     );
-    private static final Pattern GENERIC_MODEL_REQUEST = Pattern.compile(
+    private static final Pattern SIMPLE_GREETING = Pattern.compile(\n        "^(hi|hello|hey|hiya|howdy|good morning|good afternoon|good evening|how are you|what\\\\s+is up)( there)?[.!?, ]*$",\n        Pattern.CASE_INSENSITIVE\n    );\n    private static final Pattern GENERIC_MODEL_REQUEST = Pattern.compile(
         "\\b(create|draw|generate|design|model|analyse|analyze|explain|review|"
         + "validate|convert|describe|identify|concevoir|generer|expliquer|analyser)\\b",
         Pattern.CASE_INSENSITIVE
