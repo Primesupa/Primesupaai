@@ -29,6 +29,17 @@ public final class UmlDomainGuard {
         "^(hi|hello|hey|hiya|howdy|good morning|good afternoon|good evening|how are you|what\\s+is up)( there)?[.!?, ]*$",
         Pattern.CASE_INSENSITIVE
     );
+    private static final Pattern BASIC_HELP = Pattern.compile(
+        "^(primesupa|thanks|thank you|thank you primesupa|who are you|what is your name|"
+        + "what can you do|help|help me|what is uml|what is oop|what is a class|what is class|"
+        + "what is an object|what is object|what is an attribute|what is a method|"
+        + "what is inheritance|what is encapsulation|what is polymorphism|what is abstraction|"
+        + "what is an actor|what is a use case|what is association|what is multiplicity|"
+        + "what is aggregation|what is composition|what is dependency|"
+        + "explique uml|c'est quoi uml|qu'est-ce que uml|c'est quoi une classe|"
+        + "c'est quoi un objet|definition de uml|definir uml)[?.! ]*$",
+        Pattern.CASE_INSENSITIVE
+    );
     private static final Pattern GENERIC_MODEL_REQUEST = Pattern.compile(
         "\\b(create|draw|generate|design|model|analyse|analyze|explain|review|"
         + "validate|convert|describe|identify|concevoir|generer|expliquer|analyser)\\b",
@@ -41,7 +52,7 @@ public final class UmlDomainGuard {
             .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).strip();
 
         // Let simple conversation openers reach the model; unrelated requests remain blocked.
-        if (SIMPLE_GREETING.matcher(normalized).matches()) return true;
+        if (SIMPLE_GREETING.matcher(normalized).matches() || BASIC_HELP.matcher(normalized).matches()) return true;
 
         if (STRONG_MARKERS.stream().anyMatch(normalized::contains)) return true;
 
