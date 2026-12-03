@@ -1,15 +1,15 @@
 # Primesupa — AI assistant with a UML speciality
 
-Primesupa is a general-purpose AI chat application backed by OpenRouter. It can answer everyday questions and help with maths, programming, writing and study tasks, with deeper curated guidance for UML, object-oriented programming, software engineering and PlantUML modelling.
+Primesupa is a general-purpose AI chat application backed by Google Gemini. It can answer everyday questions and help with maths, programming, writing and study tasks, with deeper curated guidance for UML, object-oriented programming, software engineering and PlantUML modelling.
 
 ## Current capabilities
 - Responsive chat interface with dark and light themes.
 - KaTeX-powered inline and display mathematics for readable educational answers.
 - Integrated miniPaint Image Studio for layered browser-based image editing; export and attach edited images back to a conversation.
 - Curated Open Source Society University computer-science learning roadmap for structured self-study guidance.
-- OpenRouter integration, configured for the free model router via `OPENROUTER_MODEL=openrouter/free`.
+- Google Gemini API integration using `gemini-2.5-flash` on the free tier; no paid-provider fallback is configured.
 - General-purpose conversation; ordinary questions are not blocked by a UML-only keyword filter.
-- Project identity: Primesupa identifies Supacactus as the owner/creator of this application; the base language model is supplied through OpenRouter.
+- Project identity: Primesupa identifies Supacactus as the owner/creator of this application; the base language model is supplied through Google Gemini.
 - Beginner-friendly teaching instructions with English/French support and guidance for common Arabic/French technical vocabulary.
 - Curated UML, OOP, requirements, behavioural diagrams, PlantUML, programming/debugging, general learning and critical-thinking notes loaded from `knowledge/*.md` at server startup.
 - Deterministic project-owner identity answer (Supacactus).
@@ -29,13 +29,13 @@ Primesupa is a general-purpose AI chat application backed by OpenRouter. It can 
 The assistant must not claim to browse, run arbitrary code, render diagrams, or access arbitrary files unless the corresponding tool is configured and reports success. Web research uses the Tavily Search API and requires the private `TAVILY_API_KEY` environment variable.
 
 ## Run locally
-1. Copy `.env.example` to `.env` and set `OPENROUTER_API_KEY`; set `TAVILY_API_KEY` to enable web research.
+1. Copy `.env.example` to `.env` and set `GEMINI_API_KEY`; set `TAVILY_API_KEY` to enable web research.
 2. Build and test: `mvn --batch-mode -f backend/pom.xml verify`.
 3. Run: `mvn --batch-mode -f backend/pom.xml exec:java`.
 4. Open http://localhost:8080.
 
 ## Repository structure
-- `backend/` — Java API, OpenRouter client, identity handler, calculator, unit converter, domain compatibility guard and PlantUML workspace writer.
+- `backend/` — Java API, Google Gemini client, identity handler, calculator, unit converter, domain compatibility guard and PlantUML workspace writer.
 - `frontend/` — static browser chat application.
 - `knowledge/` — curated UML, OOP, requirements, general learning, programming and reasoning notes injected into the assistant context.
 - `workspace/` — generated UML artifacts at runtime.
@@ -44,7 +44,7 @@ The assistant must not claim to browse, run arbitrary code, render diagrams, or 
 - `teacher-materials/` — notes about the supplied course archives.
 
 ## Important limitations
-This is still a compact chat-completion application, not a fully trained or fine-tuned foundation model. The knowledge notes and system instructions improve consistency but do not guarantee correctness. OpenRouter free models have variable availability, context limits and rate limits. The original DevHarness multi-step tool-calling loop, persistent memory, context compaction and sub-agent architecture are not yet fully ported. Diagram rendering/preview, conversation persistence, workspace read/list tools, persistent memory, multi-step tool calling and diagram rendering/preview remain future work. Web research is available only after `TAVILY_API_KEY` is configured. The current automated unit suite runs during the Docker build. The miniPaint editor is loaded from its official upstream GitHub Pages host and requires an internet connection; users must export an edited image before attaching it back to Primesupa. KaTeX assets are loaded from a pinned jsDelivr release. Full DOCX/XLSX/PDF editing is not yet integrated.
+This is still a compact chat-completion application, not a fully trained or fine-tuned foundation model. The knowledge notes and system instructions improve consistency but do not guarantee correctness. Gemini free-tier models have variable availability, context limits and rate limits. When the free quota is exhausted, requests fail clearly; the app does not switch to paid models. The original DevHarness multi-step tool-calling loop, persistent memory, context compaction and sub-agent architecture are not yet fully ported. Diagram rendering/preview, conversation persistence, workspace read/list tools, persistent memory, multi-step tool calling and diagram rendering/preview remain future work. Web research is available only after `TAVILY_API_KEY` is configured. The current automated unit suite runs during the Docker build. The miniPaint editor is loaded from its official upstream GitHub Pages host and requires an internet connection; users must export an edited image before attaching it back to Primesupa. KaTeX assets are loaded from a pinned jsDelivr release. Full DOCX/XLSX/PDF editing is not yet integrated.
 
 ## Security
 Never commit API keys or private environment files. Do not expose arbitrary shell execution to the public web application. Generated artifacts must remain inside the configured workspace.
