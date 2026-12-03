@@ -18,7 +18,7 @@ public final class GeminiClient {
 
     public GeminiClient(String key, String model) {
         this.key = key == null ? "" : key.strip();
-        this.model = model == null || model.isBlank() ? "gemini-2.5-flash" : model.strip();
+        this.model = model == null || model.isBlank() ? "gemini-3.5-flash-lite" : model.strip();
     }
 
     public String complete(String systemPrompt, JsonNode history, String userText, String imageData) throws Exception {
@@ -74,7 +74,7 @@ public final class GeminiClient {
         String detail = switch (status) {
             case 400 -> "GEMINI_400: Gemini rejected the request. Check the model and request format.";
             case 401, 403 -> "GEMINI_AUTH: Gemini rejected the API key. Check GEMINI_API_KEY in Render.";
-            case 404 -> "GEMINI_404: The configured Gemini model is unavailable. Use gemini-2.5-flash.";
+            case 404 -> "GEMINI_404: The configured Gemini model is unavailable. Use gemini-3.5-flash-lite.";
             case 429 -> "GEMINI_FREE_LIMIT: Gemini's free-tier rate or daily quota has been reached. Please wait and try again later. No paid provider will be used.";
             default -> status >= 500 ? "GEMINI_" + status + ": Gemini is temporarily unavailable. Try again shortly."
                 : "GEMINI_" + status + ": Gemini rejected this request.";
