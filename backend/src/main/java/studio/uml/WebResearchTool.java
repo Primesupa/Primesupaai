@@ -8,16 +8,14 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 
 /** Searches the public web and returns bounded, source-labelled page extracts for grounded synthesis. */
 public final class WebResearchTool {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final int MAX_QUERY = 500;
-    private static final int MAX_SOURCE_CHARS = 4200;
-    private static final int MAX_TOTAL_CHARS = 19000;
+    private static final int MAX_SOURCE_CHARS = 2600;
+    private static final int MAX_TOTAL_CHARS = 13000;
     private final String apiKey;
     private final HttpClient http = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(8))
