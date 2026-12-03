@@ -13,8 +13,16 @@ import java.time.Duration;
 public final class OpenRouterClient {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final String key, model;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
-    public OpenRouterClient(String key, String model) { this.key = key; this.model = model; }
+    private final HttpClient http = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(20))
+        .followRedirects(HttpClient.Redirect.NORMAL)
+        .build();
+
+    public OpenRouterClient(String key, String model) {
+        if (key == null || key.isBlank()) throw new IllegalArgumentException("OPENROUTER_API_KEY is missing.");
+        this.key = key.strip();
+        this.model = model == null || model.isBlank() ? "openrouter/free" : model.strip();
+    }
 
     public String complete(String systemPrompt, String userText) throws Exception {
         return complete(systemPrompt, null, userText);
@@ -24,6 +32,7 @@ public final class OpenRouterClient {
         ObjectNode body = JSON.createObjectNode();
         body.put("model", model);
         body.put("temperature", 0.2);
+        body.put("max_tokens", 3500);
         ArrayNode messages = body.putArray("messages");
         messages.addObject().put("role", "system").put("content", systemPrompt);
 
@@ -33,7 +42,8 @@ public final class OpenRouterClient {
                 JsonNode item = history.get(i);
                 String role = item.path("role").asText("");
                 String content = item.path("content").asText("");
-                if (("user".equals(role) || "assistant".equals(role)) && !content.isBlank() && content.length() <= 12000) {
+                if (("user".equals(role) || "assistant".equals(role))
+                    && !content.isBlank() && content.length() <= 12000) {
                     messages.addObject().put("role", role).put("content", content);
                 }
             }
@@ -41,14 +51,54 @@ public final class OpenRouterClient {
         messages.addObject().put("role", "user").put("content", userText);
 
         HttpRequest request = HttpRequest.newBuilder(URI.create("https://openrouter.ai/api/v1/chat/completions"))
-            .timeout(Duration.ofSeconds(90)).header("Authorization", "Bearer " + key)
-            .header("Content-Type", "application/json").header("HTTP-Referer", "https://uml-studio-6lko.onrender.com")
-            .header("X-Title", "Primesupa").POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
+            .timeout(Duration.ofSeconds(90))
+            .header("Authorization", "Bearer " + key)
+            .header("Content-Type", "application/json")
+            .header("HTTP-Referer", "https://uml-studio-6lko.onrender.com")
+            .header("X-Title", "Primesupa")
+            .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body)))
+            .build();
+
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() < 200 || response.statusCode() >= 300)
-            throw new IllegalStateException("LLM provider returned HTTP " + response.statusCode());
-        JsonNode content = JSON.readTree(response.body()).path("choices").path(0).path("message").path("content");
-        if (content.isMissingNode() || content.isNull()) throw new IllegalStateException("Empty LLM response");
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw providerError(response.statusCode(), response.body());
+        }
+
+        JsonNode root = JSON.readTree(response.body());
+        JsonNode content = root.path("choices").path(0).path("message").path("content");
+        if (content.isMissingNode() || content.isNull() || content.asText().isBlank()) {
+            String reason = root.path("error").path("message").asText("The provider returned an empty answer.");
+            throw new IllegalStateException("OPENROUTER_EMPTY_RESPONSE: " + safeMessage(reason));
+        }
         return content.asText();
+    }
+
+    private static IllegalStateException providerError(int status, String body) {
+        String providerMessage = "No additional details were provided.";
+        try {
+            JsonNode error = JSON.readTree(body).path("error");
+            providerMessage = error.path("message").asText(providerMessage);
+        } catch (Exception ignored) {
+            // Provider error bodies are not guaranteed to be JSON.
+        }
+        String safe = safeMessage(providerMessage);
+        String detail = switch (status) {
+            case 401 -> "OPENROUTER_401: OpenRouter rejected the API key. Replace OPENROUTER_API_KEY in Render with a new, enabled key.";
+            case 402 -> "OPENROUTER_402: OpenRouter rejected the request because the account or key has a credit or spending-limit issue. Check OpenRouter credits and key limits.";
+            case 403 -> "OPENROUTER_403: OpenRouter denied this request. Check key permissions and account access.";
+            case 404 -> "OPENROUTER_404: The selected model is unavailable. Use OPENROUTER_MODEL=openrouter/free.";
+            case 429 -> "OPENROUTER_429: The free model is rate-limited. Wait briefly and try again.";
+            default -> status >= 500
+                ? "OPENROUTER_" + status + ": The model provider is temporarily unavailable. Try again shortly."
+                : "OPENROUTER_" + status + ": The model provider rejected the request.";
+        };
+        System.err.println(detail + " Provider detail: " + safe);
+        return new IllegalStateException(detail);
+    }
+
+    private static String safeMessage(String value) {
+        if (value == null || value.isBlank()) return "No additional details were provided.";
+        return value.replaceAll("[\\r\\n\\t]+", " ").replaceAll("(?i)sk-or-v1-[a-z0-9]+", "[redacted]")
+            .substring(0, Math.min(value.length(), 300));
     }
 }
