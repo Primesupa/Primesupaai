@@ -154,8 +154,8 @@ function addMessage(role, text, savedFile, saveRequested = false) {
     const save = document.createElement("button");
     save.type = "button";
     save.className = "save-text";
-    save.textContent = "Save requested file";
-    save.title = "Save this response because you asked for a file";
+    save.textContent = "Save response";
+    save.title = "Save this response as a text file";
     save.addEventListener("click", () => saveAssistantText(text));
     actions.append(time, save);
     meta.append(actions);
