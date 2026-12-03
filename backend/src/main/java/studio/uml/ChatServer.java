@@ -149,7 +149,7 @@ public final class ChatServer {
                 "uml-foundations.md", "oop-and-design.md", "requirements-and-use-cases.md",
                 "behavioural-diagrams.md", "plantuml-recipes.md", "model-review-and-exercises.md",
                 "programming-and-debugging.md", "general-learning-and-explanations.md",
-                "open-source-learning-paths.md", "critical-thinking-and-answer-quality.md"
+                "critical-thinking-and-answer-quality.md"
             );
             var files = paths.filter(Files::isRegularFile)
                 .filter(p -> p.getFileName().toString().endsWith(".md"))
@@ -168,6 +168,22 @@ public final class ChatServer {
             System.err.println("Could not load Primesupa knowledge notes: " + e.getMessage());
         }
         return content.toString();
+    }
+
+    private static boolean isLearningPathRequest(String message) {
+        return message != null && message.matches("(?is).*\\\\b(study plan|learning path|roadmap|curriculum|course sequence|self[- ]study|computer science programme|computer science program|learn computer science|learn programming)\\\\b.*");
+    }
+
+    private static String loadSupplementalKnowledge(String fileName) {
+        Path file = Path.of("knowledge", fileName);
+        try {
+            if (!Files.isRegularFile(file)) return "";
+            String content = Files.readString(file);
+            return content.substring(0, Math.min(content.length(), 5000));
+        } catch (IOException e) {
+            System.err.println("Could not load supplemental learning notes: " + e.getMessage());
+            return "";
+        }
     }
 
     public void start(int port) throws IOException {
@@ -258,6 +274,9 @@ public final class ChatServer {
 
             boolean useResearch = researchIntent.shouldResearch(message, history);
             String activeSystemPrompt = systemPrompt;
+            if (isLearningPathRequest(message)) {
+                activeSystemPrompt += "\\n\\n" + loadSupplementalKnowledge("open-source-learning-paths.md");
+            }
             if (useResearch) {
                 String researchContext = webResearch.research(message);
                 activeSystemPrompt += "\n\n" + researchContext
