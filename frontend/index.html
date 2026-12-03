@@ -78,9 +78,10 @@
         <div class="composer-area">
           <form class="composer" id="chatForm">
             <textarea id="message" rows="1" maxlength="12000" placeholder="Message Primesupa… Ask anything" required aria-label="Message Primesupa"></textarea>
+            <input id="filePicker" type="file" hidden accept="image/*,.txt,.md,.json,.csv,.xml,.html,.css,.js,.java,.py,.sql">
             <div class="composer-bottom">
               <span class="composer-context"><span class="context-dot"></span> General assistant · UML specialist</span>
-              <div class="composer-actions"><span class="enter-hint">↵ Enter to send</span><button class="send-button" type="submit" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button></div>
+              <div class="composer-actions"><button class="attach-button" id="openFileEditor" type="button" aria-label="Open or edit a file" title="Open or edit a text file or image">＋</button><span class="enter-hint">↵ Enter to send</span><button class="send-button" type="submit" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button></div>
             </div>
           </form>
           <p class="disclaimer">Primesupa can make mistakes. Review generated diagrams before using them.</p>
@@ -88,6 +89,21 @@
       </section>
     </main>
   </div>
+  <section class="file-editor" id="fileEditor" hidden aria-label="File editor">
+    <div class="file-editor-dialog" role="dialog" aria-modal="true" aria-labelledby="fileEditorTitle">
+      <header class="file-editor-header"><div><span class="editor-kicker">LOCAL FILE EDITOR</span><h2 id="fileEditorTitle">Edit file</h2></div><button id="closeFileEditor" class="editor-close" type="button" aria-label="Close editor">×</button></header>
+      <textarea id="textFileEditor" class="text-file-editor" spellcheck="false" aria-label="Edit file contents" hidden></textarea>
+      <div id="imageEditorPane" class="image-editor-pane" hidden>
+        <div class="image-tools">
+          <button id="rotateImageLeft" type="button">↶ Rotate</button><button id="rotateImageRight" type="button">↷ Rotate</button>
+          <button id="flipImage" type="button">⇋ Flip</button><button id="grayscaleImage" type="button">Grayscale</button>
+          <label>Brightness <input id="imageBrightness" type="range" min="40" max="160" value="100"></label>
+        </div>
+        <div class="image-canvas-wrap"><canvas id="imageCanvas"></canvas></div>
+      </div>
+      <footer class="file-editor-footer"><span>Files stay in your browser until you choose to send or save them.</span><div><button id="saveEditedFile" type="button" class="editor-secondary">Save changes</button><button id="sendFileToAI" type="button" class="editor-primary">Send to Primesupa</button></div></footer>
+    </div>
+  </section>
   <script src="/app.js"></script>
 </body>
 </html>
