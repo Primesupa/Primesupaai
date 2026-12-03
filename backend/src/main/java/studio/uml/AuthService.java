@@ -57,6 +57,9 @@ public final class AuthService {
     public boolean googleConfigured() { return !googleClientId.isBlank(); }
     public String googleClientId() { return googleClientId; }
     public boolean turnstileConfigured() { return !turnstileSecret.isBlank() && !turnstileSiteKey.isBlank(); }
+    private boolean turnstilePartiallyConfigured() {
+        return !turnstileSecret.isBlank() || !turnstileSiteKey.isBlank();
+    }
     public String turnstileSiteKey() { return turnstileConfigured() ? turnstileSiteKey : ""; }
 
     public Login register(String emailInput, String password, String name, String captcha, String ip) throws Exception {
@@ -150,7 +153,12 @@ public final class AuthService {
     }
 
     private void validateCaptcha(String token, String action) throws Exception {
-        if (!turnstileConfigured()) return; // rate limiting remains active until production keys are installed.
+        if (!turnstileConfigured()) {
+            if (turnstilePartiallyConfigured()) {
+                throw new AuthException("Security verification is not fully configured. Please try again later.");
+            }
+            return; // rate limiting remains active until production keys are installed.
+        }
         if (token == null || token.isBlank() || token.length() > 2048) {
             throw new AuthException("Please complete the security check and try again.");
         }

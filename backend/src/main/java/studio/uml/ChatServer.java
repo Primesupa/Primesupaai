@@ -276,10 +276,14 @@ public final class ChatServer {
         if (authService == null) {
             send(x, 503, "{\"error\":\"Authentication is unavailable.\"}", "application/json"); return;
         }
-        AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
-        ObjectNode result = JSON.createObjectNode().put("authenticated", user != null);
-        if (user != null) result.set("user", userJson(user));
-        send(x, 200, JSON.writeValueAsString(result), "application/json");
+        try {
+            AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
+            ObjectNode result = JSON.createObjectNode().put("authenticated", user != null);
+            if (user != null) result.set("user", userJson(user));
+            send(x, 200, JSON.writeValueAsString(result), "application/json");
+        } catch (Exception e) {
+            send(x, 503, "{\"error\":\"Account service is temporarily unavailable.\"}", "application/json");
+        }
     }
 
     private void authAction(HttpExchange x, String action) throws IOException {
@@ -502,8 +506,16 @@ public final class ChatServer {
         x.getResponseHeaders().set("Cache-Control", "no-store");
         x.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
         x.getResponseHeaders().set("Referrer-Policy", "strict-origin-when-cross-origin");
+        x.getResponseHeaders().set("X-Frame-Options", "DENY");
+        x.getResponseHeaders().set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+        if (isHttps(x)) x.getResponseHeaders().set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
         x.getResponseHeaders().set("Content-Security-Policy",
-            "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/client https://challenges.cloudflare.com; style-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net; frame-src https://viliusle.github.io https://accounts.google.com/gsi/ https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; img-src 'self' data: blob: https://*.googleusercontent.com");
+            "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; "
+            + "script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/client https://challenges.cloudflare.com; "
+            + "style-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net; "
+            + "frame-src https://viliusle.github.io https://accounts.google.com/gsi/ https://challenges.cloudflare.com; "
+            + "connect-src 'self' https://challenges.cloudflare.com https://accounts.google.com https://oauth2.googleapis.com; "
+            + "img-src 'self' data: blob: https://*.googleusercontent.com");
         if ("HEAD".equalsIgnoreCase(x.getRequestMethod())) {
             x.getResponseHeaders().set("Content-Length", Integer.toString(bytes.length));
             x.sendResponseHeaders(status, -1);

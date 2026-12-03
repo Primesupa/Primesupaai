@@ -8,10 +8,6 @@ import com.mongodb.client.MongoClients;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.IndexOptions;
 import com.mongodb.client.model.Indexes;
-import com.mongodb.client.MongoCollection;
-import com.mongodb.client.model.Filters;
-import com.mongodb.client.model.Updates;
-import org.bson.types.ObjectId;
 import org.bson.Document;
 import java.util.concurrent.TimeUnit;
 
@@ -75,12 +71,10 @@ public final class MongoDatabaseService implements AutoCloseable {
         MongoDatabase db = database();
         db.getCollection("users").createIndex(Indexes.ascending("email"),
             new IndexOptions().unique(true).name("users_email_unique"));
-        db.getCollection("users").createIndex(Indexes.ascending("googleSub"),
-            new IndexOptions().unique(true).sparse(true).name("users_google_sub_unique"));
         db.getCollection("sessions").createIndex(Indexes.ascending("tokenHash"),
             new IndexOptions().unique(true).name("sessions_token_hash_unique"));
         db.getCollection("sessions").createIndex(Indexes.ascending("expiresAt"),
-            new IndexOptions().expireAfter(0L, TimeUnit.SECONDS).name("sessions_expiry_ttl"));
+            new IndexOptions().expireAfter(0, TimeUnit.SECONDS).name("sessions_expiry_ttl"));
         db.getCollection("conversations").createIndex(
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.descending("updatedAt")),
             new IndexOptions().name("conversations_owner_updated"));
@@ -95,54 +89,10 @@ public final class MongoDatabaseService implements AutoCloseable {
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.ascending("status")),
             new IndexOptions().name("actions_owner_status"));
         db.getCollection("pending_actions").createIndex(Indexes.ascending("expiresAt"),
-            new IndexOptions().expireAfter(0L, TimeUnit.SECONDS).name("actions_expiry_ttl"));
+            new IndexOptions().expireAfter(0, TimeUnit.SECONDS).name("actions_expiry_ttl"));
         db.getCollection("audit_events").createIndex(
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.descending("createdAt")),
             new IndexOptions().name("audit_owner_created"));
-    }
-
-
-    public void createUser(Document user) {
-        collection("users").insertOne(user);
-    }
-
-    public Document findUserByEmail(String email) {
-        return collection("users").find(Filters.eq("email", email)).first();
-    }
-
-    public Document findUserByGoogleSub(String googleSub) {
-        return collection("users").find(Filters.eq("googleSub", googleSub)).first();
-    }
-
-    public void linkGoogleIdentity(String userId, String googleSub, String name, String picture) {
-        collection("users").updateOne(Filters.eq("_id", userId),
-            Updates.combine(Updates.set("googleSub", googleSub),
-                Updates.set("displayName", name), Updates.set("picture", picture),
-                Updates.set("emailVerified", true), Updates.set("updatedAt", new java.util.Date())));
-    }
-
-    public void createSession(String ownerId, String tokenHash, java.util.Date expiresAt) {
-        collection("sessions").insertOne(new Document("_id", java.util.UUID.randomUUID().toString())
-            .append("ownerId", ownerId).append("tokenHash", tokenHash)
-            .append("createdAt", new java.util.Date()).append("expiresAt", expiresAt));
-    }
-
-    public Document findActiveSession(String tokenHash) {
-        return collection("sessions").find(Filters.and(Filters.eq("tokenHash", tokenHash),
-            Filters.gt("expiresAt", new java.util.Date()))).first();
-    }
-
-    public Document findUserById(String userId) {
-        return collection("users").find(Filters.eq("_id", userId)).first();
-    }
-
-    public void deleteSession(String tokenHash) {
-        collection("sessions").deleteOne(Filters.eq("tokenHash", tokenHash));
-    }
-
-    private MongoCollection<Document> collection(String name) {
-        if (client == null) throw new IllegalStateException("MongoDB is not configured.");
-        return database().getCollection(name);
     }
 
     private MongoDatabase database() {

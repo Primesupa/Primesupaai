@@ -115,28 +115,6 @@
     </main>
   </div>
 
-
-  <section class="auth-screen" id="authScreen" aria-label="Sign in to Primesupa">
-    <div class="auth-card">
-      <img class="auth-logo" src="/brand-mark.svg" alt="">
-      <div class="auth-eyebrow">YOUR PERSONAL AI WORKSPACE</div>
-      <h1 id="authHeading">Welcome back</h1>
-      <p class="auth-intro" id="authIntro">Sign in to continue to Primesupa.</p>
-      <div id="googleSignIn" class="google-signin"></div>
-      <div id="authDivider" class="auth-divider" hidden><span>or continue with email</span></div>
-      <form id="authForm" class="auth-form">
-        <label id="authNameWrap" hidden>Your name<input id="authName" type="text" maxlength="80" autocomplete="name" placeholder="Your name"></label>
-        <label>Email address<input id="authEmail" type="email" maxlength="254" autocomplete="email" required placeholder="you@example.com"></label>
-        <label>Password<input id="authPassword" type="password" minlength="12" maxlength="128" autocomplete="current-password" required placeholder="At least 12 characters"></label>
-        <div id="turnstileMount" class="turnstile-mount"></div>
-        <p id="authError" class="auth-error" role="alert" aria-live="polite"></p>
-        <button id="authSubmit" class="auth-submit" type="submit">Sign in</button>
-      </form>
-      <p class="auth-switch"><span id="authSwitchText">New to Primesupa?</span> <button id="authSwitch" type="button">Create an account</button></p>
-      <p class="auth-legal">By continuing, you agree to use Primesupa responsibly. Your account data is stored securely for your workspace.</p>
-    </div>
-  </section>
-
   <section class="chat-dialog" id="chatDialog" hidden aria-label="Chat action">
     <button class="chat-dialog-backdrop" type="button" aria-label="Close dialog"></button>
     <div class="chat-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="chatDialogTitle" aria-describedby="chatDialogDescription">
