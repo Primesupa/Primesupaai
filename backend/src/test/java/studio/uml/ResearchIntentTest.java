@@ -13,6 +13,7 @@ class ResearchIntentTest {
         assertTrue(intent.shouldResearch("Search the web for current EU AI rules", null));
         assertTrue(intent.shouldResearch("What is the latest Java LTS version?", null));
         assertTrue(intent.shouldResearch("Who won the election today?", null));
+        assertTrue(intent.shouldResearch("What are the current EU AI rules?", null));
     }
 
     @Test void doesNotSearchForStableGeneralQuestions() {
