@@ -37,7 +37,7 @@ public final class OpenRouterClient {
         body.put("model", model);
         body.put("temperature", 0.2);
         boolean diagramRequest = userText != null && userText.matches("(?is).*\\b(class diagram|use[- ]case diagram|sequence diagram|activity diagram|state diagram|component diagram|deployment diagram|plantuml|uml diagram|draw .*diagram|create .*diagram)\\b.*");
-        body.put("max_tokens", diagramRequest ? 1500 : 1800);
+        body.put("max_tokens", diagramRequest ? 2600 : 2800);
         ArrayNode messages = body.putArray("messages");
         messages.addObject().put("role", "system").put("content", systemPrompt);
 
