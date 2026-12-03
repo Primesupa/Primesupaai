@@ -37,14 +37,16 @@ public final class OpenRouterClient {
         messages.addObject().put("role", "system").put("content", systemPrompt);
 
         if (history != null && history.isArray()) {
-            int start = Math.max(0, history.size() - 16);
+            int start = Math.max(0, history.size() - 10);
+            int historyChars = 0;
             for (int i = start; i < history.size(); i++) {
                 JsonNode item = history.get(i);
                 String role = item.path("role").asText("");
                 String content = item.path("content").asText("");
                 if (("user".equals(role) || "assistant".equals(role))
-                    && !content.isBlank() && content.length() <= 12000) {
+                    && !content.isBlank() && content.length() <= 3000 && historyChars + content.length() <= 12000) {
                     messages.addObject().put("role", role).put("content", content);
+                    historyChars += content.length();
                 }
             }
         }
