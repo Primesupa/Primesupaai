@@ -31,30 +31,31 @@ function showConversation() {
   conversation.hidden = false;
 }
 function appendInline(parent, value) {
-  const tokenPattern = /(\\*\\*[^*]+\\*\\*|__[^_]+__|\\*[^*\\n]+\\*|`[^`]+`)/g;
+  const tokenPattern = /(\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*)/g;
   let cursor = 0;
   let match;
   while ((match = tokenPattern.exec(value)) !== null) {
     if (match.index > cursor) parent.append(document.createTextNode(value.slice(cursor, match.index)));
     const token = match[0];
     const strong = token.startsWith("**") || token.startsWith("__");
-    const node = token.startsWith("`") ? document.createElement("code") : strong ? document.createElement("strong") : document.createElement("em");
-    node.textContent = token.startsWith("`") ? token.slice(1, -1) : strong ? token.slice(2, -2) : token.slice(1, -1);
+    const node = strong ? document.createElement("strong") : document.createElement("em");
+    node.textContent = strong ? token.slice(2, -2) : token.slice(1, -1);
     parent.append(node);
     cursor = tokenPattern.lastIndex;
   }
   if (cursor < value.length) parent.append(document.createTextNode(value.slice(cursor)));
 }
 function appendTextWithCode(container, text) {
-  const normalized = String(text || "").replace(/\\\\([*_])/g, "$1");
-  const parts = normalized.split(/```([\\w-]*)\\n([\\s\\S]*?)```/g);
+  const marker = String.fromCharCode(96).repeat(3);
+  const codePattern = new RegExp(marker + "([\\w-]*)\\n([\\s\\S]*?)" + marker, "g");
+  const parts = String(text || "").split(codePattern);
   for (let i = 0; i < parts.length; i += 3) {
     if (parts[i]) {
       const block = document.createElement("div");
       block.className = "message-copy";
-      parts[i].trim().split(/\\n/).forEach((line, index) => {
+      parts[i].trim().split(/\n/).forEach((line, index) => {
         if (index) block.append(document.createElement("br"));
-        appendInline(block, line);
+        appendInline(block, line.replace(/\\([*_])/g, "$1"));
       });
       if (block.textContent.trim()) container.append(block);
     }
