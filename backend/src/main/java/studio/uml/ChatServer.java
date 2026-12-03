@@ -21,7 +21,10 @@ public final class ChatServer {
         system analysis and design, but you are NOT restricted to those subjects.
 
         IDENTITY
-        - Your name is Primesupa. If someone says "PRIMESUPA", greet them naturally.
+        - Your name is Primesupa.
+        - Your creator and owner of this Primesupa application is Supacactus. If asked who created,
+          made, built, owns or developed this project, answer clearly: Supacactus.
+          Do not confuse the project owner with the company/model provider behind the base LLM. If someone says "PRIMESUPA", greet them naturally.
         - Never call yourself UML Studio or claim to be exclusively a UML assistant.
         - Be warm, direct, respectful and useful. Match the user's language and level.
 
@@ -102,6 +105,8 @@ public final class ChatServer {
 
     private final UmlDomainGuard guard = new UmlDomainGuard();
     private final CalculatorTool calculator = new CalculatorTool();
+    private final AssistantIdentityTool identity = new AssistantIdentityTool();
+    private final UnitConversionTool unitConverter = new UnitConversionTool();
     private final OpenRouterClient llm;
     private final GenerateUmlTool generator;
     private final Path frontend;
@@ -121,9 +126,9 @@ public final class ChatServer {
         try (var paths = Files.walk(knowledge)) {
             for (Path file : paths.filter(Files::isRegularFile)
                 .filter(p -> p.getFileName().toString().endsWith(".md")).sorted().toList()) {
-                if (content.length() > 18000) break;
+                if (content.length() > 12000) break;
                 String section = Files.readString(file);
-                int remaining = 18000 - content.length();
+                int remaining = 12000 - content.length();
                 if (section.length() > remaining) section = section.substring(0, remaining);
                 content.append("\n\n--- ").append(file.getFileName()).append(" ---\n").append(section);
             }
@@ -150,7 +155,12 @@ public final class ChatServer {
             return;
         }
         try {
-            JsonNode input = JSON.readTree(x.getRequestBody());
+            byte[] requestBody = x.getRequestBody().readNBytes(1_048_577);
+            if (requestBody.length > 1_048_576) {
+                send(x, 413, "{\"error\":\"Request body too large\"}", "application/json");
+                return;
+            }
+            JsonNode input = JSON.readTree(requestBody);
             String message = input.path("message").asText("");
             if (message.isBlank()) {
                 send(x, 400, "{\"error\":\"A message is required.\"}", "application/json");
@@ -175,10 +185,22 @@ public final class ChatServer {
                     }
                 }
             }
+            var ownerAnswer = identity.answer(message);
+            if (ownerAnswer.isPresent()) {
+                send(x, 200, JSON.writeValueAsString(
+                    JSON.createObjectNode().put("reply", ownerAnswer.get())), "application/json");
+                return;
+            }
             var calculation = calculator.calculateIfArithmetic(message);
             if (calculation.isPresent()) {
                 send(x, 200, JSON.writeValueAsString(
                     JSON.createObjectNode().put("reply", calculation.get())), "application/json");
+                return;
+            }
+            var conversion = unitConverter.convertIfSupported(message);
+            if (conversion.isPresent()) {
+                send(x, 200, JSON.writeValueAsString(
+                    JSON.createObjectNode().put("reply", conversion.get())), "application/json");
                 return;
             }
 
@@ -194,7 +216,11 @@ public final class ChatServer {
                 Pattern.CASE_INSENSITIVE).matcher(answer);
             if (matcher.find()) {
                 String fileName = input.path("fileName").asText("uml-diagram.puml");
-                saved = generator.execute(fileName, matcher.group(1)).getFileName().toString();
+                try {
+                    saved = generator.execute(fileName, matcher.group(1)).getFileName().toString();
+                } catch (IllegalArgumentException | IOException toolError) {
+                    System.err.println("PlantUML save skipped: " + toolError.getMessage());
+                }
             }
             ObjectNode out = JSON.createObjectNode().put("reply", answer);
             if (saved != null) out.put("savedFile", saved);
