@@ -66,6 +66,7 @@ public final class AuthService {
         enforceRateLimit(ip);
         validateCaptcha(captcha, "auth");
         String email = normalizeEmail(emailInput);
+        enforceRateLimit("account:" + sha256(email));
         validatePassword(password);
         if (database.findUserByEmail(email) != null) throw new AuthException("An account with this email already exists.");
         byte[] salt = new byte[16];
@@ -86,6 +87,7 @@ public final class AuthService {
         enforceRateLimit(ip);
         validateCaptcha(captcha, "auth");
         String email = normalizeEmail(emailInput);
+        enforceRateLimit("account:" + sha256(email));
         Document found = database.findUserByEmail(email);
         if (found == null || !found.containsKey("passwordHash") || !verifyPassword(password, found)) {
             throw new AuthException("Email or password is incorrect.");
@@ -106,6 +108,7 @@ public final class AuthService {
         GoogleIdToken.Payload payload = token.getPayload();
         String sub = payload.getSubject();
         String email = normalizeEmail(payload.getEmail());
+        enforceRateLimit("google:" + sha256(sub));
         if (sub == null || sub.isBlank() || !Boolean.TRUE.equals(payload.getEmailVerified())) {
             throw new AuthException("Google must confirm this email address before sign-in.");
         }
@@ -184,7 +187,7 @@ public final class AuthService {
         }
     }
 
-    private void enforceRateLimit(String ip) {
+    void enforceRateLimit(String ip) {
         String key = ip == null || ip.isBlank() ? "unknown" : ip;
         long now = System.currentTimeMillis();
         attempts.compute(key, (k, old) -> {
@@ -210,13 +213,13 @@ public final class AuthService {
         finally { spec.clearPassword(); java.util.Arrays.fill(password, '\0'); }
     }
 
-    private static void validatePassword(String password) {
+    static void validatePassword(String password) {
         if (password == null || password.length() < 12 || password.length() > 128) {
             throw new AuthException("Use a password between 12 and 128 characters.");
         }
     }
 
-    private static String normalizeEmail(String value) {
+    static String normalizeEmail(String value) {
         String email = safe(value).toLowerCase(Locale.ROOT);
         if (email.length() > 254 || !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
             throw new AuthException("Enter a valid email address.");
@@ -224,7 +227,7 @@ public final class AuthService {
         return email;
     }
 
-    private static String cleanName(String value, String email) {
+    static String cleanName(String value, String email) {
         String name = safe(value).replaceAll("[\\p{Cntrl}<>]", "").strip();
         if (name.length() > 80) name = name.substring(0, 80);
         return name.isBlank() ? email.substring(0, email.indexOf('@')) : name;
