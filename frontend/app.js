@@ -165,6 +165,21 @@ function addMessage(role, text, savedFile, saveRequested = false) {
   const body = document.createElement("div");
   body.className = "message-body";
   appendTextWithCode(body, text);
+  if (typeof window.renderMathInElement === "function") {
+    try {
+      window.renderMathInElement(body, {
+        delimiters: [
+          { left: "$", right: "$", display: true },
+          { left: "\\[", right: "\\]", display: true },
+          { left: "\\(", right: "\\)", display: false }
+        ],
+        throwOnError: false,
+        strict: "ignore"
+      });
+    } catch (error) {
+      console.warn("Math rendering skipped:", error);
+    }
+  }
   article.append(meta, body);
   if (savedFile) {
     const note = document.createElement("div");
@@ -383,4 +398,32 @@ document.querySelector("#sendFileToAI").addEventListener("click", () => {
     closeFileEditor();
     submit(prompt);
   }
+});
+
+
+const imageStudio = document.querySelector("#imageStudio");
+const imageStudioFrame = document.querySelector("#imageStudioFrame");
+function openImageStudio() {
+  imageStudio.hidden = false;
+  document.body.classList.add("editor-open");
+  if (!imageStudioFrame.dataset.loaded) {
+    imageStudioFrame.src = imageStudioFrame.dataset.src;
+    imageStudioFrame.dataset.loaded = "true";
+  }
+}
+function closeImageStudio() {
+  imageStudio.hidden = true;
+  document.body.classList.remove("editor-open");
+}
+document.querySelector("#openImageStudio").addEventListener("click", openImageStudio);
+document.querySelector("#closeImageStudio").addEventListener("click", closeImageStudio);
+document.querySelector("#attachEditedImage").addEventListener("click", () => {
+  closeImageStudio();
+  filePicker.click();
+});
+imageStudio.addEventListener("click", event => {
+  if (event.target === imageStudio) closeImageStudio();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !imageStudio.hidden) closeImageStudio();
 });
