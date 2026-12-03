@@ -68,7 +68,15 @@ function appendInline(parent, value) {
   }
   if (cursor < value.length) parent.append(document.createTextNode(value.slice(cursor)));
 }
+function normalizeAssistantText(text) {
+  return String(text || "")
+    .replace(/\\\\[ \\t]*\\r?\\n(?=\\r?\\n)/g, "\\n")
+    .replace(/^\\s*\\\\\\s*$/gm, "")
+    .replace(/\\r\\n/g, "\\n")
+    .trim();
+}
 function appendTextWithCode(container, text) {
+  text = normalizeAssistantText(text);
   const marker = String.fromCharCode(96).repeat(3);
   const codePattern = new RegExp(marker + "([\\w-]*)\\n([\\s\\S]*?)" + marker, "g");
   const parts = String(text || "").split(codePattern);
@@ -230,7 +238,7 @@ async function submit(text, imageAttachment = null) {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "The request could not be completed.");
-    const reply = data.reply || "The assistant returned an empty response.";
+    const reply = normalizeAssistantText(data.reply || "The assistant returned an empty response.");
     pending.remove();
     addMessage("assistant", reply, data.savedFile, saveRequested);
     conversationHistory.push({ role: "user", content: prompt }, { role: "assistant", content: reply });
@@ -240,8 +248,10 @@ async function submit(text, imageAttachment = null) {
     pending.remove();
     const timedOut = error.name === "TimeoutError" || error.name === "AbortError";
     addMessage("assistant", timedOut
-      ? "This research or model request took too long. The provider may be busy or Render may be waking up. Please try again."
-      : "I couldn't complete that request. " + (error.message || "Please try again in a moment."));
+      ? "That took longer than expected. Please try again in a moment."
+      : (error.message && !/GEMINI_|WEB_RESEARCH_|API[_ ]KEY|generativelanguage/i.test(error.message)
+        ? error.message
+        : "I'm having trouble responding right now. Please try again in a moment."));
   } finally {
     setBusy(false);
     input.focus();
