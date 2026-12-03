@@ -23,6 +23,6 @@ public final class Main {
         Path root=Path.of(env.getOrDefault("WORKSPACE_DIR","workspace")).toAbsolutePath().normalize();
         Path frontend=Path.of("frontend").toAbsolutePath().normalize();
         new ChatServer(new OpenRouterClient(key,env.getOrDefault("OPENROUTER_MODEL","openrouter/free")),
-            new WorkspaceService(root),frontend).start(port);
+            new WorkspaceService(root),frontend,env.getOrDefault("TAVILY_API_KEY","")).start(port);
     }
 }
