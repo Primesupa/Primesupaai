@@ -29,6 +29,10 @@ public final class OpenRouterClient {
     }
 
     public String complete(String systemPrompt, JsonNode history, String userText) throws Exception {
+        return complete(systemPrompt, history, userText, null);
+    }
+
+    public String complete(String systemPrompt, JsonNode history, String userText, String imageData) throws Exception {
         ObjectNode body = JSON.createObjectNode();
         body.put("model", model);
         body.put("temperature", 0.2);
@@ -51,7 +55,15 @@ public final class OpenRouterClient {
                 }
             }
         }
-        messages.addObject().put("role", "user").put("content", userText);
+        ObjectNode userMessage = messages.addObject().put("role", "user");
+        if (imageData == null || imageData.isBlank()) {
+            userMessage.put("content", userText);
+        } else {
+            ArrayNode parts = userMessage.putArray("content");
+            parts.addObject().put("type", "text").put("text", userText);
+            ObjectNode imagePart = parts.addObject().put("type", "image_url").putObject("image_url");
+            imagePart.put("url", imageData).put("detail", "auto");
+        }
 
         HttpRequest request = HttpRequest.newBuilder(URI.create("https://openrouter.ai/api/v1/chat/completions"))
             .timeout(Duration.ofSeconds(42))
