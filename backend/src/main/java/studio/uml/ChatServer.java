@@ -10,6 +10,8 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -80,6 +82,10 @@ public final class ChatServer {
         PLANTUML OUTPUT
         - When a user asks for a UML diagram, provide a complete PlantUML block from @startuml
           to @enduml and explain important decisions and assumptions.
+        - For simple class diagrams (two to six classes), keep the response focused: use realistic
+          attributes, essential operations, correct multiplicities and a short explanation.
+        - Generate a first useful model immediately using clearly labelled assumptions; ask questions
+          only when a missing requirement fundamentally changes the model. Avoid long introductions.
         - Keep names and references consistent, use valid syntax and explicit multiplicities.
         - The server can save PlantUML code returned in a fenced plantuml block to the workspace.
           Do not say it was saved unless the server reports savedFile.
@@ -207,6 +213,17 @@ public final class ChatServer {
                     JSON.createObjectNode().put("reply", ownerAnswer.get())), "application/json");
                 return;
             }
+            String smallTalk = answerSmallTalk(message);
+            if (smallTalk != null) {
+                send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().put("reply", smallTalk)), "application/json");
+                return;
+            }
+            String currentTime = answerCurrentTime(message);
+            if (currentTime != null) {
+                send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().put("reply", currentTime)), "application/json");
+                return;
+            }
+
             var calculation = calculator.calculateIfArithmetic(message);
             if (calculation.isPresent()) {
                 send(x, 200, JSON.writeValueAsString(
@@ -250,6 +267,24 @@ public final class ChatServer {
             send(x, 502, JSON.writeValueAsString(JSON.createObjectNode().put("error", userMessage)),
                 "application/json");
         }
+    }
+
+    private static String answerSmallTalk(String message) {
+        String text = message.strip().toLowerCase(java.util.Locale.ROOT).replaceAll("[!?.,]+$", "").trim();
+        if (text.matches("(hi|hello|hey|hiya|yo|hii+|good morning|good afternoon|good evening)")) return "Hey! I'm doing well, thanks for asking. 😊 What can I help you with?";
+        if (text.matches("(how are you|how r u|hru|how are u|how're you|how is it going|how's it going)")) return "I'm doing well, thanks for asking! How are you? What are we working on today?";
+        if (text.matches("(thanks|thank you|thx|ty)")) return "You're welcome! Happy to help.";
+        if (text.matches("(bye|goodbye|see you|cya)")) return "See you! I'll be here whenever you need help.";
+        return null;
+    }
+
+    private static String answerCurrentTime(String message) {
+        String text = message.strip().toLowerCase(java.util.Locale.ROOT);
+        if (!text.matches(".*\\\\b(what time is it|current time|time right now|what's the time|whats the time|tell me the time|time now)\\\\b.*")) return null;
+        ZonedDateTime now = ZonedDateTime.now(java.time.ZoneId.of("Africa/Algiers"));
+        String time = now.format(DateTimeFormatter.ofPattern("HH:mm"));
+        String date = now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", java.util.Locale.ENGLISH));
+        return "It's **" + time + "** in Algeria right now (Africa/Algiers, UTC+1). Today is " + date + ".";
     }
 
     private static boolean isShortFollowUp(String message) {
