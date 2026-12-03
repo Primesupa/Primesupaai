@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0f0f0f">
-  <meta name="description" content="Primesupa — your focused UML modelling assistant.">
+  <meta name="description" content="Primesupa — a helpful AI assistant with advanced UML and software design expertise.">
   <title>Primesupa — UML assistant</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -23,12 +23,12 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
         Modelling studio
       </a>
-      <div class="sidebar-label second-label">QUICK START</div>
+      <div class="sidebar-label second-label">UML QUICK START</div>
       <button class="side-prompt" data-prompt="Create a UML use-case diagram for an online library system. Identify actors, use cases, and their relationships."><span>◎</span> Use-case diagram</button>
       <button class="side-prompt" data-prompt="Analyse a library management system and create a detailed UML class diagram with attributes, operations, relationships and multiplicities."><span>▤</span> Class diagram</button>
       <button class="side-prompt" data-prompt="Create a UML sequence diagram for a student logging into a university portal. Show the main participants and messages."><span>⇄</span> Sequence diagram</button>
       <div class="sidebar-bottom">
-        <div class="guard-card"><span class="guard-icon">✓</span><span><b>UML-focused mode</b><small>Ready to help you model</small></span><span class="online-dot"></span></div>
+        <div class="guard-card"><span class="guard-icon">✓</span><span><b>AI assistant online</b><small>General help · UML specialist</small></span><span class="online-dot"></span></div>
         <div class="profile"><span class="profile-avatar">P</span><span class="profile-name">Primesupa<small>Personal workspace</small></span><span class="profile-menu">···</span></div>
       </div>
     </aside>
@@ -37,7 +37,7 @@
       <header class="topbar">
         <div class="topbar-left">
           <span class="mobile-brand">Primesupa</span>
-          <span class="model-pill"><span class="model-dot"></span> Primesupa <span class="model-caption">· UML assistant</span><span class="chevron">⌄</span></span>
+          <span class="model-pill"><span class="model-dot"></span> Primesupa <span class="model-caption">· AI assistant</span><span class="chevron">⌄</span></span>
         </div>
         <div class="top-actions">
           <button class="mobile-new" id="newChatMobile" type="button" aria-label="New chat" title="New chat">
@@ -54,7 +54,7 @@
         <div class="welcome" id="welcome">
           <div class="welcome-mark">P</div>
           <h1 id="greeting">Good evening.</h1>
-          <p class="welcome-subtitle">What would you like to model today?</p>
+          <p class="welcome-subtitle">Ask anything. Learn, create, solve problems — or build a UML model.</p>
           <div class="starter-grid">
             <button class="starter-card" data-prompt="Create a UML use-case diagram for an online library system. Identify actors, use cases, and their relationships.">
               <span class="starter-icon">◎</span><span><b>Use-case diagram</b><small>Actors, goals and interactions</small></span><span class="starter-arrow">↗</span>
@@ -77,9 +77,9 @@
 
         <div class="composer-area">
           <form class="composer" id="chatForm">
-            <textarea id="message" rows="1" maxlength="12000" placeholder="Message Primesupa…" required aria-label="Message Primesupa"></textarea>
+            <textarea id="message" rows="1" maxlength="12000" placeholder="Message Primesupa… Ask anything" required aria-label="Message Primesupa"></textarea>
             <div class="composer-bottom">
-              <span class="composer-context"><span class="context-dot"></span> UML modelling</span>
+              <span class="composer-context"><span class="context-dot"></span> General assistant · UML specialist</span>
               <div class="composer-actions"><span class="enter-hint">↵ Enter to send</span><button class="send-button" type="submit" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button></div>
             </div>
           </form>
