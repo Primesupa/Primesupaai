@@ -518,7 +518,48 @@ document.querySelector("#newChat").addEventListener("click", () => {
   messages.replaceChildren(); conversationHistory = []; activeChatId = null; activeChatTitle = "New chat";
   conversation.hidden = true; welcome.hidden = false; input.value = ""; resizeInput(); renderChatHistory(); input.focus();
 });
-document.querySelector("#sidebarToggle")?.addEventListener("click", () => document.querySelector(".app-shell").classList.toggle("sidebar-collapsed"));
+const appShell = document.querySelector(".app-shell");
+const sidebarToggle = document.querySelector("#sidebarToggle");
+const mobileSidebarQuery = window.matchMedia("(max-width: 680px)");
+function setSidebarState(collapsed, mobileOpen = false, persist = true) {
+  if (!appShell || !sidebarToggle) return;
+  if (mobileSidebarQuery.matches) {
+    appShell.classList.remove("sidebar-collapsed");
+    appShell.classList.toggle("mobile-sidebar-open", mobileOpen);
+    sidebarToggle.setAttribute("aria-label", mobileOpen ? "Close sidebar" : "Open sidebar");
+    sidebarToggle.setAttribute("aria-expanded", String(mobileOpen));
+    sidebarToggle.title = mobileOpen ? "Close sidebar" : "Open sidebar";
+  } else {
+    appShell.classList.remove("mobile-sidebar-open");
+    appShell.classList.toggle("sidebar-collapsed", collapsed);
+    sidebarToggle.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
+    sidebarToggle.setAttribute("aria-expanded", String(!collapsed));
+    sidebarToggle.title = collapsed ? "Expand sidebar" : "Collapse sidebar";
+    if (persist) {
+      try { localStorage.setItem("primesupa-sidebar-collapsed", String(collapsed)); } catch (_) {}
+    }
+  }
+}
+let desktopSidebarCollapsed = false;
+try { desktopSidebarCollapsed = localStorage.getItem("primesupa-sidebar-collapsed") === "true"; } catch (_) {}
+setSidebarState(desktopSidebarCollapsed, false, false);
+sidebarToggle?.addEventListener("click", () => {
+  if (mobileSidebarQuery.matches) {
+    setSidebarState(false, !appShell.classList.contains("mobile-sidebar-open"));
+  } else {
+    desktopSidebarCollapsed = !appShell.classList.contains("sidebar-collapsed");
+    setSidebarState(desktopSidebarCollapsed);
+  }
+});
+appShell?.addEventListener("click", event => {
+  if (mobileSidebarQuery.matches && appShell.classList.contains("mobile-sidebar-open") && event.target === appShell) {
+    setSidebarState(false, false);
+  }
+});
+mobileSidebarQuery.addEventListener?.("change", () => setSidebarState(desktopSidebarCollapsed, false, false));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && appShell?.classList.contains("mobile-sidebar-open")) setSidebarState(false, false);
+});
 document.addEventListener("keydown", event => {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
     event.preventDefault();
