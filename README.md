@@ -7,9 +7,9 @@ Primesupa is a general-purpose AI chat application backed by Google Gemini. It c
 - KaTeX-powered inline and display mathematics for readable educational answers.
 - Integrated miniPaint Image Studio for layered browser-based image editing; export and attach edited images back to a conversation.
 - Curated Open Source Society University computer-science learning roadmap for structured self-study guidance.
-- Google Gemini API integration using `gemini-2.5-flash` on the free tier; no paid-provider fallback is configured.
+- Google Gemini API integration using `gemini-3.5-flash-lite` on the free tier; no paid-provider fallback is configured.
 - General-purpose conversation; ordinary questions are not blocked by a UML-only keyword filter.
-- Project identity: Primesupa identifies Supacactus as the owner/creator of this application; the base language model is supplied through Google Gemini.
+- Project identity: Primesupa introduces itself as Primesupa and identifies Supacactus as the creator/owner. It does not volunteer the model provider; if directly asked, it transparently identifies Google Gemini as the current provider.
 - Beginner-friendly teaching instructions with English/French support and guidance for common Arabic/French technical vocabulary.
 - Curated UML, OOP, requirements, behavioural diagrams, PlantUML, programming/debugging, general learning and critical-thinking notes loaded from `knowledge/*.md` at server startup.
 - Deterministic project-owner identity answer (Supacactus).
@@ -20,7 +20,7 @@ Primesupa is a general-purpose AI chat application backed by Google Gemini. It c
 - No arbitrary shell execution exposed by the web application.
 
 ## Tools currently available
-1. Assistant identity — answers project creator/owner questions consistently with Supacactus.
+1. Assistant identity — introduces Primesupa consistently, identifies Supacactus as creator/owner, and only discusses the Gemini provider when directly asked.
 2. Calculator — supports +, -, *, /, %, parentheses and decimal arithmetic. It does not execute code.
 3. Unit converter — common km/mi, m/cm/mm, kg/lb, g/kg and Celsius/Fahrenheit conversions.
 4. PlantUML workspace writer — validates the @startuml/@enduml wrapper and stores generated source inside the workspace.
