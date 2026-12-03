@@ -123,16 +123,16 @@ public final class ChatServer {
     private final UnitConversionTool unitConverter = new UnitConversionTool();
     private final ResearchIntent researchIntent = new ResearchIntent();
     private final WebResearchTool webResearch;
-    private final OpenRouterClient llm;
+    private final GeminiClient llm;
     private final GenerateUmlTool generator;
     private final Path frontend;
     private final String systemPrompt;
 
-    public ChatServer(OpenRouterClient llm, WorkspaceService workspace, Path frontend) {
+    public ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend) {
         this(llm, workspace, frontend, "");
     }
 
-    public ChatServer(OpenRouterClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey) {
+    public ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey) {
         this.llm = llm;
         this.webResearch = new WebResearchTool(tavilyApiKey);
         this.generator = new GenerateUmlTool(workspace);
@@ -319,7 +319,7 @@ public final class ChatServer {
             send(x, 200, JSON.writeValueAsString(out), "application/json");
         } catch (Exception e) {
             String message = e.getMessage() == null ? "" : e.getMessage();
-            String userMessage = message.startsWith("OPENROUTER_") || message.startsWith("WEB_RESEARCH_")
+            String userMessage = message.startsWith("GEMINI_") || message.startsWith("WEB_RESEARCH_")
                 ? message
                 : "Primesupa encountered an internal error while preparing the response. Please try again.";
             System.err.println("Chat request failed: " + e.getClass().getSimpleName() + ": " + message);
