@@ -6,16 +6,21 @@ Primesupa is a general-purpose AI chat application backed by OpenRouter. It can 
 - Responsive chat interface with dark and light themes.
 - OpenRouter integration, configured for the free model router via `OPENROUTER_MODEL=openrouter/free`.
 - General-purpose conversation; ordinary questions are not blocked by a UML-only keyword filter.
+- Project identity: Primesupa identifies Supacactus as the owner/creator of this application; the base language model is supplied through OpenRouter.
 - Beginner-friendly teaching instructions with English/French support and guidance for common Arabic/French technical vocabulary.
-- Curated UML, OOP and PlantUML reference notes loaded from `knowledge/*.md` at server startup.
+- Curated UML, OOP, requirements, behavioural diagrams, PlantUML, programming/debugging, general learning and critical-thinking notes loaded from `knowledge/*.md` at server startup.
+- Deterministic project-owner identity answer (Supacactus).
 - Safe deterministic calculator for basic arithmetic expressions.
+- Allow-listed unit converter for common distance, mass and temperature conversions.
 - PlantUML generation and validated saving of complete `.puml` blocks to the configured workspace.
 - UML use-case, class, sequence, activity and state-machine reference examples.
 - No arbitrary shell execution exposed by the web application.
 
 ## Tools currently available
-1. Calculator — supports +, -, *, /, %, parentheses and decimal arithmetic. It does not execute code.
-2. PlantUML workspace writer — validates the @startuml/@enduml wrapper and stores generated source inside the workspace.
+1. Assistant identity — answers project creator/owner questions consistently with Supacactus.
+2. Calculator — supports +, -, *, /, %, parentheses and decimal arithmetic. It does not execute code.
+3. Unit converter — common km/mi, m/cm/mm, kg/lb, g/kg and Celsius/Fahrenheit conversions.
+4. PlantUML workspace writer — validates the @startuml/@enduml wrapper and stores generated source inside the workspace.
 
 The assistant must not claim to browse, run arbitrary code, render diagrams, or access arbitrary files unless a real tool is implemented and reports success.
 
@@ -26,16 +31,16 @@ The assistant must not claim to browse, run arbitrary code, render diagrams, or 
 4. Open http://localhost:8080.
 
 ## Repository structure
-- `backend/` — Java API, OpenRouter client, calculator, domain compatibility guard and PlantUML workspace writer.
+- `backend/` — Java API, OpenRouter client, identity handler, calculator, unit converter, domain compatibility guard and PlantUML workspace writer.
 - `frontend/` — static browser chat application.
-- `knowledge/` — curated UML, OOP and PlantUML notes injected into the assistant context.
+- `knowledge/` — curated UML, OOP, requirements, general learning, programming and reasoning notes injected into the assistant context.
 - `workspace/` — generated UML artifacts at runtime.
 - `examples/address-book/` — editable PlantUML course examples.
 - `docs/` — architecture, security, requirements and integration notes.
 - `teacher-materials/` — notes about the supplied course archives.
 
 ## Important limitations
-This is still a compact chat-completion application, not a fully trained or fine-tuned foundation model. The knowledge notes and system instructions improve consistency but do not guarantee correctness. OpenRouter free models have variable availability, context limits and rate limits. The original DevHarness multi-step tool-calling loop, persistent memory, context compaction and sub-agent architecture are not yet fully ported. Diagram rendering/preview, conversation persistence, workspace read/list tools and full integration tests remain future work.
+This is still a compact chat-completion application, not a fully trained or fine-tuned foundation model. The knowledge notes and system instructions improve consistency but do not guarantee correctness. OpenRouter free models have variable availability, context limits and rate limits. The original DevHarness multi-step tool-calling loop, persistent memory, context compaction and sub-agent architecture are not yet fully ported. Diagram rendering/preview, conversation persistence, workspace read/list tools, general web search, persistent memory, multi-step tool calling and diagram rendering/preview remain future work. The current automated unit suite runs during the Docker build.
 
 ## Security
 Never commit API keys or private environment files. Do not expose arbitrary shell execution to the public web application. Generated artifacts must remain inside the configured workspace.
