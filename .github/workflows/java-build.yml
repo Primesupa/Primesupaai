@@ -14,5 +14,7 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+      - name: Check frontend JavaScript syntax
+        run: node --check frontend/app.js
       - name: Compile and test
         run: mvn -f backend/pom.xml --batch-mode clean verify
