@@ -1,0 +1,30 @@
+# Authentication and anti-abuse setup
+
+The application supports local email/password accounts and Google Sign-In through Google Identity Services. Google ID tokens are verified server-side against the configured web OAuth client ID; the verified Google subject, not an email address supplied by the browser, identifies the federated account.
+
+Cloudflare Turnstile is integrated as a managed anti-bot challenge. The browser widget is not trusted by itself: the backend validates its one-use token with Siteverify, and checks hostname/action when Cloudflare returns them. Authentication endpoints also have server-side rate limiting. Until production Turnstile keys are configured, rate limiting remains active but CAPTCHA is not enforced.
+
+## Render environment variables
+
+- `GOOGLE_CLIENT_ID`: OAuth 2.0 Client ID for a Web application in Google Cloud Console.
+- `TURNSTILE_SITE_KEY`: Cloudflare Turnstile widget sitekey.
+- `TURNSTILE_SECRET_KEY`: Cloudflare Turnstile secret key (server only).
+- `TURNSTILE_HOSTNAME`: expected production hostname, e.g. `uml-studio-6lko.onrender.com`.
+
+Do not place Google client secrets, Turnstile secrets, MongoDB URIs or API keys in frontend files or Git.
+
+## Google Cloud Console
+
+Create/select a project, configure the OAuth consent screen and create an OAuth Client ID of type **Web application**. Add `https://uml-studio-6lko.onrender.com` as an authorized JavaScript origin. This implementation uses Google Identity Services ID-token sign-in (authentication-only scopes: openid/email/profile); it does not request Google Drive, Gmail or Calendar access and does not need a client secret. Add the resulting client ID to Render as `GOOGLE_CLIENT_ID`.
+
+## Cloudflare Turnstile
+
+Create a Managed widget and allow the production hostname. Add its sitekey and secret to the two Render variables above and set `TURNSTILE_HOSTNAME`. Keep the secret only in Render. Turnstile tokens expire after five minutes and are single-use; the server rejects invalid/replayed tokens.
+
+## Important account lifecycle limitations
+
+- Passwords are hashed with PBKDF2-HMAC-SHA-256 (600,000 iterations, per-account random salt).
+- Session IDs are random opaque values; only SHA-256 hashes are stored in MongoDB. Cookies are HttpOnly, SameSite=Lax and Secure on HTTPS.
+- Email/password accounts are not email-verified because no email delivery provider is configured. Password reset, email verification and account deletion are not advertised as available until a transactional email workflow and account lifecycle UI are implemented.
+- Google accounts require a verified Google email. Existing email accounts are linked only when Google's verified email matches.
+- CAPTCHA is not active until the production sitekey and secret are configured in Render. A production deployment must not be described as fully bot-protected before then.
