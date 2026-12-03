@@ -275,7 +275,7 @@ public final class ChatServer {
             boolean useResearch = researchIntent.shouldResearch(message, history);
             String activeSystemPrompt = systemPrompt;
             if (isLearningPathRequest(message)) {
-                activeSystemPrompt += "\\n\\n" + loadSupplementalKnowledge("open-source-learning-paths.md");
+                activeSystemPrompt += "\n\n" + loadSupplementalKnowledge("open-source-learning-paths.md");
             }
             if (useResearch) {
                 String researchContext = webResearch.research(message);
