@@ -170,7 +170,8 @@ public final class ChatServer {
                 return;
             }
             ObjectNode health = JSON.createObjectNode().put("ok", true).put("service", "primesupa")
-                .put("webResearchConfigured", webResearch.isConfigured());
+                .put("webResearchConfigured", webResearch.isConfigured())
+                .put("webResearchMode", webResearch.accessMode());
             health.putArray("tools").add("identity").add("calculator").add("unit-converter").add("plantuml-save").add("web-research");
             send(x, 200, JSON.writeValueAsString(health), "application/json");
         });
