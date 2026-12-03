@@ -338,7 +338,6 @@ textarea::placeholder { color:var(--subtle); opacity:1; }
 @media(max-width:760px) {
  .sidebar { width:245px; flex-basis:245px; }
  .workspace { padding:0 18px; }
- .sidebar-toggle { display:none; }
 }
 @media(max-width:680px) {
  .sidebar { display:none; }
