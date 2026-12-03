@@ -363,9 +363,9 @@ function exportChat(chat) {
   downloadTextBlob(blob, (chat.title || "primesupa-chat").replace(/[^\w-]+/g, "-").slice(0, 48) + ".txt");
 }
 function closeHistoryMenus(except) {
-  historyHost.querySelectorAll(".history-menu").forEach(menu => { if (menu !== except) menu.hidden = true; });
-  historyHost.querySelectorAll(".history-more").forEach(button => {
-    if (button.nextElementSibling !== except) button.setAttribute("aria-expanded", "false");
+  document.querySelectorAll(".history-menu").forEach(menu => { if (menu !== except) menu.hidden = true; });
+  document.querySelectorAll(".history-more").forEach(button => {
+    if (button._historyMenu !== except) button.setAttribute("aria-expanded", "false");
   });
 }
 function createHistoryRow(chat) {
@@ -433,14 +433,33 @@ function createHistoryRow(chat) {
   }, true);
   more.addEventListener("click", event => {
     event.stopPropagation();
-    const willOpen = menu.hidden; closeHistoryMenus(menu); menu.hidden = !willOpen;
+    const willOpen = menu.hidden; closeHistoryMenus(menu);
+    if (willOpen) {
+      const rect = more.getBoundingClientRect();
+      const menuWidth = 190;
+      const menuHeight = Math.min(menu.scrollHeight || 220, window.innerHeight - 24);
+      const canOpenRight = rect.right + 10 + menuWidth <= window.innerWidth - 12;
+      const left = canOpenRight ? rect.right + 8 : Math.max(12, rect.left - menuWidth - 8);
+      const top = Math.max(12, Math.min(rect.top, window.innerHeight - menuHeight - 12));
+      menu.style.left = left + "px";
+      menu.style.top = top + "px";
+      menu.style.right = "auto";
+      menu.hidden = false;
+    } else {
+      menu.hidden = true;
+    }
     more.setAttribute("aria-expanded", String(willOpen));
   });
-  row.append(open, more, menu);
+  more._historyMenu = menu;
+  menu._historyButton = more;
+  document.body.append(menu);
+  row.append(open, more);
   return row;
 }
 function renderChatHistory() {
   if (!historyHost) return;
+  closeHistoryMenus();
+  document.querySelectorAll(".history-menu").forEach(menu => menu.remove());
   historyHost.replaceChildren();
   const query = (historySearch?.value || "").trim().toLocaleLowerCase();
   const matches = chat => (chat.title || "New chat").toLocaleLowerCase().includes(query);
