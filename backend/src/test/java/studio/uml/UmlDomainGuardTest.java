@@ -14,7 +14,7 @@ class UmlDomainGuardTest {
         assertTrue(guard.isAllowed("Explain inheritance in object-oriented programming."));
     }
 
-    @Test void rejectsUnrelatedAndAmbiguousQuestions() {
+    @Test void allowsSimpleGreetingsButKeepsUnrelatedQuestionsBlocked() {\n        assertTrue(guard.isAllowed("hi"));\n        assertTrue(guard.isAllowed("Hello!"));\n        assertTrue(guard.isAllowed("good morning"));\n        assertFalse(guard.isAllowed("what is the weather today?"));\n    }\n\n    @Test void rejectsUnrelatedAndAmbiguousQuestions() {
         assertFalse(guard.isAllowed("What is the weather today?"));
         assertFalse(guard.isAllowed("Write me a rap song."));
         assertFalse(guard.isAllowed("Recommend a gaming laptop."));
