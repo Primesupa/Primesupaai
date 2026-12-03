@@ -25,7 +25,10 @@ public final class UmlDomainGuard {
         "polymorphisme", "abstraction", "actor", "acteur", "include relationship",
         "extend relationship"
     );
-    private static final Pattern SIMPLE_GREETING = Pattern.compile(\n        "^(hi|hello|hey|hiya|howdy|good morning|good afternoon|good evening|how are you|what\\\\s+is up)( there)?[.!?, ]*$",\n        Pattern.CASE_INSENSITIVE\n    );\n    private static final Pattern GENERIC_MODEL_REQUEST = Pattern.compile(
+    private static final Pattern SIMPLE_GREETING = Pattern.compile(
+        "^(hi|hello|hey|hiya|howdy|good morning|good afternoon|good evening|how are you|what\\s+is up)( there)?[.!?, ]*$",
+        Pattern.CASE_INSENSITIVE
+    );\n    private static final Pattern GENERIC_MODEL_REQUEST = Pattern.compile(
         "\\b(create|draw|generate|design|model|analyse|analyze|explain|review|"
         + "validate|convert|describe|identify|concevoir|generer|expliquer|analyser)\\b",
         Pattern.CASE_INSENSITIVE
@@ -34,9 +37,9 @@ public final class UmlDomainGuard {
     public boolean isAllowed(String userMessage) {
         if (userMessage == null || userMessage.isBlank()) return false;
         String normalized = Normalizer.normalize(userMessage, Normalizer.Form.NFD)
-            .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+            .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).strip();
 
-        if (STRONG_MARKERS.stream().anyMatch(normalized::contains)) return true;
+        // Let simple conversation openers reach the model; unrelated requests remain blocked.\n        if (SIMPLE_GREETING.matcher(normalized).matches()) return true;\n\n        if (STRONG_MARKERS.stream().anyMatch(normalized::contains)) return true;
 
         long conceptCount = CONCEPT_MARKERS.stream().filter(normalized::contains).distinct().count();
         if (conceptCount >= 2) return true;
