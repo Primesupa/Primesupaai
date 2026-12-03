@@ -86,12 +86,25 @@
         <div class="composer-area">
           <form class="composer" id="chatForm">
             <textarea id="message" rows="1" maxlength="12000" placeholder="Message Primesupa… Ask anything" required aria-label="Message Primesupa"></textarea>
-            <input id="filePicker" type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif,.txt,.md,.json,.csv,.xml,.html,.css,.js,.jsx,.ts,.tsx,.java,.py,.sql,.yml,.yaml,.toml,.log,.properties,.sh,.c,.h,.cpp,.cs,.go,.rs,.php,.rb">
-            <div class="composer-bottom"><span class="composer-tools"><span class="attach-menu-wrap"><button class="attach-button" id="openFileEditor" type="button" aria-label="Add files" aria-haspopup="true" aria-expanded="false" title="Add photos and files">＋</button><div class="attach-menu" id="attachMenu" role="menu" hidden><button class="attach-menu-item" id="chooseLocalFile" type="button" role="menuitem"><span class="attach-menu-icon">↥</span><span><b>Add photos &amp; files</b><small>Upload from your computer</small></span></button><button class="attach-menu-item" id="chooseImageStudio" type="button" role="menuitem"><span class="attach-menu-icon">▧</span><span><b>Open Image Studio</b><small>Edit an image before attaching</small></span></button><div class="attach-menu-note">Images and supported text files · up to 3 MB</div></div></span><span class="composer-context"><span class="context-dot"></span> General assistant</span></span>
-              
-              <div class="composer-actions"><span class="enter-hint">↵ Enter to send</span><button class="send-button" type="submit" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button></div>
-            </div>
           </form>
+          <input id="filePicker" type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif,.txt,.md,.json,.csv,.xml,.html,.css,.js,.jsx,.ts,.tsx,.java,.py,.sql,.yml,.yaml,.toml,.log,.properties,.sh,.c,.h,.cpp,.cs,.go,.rs,.php,.rb">
+          <div class="composer-toolbar">
+            <div class="composer-tools">
+              <span class="attach-menu-wrap">
+                <button class="attach-button" id="openFileEditor" type="button" aria-label="Add files" aria-haspopup="true" aria-expanded="false" title="Add photos and files">＋</button>
+                <div class="attach-menu" id="attachMenu" role="menu" hidden>
+                  <button class="attach-menu-item" id="chooseLocalFile" type="button" role="menuitem"><span class="attach-menu-icon">↥</span><span><b>Add photos &amp; files</b><small>Upload from your computer</small></span></button>
+                  <button class="attach-menu-item" id="chooseImageStudio" type="button" role="menuitem"><span class="attach-menu-icon">▧</span><span><b>Open Image Studio</b><small>Edit an image before attaching</small></span></button>
+                  <div class="attach-menu-note">Images and supported text files · up to 3 MB</div>
+                </div>
+              </span>
+              <span class="composer-context"><span class="context-dot"></span> General assistant</span>
+            </div>
+            <div class="composer-actions">
+              <span class="enter-hint">↵ Enter to send</span>
+              <button class="send-button" type="submit" form="chatForm" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button>
+            </div>
+          </div>
           <p class="disclaimer">Primesupa can make mistakes. Review generated diagrams before using them.</p>
         </div>
       </section>
