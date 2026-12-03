@@ -34,6 +34,7 @@
       <button class="side-prompt" data-prompt="Analyse a library management system and create a detailed UML class diagram with attributes, operations, relationships and multiplicities."><span>▤</span> Class diagram</button>
       <button class="side-prompt" data-prompt="Create a UML sequence diagram for a student logging into a university portal. Show the main participants and messages."><span>⇄</span> Sequence diagram</button>
       <button class="side-prompt" data-prompt="Build me a structured, beginner-friendly computer science study roadmap using free, reputable courses. Use the Open Source Society University curriculum as a reference, explain prerequisites, weekly milestones and practical projects, and adapt it to my current level."><span>⌁</span> CS learning roadmap</button>
+      <div class="sidebar-history"><div class="sidebar-label">RECENTS</div><div id="chatHistory" class="chat-history" aria-label="Recent chats"></div></div>
       <div class="sidebar-bottom">
         <div class="guard-card"><span class="guard-icon">✓</span><span><b>AI assistant online</b><small>General help · UML specialist</small></span><span class="online-dot"></span></div>
         <div class="profile"><span class="profile-avatar"><img src="/brand-mark.svg" alt=""></span><span class="profile-name">Primesupa<small>Created by Supacactus</small></span><span class="profile-menu">···</span></div>
@@ -42,9 +43,9 @@
 
     <main class="main-panel">
       <header class="topbar">
-        <div class="topbar-left">
+        <div class="topbar-left"><button class="icon-button sidebar-toggle" id="sidebarToggle" type="button" aria-label="Collapse sidebar" title="Toggle sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
           <span class="mobile-brand"><img src="/brand-mark.svg" alt="">Primesupa</span>
-          <span class="model-pill"><img class="model-brand-mark" src="/brand-mark.svg" alt=""> Primesupa <span class="model-caption">· AI assistant</span><span class="chevron">⌄</span></span>
+          <span class="model-pill">Primesupa <span class="model-caption">· AI assistant</span><span class="chevron">⌄</span></span>
         </div>
         <div class="top-actions">
           <button class="mobile-new" id="newChatMobile" type="button" aria-label="New chat" title="New chat">
@@ -86,9 +87,9 @@
           <form class="composer" id="chatForm">
             <textarea id="message" rows="1" maxlength="12000" placeholder="Message Primesupa… Ask anything" required aria-label="Message Primesupa"></textarea>
             <input id="filePicker" type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif,.txt,.md,.json,.csv,.xml,.html,.css,.js,.jsx,.ts,.tsx,.java,.py,.sql,.yml,.yaml,.toml,.log,.properties,.sh,.c,.h,.cpp,.cs,.go,.rs,.php,.rb">
-            <div class="composer-bottom">
-              <span class="composer-context"><span class="context-dot"></span> General assistant · UML specialist</span>
-              <div class="composer-actions"><div class="attach-menu-wrap"><button class="attach-button" id="openFileEditor" type="button" aria-label="Add files" aria-haspopup="true" aria-expanded="false" title="Add photos and files">＋</button><div class="attach-menu" id="attachMenu" role="menu" hidden><button class="attach-menu-item" id="chooseLocalFile" type="button" role="menuitem"><span class="attach-menu-icon">↥</span><span><b>Add photos &amp; files</b><small>Upload from your computer</small></span></button><button class="attach-menu-item" id="chooseImageStudio" type="button" role="menuitem"><span class="attach-menu-icon">▧</span><span><b>Open Image Studio</b><small>Edit an image before attaching</small></span></button><div class="attach-menu-note">Images and supported text files · up to 3 MB</div></div></div><span class="enter-hint">↵ Enter to send</span><button class="send-button" type="submit" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button></div>
+            <div class="composer-bottom"><span class="composer-tools"><span class="attach-menu-wrap"><button class="attach-button" id="openFileEditor" type="button" aria-label="Add files" aria-haspopup="true" aria-expanded="false" title="Add photos and files">＋</button><div class="attach-menu" id="attachMenu" role="menu" hidden><button class="attach-menu-item" id="chooseLocalFile" type="button" role="menuitem"><span class="attach-menu-icon">↥</span><span><b>Add photos &amp; files</b><small>Upload from your computer</small></span></button><button class="attach-menu-item" id="chooseImageStudio" type="button" role="menuitem"><span class="attach-menu-icon">▧</span><span><b>Open Image Studio</b><small>Edit an image before attaching</small></span></button><div class="attach-menu-note">Images and supported text files · up to 3 MB</div></div></span><span class="composer-context"><span class="context-dot"></span> General assistant</span></span>
+              
+              <div class="composer-actions"><span class="enter-hint">↵ Enter to send</span><button class="send-button" type="submit" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button></div>
             </div>
           </form>
           <p class="disclaimer">Primesupa can make mistakes. Review generated diagrams before using them.</p>
