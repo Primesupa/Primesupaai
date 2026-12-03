@@ -617,3 +617,47 @@ body.chat-dialog-open { overflow:hidden; }
 }
 .history-menu[hidden] { display:none !important; }
 .history-menu-item { min-height:36px;padding:8px 10px;font-size:12px; }
+
+/* Smooth, persistent sidebar behavior (desktop) and a proper mobile drawer. */
+.sidebar {
+  overflow:hidden;
+  transition:width .24s ease, flex-basis .24s ease, padding .24s ease, opacity .18s ease, transform .24s ease;
+}
+.app-shell.sidebar-collapsed .sidebar {
+  width:0;
+  min-width:0;
+  flex-basis:0;
+  padding-left:0;
+  padding-right:0;
+  border-right-width:0;
+  opacity:0;
+  transform:translateX(-10px);
+  pointer-events:none;
+}
+.app-shell .main-panel { min-width:0; flex:1 1 auto; }
+.sidebar-toggle { flex:0 0 34px; }
+@media (prefers-reduced-motion:reduce) { .sidebar { transition:none; } }
+@media (max-width:680px) {
+  .app-shell { position:relative; }
+  .sidebar {
+    display:flex;
+    position:fixed;
+    z-index:1200;
+    inset:0 auto 0 0;
+    width:min(290px, 86vw);
+    height:100dvh;
+    flex:0 0 min(290px, 86vw);
+    padding:18px 12px 12px;
+    opacity:1;
+    transform:translateX(-105%);
+    box-shadow:0 18px 55px rgba(0,0,0,.28);
+    transition:transform .24s ease;
+  }
+  .app-shell.mobile-sidebar-open .sidebar { transform:translateX(0); }
+  .app-shell.mobile-sidebar-open::after {
+    content:""; position:fixed; z-index:1100; inset:0;
+    background:rgba(0,0,0,.42); backdrop-filter:blur(2px);
+  }
+  .app-shell.sidebar-collapsed .sidebar { display:flex; }
+  .sidebar-toggle { display:grid; }
+}
