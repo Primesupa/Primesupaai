@@ -345,7 +345,7 @@ filePicker.addEventListener("change", async () => {
     image.onerror = () => { URL.revokeObjectURL(imageUrl); alert("This image could not be opened."); };
     image.src = imageUrl;
     activeImage = true;
-  } else if (/^(text\/|application\/(json|xml|javascript))/.test(file.type) || /\.(txt|md|json|csv|xml|html|css|js|java|py|sql)$/i.test(file.name)) {
+  } else if (/^(text\/|application\/(json|xml|javascript))/.test(file.type) || /\.(txt|md|json|csv|xml|html|css|js|jsx|ts|tsx|java|py|sql|yml|yaml|toml|log|properties|sh|c|h|cpp|cs|go|rs|php|rb)$/i.test(file.name)) {
     textFileEditor.value = await file.text();
     activeImage = false;
   } else {
