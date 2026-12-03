@@ -104,11 +104,32 @@ public final class ChatServer {
     private final OpenRouterClient llm;
     private final GenerateUmlTool generator;
     private final Path frontend;
+    private final String systemPrompt;
 
     public ChatServer(OpenRouterClient llm, WorkspaceService workspace, Path frontend) {
         this.llm = llm;
         this.generator = new GenerateUmlTool(workspace);
         this.frontend = frontend;
+        this.systemPrompt = SYSTEM_PROMPT + "\\n\\n" + loadKnowledgeBase();
+    }
+
+    private static String loadKnowledgeBase() {
+        Path knowledge = Path.of("knowledge");
+        if (!Files.isDirectory(knowledge)) return "";
+        StringBuilder content = new StringBuilder("CURATED UML AND SOFTWARE ENGINEERING REFERENCE:\\n");
+        try (var paths = Files.walk(knowledge)) {
+            for (Path file : paths.filter(Files::isRegularFile)
+                .filter(p -> p.getFileName().toString().endsWith(".md")).sorted().toList()) {
+                if (content.length() > 28000) break;
+                String section = Files.readString(file);
+                int remaining = 28000 - content.length();
+                if (section.length() > remaining) section = section.substring(0, remaining);
+                content.append("\\n\\n--- ").append(file.getFileName()).append(" ---\\n").append(section);
+            }
+        } catch (IOException e) {
+            System.err.println("Could not load Primesupa knowledge notes: " + e.getMessage());
+        }
+        return content.toString();
     }
 
     public void start(int port) throws IOException {
@@ -159,7 +180,7 @@ public final class ChatServer {
                 return;
             }
 
-            String answer = llm.complete(SYSTEM_PROMPT, history, message);
+            String answer = llm.complete(systemPrompt, history, message);
             String saved = null;
             Matcher matcher = Pattern.compile("```plantuml\\s*\\R([\\s\\S]*?)\\R```",
                 Pattern.CASE_INSENSITIVE).matcher(answer);
