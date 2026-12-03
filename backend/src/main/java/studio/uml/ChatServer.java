@@ -109,6 +109,11 @@ public final class ChatServer {
         - Debugging: likely cause, safe checks, smallest correction, verification.
         - Comparison: concise table and a concrete example.
         - Creative/writing task: deliver the requested draft directly in the requested tone.
+        MATH FORMATTING
+        - Write inline mathematics with \\( ... \\) and display equations with \\[ ... \\].
+        - Keep mathematical notation readable and define symbols when teaching.
+        - Avoid single-dollar math delimiters because they can be confused with currency.
+
         """;
 
 
@@ -144,7 +149,7 @@ public final class ChatServer {
                 "uml-foundations.md", "oop-and-design.md", "requirements-and-use-cases.md",
                 "behavioural-diagrams.md", "plantuml-recipes.md", "model-review-and-exercises.md",
                 "programming-and-debugging.md", "general-learning-and-explanations.md",
-                "critical-thinking-and-answer-quality.md"
+                "open-source-learning-paths.md", "critical-thinking-and-answer-quality.md"
             );
             var files = paths.filter(Files::isRegularFile)
                 .filter(p -> p.getFileName().toString().endsWith(".md"))
@@ -348,7 +353,7 @@ public final class ChatServer {
         x.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
         x.getResponseHeaders().set("Referrer-Policy", "strict-origin-when-cross-origin");
         x.getResponseHeaders().set("Content-Security-Policy",
-            "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data: blob:");
+            "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net; frame-src https://viliusle.github.io; connect-src 'self'; img-src 'self' data: blob:");
         if ("HEAD".equalsIgnoreCase(x.getRequestMethod())) {
             x.getResponseHeaders().set("Content-Length", Integer.toString(bytes.length));
             x.sendResponseHeaders(status, -1);
