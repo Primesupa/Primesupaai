@@ -124,11 +124,22 @@ public final class ChatServer {
         if (!Files.isDirectory(knowledge)) return "";
         StringBuilder content = new StringBuilder("CURATED UML AND SOFTWARE ENGINEERING REFERENCE:\n");
         try (var paths = Files.walk(knowledge)) {
-            for (Path file : paths.filter(Files::isRegularFile)
-                .filter(p -> p.getFileName().toString().endsWith(".md")).sorted().toList()) {
-                if (content.length() > 12000) break;
+            var priority = java.util.List.of(
+                "uml-foundations.md", "oop-and-design.md", "requirements-and-use-cases.md",
+                "behavioural-diagrams.md", "plantuml-recipes.md", "model-review-and-exercises.md",
+                "programming-and-debugging.md", "general-learning-and-explanations.md",
+                "critical-thinking-and-answer-quality.md"
+            );
+            var files = paths.filter(Files::isRegularFile)
+                .filter(p -> p.getFileName().toString().endsWith(".md"))
+                .sorted(java.util.Comparator.comparingInt(p -> {
+                    int index = priority.indexOf(p.getFileName().toString());
+                    return index < 0 ? Integer.MAX_VALUE : index;
+                })).toList();
+            for (Path file : files) {
+                if (content.length() >= 14000) break;
                 String section = Files.readString(file);
-                int remaining = 12000 - content.length();
+                int remaining = 14000 - content.length();
                 if (section.length() > remaining) section = section.substring(0, remaining);
                 content.append("\n\n--- ").append(file.getFileName()).append(" ---\n").append(section);
             }
@@ -140,8 +151,13 @@ public final class ChatServer {
 
     public void start(int port) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0);
-        server.createContext("/api/health", x ->
-            send(x, 200, "{\"ok\":true,\"service\":\"primesupa\"}", "application/json"));
+        server.createContext("/api/health", x -> {
+            if (!"GET".equalsIgnoreCase(x.getRequestMethod()) && !"HEAD".equalsIgnoreCase(x.getRequestMethod())) {
+                send(x, 405, "{\"error\":\"GET required\"}", "application/json");
+                return;
+            }
+            send(x, 200, "{\"ok\":true,\"service\":\"primesupa\",\"tools\":[\"identity\",\"calculator\",\"unit-converter\",\"plantuml-save\"]}", "application/json");
+        });
         server.createContext("/api/chat", this::chat);
         server.createContext("/", this::staticFiles);
         server.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(12));
