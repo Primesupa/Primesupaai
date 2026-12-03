@@ -9,7 +9,7 @@ public final class ResearchIntent {
     private static final Pattern EXPLICIT = Pattern.compile(
         "(?iu)\\b(research|look\\s*up|search\\s+(the\\s+)?(web|internet|online)|find\\s+(recent|latest|current|up\\s+to\\s+date)|investigate|sources\\s+for|fact.?check|verify\\s+(this|that|whether)|compare\\s+(the\\s+)?(latest|current))\\b");
     private static final Pattern FRESH = Pattern.compile(
-        "(?iu)\\b(latest|today|right\\s+now|currently|current\\s+(price|version|status|news|law|policy|leader|president|weather|release)|this\\s+week|this\\s+month|202[5-9])\\b");
+        "(?iu)\\b(latest|today|right\\s+now|currently|current\\b|this\\s+week|this\\s+month|202[5-9])\\b");
 
     public boolean shouldResearch(String message, JsonNode history) {
         String text = message == null ? "" : message.strip();
