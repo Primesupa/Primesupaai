@@ -361,7 +361,8 @@ public final class ChatServer {
             return;
         }
         String type = file.toString().endsWith(".css") ? "text/css"
-            : file.toString().endsWith(".js") ? "text/javascript" : "text/html";
+            : file.toString().endsWith(".js") ? "text/javascript"
+            : file.toString().endsWith(".svg") ? "image/svg+xml" : "text/html";
         send(x, 200, Files.readString(file), type);
     }
 
