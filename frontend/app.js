@@ -70,9 +70,14 @@ function appendInline(parent, value) {
 }
 function normalizeAssistantText(text) {
   return String(text || "")
-    .replace(/\\\\[ \\t]*\\r?\\n(?=\\r?\\n)/g, "\\n")
-    .replace(/^\\s*\\\\\\s*$/gm, "")
-    .replace(/\\r\\n/g, "\\n")
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map(line => {
+      const trimmed = line.trimEnd();
+      return trimmed.endsWith("\\") ? trimmed.slice(0, -1).trimEnd() : line;
+    })
+    .filter(line => line.trim() !== "\\")
+    .join("\n")
     .trim();
 }
 function appendTextWithCode(container, text) {
