@@ -594,3 +594,26 @@ body.chat-dialog-open { overflow:hidden; }
 @keyframes chatPanelIn { from { opacity:0;transform:translateY(8px) scale(.985); } to { opacity:1;transform:translateY(0) scale(1); } }
 @media(max-width:520px) { .chat-dialog { padding:14px;align-items:end; } .chat-dialog-panel { padding:21px;border-radius:18px; } }
 @media(prefers-reduced-motion:reduce) { .chat-dialog-backdrop,.chat-dialog-panel { animation:none; } }
+
+
+/* Chat action menus are portaled to the document so scroll containers cannot clip them. */
+.history-menu {
+  position:fixed !important;
+  z-index:1400 !important;
+  top:12px;
+  left:12px;
+  right:auto !important;
+  width:190px;
+  max-height:calc(100vh - 24px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:6px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:var(--surface);
+  color:var(--text);
+  box-shadow:0 16px 44px rgba(0,0,0,.42);
+  backdrop-filter:blur(16px);
+}
+.history-menu[hidden] { display:none !important; }
+.history-menu-item { min-height:36px;padding:8px 10px;font-size:12px; }
