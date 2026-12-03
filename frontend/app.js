@@ -235,6 +235,7 @@ async function submit(text, imageAttachment = null) {
     addMessage("assistant", reply, data.savedFile, saveRequested);
     conversationHistory.push({ role: "user", content: prompt }, { role: "assistant", content: reply });
     if (conversationHistory.length > 16) conversationHistory = conversationHistory.slice(-16);
+    persistCurrentChat();
   } catch (error) {
     pending.remove();
     const timedOut = error.name === "TimeoutError" || error.name === "AbortError";
@@ -264,16 +265,63 @@ input.addEventListener("keydown", event => {
 document.querySelectorAll("[data-prompt]").forEach(button => {
   button.addEventListener("click", () => submit(button.dataset.prompt));
 });
+const historyHost = document.querySelector("#chatHistory");
+const CHAT_STORE_KEY = "primesupa-chat-history-v1";
+let savedChats = [];
+let activeChatId = null;
+let activeChatTitle = "New chat";
+function loadSavedChats() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CHAT_STORE_KEY) || "[]");
+    savedChats = Array.isArray(parsed) ? parsed.slice(0, 40) : [];
+  } catch (_) { savedChats = []; }
+  renderChatHistory();
+}
+function persistCurrentChat() {
+  if (!conversationHistory.length) return;
+  const firstUser = conversationHistory.find(item => item.role === "user");
+  const title = activeChatTitle === "New chat" ? (firstUser?.content || "New chat").slice(0, 42) : activeChatTitle;
+  const record = { id: activeChatId || String(Date.now()), title, history: conversationHistory.slice(-16), updatedAt: Date.now() };
+  activeChatId = record.id;
+  activeChatTitle = title;
+  savedChats = [record, ...savedChats.filter(item => item.id !== record.id)].slice(0, 40);
+  try { localStorage.setItem(CHAT_STORE_KEY, JSON.stringify(savedChats)); } catch (_) {}
+  renderChatHistory();
+}
+function renderChatHistory() {
+  if (!historyHost) return;
+  historyHost.replaceChildren();
+  if (!savedChats.length) {
+    const empty = document.createElement("div"); empty.className = "history-empty"; empty.textContent = "Your recent chats will appear here"; historyHost.append(empty); return;
+  }
+  savedChats.forEach(chat => {
+    const button = document.createElement("button");
+    button.type = "button"; button.className = "history-item" + (chat.id === activeChatId ? " active" : "");
+    const label = document.createElement("span"); label.textContent = chat.title || "New chat";
+    button.append(label);
+    button.addEventListener("click", () => openSavedChat(chat.id));
+    historyHost.append(button);
+  });
+}
+function openSavedChat(id) {
+  if (sending) return;
+  const chat = savedChats.find(item => item.id === id);
+  if (!chat) return;
+  activeChatId = chat.id; activeChatTitle = chat.title || "New chat";
+  conversationHistory = Array.isArray(chat.history) ? chat.history.slice(-16) : [];
+  messages.replaceChildren();
+  conversationHistory.forEach(item => addMessage(item.role, item.content));
+  welcome.hidden = conversationHistory.length > 0;
+  conversation.hidden = conversationHistory.length === 0;
+  renderChatHistory();
+}
+loadSavedChats();
 document.querySelector("#newChat").addEventListener("click", () => {
   if (sending) return;
-  messages.replaceChildren();
-  conversationHistory = [];
-  conversation.hidden = true;
-  welcome.hidden = false;
-  input.value = "";
-  resizeInput();
-  input.focus();
+  messages.replaceChildren(); conversationHistory = []; activeChatId = null; activeChatTitle = "New chat";
+  conversation.hidden = true; welcome.hidden = false; input.value = ""; resizeInput(); renderChatHistory(); input.focus();
 });
+document.querySelector("#sidebarToggle")?.addEventListener("click", () => document.querySelector(".app-shell").classList.toggle("sidebar-collapsed"));
 document.addEventListener("keydown", event => {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
     event.preventDefault();
