@@ -171,7 +171,7 @@ public final class ChatServer {
     }
 
     private static boolean isLearningPathRequest(String message) {
-        return message != null && message.matches("(?is).*\\\\b(study plan|learning path|roadmap|curriculum|course sequence|self[- ]study|computer science programme|computer science program|learn computer science|learn programming)\\\\b.*");
+        return message != null && message.matches("(?is).*\\\\b(study plan|study computer science|learning path|roadmap|curriculum|course sequence|course recommendations|free courses|self[- ]study|computer science programme|computer science program|learn computer science|learn programming|learn to code|web development roadmap|software engineering roadmap)\\\\b.*");
     }
 
     private static String loadSupplementalKnowledge(String fileName) {
