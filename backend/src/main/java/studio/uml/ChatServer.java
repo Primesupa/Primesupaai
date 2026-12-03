@@ -228,7 +228,8 @@ public final class ChatServer {
                 .put("webResearchConfigured", webResearch.isConfigured())
                 .put("webResearchMode", webResearch.accessMode())
                 .put("databaseConfigured", database.isConfigured())
-                .put("databaseConnected", database.ping());
+                .put("databaseConnected", database.ping())
+                .put("databaseSchemaReady", database.isSchemaReady());
             health.putArray("tools").add("search_web").add("calculate")
                 .add("convert_units").add("get_current_time").add("plantuml-save");
             send(x, 200, JSON.writeValueAsString(health), "application/json");
@@ -250,7 +251,7 @@ public final class ChatServer {
         if (!"GET".equalsIgnoreCase(x.getRequestMethod())) {
             send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return;
         }
-        if (authService == null || !database.isConfigured()) {
+        if (authService == null || !database.isConfigured() || !database.isSchemaReady()) {
             send(x, 503, "{\"error\":\"Authentication storage is unavailable.\"}", "application/json"); return;
         }
         byte[] bytes = new byte[24];
@@ -273,8 +274,8 @@ public final class ChatServer {
         if (!"GET".equalsIgnoreCase(x.getRequestMethod())) {
             send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return;
         }
-        if (authService == null) {
-            send(x, 503, "{\"error\":\"Authentication is unavailable.\"}", "application/json"); return;
+        if (authService == null || !database.isSchemaReady()) {
+            send(x, 503, "{\"error\":\"Authentication is temporarily unavailable.\"}", "application/json"); return;
         }
         try {
             AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
@@ -385,6 +386,10 @@ public final class ChatServer {
         }
         try {
             if (authService != null) {
+                if (!database.isSchemaReady()) {
+                    send(x, 503, "{\"error\":\"Account storage is starting. Please retry shortly.\"}", "application/json");
+                    return;
+                }
                 AuthService.User signedIn = authService.authenticate(cookie(x, "primesupa_session"));
                 if (signedIn == null) {
                     send(x, 401, "{\"error\":\"Please sign in to continue.\"}", "application/json");

@@ -33,3 +33,8 @@ Create a Managed widget and allow the production hostname. Add its sitekey and s
 ## CAPTCHA activation
 
 Turnstile is wired into registration and login and validated server-side. Until production keys are configured, server-side rate limiting remains active but CAPTCHA is not enforced. Create a real Cloudflare Managed widget and set the Render variables before claiming CAPTCHA is active. Never use Cloudflare dummy test keys in production.
+
+
+## Database startup resilience
+
+MongoDB index initialization runs in a retrying background task. The web process can start while Atlas is temporarily unreachable, but account and chat endpoints remain unavailable until the owner-scoped indexes are ready. This avoids a transient Atlas network timeout causing repeated Render crash/restart cycles.

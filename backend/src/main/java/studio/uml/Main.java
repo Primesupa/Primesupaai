@@ -29,8 +29,24 @@ public final class Main {
             env.getOrDefault("MONGODB_URI", ""), env.getOrDefault("MONGODB_DATABASE", "primesupa"));
         Runtime.getRuntime().addShutdownHook(new Thread(database::close));
         if (database.isConfigured()) {
-            database.initializeSchema();
-            System.out.println("MongoDB schema indexes are ready.");
+            Thread schemaInitializer = new Thread(() -> {
+                while (!database.isSchemaReady()) {
+                    try {
+                        database.initializeSchema();
+                        System.out.println("MongoDB schema indexes are ready.");
+                    } catch (Exception error) {
+                        System.err.println("MongoDB schema setup delayed; retrying (" 
+                            + error.getClass().getSimpleName() + ").");
+                        try { Thread.sleep(10_000L); }
+                        catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            return;
+                        }
+                    }
+                }
+            }, "mongodb-schema-initializer");
+            schemaInitializer.setDaemon(true);
+            schemaInitializer.start();
         }
         new ChatServer(new GeminiClient(key, model),
             new WorkspaceService(root), frontend, env.getOrDefault("TAVILY_API_KEY", ""), database).start(port);

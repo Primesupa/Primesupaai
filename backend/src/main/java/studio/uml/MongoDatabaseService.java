@@ -20,6 +20,7 @@ public final class MongoDatabaseService implements AutoCloseable {
     private final MongoClient client;
     private final String databaseName;
     private final boolean configured;
+    private volatile boolean schemaReady;
 
     public MongoDatabaseService(String uri, String databaseName) {
         String connection = uri == null ? "" : uri.strip();
@@ -35,11 +36,11 @@ public final class MongoDatabaseService implements AutoCloseable {
         }
         MongoClientSettings settings = MongoClientSettings.builder()
             .applyConnectionString(new ConnectionString(connection))
-            .applyToClusterSettings(builder -> builder.serverSelectionTimeout(5, TimeUnit.SECONDS))
-            .applyToSocketSettings(builder -> builder.connectTimeout(5, TimeUnit.SECONDS)
-                .readTimeout(10, TimeUnit.SECONDS))
+            .applyToClusterSettings(builder -> builder.serverSelectionTimeout(30, TimeUnit.SECONDS))
+            .applyToSocketSettings(builder -> builder.connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS))
             .applyToConnectionPoolSettings(builder -> builder.maxSize(20)
-                .minSize(0).maxWaitTime(5, TimeUnit.SECONDS))
+                .minSize(0).maxWaitTime(10, TimeUnit.SECONDS))
             .build();
         this.client = MongoClients.create(settings);
     }
@@ -48,9 +49,9 @@ public final class MongoDatabaseService implements AutoCloseable {
         return new MongoDatabaseService("", "primesupa");
     }
 
-    public boolean isConfigured() {
-        return configured;
-    }
+    public boolean isConfigured() { return configured; }
+
+    public boolean isSchemaReady() { return schemaReady; }
 
     public boolean ping() {
         if (client == null) return false;
@@ -93,6 +94,7 @@ public final class MongoDatabaseService implements AutoCloseable {
         db.getCollection("audit_events").createIndex(
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.descending("createdAt")),
             new IndexOptions().name("audit_owner_created"));
+        schemaReady = true;
     }
 
     private MongoDatabase database() {
