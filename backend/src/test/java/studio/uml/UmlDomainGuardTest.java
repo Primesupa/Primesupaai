@@ -17,7 +17,12 @@ class UmlDomainGuardTest {
     @Test void allowsSimpleGreetingsButKeepsUnrelatedQuestionsBlocked() {
         assertTrue(guard.isAllowed("hi"));
         assertTrue(guard.isAllowed("Hello!"));
-        assertTrue(guard.isAllowed("good morning"));\n        assertTrue(guard.isAllowed("PRIMESUPA"));\n        assertTrue(guard.isAllowed("who are you?"));\n        assertTrue(guard.isAllowed("what is a class?"));\n        assertTrue(guard.isAllowed("what is an object?"));\n        assertTrue(guard.isAllowed("what is aggregation?"));
+        assertTrue(guard.isAllowed("good morning"));
+        assertTrue(guard.isAllowed("PRIMESUPA"));
+        assertTrue(guard.isAllowed("who are you?"));
+        assertTrue(guard.isAllowed("what is a class?"));
+        assertTrue(guard.isAllowed("what is an object?"));
+        assertTrue(guard.isAllowed("what is aggregation?"));
         assertFalse(guard.isAllowed("what is the weather today?"));
     }
 
