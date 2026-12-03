@@ -114,7 +114,22 @@
       </section>
     </main>
   </div>
-  <section class="file-editor" id="fileEditor" hidden aria-label="File editor">
+
+  <section class="chat-dialog" id="chatDialog" hidden aria-label="Chat action">
+    <button class="chat-dialog-backdrop" type="button" aria-label="Close dialog"></button>
+    <div class="chat-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="chatDialogTitle" aria-describedby="chatDialogDescription">
+      <div class="chat-dialog-mark" aria-hidden="true"><img src="/brand-mark.svg" alt=""></div>
+      <div class="chat-dialog-kicker">PRIMESUPA · CHAT MANAGEMENT</div>
+      <h2 id="chatDialogTitle">Manage conversation</h2>
+      <p id="chatDialogDescription"></p>
+      <input id="chatDialogInput" class="chat-dialog-input" type="text" maxlength="80" autocomplete="off" placeholder="Conversation name" hidden>
+      <div class="chat-dialog-actions">
+        <button id="chatDialogCancel" class="chat-dialog-secondary" type="button">Cancel</button>
+        <button id="chatDialogConfirm" class="chat-dialog-primary" type="button">Confirm</button>
+      </div>
+    </div>
+  </section>
+\n  <section class="file-editor" id="fileEditor" hidden aria-label="File editor">
     <div class="file-editor-dialog" role="dialog" aria-modal="true" aria-labelledby="fileEditorTitle">
       <header class="file-editor-header"><div><span class="editor-kicker">LOCAL FILE EDITOR</span><h2 id="fileEditorTitle">Edit file</h2></div><button id="closeFileEditor" class="editor-close" type="button" aria-label="Close editor">×</button></header>
       <textarea id="textFileEditor" class="text-file-editor" spellcheck="false" aria-label="Edit file contents" hidden></textarea>
