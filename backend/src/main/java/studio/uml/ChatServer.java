@@ -273,7 +273,7 @@ public final class ChatServer {
                 if (!java.util.Set.of("image/png", "image/jpeg", "image/webp", "image/gif").contains(mimeType)
                     || !data.startsWith("data:" + mimeType + ";base64,")
                     || data.length() > 4_200_000) {
-                    send(x, 413, "{\\"error\\":\\"Unsupported or oversized image attachment (maximum 3 MB).\\"}", "application/json");
+                    send(x, 413, "{\"error\":\"Unsupported or oversized image attachment (maximum 3 MB).\"}", "application/json");
                     return;
                 }
                 imageData = data;
