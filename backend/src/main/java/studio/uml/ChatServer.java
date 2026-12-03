@@ -37,6 +37,9 @@ public final class ChatServer {
         - Explain what a diagram is in general before discussing UML when relevant.
         - Do not refuse merely because a request is not about UML.
         - If you are uncertain, say so and explain what would verify the answer.
+        - You can inspect image attachments when the request includes one; describe visible details,
+          read legible text, and state uncertainty when details are unclear. Do not claim to edit
+          the original image: image edits are performed in the user's local browser editor.
         - Do not claim real-time web access, file access, code execution, image generation,
           reminders or external actions unless an available application tool actually did it.
         - Do not invent facts, citations, test results, tool results or completed actions.
@@ -188,8 +191,8 @@ public final class ChatServer {
             return;
         }
         try {
-            byte[] requestBody = x.getRequestBody().readNBytes(1_048_577);
-            if (requestBody.length > 1_048_576) {
+            byte[] requestBody = x.getRequestBody().readNBytes(5_000_001);
+            if (requestBody.length > 5_000_000) {
                 send(x, 413, "{\"error\":\"Request body too large\"}", "application/json");
                 return;
             }
@@ -262,7 +265,20 @@ public final class ChatServer {
                 return;
             }
 
-            String answer = llm.complete(activeSystemPrompt, history, message);
+            String imageData = null;
+            JsonNode attachment = input.path("attachment");
+            if (!attachment.isMissingNode() && !attachment.isNull()) {
+                String mimeType = attachment.path("mimeType").asText("");
+                String data = attachment.path("data").asText("");
+                if (!java.util.Set.of("image/png", "image/jpeg", "image/webp", "image/gif").contains(mimeType)
+                    || !data.startsWith("data:" + mimeType + ";base64,")
+                    || data.length() > 4_200_000) {
+                    send(x, 413, "{\\"error\\":\\"Unsupported or oversized image attachment (maximum 3 MB).\\"}", "application/json");
+                    return;
+                }
+                imageData = data;
+            }
+            String answer = llm.complete(activeSystemPrompt, history, message, imageData);
             String saved = null;
             Matcher matcher = Pattern.compile("```plantuml\\s*\\R([\\s\\S]*?)\\R```",
                 Pattern.CASE_INSENSITIVE).matcher(answer);
