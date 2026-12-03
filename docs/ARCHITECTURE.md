@@ -6,11 +6,13 @@ Primesupa is a deliberately lightweight, single-process Java 17 application with
 
 1. The browser renders the chat UI and keeps the current conversation history in browser storage.
 2. The browser sends the current prompt, a bounded history window, and an optional image to `POST /api/chat`.
-3. `ChatServer` validates request shape and size, handles deterministic identity/small-talk/calculation/conversion routes, and decides whether web research is needed.
-4. `ResearchIntent` routes explicit and freshness-sensitive queries to `WebResearchTool`. Retrieved web text is marked and treated as untrusted evidence.
-5. `GeminiClient` builds a Gemini `generateContent` request with the Primesupa system instruction, normalized user/model history, and optional inline image. The API key remains server-side.
-6. If the response contains a complete PlantUML fenced block, `GenerateUmlTool` validates it and `WorkspaceService` writes a source artifact inside the configured workspace.
-7. The backend returns the answer and optional saved filename; the browser renders it and persists the conversation locally.
+3. `ChatServer` validates request shape and size, applies the UML safety guard, and assembles the system context. It does not pre-classify ordinary questions into hardcoded answer routes.
+4. `GeminiClient` sends the prompt, selected history, optional image and allow-listed function declarations to Gemini `generateContent`.
+5. Gemini decides whether to answer directly or call one or more tools. `AgentToolRegistry` validates tool names and arguments, executes approved tools, and returns structured results to Gemini.
+6. `GeminiClient` appends the model's original function-call content (including thought signatures) and matching function responses, then asks Gemini to continue. The loop is bounded to six tool rounds and eight tool calls, followed by a final synthesis turn without tools.
+7. `search_web` invokes `WebResearchTool`; retrieved page text is bounded, source-labelled and treated as untrusted evidence. `calculate`, `convert_units` and `get_current_time` return deterministic results only when Gemini selects them.
+8. If Gemini returns a complete PlantUML fenced block, `GenerateUmlTool` validates it and `WorkspaceService` writes a source artifact inside the configured workspace.
+9. The backend returns the answer and optional saved filename; the browser renders it and persists the conversation locally.
 
 ## Components
 
@@ -20,6 +22,17 @@ Primesupa is a deliberately lightweight, single-process Java 17 application with
 - `WebResearchTool`: bounded Tavily search extraction with HTTPS source filtering.
 - `ResearchIntent`: conservative search routing.
 - `AssistantIdentityTool`, `CalculatorTool`, `UnitConversionTool`: deterministic, narrow tools.
+- `GenerateUmlTool` and `WorkspaceService`: validated PlantUML source persistence.
+- `knowledge/`: curated reference notes loaded at startup.
+
+## Components
+
+- `Main`: environment and optional .env loading; runtime composition.
+- `ChatServer`: HTTP routes, request validation, system context, safety guard, response handling and static assets.
+- `GeminiClient`: the only active model-provider adapter and bounded native function-calling loop. No OpenRouter or paid-provider fallback is configured.
+- `AgentToolRegistry`: function schemas, allow-list enforcement, argument validation and structured tool results.
+- `WebResearchTool`: bounded Tavily search extraction with HTTPS source filtering.
+- `CalculatorTool`, `UnitConversionTool` and `get_current_time`: deterministic capabilities invoked only when Gemini selects them.
 - `GenerateUmlTool` and `WorkspaceService`: validated PlantUML source persistence.
 - `knowledge/`: curated reference notes loaded at startup.
 
