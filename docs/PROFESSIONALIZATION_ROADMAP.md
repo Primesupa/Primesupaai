@@ -13,31 +13,32 @@ Primesupa is a compact, understandable modular-monolith prototype. Its strengths
 
 It is not yet a production-ready multi-user assistant. The main blockers are not the choice of Java or the absence of a large framework. They are the absence of authenticated identity, server-owned conversation persistence, tenant authorization, durable private storage, shared abuse controls, and operational observability.
 
-**Recommendation:** retain the Java modular-monolith approach for now. Establish clear interfaces and ownership boundaries before introducing agent loops, persistent memory, RAG, or a large framework. Do not add features that persist user data until identity and authorization exist.
+**Recommendation:** retain the Java modular-monolith approach for now. Establish clear interfaces and ownership boundaries before adding persistent memory, RAG, or a large framework. Do not add features that persist user data until identity and authorization exist.
 
 ## 2. Verified current architecture
 
 ### Request path
 
 1. The browser stores recent conversations in `localStorage` and submits the current message, up to 16 history entries, and an optional image to `POST /api/chat`.
-2. `ChatServer` checks the HTTP method, caps the raw request body at 5 MB, checks that the message is non-empty and no longer than 12,000 characters, and validates the supported image MIME/data-URL shape.
-3. The server handles a few deterministic paths (identity, small talk, local time, arithmetic, unit conversion) before the model call.
-4. `ResearchIntent` may route explicit or freshness-sensitive requests through `WebResearchTool`; extracted web content is labelled untrusted and bounded.
-5. `GeminiClient` sends the system instruction, a normalized subset of history, the current message, and optional image data to Gemini `generateContent`.
-6. A complete PlantUML fenced block in the answer may be validated and written to the configured workspace.
-7. The response returns to the browser, which renders it and persists the chat locally.
+2. `ChatServer` validates request size and supported image data, applies the UML safety guard, and assembles the system context.
+3. `GeminiClient` sends the user prompt, bounded history, optional image and tool declarations to Gemini `generateContent`.
+4. Gemini chooses whether to answer directly or invoke one or more declared functions. The server executes only tools registered in `AgentToolRegistry`.
+5. The tool results are sent back to Gemini with the original model function-call content so Gemini can continue and produce the user-facing answer.
+6. The orchestration loop is bounded to six tool rounds and eight calls, followed by a final synthesis request with tools disabled.
+7. `search_web` retrieves bounded, labelled sources through `WebResearchTool`; calculator, unit conversion and current-time tools return deterministic results only when Gemini selects them.
+8. A complete PlantUML fenced block in the final answer may be validated and written to the configured workspace.
+9. The response returns to the browser, which renders it and persists the chat locally.
 
 ### Component responsibilities
 
 | Component | Current responsibility |
 |---|---|
 | `Main` | Loads environment and optional dotenv values; composes the runtime |
-| `ChatServer` | HTTP routes, request checks, prompt assembly, deterministic routing, response serialization and static files |
-| `GeminiClient` | Gemini REST request construction, history normalization, timeouts and provider error mapping |
-| `ResearchIntent` | Conservative web-research routing |
-| `WebResearchTool` | Tavily request, bounded source extraction and HTTPS URL filtering |
-| `CalculatorTool` / `UnitConversionTool` | Narrow deterministic calculations |
-| `AssistantIdentityTool` | Deterministic product/creator identity responses |
+| `ChatServer` | HTTP routes, request validation, system context, UML safety guard, response serialization and static files |
+| `GeminiClient` | Gemini REST request construction, history normalization and bounded native function-calling loop |
+| `AgentToolRegistry` | Function schemas, allow-list enforcement, argument validation and structured tool results |
+| `WebResearchTool` | Tavily request, bounded source extraction and HTTPS source filtering |
+| `CalculatorTool` / `UnitConversionTool` / current-time tool | Deterministic capabilities invoked only when Gemini selects them |
 | `GenerateUmlTool` / `WorkspaceService` | PlantUML wrapper validation and workspace-scoped source persistence |
 | `knowledge/*.md` | Curated reference notes loaded into the system instruction |
 | `frontend/app.js` | Chat UI, local history, file editor, image input and rendering |
@@ -204,7 +205,7 @@ No arbitrary shell, SQL, filesystem browsing, or unrestricted network tool shoul
 
 ## 9. Gemini API decision
 
-The current implementation uses the REST `generateContent` endpoint and manual bounded history. Google's current documentation identifies the Interactions API as the preferred/default interface for new agent-oriented development, while `generateContent` remains supported.
+The current implementation uses the REST `generateContent` endpoint with manual bounded history and a native function-calling loop. Google's current documentation recommends the Interactions API as the primary interface for new agent-oriented development, while `generateContent` remains supported. The current loop preserves Gemini's original model function-call content and thought-signature metadata between tool turns.
 
 **Decision:** do not make an untested migration part of the hardening work. First define whether Primesupa should keep its own conversation state in PostgreSQL or use provider-managed state. If provider-managed state is considered, evaluate storage defaults, retention, deletion, user export, privacy disclosures, and behavior when the provider state is unavailable. Build a small adapter proof-of-concept and compare correctness, latency, quota behavior and cost before switching.
 
