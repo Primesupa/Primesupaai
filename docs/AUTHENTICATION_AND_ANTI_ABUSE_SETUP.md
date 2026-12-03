@@ -38,3 +38,8 @@ Turnstile is wired into registration and login and validated server-side. Until 
 ## Database startup resilience
 
 MongoDB index initialization runs in a retrying background task. The web process can start while Atlas is temporarily unreachable, but account and chat endpoints remain unavailable until the owner-scoped indexes are ready. This avoids a transient Atlas network timeout causing repeated Render crash/restart cycles.
+
+
+## Workspace ownership
+
+Generated PlantUML artifacts are now stored under a canonical per-account directory keyed by the server-generated UUID. Each request uses the authenticated session owner; client-supplied IDs are never used to select a workspace. The workspace root rejects non-UUID owner identifiers and canonicalizes the directory before writing. Render's local filesystem remains ephemeral, so this isolates users but does not provide durable file storage across instance replacement/redeploy. Durable workspace storage remains a later object-storage integration.

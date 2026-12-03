@@ -12,6 +12,20 @@ public final class WorkspaceService {
         Files.createDirectories(root);
         this.root = root.toRealPath();
     }
+    /** Returns an isolated workspace rooted below this service's canonical root. */
+    public WorkspaceService forOwner(String ownerId) throws IOException {
+        if (ownerId == null || ownerId.isBlank()) throw new SecurityException("Workspace owner is required.");
+        final String canonicalOwner;
+        try { canonicalOwner = java.util.UUID.fromString(ownerId).toString(); }
+        catch (IllegalArgumentException error) { throw new SecurityException("Workspace owner is invalid."); }
+        Path ownerPath = root.resolve(canonicalOwner).normalize();
+        if (!ownerPath.startsWith(root)) throw new SecurityException("Workspace path denied.");
+        Files.createDirectories(ownerPath);
+        Path realOwnerPath = ownerPath.toRealPath();
+        if (!realOwnerPath.startsWith(root)) throw new SecurityException("Workspace path denied.");
+        return new WorkspaceService(realOwnerPath);
+    }
+
     public Path writePlantUml(String requestedName, String source) throws IOException {
         String name = requestedName == null ? "diagram.puml" : requestedName;
         name = name.replaceAll("[^a-zA-Z0-9._-]", "_");

@@ -140,6 +140,7 @@ public final class ChatServer {
     private final AgentToolRegistry toolRegistry;
     private final GeminiClient llm;
     private final GenerateUmlTool generator;
+    private final WorkspaceService workspace;
     private final Path frontend;
     private final String systemPrompt;
     private final MongoDatabaseService database;
@@ -163,6 +164,7 @@ public final class ChatServer {
         this.llm = llm;
         this.database = database == null ? MongoDatabaseService.disabled() : database;
         this.authService = authService;
+        this.workspace = workspace;
         this.webResearch = new WebResearchTool(tavilyApiKey);
         this.toolRegistry = new AgentToolRegistry(
             new CalculatorTool(), new UnitConversionTool(), this.webResearch);
@@ -384,13 +386,14 @@ public final class ChatServer {
             send(x, 405, "{\"error\":\"POST required\"}", "application/json");
             return;
         }
+        AuthService.User signedIn = null;
         try {
             if (authService != null) {
                 if (!database.isSchemaReady()) {
                     send(x, 503, "{\"error\":\"Account storage is starting. Please retry shortly.\"}", "application/json");
                     return;
                 }
-                AuthService.User signedIn = authService.authenticate(cookie(x, "primesupa_session"));
+                signedIn = authService.authenticate(cookie(x, "primesupa_session"));
                 if (signedIn == null) {
                     send(x, 401, "{\"error\":\"Please sign in to continue.\"}", "application/json");
                     return;
@@ -426,6 +429,9 @@ public final class ChatServer {
                     }
                 }
             }
+            GenerateUmlTool requestGenerator = signedIn == null
+                ? generator : new GenerateUmlTool(workspace.forOwner(signedIn.id()));
+
             String activeSystemPrompt = systemPrompt;
             if (isLearningPathRequest(message)) {
                 activeSystemPrompt += "\n\n" + loadSupplementalKnowledge("open-source-learning-paths.md");
@@ -457,7 +463,7 @@ public final class ChatServer {
             if (matcher.find()) {
                 String fileName = input.path("fileName").asText("uml-diagram.puml");
                 try {
-                    saved = generator.execute(fileName, matcher.group(1)).getFileName().toString();
+                    saved = requestGenerator.execute(fileName, matcher.group(1)).getFileName().toString();
                 } catch (IllegalArgumentException | IOException toolError) {
                     System.err.println("PlantUML save skipped: " + toolError.getMessage());
                 }
