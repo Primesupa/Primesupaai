@@ -20,9 +20,10 @@ Primesupa is a general-purpose AI chat application backed by OpenRouter. It can 
 1. Assistant identity — answers project creator/owner questions consistently with Supacactus.
 2. Calculator — supports +, -, *, /, %, parentheses and decimal arithmetic. It does not execute code.
 3. Unit converter — common km/mi, m/cm/mm, kg/lb, g/kg and Celsius/Fahrenheit conversions.
-4. PlantUML workspace writer — validates the @startuml/@enduml wrapper and stores generated source inside the workspace.\n5. Web research — searches Tavily, reads extracted page content, and provides grounded sources to the model for synthesis. Requires `TAVILY_API_KEY`.
+4. PlantUML workspace writer — validates the @startuml/@enduml wrapper and stores generated source inside the workspace.
+5. Web research — searches Tavily, reads extracted page content, and provides grounded sources to the model for synthesis. Requires `TAVILY_API_KEY`.
 
-The assistant must not claim to browse, run arbitrary code, render diagrams, or access arbitrary files unless a real tool is implemented and reports success.
+The assistant must not claim to browse, run arbitrary code, render diagrams, or access arbitrary files unless the corresponding tool is configured and reports success. Web research uses the Tavily Search API and requires the private `TAVILY_API_KEY` environment variable.
 
 ## Run locally
 1. Copy `.env.example` to `.env` and set `OPENROUTER_API_KEY`; set `TAVILY_API_KEY` to enable web research.
