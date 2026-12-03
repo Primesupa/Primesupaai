@@ -276,3 +276,5 @@ textarea::placeholder { color:var(--subtle); opacity:1; }
 }
 .profile-avatar { overflow:hidden;background:transparent; }
 .profile-avatar img { width:24px;height:20px;object-fit:contain;display:block; }
+
+@media (max-width:680px) { .mobile-brand { display:flex; } }
