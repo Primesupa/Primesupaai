@@ -4,6 +4,9 @@ Primesupa is a general-purpose AI chat application backed by OpenRouter. It can 
 
 ## Current capabilities
 - Responsive chat interface with dark and light themes.
+- KaTeX-powered inline and display mathematics for readable educational answers.
+- Integrated miniPaint Image Studio for layered browser-based image editing; export and attach edited images back to a conversation.
+- Curated Open Source Society University computer-science learning roadmap for structured self-study guidance.
 - OpenRouter integration, configured for the free model router via `OPENROUTER_MODEL=openrouter/free`.
 - General-purpose conversation; ordinary questions are not blocked by a UML-only keyword filter.
 - Project identity: Primesupa identifies Supacactus as the owner/creator of this application; the base language model is supplied through OpenRouter.
@@ -41,7 +44,7 @@ The assistant must not claim to browse, run arbitrary code, render diagrams, or 
 - `teacher-materials/` — notes about the supplied course archives.
 
 ## Important limitations
-This is still a compact chat-completion application, not a fully trained or fine-tuned foundation model. The knowledge notes and system instructions improve consistency but do not guarantee correctness. OpenRouter free models have variable availability, context limits and rate limits. The original DevHarness multi-step tool-calling loop, persistent memory, context compaction and sub-agent architecture are not yet fully ported. Diagram rendering/preview, conversation persistence, workspace read/list tools, persistent memory, multi-step tool calling and diagram rendering/preview remain future work. Web research is available only after `TAVILY_API_KEY` is configured. The current automated unit suite runs during the Docker build.
+This is still a compact chat-completion application, not a fully trained or fine-tuned foundation model. The knowledge notes and system instructions improve consistency but do not guarantee correctness. OpenRouter free models have variable availability, context limits and rate limits. The original DevHarness multi-step tool-calling loop, persistent memory, context compaction and sub-agent architecture are not yet fully ported. Diagram rendering/preview, conversation persistence, workspace read/list tools, persistent memory, multi-step tool calling and diagram rendering/preview remain future work. Web research is available only after `TAVILY_API_KEY` is configured. The current automated unit suite runs during the Docker build. The miniPaint editor is loaded from its official upstream GitHub Pages host and requires an internet connection; users must export an edited image before attaching it back to Primesupa. KaTeX assets are loaded from a pinned jsDelivr release. Full DOCX/XLSX/PDF editing is not yet integrated.
 
 ## Security
 Never commit API keys or private environment files. Do not expose arbitrary shell execution to the public web application. Generated artifacts must remain inside the configured workspace.
