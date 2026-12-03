@@ -121,7 +121,12 @@ public final class ChatServer {
     private final String systemPrompt;
 
     public ChatServer(OpenRouterClient llm, WorkspaceService workspace, Path frontend) {
+        this(llm, workspace, frontend, "");
+    }
+
+    public ChatServer(OpenRouterClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey) {
         this.llm = llm;
+        this.webResearch = new WebResearchTool(tavilyApiKey);
         this.generator = new GenerateUmlTool(workspace);
         this.frontend = frontend;
         this.systemPrompt = SYSTEM_PROMPT + "\n\n" + loadKnowledgeBase();
@@ -164,7 +169,10 @@ public final class ChatServer {
                 send(x, 405, "{\"error\":\"GET required\"}", "application/json");
                 return;
             }
-            send(x, 200, "{\"ok\":true,\"service\":\"primesupa\",\"tools\":[\"identity\",\"calculator\",\"unit-converter\",\"plantuml-save\"]}", "application/json");
+            ObjectNode health = JSON.createObjectNode().put("ok", true).put("service", "primesupa")
+                .put("webResearchConfigured", webResearch.isConfigured());
+            health.putArray("tools").add("identity").add("calculator").add("unit-converter").add("plantuml-save").add("web-research");
+            send(x, 200, JSON.writeValueAsString(health), "application/json");
         });
         server.createContext("/api/chat", this::chat);
         server.createContext("/", this::staticFiles);
@@ -239,7 +247,15 @@ public final class ChatServer {
                 return;
             }
 
-            boolean useResearch = researchIntent.shouldResearch(message, history);\n            String activeSystemPrompt = systemPrompt;\n            if (useResearch) {\n                String researchContext = webResearch.research(message);\n                activeSystemPrompt += "\\n\\n" + researchContext\n                    + "\\n\\nRESEARCH RESPONSE REQUIREMENTS: Write a structured answer suited to the question. Cite every material factual claim with the matching [n] source marker. Include a Sources section with Markdown links using the exact URLs. Compare sources where multiple sources address the same claim; explain disagreements, freshness, and gaps. Label verified facts separately from interpretation or uncertainty. Do not cite a source for claims it does not support.";\n            }\n\n            if (!guard.isAllowed(guardContext.toString())) {
+            boolean useResearch = researchIntent.shouldResearch(message, history);
+            String activeSystemPrompt = systemPrompt;
+            if (useResearch) {
+                String researchContext = webResearch.research(message);
+                activeSystemPrompt += "\n\n" + researchContext
+                    + "\n\nRESEARCH RESPONSE REQUIREMENTS: Write a structured answer suited to the question. Cite every material factual claim with the matching [n] source marker. Include a Sources section with Markdown links using the exact URLs. Compare sources where multiple sources address the same claim; explain disagreements, freshness, and gaps. Label verified facts separately from interpretation or uncertainty. Do not cite a source for claims it does not support.";
+            }
+
+            if (!guard.isAllowed(guardContext.toString())) {
                 send(x, 200, JSON.writeValueAsString(
                     JSON.createObjectNode().put("reply", guard.rejectionMessage())), "application/json");
                 return;
@@ -262,7 +278,7 @@ public final class ChatServer {
             send(x, 200, JSON.writeValueAsString(out), "application/json");
         } catch (Exception e) {
             String message = e.getMessage() == null ? "" : e.getMessage();
-            String userMessage = message.startsWith("OPENROUTER_")
+            String userMessage = message.startsWith("OPENROUTER_") || message.startsWith("WEB_RESEARCH_")
                 ? message
                 : "Primesupa encountered an internal error while preparing the response. Please try again.";
             System.err.println("Chat request failed: " + e.getClass().getSimpleName() + ": " + message);
