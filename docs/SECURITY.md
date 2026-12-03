@@ -1,10 +1,33 @@
 # Security model
 
-- UML domain validation happens server-side before the LLM is called. Prompt instructions are additional guidance, not the only control.
-- No shell/terminal execution endpoint is exposed.
-- Generated files are written only below the configured workspace.
-- User messages are size-limited.
-- API keys are read from environment variables and must never be committed.
-- The static client is served from the local frontend directory with a restrictive baseline Content Security Policy.
+## Existing controls
 
-Before public deployment: add authentication, per-user workspaces, request rate limiting, CSRF/origin protections as appropriate, TLS, structured audit logs, and production-grade secret management. The current server is a local-development foundation, not yet a hardened multi-user public service.
+- API keys are loaded server-side from environment variables and are not sent to the browser.
+- Request bodies and message text have explicit size limits.
+- PlantUML output is validated and written below the canonical workspace directory.
+- No shell, terminal or arbitrary code execution endpoint is exposed.
+- Static files are resolved beneath the configured frontend directory.
+- Responses include baseline content-type, referrer and content-security headers.
+- Web research results are bounded, HTTPS-filtered and labelled as untrusted source material.
+
+## Important limitations
+
+- The public chat endpoint does not currently require user authentication.
+- There is no per-user data ownership or workspace isolation.
+- Browser history is stored locally and is not a secure account store.
+- In-memory protections do not provide reliable abuse prevention across multiple instances or restarts.
+- Prompt instructions are not a security boundary. Retrieved pages and user attachments may contain prompt-injection attempts.
+- Free-tier provider quota can be consumed by public traffic.
+
+Do not use this public demo for confidential documents or sensitive personal information.
+
+## Required before production multi-user use
+
+- Add authentication and server-verified user identity.
+- Authorize every conversation, attachment and workspace operation against that identity.
+- Add shared rate limiting, request concurrency limits, quotas and abuse monitoring.
+- Use persistent private storage with retention/deletion controls.
+- Add audit logging without recording API keys or full private prompts.
+- Keep tool capabilities allow-listed; require explicit confirmation for destructive or external side effects.
+- Treat retrieved content and files as untrusted evidence and test prompt-injection scenarios.
+- Review TLS, origin policy, CSRF protections and security headers at the deployed edge.
