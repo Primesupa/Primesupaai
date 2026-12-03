@@ -11,18 +11,22 @@ public final class Main {
         Path dotenv = Path.of(".env");
         if (Files.isRegularFile(dotenv)) {
             for (String line : Files.readAllLines(dotenv)) {
-                String value=line.strip(); int eq=value.indexOf('=');
-                if (!value.isEmpty() && !value.startsWith("#") && eq>0)
-                    env.put(value.substring(0,eq).strip(),value.substring(eq+1).strip().replaceAll("^[\\\"']|[\\\"']$",""));
+                String value = line.strip();
+                int eq = value.indexOf('=');
+                if (!value.isEmpty() && !value.startsWith("#") && eq > 0) {
+                    env.put(value.substring(0, eq).strip(),
+                        value.substring(eq + 1).strip().replaceAll("^[\\\"']|[\\\"']$", ""));
+                }
             }
         }
         env.putAll(System.getenv());
-        String key=env.getOrDefault("GEMINI_API_KEY","");
-        if(key.isBlank()) throw new IllegalStateException("Set GEMINI_API_KEY in .env or environment.");
-        int port=Integer.parseInt(env.getOrDefault("PORT","8080"));
-        Path root=Path.of(env.getOrDefault("WORKSPACE_DIR","workspace")).toAbsolutePath().normalize();
-        Path frontend=Path.of("frontend").toAbsolutePath().normalize();
-        new ChatServer(new GeminiClient(key,env.getOrDefault("GEMINI_MODEL","gemini-2.5-flash")),
-            new WorkspaceService(root),frontend,env.getOrDefault("TAVILY_API_KEY","")).start(port);
+        String key = env.getOrDefault("GEMINI_API_KEY", "");
+        if (key.isBlank()) throw new IllegalStateException("Set GEMINI_API_KEY in .env or environment.");
+        int port = Integer.parseInt(env.getOrDefault("PORT", "8080"));
+        Path root = Path.of(env.getOrDefault("WORKSPACE_DIR", "workspace")).toAbsolutePath().normalize();
+        Path frontend = Path.of("frontend").toAbsolutePath().normalize();
+        String model = env.getOrDefault("GEMINI_MODEL", "gemini-3.5-flash-lite");
+        new ChatServer(new GeminiClient(key, model),
+            new WorkspaceService(root), frontend, env.getOrDefault("TAVILY_API_KEY", "")).start(port);
     }
 }
