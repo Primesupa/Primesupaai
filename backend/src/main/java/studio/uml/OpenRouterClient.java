@@ -1,3 +1,4 @@
+// Legacy OpenRouter client retained for source compatibility; runtime uses GeminiClient.
 package studio.uml;
 
 import com.fasterxml.jackson.databind.JsonNode;
