@@ -142,13 +142,20 @@ public final class ChatServer {
     private final GenerateUmlTool generator;
     private final Path frontend;
     private final String systemPrompt;
+    private final MongoDatabaseService database;
 
     public ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend) {
         this(llm, workspace, frontend, "");
     }
 
     public ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey) {
+        this(llm, workspace, frontend, tavilyApiKey, MongoDatabaseService.disabled());
+    }
+
+    public ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey,
+                      MongoDatabaseService database) {
         this.llm = llm;
+        this.database = database == null ? MongoDatabaseService.disabled() : database;
         this.webResearch = new WebResearchTool(tavilyApiKey);
         this.toolRegistry = new AgentToolRegistry(
             new CalculatorTool(), new UnitConversionTool(), this.webResearch);
@@ -212,7 +219,9 @@ public final class ChatServer {
             }
             ObjectNode health = JSON.createObjectNode().put("ok", true).put("service", "primesupa")
                 .put("webResearchConfigured", webResearch.isConfigured())
-                .put("webResearchMode", webResearch.accessMode());
+                .put("webResearchMode", webResearch.accessMode())
+                .put("databaseConfigured", database.isConfigured())
+                .put("databaseConnected", database.ping());
             health.putArray("tools").add("search_web").add("calculate")
                 .add("convert_units").add("get_current_time").add("plantuml-save");
             send(x, 200, JSON.writeValueAsString(health), "application/json");

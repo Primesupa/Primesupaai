@@ -25,7 +25,10 @@ public final class Main {
         Path root = Path.of(env.getOrDefault("WORKSPACE_DIR", "workspace")).toAbsolutePath().normalize();
         Path frontend = Path.of("frontend").toAbsolutePath().normalize();
         String model = env.getOrDefault("GEMINI_MODEL", "gemini-3.5-flash-lite");
+        MongoDatabaseService database = new MongoDatabaseService(
+            env.getOrDefault("MONGODB_URI", ""), env.getOrDefault("MONGODB_DATABASE", "primesupa"));
+        Runtime.getRuntime().addShutdownHook(new Thread(database::close));
         new ChatServer(new GeminiClient(key, model),
-            new WorkspaceService(root), frontend, env.getOrDefault("TAVILY_API_KEY", "")).start(port);
+            new WorkspaceService(root), frontend, env.getOrDefault("TAVILY_API_KEY", ""), database).start(port);
     }
 }
