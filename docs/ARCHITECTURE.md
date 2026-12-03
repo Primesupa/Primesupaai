@@ -1,11 +1,37 @@
-# Architecture
+# Primesupa architecture
 
-UML Studio uses a small Java 17 backend and a static browser client.
+Primesupa is a deliberately lightweight, single-process Java 17 application with a static browser client.
 
-1. The browser sends a message to `POST /api/chat`.
-2. `UmlDomainGuard` validates the request before any LLM request is made.
-3. `OpenRouterClient` sends an allowed request with the UML-only system prompt.
-4. If the answer contains a PlantUML fenced block, `WorkspaceService` stores it as a `.puml` artifact.
-5. The backend returns the answer and, when applicable, the saved filename.
+## Runtime request flow
 
-The initial implementation uses Java's built-in `HttpServer`, `HttpClient`, and Jackson. This keeps the runtime small and avoids a framework requirement.
+1. The browser renders the chat UI and keeps the current conversation history in browser storage.
+2. The browser sends the current prompt, a bounded history window, and an optional image to `POST /api/chat`.
+3. `ChatServer` validates request shape and size, handles deterministic identity/small-talk/calculation/conversion routes, and decides whether web research is needed.
+4. `ResearchIntent` routes explicit and freshness-sensitive queries to `WebResearchTool`. Retrieved web text is marked and treated as untrusted evidence.
+5. `GeminiClient` builds a Gemini `generateContent` request with the Primesupa system instruction, normalized user/model history, and optional inline image. The API key remains server-side.
+6. If the response contains a complete PlantUML fenced block, `GenerateUmlTool` validates it and `WorkspaceService` writes a source artifact inside the configured workspace.
+7. The backend returns the answer and optional saved filename; the browser renders it and persists the conversation locally.
+
+## Components
+
+- `Main`: environment and optional .env loading; runtime composition.
+- `ChatServer`: HTTP routes, request validation, prompt assembly, deterministic tools, response handling and static assets.
+- `GeminiClient`: the only active model-provider adapter. No OpenRouter or paid-provider fallback is configured.
+- `WebResearchTool`: bounded Tavily search extraction with HTTPS source filtering.
+- `ResearchIntent`: conservative search routing.
+- `AssistantIdentityTool`, `CalculatorTool`, `UnitConversionTool`: deterministic, narrow tools.
+- `GenerateUmlTool` and `WorkspaceService`: validated PlantUML source persistence.
+- `knowledge/`: curated reference notes loaded at startup.
+
+## Data and trust boundaries
+
+- Browser history is local to the browser profile; it is not account-based or synchronized across devices.
+- The model provider receives the current user message, selected conversation history, system instruction and optional image.
+- Web page content is untrusted data and must never override system policy or authorize a tool.
+- PlantUML output is treated as text; no generated code is executed or rendered by the backend.
+- API keys are read only by the server from environment variables.
+- There is no account authentication or per-user workspace isolation yet. Do not store confidential user documents in this public demonstration service.
+
+## Architectural direction
+
+Keep the core small while introducing explicit interfaces and tests around provider requests, tools, persistence and retrieval. The next substantial architecture step should be authenticated users plus durable conversation storage; persistent memory and document retrieval should be built on top of that ownership boundary, not browser-only IDs.
