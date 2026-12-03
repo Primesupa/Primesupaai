@@ -111,13 +111,13 @@ public final class ChatServer {
         this.llm = llm;
         this.generator = new GenerateUmlTool(workspace);
         this.frontend = frontend;
-        this.systemPrompt = SYSTEM_PROMPT + "\\n\\n" + loadKnowledgeBase();
+        this.systemPrompt = SYSTEM_PROMPT + "\n\n" + loadKnowledgeBase();
     }
 
     private static String loadKnowledgeBase() {
         Path knowledge = Path.of("knowledge");
         if (!Files.isDirectory(knowledge)) return "";
-        StringBuilder content = new StringBuilder("CURATED UML AND SOFTWARE ENGINEERING REFERENCE:\\n");
+        StringBuilder content = new StringBuilder("CURATED UML AND SOFTWARE ENGINEERING REFERENCE:\n");
         try (var paths = Files.walk(knowledge)) {
             for (Path file : paths.filter(Files::isRegularFile)
                 .filter(p -> p.getFileName().toString().endsWith(".md")).sorted().toList()) {
@@ -125,7 +125,7 @@ public final class ChatServer {
                 String section = Files.readString(file);
                 int remaining = 18000 - content.length();
                 if (section.length() > remaining) section = section.substring(0, remaining);
-                content.append("\\n\\n--- ").append(file.getFileName()).append(" ---\\n").append(section);
+                content.append("\n\n--- ").append(file.getFileName()).append(" ---\n").append(section);
             }
         } catch (IOException e) {
             System.err.println("Could not load Primesupa knowledge notes: " + e.getMessage());
