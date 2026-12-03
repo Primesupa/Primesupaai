@@ -8,7 +8,8 @@
 - No paid-provider fallback; free quota/rate-limit errors are surfaced to the user.
 - Gemini-selected, allow-listed calculator and unit-conversion tools.
 - Curated UML, OOP, requirements, behavioural-diagram, PlantUML, programming and learning notes loaded into the system context.
-- Gemini-selected web research through the bounded Tavily integration.\n- Native Gemini function calling with a six-round/eight-call orchestration budget and server-side allow-list enforcement.
+- Gemini-selected web research through the bounded Tavily integration.
+- Native Gemini function calling with a six-round/eight-call orchestration budget and server-side allow-list enforcement.
 - Optional image input through Gemini inline image data.
 - PlantUML fenced-block extraction and workspace-scoped source saving.
 - Dark/light theme, responsive chat layout, local recent-chat history and image editor integration.
