@@ -4,17 +4,16 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WebResearchToolTest {
-    @Test void reportsMissingProviderConfigurationWithoutCallingNetwork() {
+    @Test void enablesKeylessSearchWithoutAnApiKey() {
         WebResearchTool tool = new WebResearchTool("");
-        assertFalse(tool.isConfigured());
-        IllegalStateException error = assertThrows(IllegalStateException.class,
-            () -> tool.research("latest Java release"));
-        assertTrue(error.getMessage().startsWith("WEB_RESEARCH_NOT_CONFIGURED:"));
+        assertTrue(tool.isConfigured());
+        assertEquals("keyless", tool.accessMode());
     }
 
-    @Test void acceptsConfiguredKeyWithoutExposingIt() {
+    @Test void prefersAuthenticatedModeWhenAKeyIsProvided() {
         WebResearchTool tool = new WebResearchTool("tvly-test-key");
         assertTrue(tool.isConfigured());
+        assertEquals("authenticated", tool.accessMode());
         assertFalse(tool.toString().contains("tvly-test-key"));
     }
 }
