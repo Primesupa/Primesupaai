@@ -260,3 +260,19 @@ textarea::placeholder { color:var(--subtle); opacity:1; }
   .image-studio-dialog { height:96vh;max-height:96vh; }
   .image-studio-frame { min-height:180px; }
 }
+
+
+/* Official Primesupa identity */
+.brand-symbol {
+  width:34px;height:30px;flex:0 0 34px;display:block;object-fit:contain;
+  border-radius:0;background:transparent;color:inherit;font-size:0;
+}
+.model-brand-mark { width:25px;height:22px;object-fit:contain;display:block; }
+.mobile-brand { align-items:center;gap:7px; }
+.mobile-brand img { width:25px;height:22px;object-fit:contain; }
+.welcome-mark {
+  width:86px;height:46px;margin-bottom:20px;display:block;object-fit:contain;
+  border-radius:0;background:transparent;color:inherit;font-size:0;
+}
+.profile-avatar { overflow:hidden;background:transparent; }
+.profile-avatar img { width:24px;height:20px;object-fit:contain;display:block; }
