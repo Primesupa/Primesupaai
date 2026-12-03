@@ -23,13 +23,16 @@ Primesupa is a general-purpose AI chat application backed by Google Gemini. It c
 - No arbitrary shell execution exposed by the web application.
 
 ## Tools currently available
-1. Assistant identity — introduces Primesupa consistently, identifies Supacactus as creator/owner, and only discusses the Gemini provider when directly asked.
-2. Calculator — supports +, -, *, /, %, parentheses and decimal arithmetic. It does not execute code.
-3. Unit converter — common km/mi, m/cm/mm, kg/lb, g/kg and Celsius/Fahrenheit conversions.
-4. PlantUML workspace writer — validates the @startuml/@enduml wrapper and stores generated source inside the workspace.
-5. Web research — searches Tavily, reads extracted page content, and provides grounded sources to the model for synthesis. Requires `TAVILY_API_KEY`.
 
-The assistant must not claim to browse, run arbitrary code, render diagrams, or access arbitrary files unless the corresponding tool is configured and reports success. Web research uses the Tavily Search API; it can attempt keyless access, while `TAVILY_API_KEY` enables authenticated usage.
+Gemini receives function declarations and decides which tools to use for each request:
+
+1. `search_web` — searches the public web through Tavily and returns bounded, labelled sources for Gemini to synthesize.
+2. `calculate` — evaluates safe arithmetic expressions without executing code.
+3. `convert_units` — converts supported physical measurements.
+4. `get_current_time` — retrieves the current time for an IANA time zone.
+5. PlantUML workspace saving — validates and saves complete PlantUML blocks returned by Gemini.
+
+Tool calls execute server-side through an allow-listed registry. Results are sent back to Gemini for another reasoning turn. The loop is limited to six tool rounds and eight tool calls per request. Arbitrary shell, SQL and unrestricted filesystem access are not exposed. Web search attempts keyless access when `TAVILY_API_KEY` is absent; the key enables authenticated usage.
 
 ## Run locally
 1. Copy `.env.example` to `.env` and set `GEMINI_API_KEY`; set `TAVILY_API_KEY` to enable web research.
@@ -47,7 +50,7 @@ The assistant must not claim to browse, run arbitrary code, render diagrams, or 
 - `teacher-materials/` — notes about the supplied course archives.
 
 ## Important limitations
-This is still a compact chat-completion application, not a fully trained or fine-tuned foundation model. The knowledge notes and system instructions improve consistency but do not guarantee correctness. Gemini free-tier models have variable availability, context limits and rate limits. When the free quota is exhausted, requests fail clearly; the app does not switch to paid models. The DevHarness-inspired tool-calling loop is now implemented with bounded Gemini function calling. Persistent memory, context compaction and sub-agent architecture are still future work. Diagram rendering/preview, server-side conversation persistence, workspace read/list tools, persistent memory, multi-step tool calling and diagram rendering/preview remain future work. Web research attempts keyless access when `TAVILY_API_KEY` is absent; availability and limits depend on the search provider. The current automated unit suite runs during the Docker build. The miniPaint editor is loaded from its official upstream GitHub Pages host and requires an internet connection; users must export an edited image before attaching it back to Primesupa. KaTeX assets are loaded from a pinned jsDelivr release. Full DOCX/XLSX/PDF editing is not yet integrated.
+This is a compact single-process AI application powered by Gemini; it is not a separately trained or fine-tuned foundation model. The knowledge notes and system instructions improve consistency but do not guarantee correctness. Gemini free-tier models have variable availability, context limits and rate limits. When the free quota is exhausted, requests fail clearly; the app does not switch to paid models. The DevHarness-inspired tool-calling loop is now implemented with bounded Gemini function calling. Persistent memory, context compaction and sub-agent architecture are still future work. Diagram rendering/preview, server-side conversation persistence, workspace read/list tools, persistent memory, context compaction, sub-agent delegation and broader integrations remain future work. Web research attempts keyless access when `TAVILY_API_KEY` is absent; availability and limits depend on the search provider. The current automated unit suite runs during the Docker build. The miniPaint editor is loaded from its official upstream GitHub Pages host and requires an internet connection; users must export an edited image before attaching it back to Primesupa. KaTeX assets are loaded from a pinned jsDelivr release. Full DOCX/XLSX/PDF editing is not yet integrated.
 
 ## Security
 Never commit API keys or private environment files. Do not expose arbitrary shell execution to the public web application. Generated artifacts must remain inside the configured workspace. The current public demo has no user authentication or per-user storage isolation; do not use it for confidential material.
