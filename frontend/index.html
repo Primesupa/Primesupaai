@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#0f0f0f">
   <meta name="description" content="Primesupa — a helpful AI assistant with advanced UML and software design expertise.">
   <title>Primesupa — AI assistant</title>
+  <link rel="icon" type="image/svg+xml" href="/brand-mark.svg">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
 </head>
@@ -13,7 +14,7 @@
   <div class="app-shell">
     <aside class="sidebar" aria-label="Main navigation">
       <a class="brand" href="/" aria-label="Primesupa home">
-        <span class="brand-symbol">P</span><span class="brand-name">Primesupa</span>
+        <img class="brand-symbol" src="/brand-mark.svg" alt=""><span class="brand-name">Primesupa</span>
       </a>
       <button class="new-chat" id="newChat" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -35,15 +36,15 @@
       <button class="side-prompt" data-prompt="Build me a structured, beginner-friendly computer science study roadmap using free, reputable courses. Use the Open Source Society University curriculum as a reference, explain prerequisites, weekly milestones and practical projects, and adapt it to my current level."><span>⌁</span> CS learning roadmap</button>
       <div class="sidebar-bottom">
         <div class="guard-card"><span class="guard-icon">✓</span><span><b>AI assistant online</b><small>General help · UML specialist</small></span><span class="online-dot"></span></div>
-        <div class="profile"><span class="profile-avatar">P</span><span class="profile-name">Primesupa<small>Created by Supacactus</small></span><span class="profile-menu">···</span></div>
+        <div class="profile"><span class="profile-avatar"><img src="/brand-mark.svg" alt=""></span><span class="profile-name">Primesupa<small>Created by Supacactus</small></span><span class="profile-menu">···</span></div>
       </div>
     </aside>
 
     <main class="main-panel">
       <header class="topbar">
         <div class="topbar-left">
-          <span class="mobile-brand">Primesupa</span>
-          <span class="model-pill"><span class="model-dot"></span> Primesupa <span class="model-caption">· AI assistant</span><span class="chevron">⌄</span></span>
+          <span class="mobile-brand"><img src="/brand-mark.svg" alt="">Primesupa</span>
+          <span class="model-pill"><img class="model-brand-mark" src="/brand-mark.svg" alt=""> Primesupa <span class="model-caption">· AI assistant</span><span class="chevron">⌄</span></span>
         </div>
         <div class="top-actions">
           <button class="mobile-new" id="newChatMobile" type="button" aria-label="New chat" title="New chat">
@@ -58,7 +59,7 @@
 
       <section class="workspace">
         <div class="welcome" id="welcome">
-          <div class="welcome-mark">P</div>
+          <img class="welcome-mark" src="/brand-mark.svg" alt="Primesupa logo">
           <h1 id="greeting">Good evening.</h1>
           <p class="welcome-subtitle">A helpful AI for everyday questions, learning and problem-solving — with a speciality in UML.</p>
           <div class="starter-grid">
