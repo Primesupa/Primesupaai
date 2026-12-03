@@ -13,6 +13,16 @@ class AssistantIdentityToolTest {
         assertTrue(identity.answer("What is your creator name?").orElseThrow().contains("Supacactus"));
     }
 
+    @Test void introducesPrimesupaWithoutVolunteeringTheProvider() {
+        String answer = identity.answer("Who are you?").orElseThrow();
+        assertTrue(answer.contains("Primesupa"));
+        assertFalse(answer.contains("Gemini"));
+    }
+
+    @Test void answersProviderQuestionsHonestlyOnlyWhenAsked() {
+        assertTrue(identity.answer("Are you Gemini?").orElseThrow().contains("Gemini"));
+    }
+
     @Test void ignoresUnrelatedQuestions() {
         assertTrue(identity.answer("What is UML?").isEmpty());
         assertTrue(identity.answer("Hello").isEmpty());
