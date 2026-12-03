@@ -90,6 +90,39 @@ function appendTextWithCode(container, text) {
     }
   }
 }
+function saveAssistantText(text) {
+  const date = new Date().toISOString().slice(0, 10);
+  const suggestedName = `primesupa-response-${date}.txt`;
+  const blob = new Blob([String(text || "")], { type: "text/plain;charset=utf-8" });
+
+  // Chrome and Edge on HTTPS can show a real Save As dialog, letting the
+  // user choose Desktop. Other browsers use their normal downloads flow.
+  if (typeof window.showSaveFilePicker === "function") {
+    window.showSaveFilePicker({
+      suggestedName,
+      types: [{ description: "Text file", accept: { "text/plain": [".txt"] } }]
+    }).then(async handle => {
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+    }).catch(error => {
+      if (error && error.name !== "AbortError") downloadTextBlob(blob, suggestedName);
+    });
+    return;
+  }
+  downloadTextBlob(blob, suggestedName);
+}
+function downloadTextBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 function addMessage(role, text, savedFile) {
   showConversation();
   const article = document.createElement("article");
@@ -100,7 +133,21 @@ function addMessage(role, text, savedFile) {
   author.textContent = role === "user" ? "YOU" : "PRIMESUPA";
   const time = document.createElement("time");
   time.textContent = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(new Date());
-  meta.append(author, time);
+  meta.append(author);
+  if (role === "assistant") {
+    const actions = document.createElement("div");
+    actions.className = "message-actions";
+    const save = document.createElement("button");
+    save.type = "button";
+    save.className = "save-text";
+    save.textContent = "Save .txt";
+    save.title = "Save this response as a text file";
+    save.addEventListener("click", () => saveAssistantText(text));
+    actions.append(time, save);
+    meta.append(actions);
+  } else {
+    meta.append(time);
+  }
   const body = document.createElement("div");
   body.className = "message-body";
   appendTextWithCode(body, text);
