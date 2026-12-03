@@ -32,7 +32,12 @@ public final class Main {
             database.initializeSchema();
             System.out.println("MongoDB schema indexes are ready.");
         }
+        AuthService auth = new AuthService(database,
+            env.getOrDefault("GOOGLE_CLIENT_ID", ""),
+            env.getOrDefault("TURNSTILE_SITE_KEY", ""),
+            env.getOrDefault("TURNSTILE_SECRET_KEY", ""),
+            env.getOrDefault("TURNSTILE_HOSTNAME", ""));
         new ChatServer(new GeminiClient(key, model),
-            new WorkspaceService(root), frontend, env.getOrDefault("TAVILY_API_KEY", ""), database).start(port);
+            new WorkspaceService(root), frontend, env.getOrDefault("TAVILY_API_KEY", ""), database, auth).start(port);
     }
 }

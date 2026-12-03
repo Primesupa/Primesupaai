@@ -60,7 +60,7 @@ public final class AuthService {
 
     public Login register(String emailInput, String password, String name, String captcha, String ip) throws Exception {
         enforceRateLimit(ip);
-        validateCaptcha(captcha, "register");
+        validateCaptcha(captcha, "auth");
         String email = normalizeEmail(emailInput);
         validatePassword(password);
         if (database.findUserByEmail(email) != null) throw new AuthException("An account with this email already exists.");
@@ -80,7 +80,7 @@ public final class AuthService {
 
     public Login login(String emailInput, String password, String captcha, String ip) throws Exception {
         enforceRateLimit(ip);
-        validateCaptcha(captcha, "login");
+        validateCaptcha(captcha, "auth");
         String email = normalizeEmail(emailInput);
         Document found = database.findUserByEmail(email);
         if (found == null || !found.containsKey("passwordHash") || !verifyPassword(password, found)) {
@@ -91,7 +91,7 @@ public final class AuthService {
 
     public Login googleLogin(String idToken, String captcha, String ip) throws Exception {
         enforceRateLimit(ip);
-        validateCaptcha(captcha, "google");
+        validateCaptcha(captcha, "auth");
         if (!googleConfigured()) throw new AuthException("Google sign-in is not configured yet.");
         if (idToken == null || idToken.length() > 12000) throw new AuthException("Google sign-in could not be verified.");
         GoogleIdTokenVerifier verifier = new GoogleIdTokenVerifier.Builder(

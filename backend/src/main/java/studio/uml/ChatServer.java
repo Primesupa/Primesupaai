@@ -143,6 +143,7 @@ public final class ChatServer {
     private final Path frontend;
     private final String systemPrompt;
     private final MongoDatabaseService database;
+    private final AuthService authService;
 
     public ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend) {
         this(llm, workspace, frontend, "");
@@ -154,8 +155,14 @@ public final class ChatServer {
 
     public ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey,
                       MongoDatabaseService database) {
+        this(llm, workspace, frontend, tavilyApiKey, database, null);
+    }
+
+    public ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey,
+                      MongoDatabaseService database, AuthService authService) {
         this.llm = llm;
         this.database = database == null ? MongoDatabaseService.disabled() : database;
+        this.authService = authService;
         this.webResearch = new WebResearchTool(tavilyApiKey);
         this.toolRegistry = new AgentToolRegistry(
             new CalculatorTool(), new UnitConversionTool(), this.webResearch);
@@ -226,11 +233,145 @@ public final class ChatServer {
                 .add("convert_units").add("get_current_time").add("plantuml-save");
             send(x, 200, JSON.writeValueAsString(health), "application/json");
         });
+        server.createContext("/api/auth/config", this::authConfig);
+        server.createContext("/api/auth/me", this::authMe);
+        server.createContext("/api/auth/register", x -> authAction(x, "register"));
+        server.createContext("/api/auth/login", x -> authAction(x, "login"));
+        server.createContext("/api/auth/google", x -> authAction(x, "google"));
+        server.createContext("/api/auth/logout", x -> authAction(x, "logout"));
         server.createContext("/api/chat", this::chat);
         server.createContext("/", this::staticFiles);
         server.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(12));
         server.start();
         System.out.println("Primesupa running on port " + port);
+    }
+
+    private void authConfig(HttpExchange x) throws IOException {
+        if (!"GET".equalsIgnoreCase(x.getRequestMethod())) {
+            send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return;
+        }
+        if (authService == null || !database.isConfigured()) {
+            send(x, 503, "{\"error\":\"Authentication storage is unavailable.\"}", "application/json"); return;
+        }
+        byte[] bytes = new byte[24];
+        new java.security.SecureRandom().nextBytes(bytes);
+        String csrf = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        x.getResponseHeaders().add("Set-Cookie", "primesupa_csrf=" + csrf + "; Path=/; SameSite=Lax"
+            + (isHttps(x) ? "; Secure" : ""));
+        ObjectNode config = JSON.createObjectNode().put("googleEnabled", authService.googleConfigured())
+            .put("googleClientId", authService.googleConfigured() ? googleClientIdForClient() : "")
+            .put("turnstileEnabled", authService.turnstileConfigured())
+            .put("turnstileSiteKey", authService.turnstileSiteKey()).put("csrfToken", csrf);
+        send(x, 200, JSON.writeValueAsString(config), "application/json");
+    }
+
+    private String googleClientIdForClient() {
+        return System.getenv().getOrDefault("GOOGLE_CLIENT_ID", "");
+    }
+
+    private void authMe(HttpExchange x) throws IOException {
+        if (!"GET".equalsIgnoreCase(x.getRequestMethod())) {
+            send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return;
+        }
+        if (authService == null) {
+            send(x, 503, "{\"error\":\"Authentication is unavailable.\"}", "application/json"); return;
+        }
+        AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
+        ObjectNode result = JSON.createObjectNode().put("authenticated", user != null);
+        if (user != null) result.set("user", userJson(user));
+        send(x, 200, JSON.writeValueAsString(result), "application/json");
+    }
+
+    private void authAction(HttpExchange x, String action) throws IOException {
+        if (!"POST".equalsIgnoreCase(x.getRequestMethod())) {
+            send(x, 405, "{\"error\":\"POST required\"}", "application/json"); return;
+        }
+        if (authService == null || !database.isConfigured()) {
+            send(x, 503, "{\"error\":\"Authentication storage is unavailable.\"}", "application/json"); return;
+        }
+        try {
+            if (!sameOrigin(x) || !validCsrf(x)) {
+                send(x, 403, "{\"error\":\"Request verification failed. Refresh and try again.\"}", "application/json");
+                return;
+            }
+            if ("logout".equals(action)) {
+                authService.logout(cookie(x, "primesupa_session"));
+                x.getResponseHeaders().add("Set-Cookie", sessionCookie("", x, true));
+                send(x, 200, "{\"ok\":true}", "application/json");
+                return;
+            }
+            byte[] body = x.getRequestBody().readNBytes(32_769);
+            if (body.length > 32_768) {
+                send(x, 413, "{\"error\":\"Request too large.\"}", "application/json"); return;
+            }
+            JsonNode input = JSON.readTree(body);
+            String captcha = input.path("captchaToken").asText("");
+            String ip = x.getRemoteAddress() == null ? "unknown" : x.getRemoteAddress().getAddress().getHostAddress();
+            AuthService.Login login;
+            switch (action) {
+                case "register" -> login = authService.register(input.path("email").asText(""),
+                    input.path("password").asText(""), input.path("name").asText(""), captcha, ip);
+                case "login" -> login = authService.login(input.path("email").asText(""),
+                    input.path("password").asText(""), captcha, ip);
+                case "google" -> login = authService.googleLogin(input.path("credential").asText(""), captcha, ip);
+                default -> throw new AuthService.AuthException("Unsupported authentication action.");
+            }
+            x.getResponseHeaders().add("Set-Cookie", sessionCookie(login.sessionToken(), x, false));
+            send(x, 200, JSON.writeValueAsString(JSON.createObjectNode()
+                .put("ok", true).set("user", userJson(login.user()))), "application/json");
+        } catch (AuthService.RateLimitException e) {
+            send(x, 429, JSON.writeValueAsString(JSON.createObjectNode().put("error", e.getMessage())),
+                "application/json");
+        } catch (AuthService.AuthException e) {
+            send(x, 400, JSON.writeValueAsString(JSON.createObjectNode().put("error", e.getMessage())),
+                "application/json");
+        } catch (Exception e) {
+            System.err.println("Authentication request failed (" + e.getClass().getSimpleName() + ").");
+            send(x, 503, "{\"error\":\"Sign-in is temporarily unavailable. Please try again.\"}", "application/json");
+        }
+    }
+
+    private static ObjectNode userJson(AuthService.User user) {
+        return JSON.createObjectNode().put("id", user.id()).put("email", user.email())
+            .put("displayName", user.displayName()).put("picture", user.picture())
+            .put("emailVerified", user.emailVerified());
+    }
+
+    private static String cookie(HttpExchange x, String name) {
+        String header = x.getRequestHeaders().getFirst("Cookie");
+        if (header == null) return "";
+        for (String part : header.split(";")) {
+            String[] pair = part.trim().split("=", 2);
+            if (pair.length == 2 && name.equals(pair[0])) return pair[1];
+        }
+        return "";
+    }
+
+    private static boolean validCsrf(HttpExchange x) {
+        String cookie = cookie(x, "primesupa_csrf");
+        String header = x.getRequestHeaders().getFirst("X-CSRF-Token");
+        return !cookie.isBlank() && header != null
+            && java.security.MessageDigest.isEqual(cookie.getBytes(StandardCharsets.UTF_8),
+                header.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static boolean sameOrigin(HttpExchange x) {
+        String origin = x.getRequestHeaders().getFirst("Origin");
+        String host = x.getRequestHeaders().getFirst("Host");
+        if (origin == null || host == null) return false;
+        try {
+            java.net.URI uri = java.net.URI.create(origin);
+            return host.equalsIgnoreCase(uri.getRawAuthority());
+        } catch (IllegalArgumentException e) { return false; }
+    }
+
+    private static boolean isHttps(HttpExchange x) {
+        return "https".equalsIgnoreCase(x.getRequestHeaders().getFirst("X-Forwarded-Proto"));
+    }
+
+    private static String sessionCookie(String value, HttpExchange x, boolean clear) {
+        return "primesupa_session=" + value + "; Path=/; HttpOnly; SameSite=Lax"
+            + (isHttps(x) ? "; Secure" : "") + (clear ? "; Max-Age=0" : "; Max-Age=2592000");
     }
 
     private void chat(HttpExchange x) throws IOException {
@@ -239,6 +380,13 @@ public final class ChatServer {
             return;
         }
         try {
+            if (authService != null) {
+                AuthService.User signedIn = authService.authenticate(cookie(x, "primesupa_session"));
+                if (signedIn == null) {
+                    send(x, 401, "{\"error\":\"Please sign in to continue.\"}", "application/json");
+                    return;
+                }
+            }
             byte[] requestBody = x.getRequestBody().readNBytes(5_000_001);
             if (requestBody.length > 5_000_000) {
                 send(x, 413, "{\"error\":\"Request body too large\"}", "application/json");
@@ -355,7 +503,7 @@ public final class ChatServer {
         x.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
         x.getResponseHeaders().set("Referrer-Policy", "strict-origin-when-cross-origin");
         x.getResponseHeaders().set("Content-Security-Policy",
-            "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net; frame-src https://viliusle.github.io; connect-src 'self'; img-src 'self' data: blob:");
+            "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/client https://challenges.cloudflare.com; style-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net; frame-src https://viliusle.github.io https://accounts.google.com/gsi/ https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; img-src 'self' data: blob: https://*.googleusercontent.com");
         if ("HEAD".equalsIgnoreCase(x.getRequestMethod())) {
             x.getResponseHeaders().set("Content-Length", Integer.toString(bytes.length));
             x.sendResponseHeaders(status, -1);
