@@ -22,7 +22,7 @@ public final class Main {
         int port=Integer.parseInt(env.getOrDefault("PORT","8080"));
         Path root=Path.of(env.getOrDefault("WORKSPACE_DIR","workspace")).toAbsolutePath().normalize();
         Path frontend=Path.of("frontend").toAbsolutePath().normalize();
-        new ChatServer(new OpenRouterClient(key,env.getOrDefault("OPENROUTER_MODEL","openrouter/auto")),
+        new ChatServer(new OpenRouterClient(key,env.getOrDefault("OPENROUTER_MODEL","openrouter/free")),
             new WorkspaceService(root),frontend).start(port);
     }
 }
