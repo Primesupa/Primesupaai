@@ -121,9 +121,9 @@ public final class ChatServer {
         try (var paths = Files.walk(knowledge)) {
             for (Path file : paths.filter(Files::isRegularFile)
                 .filter(p -> p.getFileName().toString().endsWith(".md")).sorted().toList()) {
-                if (content.length() > 28000) break;
+                if (content.length() > 18000) break;
                 String section = Files.readString(file);
-                int remaining = 28000 - content.length();
+                int remaining = 18000 - content.length();
                 if (section.length() > remaining) section = section.substring(0, remaining);
                 content.append("\\n\\n--- ").append(file.getFileName()).append(" ---\\n").append(section);
             }
