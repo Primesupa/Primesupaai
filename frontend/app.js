@@ -30,14 +30,33 @@ function showConversation() {
   welcome.hidden = true;
   conversation.hidden = false;
 }
+function appendInline(parent, value) {
+  const tokenPattern = /(\\*\\*[^*]+\\*\\*|__[^_]+__|\\*[^*\\n]+\\*|`[^`]+`)/g;
+  let cursor = 0;
+  let match;
+  while ((match = tokenPattern.exec(value)) !== null) {
+    if (match.index > cursor) parent.append(document.createTextNode(value.slice(cursor, match.index)));
+    const token = match[0];
+    const strong = token.startsWith("**") || token.startsWith("__");
+    const node = token.startsWith("`") ? document.createElement("code") : strong ? document.createElement("strong") : document.createElement("em");
+    node.textContent = token.startsWith("`") ? token.slice(1, -1) : strong ? token.slice(2, -2) : token.slice(1, -1);
+    parent.append(node);
+    cursor = tokenPattern.lastIndex;
+  }
+  if (cursor < value.length) parent.append(document.createTextNode(value.slice(cursor)));
+}
 function appendTextWithCode(container, text) {
-  const parts = String(text || "").split(/```([\w-]*)\n([\s\S]*?)```/g);
+  const normalized = String(text || "").replace(/\\\\([*_])/g, "$1");
+  const parts = normalized.split(/```([\\w-]*)\\n([\\s\\S]*?)```/g);
   for (let i = 0; i < parts.length; i += 3) {
     if (parts[i]) {
-      const paragraph = document.createElement("p");
-      paragraph.className = "message-copy";
-      paragraph.textContent = parts[i].trim();
-      container.append(paragraph);
+      const block = document.createElement("div");
+      block.className = "message-copy";
+      parts[i].trim().split(/\\n/).forEach((line, index) => {
+        if (index) block.append(document.createElement("br"));
+        appendInline(block, line);
+      });
+      if (block.textContent.trim()) container.append(block);
     }
     if (i + 2 < parts.length) {
       const codeWrap = document.createElement("div");
@@ -47,23 +66,16 @@ function appendTextWithCode(container, text) {
       const language = document.createElement("span");
       language.textContent = parts[i + 1] || "CODE";
       const copy = document.createElement("button");
-      copy.type = "button";
-      copy.className = "copy-code";
-      copy.textContent = "Copy code";
+      copy.type = "button"; copy.className = "copy-code"; copy.textContent = "Copy code";
       const pre = document.createElement("pre");
       const code = document.createElement("code");
       code.textContent = parts[i + 2].trim();
       copy.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(code.textContent);
-          copy.textContent = "Copied";
+        try { await navigator.clipboard.writeText(code.textContent); copy.textContent = "Copied";
           setTimeout(() => { copy.textContent = "Copy code"; }, 1400);
         } catch (_) { copy.textContent = "Select code to copy"; }
       });
-      codeHead.append(language, copy);
-      pre.append(code);
-      codeWrap.append(codeHead, pre);
-      container.append(codeWrap);
+      codeHead.append(language, copy); pre.append(code); codeWrap.append(codeHead, pre); container.append(codeWrap);
     }
   }
 }
