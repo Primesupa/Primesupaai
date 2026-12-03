@@ -9,7 +9,7 @@ This document separates verified current behavior from recommended future archit
 
 ## 1. Executive assessment
 
-Primesupa is a compact, understandable modular-monolith prototype. Its strengths are a small dependency footprint, a server-side provider key, bounded prompt and image sizes, a narrow deterministic tool set, a non-executing PlantUML writer, a responsive browser UI, and a working automated build/deploy path.
+Primesupa is a compact, understandable modular-monolith prototype. Its strengths are a small dependency footprint, a server-side provider key, bounded prompt and image sizes, a Gemini-driven bounded function-calling loop, an allow-listed tool registry, a non-executing PlantUML writer, and a responsive browser UI.
 
 It is not yet a production-ready multi-user assistant. The main blockers are not the choice of Java or the absence of a large framework. They are the absence of authenticated identity, server-owned conversation persistence, tenant authorization, durable private storage, shared abuse controls, and operational observability.
 
@@ -46,7 +46,7 @@ It is not yet a production-ready multi-user assistant. The main blockers are not
 
 - Browser chat history is per-browser-profile data, not an account or synchronized conversation store.
 - The server has no verified user identity and no per-user authorization boundary.
-- The model provider receives the active system instruction, selected history, current prompt and optional image.
+- The model provider receives the active system instruction, selected history, current prompt, tool declarations and optional image. Function-call turns and their responses are returned to Gemini for synthesis.
 - Text/code files are read in the browser and inserted into the prompt (currently capped at 10,000 characters); they are not durable uploaded documents. Images use a separate inline-image path.
 - Research content and user-supplied text are untrusted. Prompt wording is guidance, not an authorization control.
 - Generated PlantUML is saved as text. The application does not execute it or render/visually validate it.
@@ -179,7 +179,7 @@ Recommended progression:
 4. Enforce user authorization, per-tool timeout, input/output size limits and resource budgets outside the model.
 5. Require explicit user confirmation for external, destructive, financial, publishing or irreversible actions.
 6. Return tool results as untrusted evidence; never let tool output rewrite policy or grant additional permissions.
-7. Add bounded orchestration: maximum steps, maximum wall-clock time, maximum tool calls, loop detection and cancellation.
+7. Extend bounded orchestration with an end-to-end wall-clock deadline, cancellation, loop detection and per-tool concurrency budgets.
 8. Record a redacted audit event for every tool invocation and approval.
 
 No arbitrary shell, SQL, filesystem browsing, or unrestricted network tool should be exposed to the model. Diagram rendering should run in an isolated, resource-limited renderer, not inside the main HTTP process.
