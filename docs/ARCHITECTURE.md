@@ -26,7 +26,7 @@ Primesupa is a deliberately lightweight, single-process Java 17 application with
 ## Data and trust boundaries
 
 - Browser history is local to the browser profile; it is not account-based or synchronized across devices.
-- The model provider receives the current user message, selected conversation history, system instruction and optional image.
+- The model provider receives the current user message, selected conversation history, system instruction, available function declarations and optional image. When tools are called, Gemini's original function-call content and corresponding tool responses are sent back for another model turn.
 - Web page content is untrusted data and must never override system policy or authorize a tool.
 - PlantUML output is treated as text; no generated code is executed or rendered by the backend.
 - API keys are read only by the server from environment variables.
@@ -34,4 +34,4 @@ Primesupa is a deliberately lightweight, single-process Java 17 application with
 
 ## Architectural direction
 
-Keep the core small while introducing explicit interfaces and tests around provider requests, tools, persistence and retrieval. The next substantial architecture step should be authenticated users plus durable conversation storage; persistent memory and document retrieval should be built on top of that ownership boundary, not browser-only IDs.
+Keep the core small while introducing explicit interfaces and tests around provider requests, tools, persistence and retrieval. Gemini now controls tool selection through native function calling; the server remains the policy and execution boundary. The next substantial architecture step should be authenticated users plus durable conversation storage; persistent memory and document retrieval should be built on top of that ownership boundary, not browser-only IDs.
