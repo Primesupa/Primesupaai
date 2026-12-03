@@ -291,7 +291,7 @@ public final class ChatServer {
         if (!"POST".equalsIgnoreCase(x.getRequestMethod())) {
             send(x, 405, "{\"error\":\"POST required\"}", "application/json"); return;
         }
-        if (authService == null || !database.isConfigured()) {
+        if (authService == null || !database.isConfigured() || !database.isSchemaReady()) {
             send(x, 503, "{\"error\":\"Authentication storage is unavailable.\"}", "application/json"); return;
         }
         try {

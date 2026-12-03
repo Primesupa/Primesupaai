@@ -1,6 +1,6 @@
 # Authentication and anti-abuse setup
 
-The application supports local email/password accounts and Google Sign-In through Google Identity Services. The chat endpoint requires a valid server-side session; local browser chat history is partitioned by authenticated account to prevent accidental cross-account display. Google ID tokens are verified server-side against the configured web OAuth client ID; the verified Google subject, not an email address supplied by the browser, identifies the federated account.
+The application supports local email/password accounts and Google Sign-In through Google Identity Services. The chat endpoint requires a valid server-side session; local browser chat history is partitioned by authenticated account to prevent accidental cross-account display. The chat endpoint requires a valid server-side session; local browser chat history is partitioned by authenticated account to prevent accidental cross-account display. Google ID tokens are verified server-side against the configured web OAuth client ID; the verified Google subject, not an email address supplied by the browser, identifies the federated account.
 
 Cloudflare Turnstile is integrated as a managed anti-bot challenge. The browser widget is not trusted by itself: the backend validates its one-use token with Siteverify, and checks hostname/action when Cloudflare returns them. Authentication endpoints also have server-side rate limiting. Until production Turnstile keys are configured, rate limiting remains active but CAPTCHA is not enforced.
 
