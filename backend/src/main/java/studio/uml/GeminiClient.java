@@ -30,16 +30,24 @@ public final class GeminiClient {
         if (history != null && history.isArray()) {
             int start = Math.max(0, history.size() - 6);
             int chars = 0;
+            String previousRole = "";
             for (int i = start; i < history.size(); i++) {
                 JsonNode item = history.get(i);
                 String role = item.path("role").asText("");
                 String text = item.path("content").asText("");
-                if (("user".equals(role) || "assistant".equals(role)) && !text.isBlank()
-                    && text.length() <= 1400 && chars + text.length() <= 5000) {
-                    ObjectNode turn = contents.addObject().put("role", "assistant".equals(role) ? "model" : "user");
-                    turn.putArray("parts").addObject().put("text", text);
-                    chars += text.length();
-                }
+                if (!("user".equals(role) || "assistant".equals(role)) || text.isBlank()
+                    || text.length() > 1400 || chars + text.length() > 5000) continue;
+                // Gemini requires a user turn first and alternating user/model turns.
+                if (contents.isEmpty() && !"user".equals(role)) continue;
+                if (role.equals(previousRole)) continue;
+                ObjectNode turn = contents.addObject().put("role", "assistant".equals(role) ? "model" : "user");
+                turn.putArray("parts").addObject().put("text", text);
+                previousRole = role;
+                chars += text.length();
+            }
+            // The new prompt below is a user turn; discard an incomplete trailing user turn.
+            if (!contents.isEmpty() && "user".equals(previousRole)) {
+                contents.remove(contents.size() - 1);
             }
         }
         ObjectNode current = contents.addObject().put("role", "user");
