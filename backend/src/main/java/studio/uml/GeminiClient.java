@@ -17,12 +17,12 @@ public final class GeminiClient {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
 
     public GeminiClient(String key, String model) {
-        if (key == null || key.isBlank()) throw new IllegalArgumentException("GEMINI_API_KEY is missing. Create a free key in Google AI Studio and set it in Render.");
-        this.key = key.strip();
+        this.key = key == null ? "" : key.strip();
         this.model = model == null || model.isBlank() ? "gemini-2.5-flash" : model.strip();
     }
 
     public String complete(String systemPrompt, JsonNode history, String userText, String imageData) throws Exception {
+        if (key.isBlank()) throw new IllegalStateException("GEMINI_NOT_CONFIGURED: Add GEMINI_API_KEY in Render environment variables. Create a free key at https://aistudio.google.com/apikey.");
         ObjectNode body = JSON.createObjectNode();
         body.putObject("systemInstruction").putArray("parts").addObject().put("text", systemPrompt);
         body.putObject("generationConfig").put("temperature", 0.2).put("maxOutputTokens", 2800);
