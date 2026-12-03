@@ -248,3 +248,15 @@ textarea::placeholder { color:var(--subtle); opacity:1; }
  .file-editor-footer div { width:100%; }
  .file-editor-footer button { flex:1; }
 }
+
+.tool-link { width:100%;border:0;background:transparent;cursor:pointer;text-align:left;font-family:inherit; }
+.image-studio-dialog { width:min(1440px,100%);height:min(94vh,1100px);max-height:94vh; }
+.image-studio-hint { margin:0;color:var(--muted);font-size:11px;line-height:1.5; }
+.image-studio-frame { flex:1;min-height:240px;width:100%;border:1px solid var(--border);border-radius:10px;background:#fff; }
+.image-studio .file-editor-footer { flex-shrink:0; }
+.katex-display { max-width:100%;overflow-x:auto;overflow-y:hidden;padding:5px 0; }
+.katex { font-size:1.04em; }
+@media(max-width:600px) {
+  .image-studio-dialog { height:96vh;max-height:96vh; }
+  .image-studio-frame { min-height:180px; }
+}
