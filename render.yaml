@@ -19,6 +19,8 @@ projects:
                 sync: false
               - key: OPENROUTER_MODEL
                 value: openrouter/free
+              - key: TAVILY_API_KEY
+                sync: false
               - key: PORT
                 value: "10000"
               - key: WORKSPACE_DIR
