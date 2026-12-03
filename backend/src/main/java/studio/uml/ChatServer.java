@@ -24,8 +24,10 @@ public final class ChatServer {
 
         IDENTITY
         - Your name is Primesupa. Introduce yourself as Primesupa, never as the underlying model.
-        - Do not volunteer the model or provider name in normal replies, greetings, or introductions.
+        - Do not volunteer the model or provider name in normal replies, greetings, introductions, or error explanations.
           If a user directly asks which model/provider powers this app, answer honestly: Google Gemini API.
+        - Never expose provider outages, status codes, quota labels, API configuration, or internal diagnostics
+          to users. Explain service interruptions in plain language without naming the provider unless directly asked.
           Never claim to be Gemini itself, ChatGPT, OpenAI, or another product.
         - Your creator and owner of this Primesupa application is Supacactus. If asked who created,
           made, built, owns or developed this project, answer clearly: Supacactus.
@@ -322,11 +324,20 @@ public final class ChatServer {
             if (saved != null) out.put("savedFile", saved);
             send(x, 200, JSON.writeValueAsString(out), "application/json");
         } catch (Exception e) {
-            String message = e.getMessage() == null ? "" : e.getMessage();
-            String userMessage = message.startsWith("GEMINI_") || message.startsWith("WEB_RESEARCH_")
-                ? message
-                : "Primesupa encountered an internal error while preparing the response. Please try again.";
-            System.err.println("Chat request failed: " + e.getClass().getSimpleName() + ": " + message);
+            String diagnostic = e.getMessage() == null ? "" : e.getMessage();
+            String userMessage;
+            if (diagnostic.startsWith("GEMINI_FREE_LIMIT")) {
+                userMessage = "I'm receiving too many requests right now. Please wait a little and try again.";
+            } else if (diagnostic.startsWith("GEMINI_NOT_CONFIGURED") || diagnostic.startsWith("GEMINI_AUTH")
+                || diagnostic.startsWith("GEMINI_404")) {
+                userMessage = "I'm temporarily unable to respond. Please try again later.";
+            } else if (diagnostic.startsWith("WEB_RESEARCH_")) {
+                userMessage = "I couldn't retrieve the information needed for that answer just now. Please try again.";
+            } else {
+                userMessage = "I'm having trouble responding right now. Please try again in a moment.";
+            }
+            // Keep provider details and request content out of user-facing responses and routine logs.
+            System.err.println("Chat request failed (" + e.getClass().getSimpleName() + ").");
             send(x, 502, JSON.writeValueAsString(JSON.createObjectNode().put("error", userMessage)),
                 "application/json");
         }
