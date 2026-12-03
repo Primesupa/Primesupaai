@@ -15,7 +15,8 @@ Primesupa is a general-purpose AI chat application backed by Google Gemini. It c
 - Deterministic project-owner identity answer (Supacactus).
 - Safe deterministic calculator for basic arithmetic expressions.
 - Allow-listed unit converter for common distance, mass and temperature conversions.
-- PlantUML generation and validated saving of complete `.puml` blocks to the configured workspace.\n- Tavily-powered web research for explicit research/search requests and freshness-sensitive questions.\n- Multi-source research context with bounded extracted page content, citation instructions, disagreement/uncertainty handling and clickable HTTPS source links.\n- Follow-up conversations can refer to the preceding research summary and citations through chat history.
+- PlantUML generation and validated saving of complete `.puml` blocks to the configured workspace.
+- Tavily-powered web research for explicit research/search requests and freshness-sensitive questions.\n- Multi-source research context with bounded extracted page content, citation instructions, disagreement/uncertainty handling and clickable HTTPS source links.\n- Follow-up conversations can refer to the preceding research summary and citations through chat history.
 - UML use-case, class, sequence, activity and state-machine reference examples.
 - No arbitrary shell execution exposed by the web application.
 
