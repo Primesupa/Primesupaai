@@ -35,6 +35,14 @@ These are account-specific provider credentials. They cannot safely be fabricate
 
 ## Verification
 
-- Render deployment for commit `77e959c` went live.
-- Maven verification passed with 23 tests, 0 failures, 0 errors and 0 skipped in the auth-policy test run.
-- The follow-up test-fixture commit and per-account workspace isolation are being verified in the current Render deployment; final status must be confirmed from Render before treating this report as fully verified.
+- Render deployment for commit `dd70c18` is live.
+- Render application logs confirm MongoDB schema indexes initialized successfully on the live instance.
+- Maven verification passed with 25 tests, 0 failures, 0 errors and 0 skipped. This includes five authentication policy tests and two per-account workspace isolation tests.
+- The account-scoped PlantUML workspace implementation is included in the live deployment.
+
+
+## User-facing behavior
+
+- Opening the app now presents the account sign-in screen. Registration and sign-in use the email/password flow immediately; the Google button and Turnstile widget appear automatically when their real provider keys are configured.
+- Signing out clears the server session cookie. The interface now reports a sign-out failure instead of pretending logout succeeded.
+- Existing anonymous browser history is left untouched in its old local-storage key; it is not automatically imported into an account. Authenticated local history is stored under a separate key per account.

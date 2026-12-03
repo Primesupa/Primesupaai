@@ -43,3 +43,8 @@ MongoDB index initialization runs in a retrying background task. The web process
 ## Workspace ownership
 
 Generated PlantUML artifacts are now stored under a canonical per-account directory keyed by the server-generated UUID. Each request uses the authenticated session owner; client-supplied IDs are never used to select a workspace. The workspace root rejects non-UUID owner identifiers and canonicalizes the directory before writing. Render's local filesystem remains ephemeral, so this isolates users but does not provide durable file storage across instance replacement/redeploy. Durable workspace storage remains a later object-storage integration.
+
+
+## Current deployment status
+
+The authentication backend, account-scoped local chat history, and per-owner PlantUML workspace are deployed. MongoDB schema initialization has succeeded on the live Render instance. Google and Turnstile remain dormant until their real provider credentials are configured as described above. The app does not claim to provide email verification or password recovery until an email delivery provider is configured.

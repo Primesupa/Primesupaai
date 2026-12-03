@@ -816,9 +816,15 @@ document.addEventListener("keydown", event => {
     const logout = document.createElement("button");
     logout.className = "auth-signout"; logout.type = "button"; logout.textContent = "Sign out";
     logout.addEventListener("click", async () => {
-      try { await authRequest("/api/auth/logout"); } catch (_) {}
-      savedChats = []; conversationHistory = []; messages.replaceChildren();
-      account.remove(); screen.hidden = false; setMode(false);
+      logout.disabled = true;
+      try {
+        await authRequest("/api/auth/logout");
+        savedChats = []; conversationHistory = []; messages.replaceChildren();
+        account.remove(); screen.hidden = false; setMode(false);
+      } catch (error) {
+        errorBox.textContent = "Sign-out failed. Please retry.";
+        logout.disabled = false;
+      }
     });
     account.append(label, logout);
   }
