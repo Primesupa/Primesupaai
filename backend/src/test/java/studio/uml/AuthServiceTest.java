@@ -21,7 +21,7 @@ class AuthServiceTest {
 
     @Test
     void displayNameRemovesMarkupAndControlCharacters() {
-        assertEquals("Ayoub", AuthService.cleanName("<Ayoub>\u0000", "ayoub@example.com"));
+        assertEquals("Ayoub", AuthService.cleanName("<Ayoub>" + (char) 0, "ayoub@example.com"));
         assertEquals("ayoub", AuthService.cleanName(" ", "ayoub@example.com"));
     }
 
