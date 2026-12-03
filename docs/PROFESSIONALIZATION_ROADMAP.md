@@ -79,9 +79,9 @@ It is not yet a production-ready multi-user assistant. The main blockers are not
 
 1. Extract request parsing/validation, prompt assembly, response mapping and route orchestration from `ChatServer` into small focused classes.
 2. Introduce a provider interface so Gemini transport and model policy are independently testable. Keep Gemini as the only configured provider while the user requires no paid-provider fallback.
-3. Introduce a typed tool registry with name, input schema, authorization requirement, timeout, resource budget and side-effect classification. Deterministic tools should remain independently callable and testable.
-4. Add focused tests for malformed requests, history role ordering, image validation, prompt-injection boundaries, provider errors, workspace traversal/symlink cases, and frontend history/rendering behavior.
-5. Add a small end-to-end smoke suite for health, static assets and deterministic chat routes. Keep live Gemini tests opt-in so CI does not consume free quota.
+3. Extend the existing typed tool registry with per-tool deadlines, resource budgets, side-effect classification, provenance and explicit approval for future external actions.
+4. Add focused tests for malformed requests, Gemini function-call payloads and responses, thought-signature preservation, history role ordering, image validation, prompt-injection boundaries, provider errors and workspace traversal/symlink cases.
+5. Add a small end-to-end smoke suite for health, static assets and model-selected tool routes. Keep live Gemini tests opt-in so CI does not consume free quota.
 6. Add dependency and container scanning, secret scanning, and a reproducible build policy.
 
 ## 4. Recommended target architecture
@@ -171,17 +171,15 @@ PostgreSQL is the recommended durable store for the Render-hosted multi-user ser
 
 ## 7. Agent and tool architecture
 
-Do not jump directly from one model request to an unrestricted autonomous agent.
+Gemini now selects among a small allow-listed set of tools through a bounded native function-calling loop. Do not turn this into unrestricted autonomy.
 
 Recommended progression:
-1. Keep current deterministic tools, but give each a typed input/output contract and tests.
-2. Add a model-provider abstraction and structured tool-call parsing.
-3. Let the model propose a tool call; validate the tool name and schema server-side.
-4. Enforce user authorization, per-tool timeout, input/output size limits and resource budgets outside the model.
-5. Require explicit user confirmation for external, destructive, financial, publishing or irreversible actions.
-6. Return tool results as untrusted evidence; never let tool output rewrite policy or grant additional permissions.
-7. Extend bounded orchestration with an end-to-end wall-clock deadline, cancellation, loop detection and per-tool concurrency budgets.
-8. Record a redacted audit event for every tool invocation and approval.
+1. Keep tool schemas explicit and validate every argument server-side.
+2. Add per-tool timeouts, output caps, concurrency limits and an end-to-end wall-clock deadline.
+3. Require explicit user confirmation for external, destructive, financial, publishing or irreversible actions.
+4. Return tool results as untrusted evidence; never let tool output rewrite policy or grant additional permissions.
+5. Add loop detection, cancellation and a redacted audit event for every tool invocation and approval.
+6. Add capabilities incrementally, only when each has a clear user benefit, authorization rule, safe execution boundary and regression tests.
 
 No arbitrary shell, SQL, filesystem browsing, or unrestricted network tool should be exposed to the model. Diagram rendering should run in an isolated, resource-limited renderer, not inside the main HTTP process.
 
@@ -237,12 +235,13 @@ The current implementation uses the REST `generateContent` endpoint with manual 
 
 **Done when:** upload, retrieval, export and deletion are authorized, tested and durable.
 
-### Phase D — bounded agent orchestration
-- Add typed tool registry and structured model tool calls.
-- Add approvals, step/time/resource budgets, cancellation and audit records.
-- Add explicit tool result provenance and trust labels.
+### Phase D — expand bounded agent capabilities
+- Extend the Gemini-selected tool registry with per-tool budgets, cancellation, provenance and approval policies.
+- Add safe workspace read/list operations and document retrieval only after per-user ownership and storage are in place.
+- Evaluate the Gemini Interactions API for stateful sessions, native Google Search grounding and combined built-in/custom tools.
+- Add isolated code execution only if a clear sandbox, resource budget and user-facing permission model are available.
 
-**Done when:** the model cannot invoke an unregistered tool, exceed budgets, or perform a protected side effect without required approval.
+**Done when:** the model cannot invoke an unregistered tool, exceed execution budgets, or perform a protected side effect without required approval.
 
 ### Phase E — quality and operations
 - Add dashboards for latency, error rate, provider quota, queue saturation and storage.
