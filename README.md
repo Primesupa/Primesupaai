@@ -12,7 +12,7 @@ Primesupa is a general-purpose AI chat application backed by OpenRouter. It can 
 - Deterministic project-owner identity answer (Supacactus).
 - Safe deterministic calculator for basic arithmetic expressions.
 - Allow-listed unit converter for common distance, mass and temperature conversions.
-- PlantUML generation and validated saving of complete `.puml` blocks to the configured workspace.
+- PlantUML generation and validated saving of complete `.puml` blocks to the configured workspace.\n- Tavily-powered web research for explicit research/search requests and freshness-sensitive questions.\n- Multi-source research context with bounded extracted page content, citation instructions, disagreement/uncertainty handling and clickable HTTPS source links.\n- Follow-up conversations can refer to the preceding research summary and citations through chat history.
 - UML use-case, class, sequence, activity and state-machine reference examples.
 - No arbitrary shell execution exposed by the web application.
 
@@ -20,12 +20,12 @@ Primesupa is a general-purpose AI chat application backed by OpenRouter. It can 
 1. Assistant identity — answers project creator/owner questions consistently with Supacactus.
 2. Calculator — supports +, -, *, /, %, parentheses and decimal arithmetic. It does not execute code.
 3. Unit converter — common km/mi, m/cm/mm, kg/lb, g/kg and Celsius/Fahrenheit conversions.
-4. PlantUML workspace writer — validates the @startuml/@enduml wrapper and stores generated source inside the workspace.
+4. PlantUML workspace writer — validates the @startuml/@enduml wrapper and stores generated source inside the workspace.\n5. Web research — searches Tavily, reads extracted page content, and provides grounded sources to the model for synthesis. Requires `TAVILY_API_KEY`.
 
 The assistant must not claim to browse, run arbitrary code, render diagrams, or access arbitrary files unless a real tool is implemented and reports success.
 
 ## Run locally
-1. Copy `.env.example` to `.env` and set `OPENROUTER_API_KEY`.
+1. Copy `.env.example` to `.env` and set `OPENROUTER_API_KEY`; set `TAVILY_API_KEY` to enable web research.
 2. Build and test: `mvn --batch-mode -f backend/pom.xml verify`.
 3. Run: `mvn --batch-mode -f backend/pom.xml exec:java`.
 4. Open http://localhost:8080.
@@ -40,7 +40,7 @@ The assistant must not claim to browse, run arbitrary code, render diagrams, or 
 - `teacher-materials/` — notes about the supplied course archives.
 
 ## Important limitations
-This is still a compact chat-completion application, not a fully trained or fine-tuned foundation model. The knowledge notes and system instructions improve consistency but do not guarantee correctness. OpenRouter free models have variable availability, context limits and rate limits. The original DevHarness multi-step tool-calling loop, persistent memory, context compaction and sub-agent architecture are not yet fully ported. Diagram rendering/preview, conversation persistence, workspace read/list tools, general web search, persistent memory, multi-step tool calling and diagram rendering/preview remain future work. The current automated unit suite runs during the Docker build.
+This is still a compact chat-completion application, not a fully trained or fine-tuned foundation model. The knowledge notes and system instructions improve consistency but do not guarantee correctness. OpenRouter free models have variable availability, context limits and rate limits. The original DevHarness multi-step tool-calling loop, persistent memory, context compaction and sub-agent architecture are not yet fully ported. Diagram rendering/preview, conversation persistence, workspace read/list tools, persistent memory, multi-step tool calling and diagram rendering/preview remain future work. Web research is available only after `TAVILY_API_KEY` is configured. The current automated unit suite runs during the Docker build.
 
 ## Security
 Never commit API keys or private environment files. Do not expose arbitrary shell execution to the public web application. Generated artifacts must remain inside the configured workspace.
