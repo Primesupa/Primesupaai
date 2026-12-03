@@ -228,7 +228,7 @@ public final class ChatServer {
                 .put("webResearchConfigured", webResearch.isConfigured())
                 .put("webResearchMode", webResearch.accessMode())
                 .put("databaseConfigured", database.isConfigured())
-                .put("databaseConnected", database.ping())
+                .put("databaseConnected", database.isSchemaReady())
                 .put("databaseSchemaReady", database.isSchemaReady());
             health.putArray("tools").add("search_web").add("calculate")
                 .add("convert_units").add("get_current_time").add("plantuml-save");
