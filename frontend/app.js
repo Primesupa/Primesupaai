@@ -288,6 +288,46 @@ let activeChatTitle = "New chat";
 let showArchivedChats = false;
 const historySearch = document.querySelector("#historySearch");
 const historyClear = document.querySelector("#clearChatHistory");
+const chatDialog = document.querySelector("#chatDialog");
+const chatDialogTitle = document.querySelector("#chatDialogTitle");
+const chatDialogDescription = document.querySelector("#chatDialogDescription");
+const chatDialogInput = document.querySelector("#chatDialogInput");
+const chatDialogCancel = document.querySelector("#chatDialogCancel");
+const chatDialogConfirm = document.querySelector("#chatDialogConfirm");
+let chatDialogAction = null;
+function openChatDialog({ title, description, value = "", input = false, confirmLabel = "Confirm", danger = false, onConfirm }) {
+  chatDialogTitle.textContent = title;
+  chatDialogDescription.textContent = description;
+  chatDialogInput.hidden = !input;
+  chatDialogInput.value = value;
+  chatDialogConfirm.textContent = confirmLabel;
+  chatDialogConfirm.classList.toggle("is-danger", danger);
+  chatDialogAction = onConfirm;
+  chatDialog.hidden = false;
+  document.body.classList.add("chat-dialog-open");
+  requestAnimationFrame(() => input ? chatDialogInput.focus() : chatDialogConfirm.focus());
+}
+function closeChatDialog() {
+  chatDialog.hidden = true;
+  document.body.classList.remove("chat-dialog-open");
+  chatDialogAction = null;
+}
+chatDialogCancel.addEventListener("click", closeChatDialog);
+chatDialog.querySelector(".chat-dialog-backdrop").addEventListener("click", closeChatDialog);
+chatDialogConfirm.addEventListener("click", () => {
+  const action = chatDialogAction;
+  const value = chatDialogInput.value.trim().slice(0, 80);
+  if (chatDialogInput.hidden || value) { closeChatDialog(); action?.(value); }
+  else { chatDialogInput.focus(); chatDialogInput.classList.add("invalid"); }
+});
+chatDialogInput.addEventListener("input", () => chatDialogInput.classList.remove("invalid"));
+chatDialogInput.addEventListener("keydown", event => {
+  if (event.key === "Enter") { event.preventDefault(); chatDialogConfirm.click(); }
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !chatDialog.hidden) closeChatDialog();
+});
+
 function saveChatCollection() {
   try { localStorage.setItem(CHAT_STORE_KEY, JSON.stringify(savedChats)); } catch (_) {}
 }
@@ -358,26 +398,38 @@ function createHistoryRow(chat) {
     chat.pinned = !chat.pinned; saveChatCollection(); renderChatHistory();
   });
   addAction("Rename", () => {
-    const next = window.prompt("Rename this chat", chat.title || "");
-    if (next === null) return;
-    const clean = next.trim().slice(0, 80);
-    if (!clean) return;
-    chat.title = clean;
-    if (chat.id === activeChatId) activeChatTitle = clean;
-    saveChatCollection(); renderChatHistory();
+    openChatDialog({
+      title: "Rename conversation",
+      description: "Give this chat a clear name so you can find it again.",
+      value: chat.title || "",
+      input: true,
+      confirmLabel: "Save name",
+      onConfirm: clean => {
+        chat.title = clean;
+        if (chat.id === activeChatId) activeChatTitle = clean;
+        saveChatCollection(); renderChatHistory();
+      }
+    });
   });
   addAction(chat.archived ? "Move to recent chats" : "Archive chat", () => {
     chat.archived = !chat.archived; saveChatCollection(); renderChatHistory();
   });
   addAction("Export as .txt", () => exportChat(chat));
   addAction("Delete", () => {
-    if (!window.confirm("Delete '" + (chat.title || "this chat") + "'? This cannot be undone.")) return;
-    savedChats = savedChats.filter(item => item.id !== chat.id);
-    if (activeChatId === chat.id) {
-      activeChatId = null; activeChatTitle = "New chat"; conversationHistory = [];
-      messages.replaceChildren(); conversation.hidden = true; welcome.hidden = false;
-    }
-    saveChatCollection(); renderChatHistory();
+    openChatDialog({
+      title: "Delete conversation?",
+      description: "“" + (chat.title || "This chat") + "” will be removed from this browser. This cannot be undone.",
+      confirmLabel: "Delete chat",
+      danger: true,
+      onConfirm: () => {
+        savedChats = savedChats.filter(item => item.id !== chat.id);
+        if (activeChatId === chat.id) {
+          activeChatId = null; activeChatTitle = "New chat"; conversationHistory = [];
+          messages.replaceChildren(); conversation.hidden = true; welcome.hidden = false;
+        }
+        saveChatCollection(); renderChatHistory();
+      }
+    });
   }, true);
   more.addEventListener("click", event => {
     event.stopPropagation();
@@ -426,10 +478,18 @@ function openSavedChat(id) {
 }
 historySearch?.addEventListener("input", renderChatHistory);
 historyClear?.addEventListener("click", () => {
-  if (!savedChats.length || !window.confirm("Delete all saved chats from this browser? This cannot be undone.")) return;
-  savedChats = []; activeChatId = null; activeChatTitle = "New chat"; conversationHistory = [];
-  messages.replaceChildren(); conversation.hidden = true; welcome.hidden = false;
-  saveChatCollection(); renderChatHistory();
+  if (!savedChats.length) return;
+  openChatDialog({
+    title: "Clear all conversations?",
+    description: "All saved chats in this browser will be deleted. This cannot be undone.",
+    confirmLabel: "Clear all",
+    danger: true,
+    onConfirm: () => {
+      savedChats = []; activeChatId = null; activeChatTitle = "New chat"; conversationHistory = [];
+      messages.replaceChildren(); conversation.hidden = true; welcome.hidden = false;
+      saveChatCollection(); renderChatHistory();
+    }
+  });
 });
 document.addEventListener("click", event => { if (!event.target.closest("#chatHistory")) closeHistoryMenus(); });
 document.addEventListener("keydown", event => { if (event.key === "Escape") closeHistoryMenus(); });
