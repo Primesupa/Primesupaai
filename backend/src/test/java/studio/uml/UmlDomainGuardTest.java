@@ -19,7 +19,9 @@ class UmlDomainGuardTest {
         assertTrue(guard.isAllowed("Hello!"));
         assertTrue(guard.isAllowed("good morning"));
         assertFalse(guard.isAllowed("what is the weather today?"));
-    }\n\n    @Test void rejectsUnrelatedAndAmbiguousQuestions() {
+    }
+
+    @Test void rejectsUnrelatedAndAmbiguousQuestions() {
         assertFalse(guard.isAllowed("What is the weather today?"));
         assertFalse(guard.isAllowed("Write me a rap song."));
         assertFalse(guard.isAllowed("Recommend a gaming laptop."));
