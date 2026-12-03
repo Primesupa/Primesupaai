@@ -31,16 +31,26 @@ function showConversation() {
   conversation.hidden = false;
 }
 function appendInline(parent, value) {
-  const tokenPattern = /(\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*)/g;
+  const tokenPattern = /(\\[[^\\]\\n]+\\]\\(https:\\/\\/[^\\s)]+\\)|\\*\\*[^*]+\\*\\*|__[^_]+__|\\*[^*\\n]+\\*)/g;
   let cursor = 0;
   let match;
   while ((match = tokenPattern.exec(value)) !== null) {
     if (match.index > cursor) parent.append(document.createTextNode(value.slice(cursor, match.index)));
     const token = match[0];
-    const strong = token.startsWith("**") || token.startsWith("__");
-    const node = strong ? document.createElement("strong") : document.createElement("em");
-    node.textContent = strong ? token.slice(2, -2) : token.slice(1, -1);
-    parent.append(node);
+    const link = token.match(/^\\[([^\\]]+)\\]\\((https:\\/\\/[^\\s)]+)\\)$/);
+    if (link) {
+      const anchor = document.createElement("a");
+      anchor.textContent = link[1];
+      anchor.href = link[2];
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      parent.append(anchor);
+    } else {
+      const strong = token.startsWith("**") || token.startsWith("__");
+      const node = strong ? document.createElement("strong") : document.createElement("em");
+      node.textContent = strong ? token.slice(2, -2) : token.slice(1, -1);
+      parent.append(node);
+    }
     cursor = tokenPattern.lastIndex;
   }
   if (cursor < value.length) parent.append(document.createTextNode(value.slice(cursor)));
