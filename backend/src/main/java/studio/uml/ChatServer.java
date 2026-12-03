@@ -101,6 +101,7 @@ public final class ChatServer {
 
 
     private final UmlDomainGuard guard = new UmlDomainGuard();
+    private final CalculatorTool calculator = new CalculatorTool();
     private final OpenRouterClient llm;
     private final GenerateUmlTool generator;
     private final Path frontend;
@@ -174,6 +175,13 @@ public final class ChatServer {
                     }
                 }
             }
+            var calculation = calculator.calculateIfArithmetic(message);
+            if (calculation.isPresent()) {
+                send(x, 200, JSON.writeValueAsString(
+                    JSON.createObjectNode().put("reply", calculation.get())), "application/json");
+                return;
+            }
+
             if (!guard.isAllowed(guardContext.toString())) {
                 send(x, 200, JSON.writeValueAsString(
                     JSON.createObjectNode().put("reply", guard.rejectionMessage())), "application/json");
