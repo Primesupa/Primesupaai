@@ -9,7 +9,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.Base64;
 
 public final class GeminiClient {
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -87,7 +86,7 @@ public final class GeminiClient {
             default -> status >= 500 ? "GEMINI_" + status + ": Gemini is temporarily unavailable. Try again shortly."
                 : "GEMINI_" + status + ": Gemini rejected this request.";
         };
-        System.err.println(detail + " Provider response: " + (body == null ? "" : body.replaceAll("[\\r\\n\\t]+", " ").substring(0, Math.min(body.replaceAll("[\\r\\n\\t]+", " ").length(), 500))));
+        // Do not log raw provider error bodies: they may echo request details.
         return new IllegalStateException(detail);
     }
 }
