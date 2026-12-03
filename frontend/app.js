@@ -113,6 +113,7 @@ function saveAssistantText(text) {
   if (typeof window.showSaveFilePicker === "function") {
     window.showSaveFilePicker({
       suggestedName,
+      startIn: "downloads",
       types: [{ description: "Text file", accept: { "text/plain": [".txt"] } }]
     }).then(async handle => {
       const writable = await handle.createWritable();
@@ -273,6 +274,7 @@ function saveBlobAs(blob, fileName, mimeType) {
   if (typeof window.showSaveFilePicker === "function") {
     window.showSaveFilePicker({
       suggestedName: fileName,
+      startIn: "downloads",
       types: [{ description: "File", accept: { [mimeType]: ["." + fileName.split(".").pop()] } }]
     }).then(async handle => {
       const writable = await handle.createWritable();
@@ -319,7 +321,7 @@ filePicker.addEventListener("change", async () => {
     const imageUrl = URL.createObjectURL(file);
     const image = new Image();
     image.onload = () => {
-      const scale = Math.min(1, 2400 / Math.max(image.naturalWidth, image.naturalHeight));
+      const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
       const source = document.createElement("canvas");
       source.width = Math.max(1, Math.round(image.naturalWidth * scale));
       source.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -362,11 +364,11 @@ document.querySelector("#saveEditedFile").addEventListener("click", () => {
 });
 document.querySelector("#sendFileToAI").addEventListener("click", () => {
   if (activeImage) {
-    const data = imageCanvas.toDataURL("image/png");
+    const data = imageCanvas.toDataURL("image/jpeg", 0.84);
     const name = activeFile.name.replace(/\.[^.]+$/, "") + "-edited.png";
     closeFileEditor();
     submit("Please inspect this image and help me with it. The attached file is " + name + ".", {
-      name, mimeType: "image/png", data
+      name, mimeType: "image/jpeg", data
     });
   } else {
     const fileText = textFileEditor.value.slice(0, 10000);
