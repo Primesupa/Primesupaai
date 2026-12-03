@@ -17,12 +17,12 @@ public final class Main {
             }
         }
         env.putAll(System.getenv());
-        String key=env.getOrDefault("OPENROUTER_API_KEY","");
-        if(key.isBlank()) throw new IllegalStateException("Set OPENROUTER_API_KEY in .env or environment.");
+        String key=env.getOrDefault("GEMINI_API_KEY","");
+        if(key.isBlank()) throw new IllegalStateException("Set GEMINI_API_KEY in .env or environment.");
         int port=Integer.parseInt(env.getOrDefault("PORT","8080"));
         Path root=Path.of(env.getOrDefault("WORKSPACE_DIR","workspace")).toAbsolutePath().normalize();
         Path frontend=Path.of("frontend").toAbsolutePath().normalize();
-        new ChatServer(new OpenRouterClient(key,env.getOrDefault("OPENROUTER_MODEL","openrouter/free")),
+        new ChatServer(new GeminiClient(key,env.getOrDefault("GEMINI_MODEL","gemini-2.5-flash")),
             new WorkspaceService(root),frontend,env.getOrDefault("TAVILY_API_KEY","")).start(port);
     }
 }
