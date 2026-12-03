@@ -8,6 +8,19 @@ const themeToggle = document.querySelector("#themeToggle");
 const root = document.documentElement;
 let sending = false;
 let conversationHistory = [];
+const filePicker = document.querySelector("#filePicker");
+const fileEditor = document.querySelector("#fileEditor");
+const textFileEditor = document.querySelector("#textFileEditor");
+const imageEditorPane = document.querySelector("#imageEditorPane");
+const imageCanvas = document.querySelector("#imageCanvas");
+const imageContext = imageCanvas.getContext("2d");
+let activeFile = null;
+let activeImage = null;
+let originalImage = null;
+let imageFlip = false;
+let imageRotation = 0;
+let imageGray = false;
+let imageBrightness = 100;
 
 function applyTheme(theme) {
   const selected = theme === "light" ? "light" : "dark";
@@ -123,7 +136,7 @@ function downloadTextBlob(blob, fileName) {
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function addMessage(role, text, savedFile) {
+function addMessage(role, text, savedFile, saveRequested = false) {
   showConversation();
   const article = document.createElement("article");
   article.className = "message " + role;
@@ -134,14 +147,14 @@ function addMessage(role, text, savedFile) {
   const time = document.createElement("time");
   time.textContent = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(new Date());
   meta.append(author);
-  if (role === "assistant") {
+  if (role === "assistant" && saveRequested) {
     const actions = document.createElement("div");
     actions.className = "message-actions";
     const save = document.createElement("button");
     save.type = "button";
     save.className = "save-text";
-    save.textContent = "Save .txt";
-    save.title = "Save this response as a text file";
+    save.textContent = "Save requested file";
+    save.title = "Save this response because you asked for a file";
     save.addEventListener("click", () => saveAssistantText(text));
     actions.append(time, save);
     meta.append(actions);
@@ -168,8 +181,13 @@ function setBusy(busy) {
   sendButton.setAttribute("aria-label", busy ? "Sending message" : "Send message");
   form.setAttribute("aria-busy", String(busy));
 }
-async function submit(text) {
+function isExplicitSaveRequest(text) {
+  return /\b(save|download|export)\b.{0,45}\b(this|that|it|answer|response|reply|as a file|file|document|txt|text)\b/i.test(text)
+    || /\b(create|make)\b.{0,35}\b(a|an)\s+\.(txt|md|json|csv)\b/i.test(text);
+}
+async function submit(text, imageAttachment = null) {
   const prompt = text.trim();
+  const saveRequested = isExplicitSaveRequest(prompt);
   if (!prompt || sending) return;
   addMessage("user", prompt);
   input.value = "";
@@ -184,14 +202,14 @@ async function submit(text) {
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: prompt, history: conversationHistory.slice(-16) }),
+      body: JSON.stringify({ message: prompt, history: conversationHistory.slice(-16), attachment: imageAttachment }),
       signal: AbortSignal.timeout(100000)
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "The request could not be completed.");
     const reply = data.reply || "The assistant returned an empty response.";
     pending.remove();
-    addMessage("assistant", reply, data.savedFile);
+    addMessage("assistant", reply, data.savedFile, saveRequested);
     conversationHistory.push({ role: "user", content: prompt }, { role: "assistant", content: reply });
     if (conversationHistory.length > 16) conversationHistory = conversationHistory.slice(-16);
   } catch (error) {
@@ -241,3 +259,119 @@ document.addEventListener("keydown", event => {
 });
 
 document.querySelector("#newChatMobile").addEventListener("click", () => document.querySelector("#newChat").click());
+
+function showFileEditor() {
+  fileEditor.hidden = false;
+  document.body.classList.add("editor-open");
+}
+function closeFileEditor() {
+  fileEditor.hidden = true;
+  document.body.classList.remove("editor-open");
+  filePicker.value = "";
+}
+function saveBlobAs(blob, fileName, mimeType) {
+  if (typeof window.showSaveFilePicker === "function") {
+    window.showSaveFilePicker({
+      suggestedName: fileName,
+      types: [{ description: "File", accept: { [mimeType]: ["." + fileName.split(".").pop()] } }]
+    }).then(async handle => {
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+    }).catch(error => {
+      if (error && error.name !== "AbortError") downloadTextBlob(blob, fileName);
+    });
+  } else {
+    downloadTextBlob(blob, fileName);
+  }
+}
+function redrawImage() {
+  if (!originalImage) return;
+  const rotated = Math.abs(imageRotation % 180) === 90;
+  const width = rotated ? originalImage.height : originalImage.width;
+  const height = rotated ? originalImage.width : originalImage.height;
+  imageCanvas.width = width;
+  imageCanvas.height = height;
+  imageContext.save();
+  imageContext.translate(width / 2, height / 2);
+  imageContext.rotate(imageRotation * Math.PI / 180);
+  imageContext.scale(imageFlip ? -1 : 1, 1);
+  imageContext.filter = (imageGray ? "grayscale(1) " : "") + "brightness(" + imageBrightness + "%)";
+  imageContext.drawImage(originalImage, -originalImage.width / 2, -originalImage.height / 2);
+  imageContext.restore();
+}
+document.querySelector("#openFileEditor").addEventListener("click", () => filePicker.click());
+filePicker.addEventListener("change", async () => {
+  const file = filePicker.files && filePicker.files[0];
+  if (!file) return;
+  if (file.size > 3 * 1024 * 1024) {
+    alert("Please choose a file smaller than 3 MB.");
+    filePicker.value = "";
+    return;
+  }
+  activeFile = file;
+  const isImage = file.type.startsWith("image/");
+  textFileEditor.hidden = isImage;
+  imageEditorPane.hidden = !isImage;
+  document.querySelector("#fileEditorTitle").textContent = file.name;
+  document.querySelector("#sendFileToAI").hidden = false;
+  if (isImage) {
+    const imageUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      const scale = Math.min(1, 2400 / Math.max(image.naturalWidth, image.naturalHeight));
+      const source = document.createElement("canvas");
+      source.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      source.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      source.getContext("2d").drawImage(image, 0, 0, source.width, source.height);
+      originalImage = new Image();
+      originalImage.onload = () => {
+        imageRotation = 0; imageFlip = false; imageGray = false; imageBrightness = 100;
+        document.querySelector("#imageBrightness").value = "100";
+        redrawImage();
+        URL.revokeObjectURL(imageUrl);
+      };
+      originalImage.src = source.toDataURL("image/png");
+    };
+    image.onerror = () => { URL.revokeObjectURL(imageUrl); alert("This image could not be opened."); };
+    image.src = imageUrl;
+    activeImage = true;
+  } else if (/^(text\/|application\/(json|xml|javascript))/.test(file.type) || /\.(txt|md|json|csv|xml|html|css|js|java|py|sql)$/i.test(file.name)) {
+    textFileEditor.value = await file.text();
+    activeImage = false;
+  } else {
+    alert("For now, Primesupa can edit text files and common images (PNG, JPG, WebP, GIF).");
+    filePicker.value = "";
+    return;
+  }
+  showFileEditor();
+});
+document.querySelector("#closeFileEditor").addEventListener("click", closeFileEditor);
+document.querySelector("#rotateImageLeft").addEventListener("click", () => { imageRotation -= 90; redrawImage(); });
+document.querySelector("#rotateImageRight").addEventListener("click", () => { imageRotation += 90; redrawImage(); });
+document.querySelector("#flipImage").addEventListener("click", () => { imageFlip = !imageFlip; redrawImage(); });
+document.querySelector("#grayscaleImage").addEventListener("click", () => { imageGray = !imageGray; redrawImage(); });
+document.querySelector("#imageBrightness").addEventListener("input", event => { imageBrightness = Number(event.target.value); redrawImage(); });
+document.querySelector("#saveEditedFile").addEventListener("click", () => {
+  if (activeImage) {
+    imageCanvas.toBlob(blob => { if (blob) saveBlobAs(blob, (activeFile.name.replace(/\.[^.]+$/, "") || "edited-image") + ".png", "image/png"); }, "image/png");
+  } else {
+    const ext = activeFile.name.includes(".") ? activeFile.name.split(".").pop() : "txt";
+    saveBlobAs(new Blob([textFileEditor.value], { type: activeFile.type || "text/plain;charset=utf-8" }), activeFile.name, activeFile.type || "text/plain");
+  }
+});
+document.querySelector("#sendFileToAI").addEventListener("click", () => {
+  if (activeImage) {
+    const data = imageCanvas.toDataURL("image/png");
+    const name = activeFile.name.replace(/\.[^.]+$/, "") + "-edited.png";
+    closeFileEditor();
+    submit("Please inspect this image and help me with it. The attached file is " + name + ".", {
+      name, mimeType: "image/png", data
+    });
+  } else {
+    const fileText = textFileEditor.value.slice(0, 10000);
+    const prompt = "Please read and help me with this file: " + activeFile.name + "\n\n<FILE CONTENT>\n" + fileText + "\n</FILE CONTENT>";
+    closeFileEditor();
+    submit(prompt);
+  }
+});
