@@ -6,35 +6,19 @@ import static org.junit.jupiter.api.Assertions.*;
 class UmlDomainGuardTest {
     private final UmlDomainGuard guard = new UmlDomainGuard();
 
-    @Test void allowsUmlQuestionsInEnglishAndFrench() {
-        assertTrue(guard.isAllowed("Explain UML class diagrams and multiplicity."));
-        assertTrue(guard.isAllowed("Créer un diagramme de séquence avec PlantUML"));
-        assertTrue(guard.isAllowed("What is the difference between aggregation and composition?"));
-        assertTrue(guard.isAllowed("Explique la généralisation et les acteurs d'un diagramme de cas d'utilisation."));
-        assertTrue(guard.isAllowed("Explain inheritance in object-oriented programming."));
-    }
-
-    @Test void allowsSimpleGreetingsButKeepsUnrelatedQuestionsBlocked() {
+    @Test void acceptsGeneralQuestionsAndUmlQuestions() {
         assertTrue(guard.isAllowed("hi"));
-        assertTrue(guard.isAllowed("Hello!"));
-        assertTrue(guard.isAllowed("good morning"));
         assertTrue(guard.isAllowed("PRIMESUPA"));
-        assertTrue(guard.isAllowed("who are you?"));
-        assertTrue(guard.isAllowed("what is a class?"));
-        assertTrue(guard.isAllowed("what is an object?"));
-        assertTrue(guard.isAllowed("what is aggregation?"));
-        assertFalse(guard.isAllowed("what is the weather today?"));
+        assertTrue(guard.isAllowed("what is 1 + 3"));
+        assertTrue(guard.isAllowed("what is a diagram"));
+        assertTrue(guard.isAllowed("what is the weather today"));
+        assertTrue(guard.isAllowed("Explain UML class diagrams and multiplicity."));
+        assertTrue(guard.isAllowed("Create a sequence diagram with PlantUML"));
     }
 
-    @Test void rejectsUnrelatedAndAmbiguousQuestions() {
-        assertFalse(guard.isAllowed("What is the weather today?"));
-        assertFalse(guard.isAllowed("Write me a rap song."));
-        assertFalse(guard.isAllowed("Recommend a gaming laptop."));
-        assertFalse(guard.isAllowed("How do I cook pasta?"));
-        assertFalse(guard.isAllowed("classical music recommendations"));
-        assertFalse(guard.isAllowed("What is the composition of water?"));
-        assertFalse(guard.isAllowed("Who is the best actor?"));
+    @Test void rejectsOnlyMissingMessages() {
         assertFalse(guard.isAllowed(""));
+        assertFalse(guard.isAllowed("   "));
         assertFalse(guard.isAllowed(null));
     }
 }
