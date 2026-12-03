@@ -1,6 +1,6 @@
 # Authentication and anti-abuse setup
 
-The application supports local email/password accounts and Google Sign-In through Google Identity Services. Google ID tokens are verified server-side against the configured web OAuth client ID; the verified Google subject, not an email address supplied by the browser, identifies the federated account.
+The application supports local email/password accounts and Google Sign-In through Google Identity Services. The chat endpoint requires a valid server-side session; local browser chat history is partitioned by authenticated account to prevent accidental cross-account display. Google ID tokens are verified server-side against the configured web OAuth client ID; the verified Google subject, not an email address supplied by the browser, identifies the federated account.
 
 Cloudflare Turnstile is integrated as a managed anti-bot challenge. The browser widget is not trusted by itself: the backend validates its one-use token with Siteverify, and checks hostname/action when Cloudflare returns them. Authentication endpoints also have server-side rate limiting. Until production Turnstile keys are configured, rate limiting remains active but CAPTCHA is not enforced.
 
@@ -28,3 +28,8 @@ Create a Managed widget and allow the production hostname. Add its sitekey and s
 - Email/password accounts are not email-verified because no email delivery provider is configured. Password reset, email verification and account deletion are not advertised as available until a transactional email workflow and account lifecycle UI are implemented.
 - Google accounts require a verified Google email. Existing email accounts are linked only when Google's verified email matches.
 - CAPTCHA is not active until the production sitekey and secret are configured in Render. A production deployment must not be described as fully bot-protected before then.
+
+
+## CAPTCHA activation
+
+Turnstile is wired into registration and login and validated server-side. Until production keys are configured, server-side rate limiting remains active but CAPTCHA is not enforced. Create a real Cloudflare Managed widget and set the Render variables before claiming CAPTCHA is active. Never use Cloudflare dummy test keys in production.

@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
 import com.google.api.client.http.javanet.NetHttpTransport;
-import com.google.api.client.json.jackson2.JacksonFactory;
+import com.google.api.client.json.gson.GsonFactory;
 import org.bson.Document;
 
 import javax.crypto.SecretKeyFactory;
@@ -55,6 +55,7 @@ public final class AuthService {
     }
 
     public boolean googleConfigured() { return !googleClientId.isBlank(); }
+    public String googleClientId() { return googleClientId; }
     public boolean turnstileConfigured() { return !turnstileSecret.isBlank() && !turnstileSiteKey.isBlank(); }
     public String turnstileSiteKey() { return turnstileConfigured() ? turnstileSiteKey : ""; }
 
@@ -95,7 +96,7 @@ public final class AuthService {
         if (!googleConfigured()) throw new AuthException("Google sign-in is not configured yet.");
         if (idToken == null || idToken.length() > 12000) throw new AuthException("Google sign-in could not be verified.");
         GoogleIdTokenVerifier verifier = new GoogleIdTokenVerifier.Builder(
-            new NetHttpTransport(), JacksonFactory.getDefaultInstance())
+            new NetHttpTransport(), GsonFactory.getDefaultInstance())
             .setAudience(List.of(googleClientId)).build();
         GoogleIdToken token = verifier.verify(idToken);
         if (token == null) throw new AuthException("Google sign-in could not be verified.");

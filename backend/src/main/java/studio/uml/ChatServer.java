@@ -266,7 +266,7 @@ public final class ChatServer {
     }
 
     private String googleClientIdForClient() {
-        return System.getenv().getOrDefault("GOOGLE_CLIENT_ID", "");
+        return authService == null ? "" : authService.googleClientId();
     }
 
     private void authMe(HttpExchange x) throws IOException {
