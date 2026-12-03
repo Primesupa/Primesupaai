@@ -12,6 +12,8 @@ let conversationHistory = [];
 function applyTheme(theme) {
   const selected = theme === "light" ? "light" : "dark";
   root.dataset.theme = selected;
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  if (themeColor) themeColor.content = selected === "dark" ? "#0f0f0f" : "#ffffff";
   themeToggle.setAttribute("aria-label", selected === "dark" ? "Switch to light mode" : "Switch to dark mode");
   try { localStorage.setItem("primesupa-theme", selected); } catch (_) {}
 }
