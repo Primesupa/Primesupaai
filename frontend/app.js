@@ -324,7 +324,31 @@ function redrawImage() {
   imageContext.drawImage(originalImage, -originalImage.width / 2, -originalImage.height / 2);
   imageContext.restore();
 }
-document.querySelector("#openFileEditor").addEventListener("click", () => filePicker.click());
+const attachMenu = document.querySelector("#attachMenu");
+const attachTrigger = document.querySelector("#openFileEditor");
+function closeAttachMenu() {
+  attachMenu.hidden = true;
+  attachTrigger.setAttribute("aria-expanded", "false");
+}
+attachTrigger.addEventListener("click", event => {
+  event.stopPropagation();
+  attachMenu.hidden = !attachMenu.hidden;
+  attachTrigger.setAttribute("aria-expanded", String(!attachMenu.hidden));
+});
+document.querySelector("#chooseLocalFile").addEventListener("click", () => {
+  closeAttachMenu();
+  filePicker.click();
+});
+document.querySelector("#chooseImageStudio").addEventListener("click", () => {
+  closeAttachMenu();
+  openImageStudio();
+});
+document.addEventListener("click", event => {
+  if (!event.target.closest(".attach-menu-wrap")) closeAttachMenu();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") closeAttachMenu();
+});
 filePicker.addEventListener("change", async () => {
   const file = filePicker.files && filePicker.files[0];
   if (!file) return;
