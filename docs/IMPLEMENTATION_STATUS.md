@@ -19,8 +19,6 @@
 - Chat history is stored in browser localStorage; it is not durable server-side storage and does not synchronize between devices.
 - There is no login, account identity, per-user authorization or per-user workspace isolation.
 - Generated PlantUML files are local to the running container unless persistent storage is configured.
-- Gemini uses a bounded native function-calling loop with up to six tool rounds and eight tool calls per request.
-- Gemini dynamically selects among the declared tools; the server validates and executes only allow-listed functions.
 - Image input is supported; general document extraction/RAG is not yet implemented.
 - PlantUML source is saved, but diagrams are not rendered or visually validated server-side.
 - The service is a public demonstration and must not be treated as a confidential personal workspace.
