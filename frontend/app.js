@@ -305,7 +305,7 @@ async function submit(text, imageAttachment = null) {
 }
 function resizeInput() {
   input.style.height = "auto";
-  input.style.height = Math.min(input.scrollHeight, 190) + "px";
+  input.style.height = Math.min(input.scrollHeight, 192) + "px";
 }
 form.addEventListener("submit", event => {
   event.preventDefault();
