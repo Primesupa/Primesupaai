@@ -52,7 +52,11 @@ public final class Main {
         String otpSecret = env.getOrDefault("APP_SECRET", "").isBlank()
             ? env.getOrDefault("SMTP_PASSWORD", "") : env.get("APP_SECRET");
         AuthService auth = new AuthService(database, env.getOrDefault("GOOGLE_CLIENT_ID", ""), email, otpSecret);
-        new ChatServer(new GeminiClient(key, model),
-            new WorkspaceService(root), frontend, env.getOrDefault("TAVILY_API_KEY", ""), database, auth).start(port);
+        GeminiClient gemini = new GeminiClient(key, model);
+        System.out.println("Gemini configured: " + gemini.isConfigured() + " (model: " + gemini.modelName() + ").");
+        System.out.println("SMTP configured: " + email.isConfigured() + ".");
+        System.out.println("Email verification enabled: " + auth.emailVerificationConfigured() + ".");
+        new ChatServer(gemini, new WorkspaceService(root), frontend,
+            env.getOrDefault("TAVILY_API_KEY", ""), database, auth).start(port);
     }
 }
