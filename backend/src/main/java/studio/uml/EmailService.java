@@ -18,12 +18,13 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Properties;
 
-/** Transactional email delivery through Brevo's HTTPS API or SMTP on paid hosts. */
+/** Transactional email via the owner's Gmail Apps Script HTTPS relay or SMTP on paid hosts. */
 public final class EmailService {
     private static final ObjectMapper JSON = new ObjectMapper();
-    private final String provider, host, username, password, from, fromName, brevoApiKey;
+    private final String provider, host, username, password, from, fromName, relayUrl, relaySecret;
     private final int port;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+    private final HttpClient http = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(8)).followRedirects(HttpClient.Redirect.NORMAL).build();
 
     public EmailService(java.util.Map<String, String> env) {
         provider = clean(first(env.get("EMAIL_PROVIDER"), "auto")).toLowerCase(java.util.Locale.ROOT);
@@ -31,9 +32,10 @@ public final class EmailService {
         username = clean(env.get("SMTP_USERNAME"));
         password = clean(env.get("SMTP_PASSWORD")).replaceAll("\\s+", "");
         from = clean(first(env.get("MAIL_FROM"), env.get("SMTP_FROM"), username));
-        fromName = clean(first(env.get("MAIL_FROM_NAME"), env.get("SMTP_FROM_NAME"), "Primesupa"))
+        fromName = clean(first(env.get("MAIL_FROM_NAME"), env.get("SMTP_FROM_NAME"), "Fleur Byte Team"))
             .replaceAll("[\\r\\n]", " ");
-        brevoApiKey = clean(env.get("BREVO_API_KEY"));
+        relayUrl = clean(env.get("GMAIL_RELAY_URL"));
+        relaySecret = clean(env.get("GMAIL_RELAY_SECRET"));
         int parsedPort = 587;
         try { parsedPort = Integer.parseInt(clean(env.get("SMTP_PORT"))); } catch (Exception ignored) {}
         port = parsedPort;
@@ -41,25 +43,36 @@ public final class EmailService {
 
     private EmailService() {
         provider="disabled"; host=""; username=""; password=""; from=""; fromName="";
-        brevoApiKey=""; port=587;
+        relayUrl=""; relaySecret=""; port=587;
     }
 
     public static EmailService disabled() { return new EmailService(); }
 
     public String providerName() {
-        if (useBrevo()) return "brevo_api";
+        if (useGmailRelay()) return "gmail_apps_script";
         if ("smtp".equals(provider) || "auto".equals(provider)) return "smtp";
         return "disabled";
     }
 
     public boolean isConfigured() {
         if (!validSender()) return false;
-        if (useBrevo()) return !brevoApiKey.isBlank();
+        if (useGmailRelay()) return validRelayUrl() && relaySecret.length() >= 32;
         return smtpConfigured();
     }
 
-    private boolean useBrevo() {
-        return "brevo".equals(provider) || (!"smtp".equals(provider) && !brevoApiKey.isBlank());
+    private boolean useGmailRelay() {
+        return "gmail_relay".equals(provider)
+            || (!"smtp".equals(provider) && !relayUrl.isBlank());
+    }
+
+    private boolean validRelayUrl() {
+        try {
+            URI uri = URI.create(relayUrl);
+            return "https".equalsIgnoreCase(uri.getScheme())
+                && "script.google.com".equalsIgnoreCase(uri.getHost())
+                && uri.getPath() != null && uri.getPath().startsWith("/macros/s/")
+                && uri.getPath().endsWith("/exec") && uri.getQuery() == null && uri.getFragment() == null;
+        } catch (Exception error) { return false; }
     }
 
     private boolean smtpConfigured() {
@@ -85,22 +98,17 @@ public final class EmailService {
             + "\n\nThis code expires in 10 minutes and can only be used once. If you did not request a password reset, ignore this email and your password will remain unchanged.\n\n— Primesupa");
     }
 
-    /** Validates the configured provider without sending a test email. */
+    /** Checks relay readiness without sending an email. */
     public String verifyConnectionStatus() {
         if (!isConfigured()) return "not_configured";
-        if (useBrevo()) {
+        if (useGmailRelay()) {
             try {
-                HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.brevo.com/v3/senders"))
-                    .timeout(Duration.ofSeconds(12)).header("api-key", brevoApiKey)
-                    .header("accept", "application/json").GET().build();
+                HttpRequest request = HttpRequest.newBuilder(URI.create(relayUrl))
+                    .timeout(Duration.ofSeconds(15)).GET().build();
                 HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-                if (response.statusCode() != 200) return "failed_brevo_http_" + response.statusCode();
-                var senders = JSON.readTree(response.body()).path("senders");
-                for (var sender : senders) {
-                    if (from.equalsIgnoreCase(sender.path("email").asText()))
-                        return sender.path("active").asBoolean() ? "brevo_ready" : "brevo_sender_not_active";
-                }
-                return "brevo_sender_not_registered";
+                if (response.statusCode() != 200) return "failed_relay_http_" + response.statusCode();
+                return JSON.readTree(response.body()).path("ok").asBoolean()
+                    ? "gmail_relay_ready" : "gmail_relay_not_ready";
             } catch (Exception error) {
                 return "failed_" + rootCause(error).getClass().getSimpleName();
             }
@@ -121,23 +129,28 @@ public final class EmailService {
 
     private void send(String recipient, String recipientName, String subject, String body) throws Exception {
         if (!isConfigured()) throw new IllegalStateException("EMAIL_PROVIDER_NOT_CONFIGURED");
-        if (useBrevo()) sendWithBrevo(recipient, recipientName, subject, body);
+        if (useGmailRelay()) sendWithGmailRelay(recipient, recipientName, subject, body);
         else sendWithSmtp(recipient, subject, body);
     }
 
-    private void sendWithBrevo(String recipient, String recipientName, String subject, String body) throws Exception {
+    private void sendWithGmailRelay(String recipient, String recipientName, String subject, String body) throws Exception {
         ObjectNode payload = JSON.createObjectNode();
-        payload.putObject("sender").put("email", from).put("name", fromName);
-        payload.putArray("to").addObject().put("email", recipient).put("name", recipientName);
+        payload.put("secret", relaySecret);
+        payload.put("to", recipient);
+        payload.put("recipientName", recipientName);
         payload.put("subject", subject);
-        payload.put("textContent", body);
-        HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.brevo.com/v3/smtp/email"))
-            .timeout(Duration.ofSeconds(20)).header("api-key", brevoApiKey)
-            .header("accept", "application/json").header("content-type", "application/json")
+        payload.put("body", body);
+        payload.put("senderName", fromName);
+        payload.put("replyTo", from);
+        HttpRequest request = HttpRequest.newBuilder(URI.create(relayUrl))
+            .timeout(Duration.ofSeconds(25)).header("content-type", "application/json")
+            .header("accept", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(payload))).build();
-        HttpResponse<Void> response = http.send(request, HttpResponse.BodyHandlers.discarding());
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() < 200 || response.statusCode() >= 300)
-            throw new IllegalStateException("BREVO_HTTP_" + response.statusCode());
+            throw new IllegalStateException("GMAIL_RELAY_HTTP_" + response.statusCode());
+        if (!JSON.readTree(response.body()).path("ok").asBoolean())
+            throw new IllegalStateException("GMAIL_RELAY_DELIVERY_FAILED");
     }
 
     private void sendWithSmtp(String recipient, String subject, String body) throws Exception {
