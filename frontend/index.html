@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#0f0f0f">
+  <meta name="theme-color" content="#000000">
   <meta name="description" content="Primesupa — a helpful AI assistant with advanced UML and software design expertise.">
   <title>Primesupa — AI assistant</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -33,7 +33,7 @@
       <div class="sidebar-label">WORKSPACE</div>
       <a class="side-link selected" href="/" aria-current="page">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
-        Modelling studio
+        Chat home
       </a>
       <button class="side-link tool-link" id="openImageStudio" type="button" title="Open the miniPaint image editor">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>
@@ -116,25 +116,25 @@
               <button id="removePendingAttachment" type="button" aria-label="Remove attached image" title="Remove image">×</button>
             </div>
             <textarea id="message" rows="1" maxlength="12000" placeholder="Message Primesupa… Ask anything" aria-label="Message Primesupa"></textarea>
+            <div class="composer-toolbar">
+              <div class="composer-tools">
+                <span class="attach-menu-wrap">
+                  <button class="attach-button" id="openFileEditor" type="button" aria-label="Add files" aria-haspopup="true" aria-expanded="false" title="Add photos and files">＋</button>
+                  <div class="attach-menu" id="attachMenu" role="menu" hidden>
+                    <button class="attach-menu-item" id="chooseLocalFile" type="button" role="menuitem"><span class="attach-menu-icon">↥</span><span><b>Add photos &amp; files</b><small>Upload from your computer</small></span></button>
+                    <button class="attach-menu-item" id="chooseImageStudio" type="button" role="menuitem"><span class="attach-menu-icon">▧</span><span><b>Open Image Studio</b><small>Edit an image before attaching</small></span></button>
+                    <div class="attach-menu-note">Images and supported text files · up to 3 MB</div>
+                  </div>
+                </span>
+                <span class="composer-context"><span class="context-dot"></span> General assistant</span>
+              </div>
+              <div class="composer-actions">
+                <span class="enter-hint">↵ Enter to send</span>
+                <button class="send-button" type="submit" aria-label="Send message" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button>
+              </div>
+            </div>
           </form>
           <input id="filePicker" type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif,.txt,.md,.json,.csv,.xml,.html,.css,.js,.jsx,.ts,.tsx,.java,.py,.sql,.yml,.yaml,.toml,.log,.properties,.sh,.c,.h,.cpp,.cs,.go,.rs,.php,.rb">
-          <div class="composer-toolbar">
-            <div class="composer-tools">
-              <span class="attach-menu-wrap">
-                <button class="attach-button" id="openFileEditor" type="button" aria-label="Add files" aria-haspopup="true" aria-expanded="false" title="Add photos and files">＋</button>
-                <div class="attach-menu" id="attachMenu" role="menu" hidden>
-                  <button class="attach-menu-item" id="chooseLocalFile" type="button" role="menuitem"><span class="attach-menu-icon">↥</span><span><b>Add photos &amp; files</b><small>Upload from your computer</small></span></button>
-                  <button class="attach-menu-item" id="chooseImageStudio" type="button" role="menuitem"><span class="attach-menu-icon">▧</span><span><b>Open Image Studio</b><small>Edit an image before attaching</small></span></button>
-                  <div class="attach-menu-note">Images and supported text files · up to 3 MB</div>
-                </div>
-              </span>
-              <span class="composer-context"><span class="context-dot"></span> General assistant</span>
-            </div>
-            <div class="composer-actions">
-              <span class="enter-hint">↵ Enter to send</span>
-              <button class="send-button" type="submit" form="chatForm" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button>
-            </div>
-          </div>
           <p class="disclaimer">Primesupa can make mistakes. Review generated diagrams before using them.</p>
         </div>
       </section>
@@ -155,28 +155,49 @@
           <h2 id="authHeading">Welcome back</h2>
           <p class="auth-intro" id="authIntro">Sign in to continue to Primesupa.</p>
         </div>
-        <form id="authForm" class="auth-form">
-          <label id="authNameWrap" hidden>Your name<input id="authName" type="text" maxlength="80" autocomplete="name" placeholder="Your name"></label>
-          <label>Email address<input id="authEmail" type="email" maxlength="254" autocomplete="email" required placeholder="Enter your email"></label>
-          <label>Password<input id="authPassword" type="password" minlength="12" maxlength="128" autocomplete="current-password" required placeholder="Enter your password"></label>
-          <button id="forgotPasswordButton" class="auth-inline-link" type="button">Forgot password?</button>
-          <button id="resendExistingButton" class="auth-inline-link" type="button" hidden>Resend email verification code</button>
-          <div class="auth-security-caption">SECURITY CHECK</div>
-          <div id="captchaMount" class="captcha-mount">
-            <altcha-widget id="authCaptcha" name="captchaToken" challenge="/api/auth/captcha/challenge" type="checkbox" auto="off" min-duration="500" workers="2" language="en"></altcha-widget>
-          </div>
-          <p id="authError" class="auth-error" role="alert" aria-live="polite"></p>
-          <button id="authSubmit" class="auth-submit" type="submit">Continue with email</button>
-        </form>
-        <div id="authDivider" class="auth-divider"><span>OR</span></div>
+
         <div id="googleSignIn" class="google-signin">
           <button id="googleFallbackButton" class="google-fallback" type="button">
             <span class="google-mark" aria-hidden="true">G</span><span>Continue with Google</span>
           </button>
         </div>
+        <div id="authDivider" class="auth-divider"><span>OR</span></div>
+
+        <form id="authForm" class="auth-form">
+          <div id="authNameWrap" class="auth-field" hidden>
+            <label for="authName">Your name</label>
+            <input id="authName" type="text" maxlength="80" autocomplete="name" placeholder="Your name">
+          </div>
+          <div class="auth-field">
+            <label for="authEmail">Email address</label>
+            <input id="authEmail" type="email" maxlength="254" autocomplete="email" required placeholder="Enter your email" aria-describedby="authEmailError">
+            <p id="authEmailError" class="auth-field-error"></p>
+          </div>
+          <div class="auth-field">
+            <label for="authPassword">Password</label>
+            <div class="auth-password-wrap">
+              <input id="authPassword" type="password" minlength="12" maxlength="128" autocomplete="current-password" required placeholder="Enter your password" aria-describedby="authPasswordError">
+              <button id="togglePassword" class="auth-password-toggle" type="button" aria-label="Show password" aria-pressed="false">
+                <svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.3-6 9.5-6 9.5 6 9.5 6-3.3 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>
+                <svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.2 0 9.5 6 9.5 6a15 15 0 0 1-3.1 3.8M6.2 6.4C3.8 8 2.5 12 2.5 12s3.3 6 9.5 6c1 0 1.9-.2 2.8-.5"/></svg>
+              </button>
+            </div>
+            <p id="authPasswordError" class="auth-field-error"></p>
+          </div>
+          <button id="forgotPasswordButton" class="auth-inline-link" type="button">Forgot password?</button>
+          <button id="resendExistingButton" class="auth-inline-link" type="button" hidden>Resend email verification code</button>
+          <div id="captchaMount" class="captcha-mount">
+            <altcha-widget id="authCaptcha" name="captchaToken" challenge="/api/auth/captcha/challenge" type="native" auto="off" min-duration="500" workers="2" language="en"></altcha-widget>
+          </div>
+          <p id="captchaStatus" class="sr-only" role="status" aria-live="polite"></p>
+          <p id="authError" class="auth-error" role="alert" aria-live="polite"></p>
+          <button id="authSubmit" class="auth-submit" type="submit">Sign in</button>
+        </form>
+
         <section id="authVerifyPanel" class="auth-flow-panel" hidden>
           <form id="authVerifyForm" class="auth-form">
-            <label>Six-digit verification code<input id="authVerifyCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000"></label>
+            <label for="authVerifyCode">Six-digit verification code</label>
+            <input id="authVerifyCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000">
             <p id="authVerifyMessage" class="auth-error" role="status" aria-live="polite"></p>
             <button class="auth-submit" type="submit">Verify email and continue</button>
           </form>
@@ -186,18 +207,21 @@
         <section id="authResetPanel" class="auth-flow-panel" hidden>
           <p id="authResetMessage" class="auth-error" role="status" aria-live="polite"></p>
           <form id="authResetRequestForm" class="auth-form">
-            <label>Email address<input id="authResetEmail" type="email" maxlength="254" autocomplete="email" required placeholder="Enter your email"></label>
+            <label for="authResetEmail">Email address</label>
+            <input id="authResetEmail" type="email" maxlength="254" autocomplete="email" required placeholder="Enter your email">
             <button class="auth-submit" type="submit">Send recovery code</button>
           </form>
           <form id="authResetConfirmForm" class="auth-form" hidden>
-            <label>Six-digit recovery code<input id="authResetCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000"></label>
-            <label>New password<input id="authNewPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required placeholder="At least 12 characters"></label>
+            <label for="authResetCode">Six-digit recovery code</label>
+            <input id="authResetCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000">
+            <label for="authNewPassword">New password</label>
+            <input id="authNewPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required placeholder="At least 12 characters">
             <button class="auth-submit" type="submit">Reset password</button>
           </form>
           <button id="backFromResetButton" class="auth-inline-link" type="button">Back to sign in</button>
         </section>
         <p class="auth-switch"><span id="authSwitchText">New to Primesupa?</span> <button id="authSwitch" type="button">Create an account</button></p>
-        <p class="auth-legal">By continuing, you acknowledge the <a href="/terms.html" target="_blank" rel="noopener noreferrer">Terms of Service & Privacy Notice</a>. AI responses can be inaccurate; review important information before relying on them.</p>
+        <p class="auth-legal">By continuing, you acknowledge the <a href="/terms.html" target="_blank" rel="noopener noreferrer">Terms of Service &amp; Privacy Notice</a>. AI responses can be inaccurate; review important information before relying on them.</p>
       </div>
     </main>
   </section>
