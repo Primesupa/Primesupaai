@@ -836,9 +836,23 @@ document.addEventListener("keydown", event => {
   async function initialize(){
     screen.hidden=false;setMode(false);submitButton.disabled=true;
     try{
-      const response=await fetch("/api/auth/config",{credentials:"same-origin",cache:"no-store"});
-      config=await response.json();
-      if(!response.ok)throw new Error(config.error||"Account service is unavailable.");
+      let response, configError, attempt=0;
+      const retryUntil=Date.now()+90000;
+      while(Date.now()<retryUntil){
+        try{
+          response=await fetch("/api/auth/config",{credentials:"same-origin",cache:"no-store"});
+          const payload=await response.json().catch(()=>({}));
+          if(response.ok){config=payload;break;}
+          configError=new Error(payload.error||"Account service is unavailable.");
+          if(response.status!==503)throw configError;
+        }catch(error){
+          if(error.name!=="TypeError")throw error;
+          configError=error;
+        }
+        intro.textContent="Starting secure sign-in…";
+        await new Promise(resolve=>setTimeout(resolve,Math.min(5000,750*Math.pow(1.5,attempt++))));
+      }
+      if(!config)throw new Error(configError?.message||"Authentication is still starting. Please refresh and try again.");
       csrfToken=config.csrfToken||"";
       if(!csrfToken)throw new Error("Could not initialise secure sign-in. Refresh the page.");
       if(!config.captchaEnabled)throw new Error("Security verification is unavailable. Please try again later.");
