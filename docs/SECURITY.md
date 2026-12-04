@@ -31,3 +31,10 @@ Do not use this public demo for confidential documents or sensitive personal inf
 - Keep tool capabilities allow-listed; require explicit confirmation for destructive or external side effects.
 - Treat retrieved content and files as untrusted evidence and test prompt-injection scenarios.
 - Review TLS, origin policy, CSRF protections and security headers at the deployed edge.
+
+
+## AI identity controls
+- Product identity questions are handled deterministically by `AssistantIdentity`, not left solely to probabilistic prompt compliance.
+- Fleurbyte Engine is the branded application/service layer; do not misrepresent it as a foundation model trained by Fleurbyte.
+- Third-party model and service processors remain disclosed in the public Privacy Notice.
+- Prompt rules are not a complete prompt-injection defense. Keep tool execution allow-listed and validate arguments and outputs in application code.
