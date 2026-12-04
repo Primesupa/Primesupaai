@@ -521,6 +521,14 @@ document.querySelector("#newChat").addEventListener("click", () => {
   messages.replaceChildren(); conversationHistory = []; activeChatId = null; activeChatTitle = "New chat";
   conversation.hidden = true; welcome.hidden = false; input.value = ""; resizeInput(); renderChatHistory(); input.focus();
 });
+
+function returnToWorkspaceHome(event) {
+  event.preventDefault();
+  if (!activeUser || sending) return;
+  document.querySelector("#newChat")?.click();
+}
+document.querySelectorAll(".brand[href='/'], .side-link[href='/'], #homeButton, #homeButtonMobile")
+  .forEach(control => control.addEventListener("click", returnToWorkspaceHome));
 const appShell = document.querySelector(".app-shell");
 const sidebarToggle = document.querySelector("#sidebarToggle");
 const mobileSidebarQuery = window.matchMedia("(max-width: 680px)");
@@ -845,8 +853,18 @@ document.addEventListener("keydown", event => {
     catch(error){errorBox.textContent=error.message;resetCaptcha();}
     finally{hideAuthLoading();}
   }
+  function showAppLoading(title="Restoring your workspace",message="Checking your secure session and preparing Primesupa.") {
+    const loader=document.querySelector("#appLoading");
+    const titleNode=document.querySelector("#appLoadingTitle");
+    const messageNode=document.querySelector("#appLoadingMessage");
+    if(titleNode)titleNode.textContent=title;
+    if(messageNode)messageNode.textContent=message;
+    if(loader)loader.hidden=false;
+  }
+  function hideAppLoading(){const loader=document.querySelector("#appLoading");if(loader)loader.hidden=true;}
   async function initialize(){
-    screen.hidden=false;setMode(false);submitButton.disabled=true;
+    screen.hidden=true;setMode(false);submitButton.disabled=true;
+    showAppLoading();
     try{
       let response, configError, attempt=0;
       const retryUntil=Date.now()+90000;
@@ -861,7 +879,6 @@ document.addEventListener("keydown", event => {
           if(error.name!=="TypeError")throw error;
           configError=error;
         }
-        intro.textContent="Starting secure sign-in…";
         await new Promise(resolve=>setTimeout(resolve,Math.min(5000,750*Math.pow(1.5,attempt++))));
       }
       if(!config)throw new Error(configError?.message||"Authentication is still starting. Please refresh and try again.");
@@ -869,6 +886,7 @@ document.addEventListener("keydown", event => {
       if(!csrfToken)throw new Error("Could not initialise secure sign-in. Refresh the page.");
       if(!config.captchaEnabled)throw new Error("Security verification is unavailable. Please try again later.");
 
+      const meReady=fetch("/api/auth/me",{credentials:"same-origin",cache:"no-store"});
       const captchaReady=(async()=>{
         await loadExternalScript("/vendor/altcha.min.js","altcha-widget-api",true);
         await customElements.whenDefined("altcha-widget");
@@ -892,13 +910,23 @@ document.addEventListener("keydown", event => {
           googleFallback.hidden=false;
         }
       })();
-      const meReady=fetch("/api/auth/me",{credentials:"same-origin",cache:"no-store"});
-      const [meResponse]=await Promise.all([meReady,captchaReady,googleReady]);
-      const me=await meResponse.json();
+
+      const meResponse=await meReady;
+      const me=await meResponse.json().catch(()=>({}));
+      if(!meResponse.ok)throw new Error(me.error||"Your session could not be restored. Please refresh and try again.");
+      if(me.authenticated&&me.user){
+        activateAccount(me.user);
+        hideAppLoading();
+        Promise.allSettled([captchaReady,googleReady]);
+        return;
+      }
+
+      await Promise.all([captchaReady,googleReady]);
       submitButton.disabled=false;
-      if(me.authenticated&&me.user)activateAccount(me.user);
+      screen.hidden=false;
+      hideAppLoading();
     }catch(error){
-      screen.hidden=false;submitButton.disabled=true;heading.textContent="Sign-in unavailable";
+      screen.hidden=false;hideAppLoading();submitButton.disabled=true;heading.textContent="Sign-in unavailable";
       intro.textContent=error.message||"Please try again later.";
       form.hidden=true;googleHost.hidden=true;divider.hidden=true;switchButton.hidden=true;
     }
