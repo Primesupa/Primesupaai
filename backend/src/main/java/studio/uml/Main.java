@@ -60,10 +60,10 @@ public final class Main {
         System.out.println("Email verification enabled: " + auth.emailVerificationConfigured() + ".");
         new ChatServer(gemini, new WorkspaceService(root), frontend,
             env.getOrDefault("TAVILY_API_KEY", ""), database, auth).start(port);
-        Thread smtpCheck = new Thread(() ->
+        Thread emailCheck = new Thread(() ->
             System.out.println("Email provider readiness check: " + email.verifyConnectionStatus() + "."),
-            "smtp-readiness-check");
-        smtpCheck.setDaemon(true);
-        smtpCheck.start();
+            "email-provider-readiness-check");
+        emailCheck.setDaemon(true);
+        emailCheck.start();
     }
 }
