@@ -391,17 +391,17 @@ public final class ChatServer {
 
     private void authEmailAction(HttpExchange x, String action) throws IOException {
         if (!"POST".equalsIgnoreCase(x.getRequestMethod())) {
-            send(x, 405, "{\\"error\\":\\"POST required\\"}", "application/json"); return;
+            send(x, 405, "{\"error\":\"POST required\"}", "application/json"); return;
         }
         if (authService == null || !database.isConfigured() || !database.isSchemaReady()) {
-            send(x, 503, "{\\"error\\":\\"Account service is unavailable.\\"}", "application/json"); return;
+            send(x, 503, "{\"error\":\"Account service is unavailable.\"}", "application/json"); return;
         }
         try {
             if (!sameOrigin(x) || !validCsrf(x)) {
-                send(x, 403, "{\\"error\\":\\"Request verification failed. Refresh and try again.\\"}", "application/json"); return;
+                send(x, 403, "{\"error\":\"Request verification failed. Refresh and try again.\"}", "application/json"); return;
             }
             byte[] body = x.getRequestBody().readNBytes(16_385);
-            if (body.length > 16_384) { send(x, 413, "{\\"error\\":\\"Request too large.\\"}", "application/json"); return; }
+            if (body.length > 16_384) { send(x, 413, "{\"error\":\"Request too large.\"}", "application/json"); return; }
             JsonNode input = JSON.readTree(body);
             String email = input.path("email").asText("");
             String code = input.path("code").asText("");
@@ -415,17 +415,17 @@ public final class ChatServer {
                 }
                 case "resend-verification" -> {
                     authService.resendVerification(email, ip);
-                    send(x, 200, "{\\"ok\\":true,\\"message\\":\\"If this address has a pending account, a new verification code will be sent.\\"}", "application/json");
+                    send(x, 200, "{\"ok\":true,\"message\":\"If this address has a pending account, a new verification code will be sent.\"}", "application/json");
                 }
                 case "password-reset-request" -> {
                     authService.requestPasswordReset(email, ip);
-                    send(x, 200, "{\\"ok\\":true,\\"message\\":\\"If a verified account exists for this address, a recovery code will be sent.\\"}", "application/json");
+                    send(x, 200, "{\"ok\":true,\"message\":\"If a verified account exists for this address, a recovery code will be sent.\"}", "application/json");
                 }
                 case "password-reset-confirm" -> {
                     authService.resetPassword(email, code, input.path("newPassword").asText(""), ip);
-                    send(x, 200, "{\\"ok\\":true,\\"message\\":\\"Your password has been updated. Please sign in.\\"}", "application/json");
+                    send(x, 200, "{\"ok\":true,\"message\":\"Your password has been updated. Please sign in.\"}", "application/json");
                 }
-                default -> send(x, 404, "{\\"error\\":\\"Unknown account action.\\"}", "application/json");
+                default -> send(x, 404, "{\"error\":\"Unknown account action.\"}", "application/json");
             }
         } catch (AuthService.RateLimitException error) {
             send(x, 429, JSON.writeValueAsString(JSON.createObjectNode().put("error", error.getMessage())), "application/json");
@@ -433,7 +433,7 @@ public final class ChatServer {
             send(x, 400, JSON.writeValueAsString(JSON.createObjectNode().put("error", error.getMessage())), "application/json");
         } catch (Exception error) {
             System.err.println("Email account action failed (" + error.getClass().getSimpleName() + ").");
-            send(x, 503, "{\\"error\\":\\"Your account request could not be completed. Please try again.\\"}", "application/json");
+            send(x, 503, "{\"error\":\"Your account request could not be completed. Please try again.\"}", "application/json");
         }
     }
 
