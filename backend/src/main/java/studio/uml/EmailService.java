@@ -21,7 +21,7 @@ public final class EmailService {
         username = clean(env.get("SMTP_USERNAME"));
         password = clean(env.get("SMTP_PASSWORD")).replaceAll("\\s+", "");
         from = clean(first(env.get("MAIL_FROM"), env.get("SMTP_FROM"), username));
-        fromName = clean(first(env.get("MAIL_FROM_NAME"), env.get("SMTP_FROM_NAME"), "Primesupa"));
+        fromName = clean(first(env.get("MAIL_FROM_NAME"), env.get("SMTP_FROM_NAME"), "Primesupa")).replaceAll("[\\r\\n]", " ");
         int parsedPort = 587;
         try { parsedPort = Integer.parseInt(clean(env.get("SMTP_PORT"))); } catch (Exception ignored) {}
         port = parsedPort;
