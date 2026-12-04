@@ -51,7 +51,7 @@ public final class Main {
         EmailService email = new EmailService(env);
         String otpSecret = env.getOrDefault("APP_SECRET", "").isBlank()
             ? (env.getOrDefault("SMTP_PASSWORD", "").isBlank()
-                ? env.getOrDefault("BREVO_API_KEY", "") : env.get("SMTP_PASSWORD"))
+                ? env.getOrDefault("GMAIL_RELAY_SECRET", "") : env.get("SMTP_PASSWORD"))
             : env.get("APP_SECRET");
         AuthService auth = new AuthService(database, env.getOrDefault("GOOGLE_CLIENT_ID", ""), email, otpSecret);
         GeminiClient gemini = new GeminiClient(key, model);
