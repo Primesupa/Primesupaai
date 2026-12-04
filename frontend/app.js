@@ -941,7 +941,7 @@ document.addEventListener("keydown", event => {
     const sections={
       personalization:["Personalization","Make Primesupa feel more useful to you.","Memory","Use saved memories to personalize responses. You can ask Primesupa to remember or forget specific facts."],
       settings:["Settings","Manage how Primesupa looks and behaves.","Appearance","Choose your preferred appearance and interface preferences."],
-      help:["Help","Get help using your Primesupa account and workspace.","Contact & support","For account or technical issues, contact the project support team."],
+      help:["Help","Get help using your Primesupa account and workspace.","Contact & support","For account or technical issues, email the Fleurbyte support team at hello.fleurbyte@gmail.com."],
       terms:["Terms & Privacy","Review the service terms, privacy notice, AI limitations, acceptable-use rules and Fleurbyte intellectual-property information.","Fleurbyte Engine","Primesupa is powered by Fleurbyte Engine, the AI service layer developed by the Fleurbyte team."]
     };
     if(section==="profile"){
@@ -955,6 +955,10 @@ document.addEventListener("keydown", event => {
       if(section==="personalization"){add("h4","",data[2]);add("p","account-panel-description",data[3]);}
     }else{
       add("h4","",data[2]);add("p","account-panel-description",data[3]);
+      if(section==="help"){
+        const link=add("a","account-panel-link","Email hello.fleurbyte@gmail.com");
+        link.href="mailto:hello.fleurbyte@gmail.com?subject=Primesupa%20Support";
+      }
       if(section==="terms"){
         const link=add("a","account-panel-link","Read the full Terms of Service & Privacy Notice");
         link.href="/terms.html";link.target="_blank";link.rel="noopener noreferrer";
