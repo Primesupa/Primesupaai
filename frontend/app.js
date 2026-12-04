@@ -820,7 +820,7 @@ document.addEventListener("keydown", event => {
   const emailError=document.querySelector("#authEmailError"),passwordError=document.querySelector("#authPasswordError");
   const passwordToggle=document.querySelector("#togglePassword"),captchaStatus=document.querySelector("#captchaStatus");
   const switchText=document.querySelector("#authSwitchText"),googleHost=document.querySelector("#googleSignIn");
-  const googleFallback=document.querySelector("#googleFallbackButton"),divider=document.querySelector("#authDivider");
+  const googleUnavailable=document.querySelector("#googleUnavailable"),divider=document.querySelector("#authDivider");
   const captchaWidget=document.querySelector("#authCaptcha");
   const authLoading=document.querySelector("#authLoading");
   const authLoadingTitle=document.querySelector("#authLoadingTitle");
@@ -838,7 +838,7 @@ document.addEventListener("keydown", event => {
   const accountMenu=document.querySelector("#accountMenu"),accountMenuButton=document.querySelector("#accountMenuButton");
   const accountPanel=document.querySelector("#accountPanel"),accountPanelContent=document.querySelector("#accountPanelContent");
   const photoInput=document.querySelector("#profilePhotoInput"),photoPreview=document.querySelector("#profilePhotoPreview");
-  let config=null,csrfToken="",registerMode=false,captchaToken="",pendingPicture=null;
+  let config=null,csrfToken="",registerMode=false,captchaToken="",pendingPicture=null,googleAvailable=false,googleConfigured=false;
   function showAuthLoading(title,message){
     if(authLoadingTitle)authLoadingTitle.textContent=title;
     if(authLoadingMessage)authLoadingMessage.textContent=message;
@@ -853,7 +853,7 @@ document.addEventListener("keydown", event => {
     switchText.textContent=register?"Already have an account?":"New to Primesupa?";
     switchButton.textContent=register?"Sign in":"Create an account";errorBox.textContent="";
     emailError.textContent="";passwordError.textContent="";
-    form.hidden=false;verifyPanel.hidden=true;resetPanel.hidden=true;googleHost.hidden=false;divider.hidden=false;captchaMount.hidden=false;
+    form.hidden=false;verifyPanel.hidden=true;resetPanel.hidden=true;googleHost.hidden=registerMode||!googleAvailable;divider.hidden=registerMode||!googleAvailable;googleUnavailable.hidden=registerMode||!googleConfigured||googleAvailable;captchaMount.hidden=false;
     passwordToggle.setAttribute("aria-label","Show password");passwordToggle.setAttribute("aria-pressed","false");
     passwordInput.type="password";
     switchButton.hidden=false;forgotButton.hidden=register;resendExistingButton.hidden=true;
@@ -882,11 +882,11 @@ document.addEventListener("keydown", event => {
       headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify(payload),signal:AbortSignal.timeout(18000)});}
     catch(error){if(error.name==="TimeoutError"||error.name==="AbortError")throw new Error("The sign-in request timed out. Your account service may be busy. Please try again.");throw new Error("Could not reach the account service. Check your connection and try again.");}
     const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Authentication failed. Please try again.");return data;}
-  function activateAccount(user,showWelcome=false){
+  function activateAccount(user,showGreeting=false){
     activeUser=user;
     activeStoreKey=CHAT_STORE_KEY+":"+user.id;savedChats=[];activeChatId=null;activeChatTitle="New chat";
     conversationHistory=[];messages.replaceChildren();showWelcome();loadSavedChats();screen.hidden=true;
-    if(showWelcome){
+    if(showGreeting){
       const firstName=(user.displayName||"there").trim().split(/\s+/)[0];
       document.querySelector("#greeting").textContent="Welcome back, "+firstName+".";
       document.querySelector(".welcome-subtitle").textContent="What would you like to work on today?";
@@ -975,6 +975,7 @@ document.addEventListener("keydown", event => {
         await new Promise(resolve=>setTimeout(resolve,Math.min(5000,750*Math.pow(1.5,attempt++))));
       }
       if(!config)throw new Error(configError?.message||"Authentication is still starting. Please refresh and try again.");
+      googleConfigured=Boolean(config.googleEnabled&&config.googleClientId);
       csrfToken=config.csrfToken||"";
       if(!csrfToken)throw new Error("Could not initialise secure sign-in. Refresh the page.");
       if(!config.captchaEnabled)throw new Error("Security verification is unavailable. Please try again later.");
@@ -988,20 +989,21 @@ document.addEventListener("keydown", event => {
         captchaWidget.addEventListener("verified",syncCaptchaToken);
       })();
       const googleReady=(async()=>{
-        if(!config.googleEnabled||!config.googleClientId)return;
+        if(!googleConfigured){googleHost.hidden=true;divider.hidden=true;googleUnavailable.hidden=true;return;}
         try{
           await loadExternalScript("https://accounts.google.com/gsi/client?hl=en","google-identity-api");
           if(!window.google?.accounts?.id)throw new Error("Google sign-in did not initialise.");
           window.google.accounts.id.initialize({client_id:config.googleClientId,callback:googleCredential});
           googleHost.replaceChildren();
+          googleHost.hidden=false;divider.hidden=false;googleUnavailable.hidden=true;
           window.google.accounts.id.renderButton(googleHost,{
             theme:root.dataset.theme==="light"?"outline":"outline_dark",size:"large",shape:"rectangular",
             text:"continue_with",logo_alignment:"left",locale:"en",
-            width:Math.min(400,Math.max(220,Math.min(392,window.innerWidth-72)))
+            width:Math.min(390,Math.max(180,window.innerWidth-66))
           });
+          googleAvailable=true;
         }catch(error){
-          googleHost.replaceChildren(googleFallback);
-          googleFallback.hidden=false;
+          googleAvailable=false;googleHost.hidden=true;divider.hidden=true;googleUnavailable.hidden=false;
         }
       })();
 
@@ -1025,9 +1027,6 @@ document.addEventListener("keydown", event => {
       form.hidden=true;googleHost.hidden=true;divider.hidden=true;switchButton.hidden=true;
     }
   }
-  googleFallback?.addEventListener("click",()=>{errorBox.textContent=config?.googleEnabled
-    ?"Google sign-in could not load. Please refresh and try again."
-    :"Google sign-in is not configured yet. Please use email sign-in or try again later.";});
   function closeAccountMenu(){accountMenu.hidden=true;accountMenuButton.setAttribute("aria-expanded","false");}
   function openAccountPanel(section){
     closeAccountMenu();accountPanel.hidden=false;accountPanelContent.replaceChildren();
