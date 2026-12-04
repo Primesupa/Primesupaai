@@ -7,7 +7,8 @@
 function doGet() {
   // Readiness probe only. It does not send mail or reveal account details.
   try {
-    return json_({ ok: true, remainingQuota: MailApp.getRemainingDailyQuota() });
+    MailApp.getRemainingDailyQuota(); // Forces the send-mail authorization check.
+    return json_({ ok: true });
   } catch (error) {
     return json_({ ok: false, error: "mail_authorization_required" });
   }
