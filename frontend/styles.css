@@ -1181,6 +1181,7 @@ body.chat-dialog-open { overflow:hidden; }
   --color-background:#000000;
   --color-surface:#080808;
   --color-surface-raised:#101010;
+  --color-surface-hover:#151515;
   --color-border:#242424;
   --color-border-strong:#3b3b3b;
   --color-text-primary:#f5f5f5;
@@ -1201,18 +1202,18 @@ body.chat-dialog-open { overflow:hidden; }
   --composer-line-height:40px;--composer-max-height:192px;
   --space-auth-gap:12px;--radius-auth-control:var(--radius-control);
   --focus-ring:0 0 0 3px rgba(245,245,245,.22);
-  --bg:var(--color-background);--sidebar:#050505;--surface:var(--color-surface);--surface-hover:#151515;--surface-soft:#070707;
+  --bg:var(--color-background);--sidebar:#050505;--surface:var(--color-surface);--surface-hover:var(--color-surface-hover);--surface-soft:#070707;
   --border:var(--color-border);--text:var(--color-text-primary);--muted:var(--color-text-secondary);--subtle:var(--color-text-muted);
   --accent:var(--color-accent);--accent-soft:rgba(245,245,245,.09);--shadow:0 8px 28px rgba(0,0,0,.42);
 }
 :root[data-theme="light"] {
   color-scheme:light;
-  --color-background:#ffffff;--color-surface:#ffffff;--color-surface-raised:#f5f5f5;
+  --color-background:#ffffff;--color-surface:#ffffff;--color-surface-raised:#f5f5f5;--color-surface-hover:#f0f0f0;
   --color-border:#dedede;--color-border-strong:#b8b8b8;
   --color-text-primary:#111111;--color-text-secondary:#444444;--color-text-muted:#626262;
   --color-accent:#171717;--color-danger:#a32626;--color-success:#176b3a;
   --focus-ring:0 0 0 3px rgba(23,23,23,.16);
-  --bg:var(--color-background);--sidebar:#fafafa;--surface:var(--color-surface);--surface-hover:#f0f0f0;--surface-soft:#f7f7f7;
+  --bg:var(--color-background);--sidebar:#fafafa;--surface:var(--color-surface);--surface-hover:var(--color-surface-hover);--surface-soft:#f7f7f7;
   --border:var(--color-border);--text:var(--color-text-primary);--muted:var(--color-text-secondary);--subtle:var(--color-text-muted);
   --accent:var(--color-accent);--accent-soft:rgba(0,0,0,.06);--shadow:0 8px 28px rgba(0,0,0,.08);
 }
