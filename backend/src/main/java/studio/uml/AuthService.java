@@ -38,12 +38,9 @@ public final class AuthService {
     private final MongoDatabaseService database;
     private final EmailService emailService;
     private final String otpSecret;
-    private static final long CAPTCHA_TTL_MILLIS = Duration.ofMinutes(5).toMillis();
-    private static final int MAX_PENDING_CAPTCHAS = 5_000;
     private final String googleClientId;
     private final String captchaSecret;
     private final Map<String, AttemptWindow> attempts = new ConcurrentHashMap<>();
-    private final Map<String, Long> pendingCaptchaChallenges = new ConcurrentHashMap<>();
 
     public AuthService(MongoDatabaseService database, String googleClientId) {
         this(database, googleClientId, EmailService.disabled(), "");
@@ -55,24 +52,20 @@ public final class AuthService {
         this.googleClientId = safe(googleClientId);
         this.emailService = emailService == null ? EmailService.disabled() : emailService;
         this.otpSecret = safe(otpSecret);
-        byte[] secret = new byte[32];
-        RANDOM.nextBytes(secret);
-        this.captchaSecret = Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
+        this.captchaSecret = this.otpSecret.isBlank() ? "" : Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(sha256Bytes(("primesupa-altcha-v1:" + this.otpSecret).getBytes(StandardCharsets.UTF_8)));
     }
 
     public boolean googleConfigured() { return !googleClientId.isBlank(); }
     public String googleClientId() { return googleClientId; }
-    public boolean captchaEnabled() { return true; }
+    public boolean captchaEnabled() { return !captchaSecret.isBlank(); }
     public boolean emailVerificationConfigured() { return emailService.isConfigured() && !otpSecret.isBlank(); }
 
     public String createCaptchaChallenge() throws Exception {
-        long now = System.currentTimeMillis();
-        pendingCaptchaChallenges.entrySet().removeIf(entry -> entry.getValue() < now);
-        if (pendingCaptchaChallenges.size() >= MAX_PENDING_CAPTCHAS) throw new RateLimitException();
+        if (!captchaEnabled()) throw new IllegalStateException("A stable application secret is required for security verification.");
         Altcha.Challenge challenge = Altcha.createChallenge(new Altcha.CreateChallengeOptions()
             .algorithm("PBKDF2/SHA-256").cost(5_000).hmacSignatureSecret(captchaSecret)
             .expiresInSeconds(300).data(Map.of("action", "auth")));
-        pendingCaptchaChallenges.put(challenge.signature(), now + CAPTCHA_TTL_MILLIS);
         return challenge.toJson();
     }
 
@@ -368,9 +361,7 @@ public final class AuthService {
             if (challenge == null || challenge.signature() == null || challenge.parameters() == null
                 || challenge.parameters().data() == null || !"auth".equals(challenge.parameters().data().get("action")))
                 throw new AuthException("Security check failed. Please try again.");
-            Long issuedUntil = pendingCaptchaChallenges.remove(challenge.signature());
-            if (issuedUntil == null || issuedUntil < System.currentTimeMillis())
-                throw new AuthException("Security check expired. Please verify again.");
+            if (!captchaEnabled()) throw new AuthException("Security verification is unavailable. Please try again later.");
             Altcha.VerifySolutionResult result = Altcha.verifySolution(payload, captchaSecret, Altcha.kdf("PBKDF2/SHA-256"));
             if (!result.verified()) throw new AuthException("Security check failed. Please try again.");
         } catch (AuthException error) { throw error; }
