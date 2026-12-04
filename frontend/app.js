@@ -914,7 +914,7 @@ document.addEventListener("keydown", event => {
       personalization:["Personalization","Make Primesupa feel more useful to you.","Memory","Use saved memories to personalize responses. You can ask Primesupa to remember or forget specific facts."],
       settings:["Settings","Manage how Primesupa looks and behaves.","Appearance","Choose your preferred appearance and interface preferences."],
       help:["Help","Get help using your Primesupa account and workspace.","Contact & support","For account or technical issues, contact the project support team."],
-      terms:["Terms of service","Use Primesupa responsibly. AI responses can be inaccurate; review important information and generated diagrams before relying on them.","Your account","Keep your sign-in credentials private. Do not use the service to upload unlawful content or attempt to compromise other users."]
+      terms:["Terms & Privacy","Review the service terms, privacy notice, AI limitations, acceptable-use rules and Fleurbyte intellectual-property information.","Fleurbyte Engine","Primesupa is powered by Fleurbyte Engine, the AI service layer developed by the Fleurbyte team."]
     };
     if(section==="profile"){
       accountPanel.hidden=true;pendingPicture=activeUser?.picture||null;profileNameInput.value=activeUser?.displayName||"";photoPreview.src=pendingPicture||"/brand-mark.svg";profileError.textContent="";profileDialog.hidden=false;profileNameInput.focus();return;
@@ -925,7 +925,13 @@ document.addEventListener("keydown", event => {
       const input=document.createElement("input");input.type="checkbox";input.checked=section==="settings"?(localStorage.getItem("primesupa-theme")!=="light"):(localStorage.getItem("primesupa-memory-enabled")!=="false");
       input.addEventListener("change",()=>{if(section==="settings"){document.documentElement.dataset.theme=input.checked?"dark":"light";localStorage.setItem("primesupa-theme",input.checked?"dark":"light");}else localStorage.setItem("primesupa-memory-enabled",String(input.checked));});row.append(input);
       if(section==="personalization"){add("h4","",data[2]);add("p","account-panel-description",data[3]);}
-    }else{add("h4","",data[2]);add("p","account-panel-description",data[3]);}
+    }else{
+      add("h4","",data[2]);add("p","account-panel-description",data[3]);
+      if(section==="terms"){
+        const link=add("a","account-panel-link","Read the full Terms of Service & Privacy Notice");
+        link.href="/terms.html";link.target="_blank";link.rel="noopener noreferrer";
+      }
+    }
   }
   accountMenuButton.addEventListener("click",()=>{accountMenu.hidden=!accountMenu.hidden;accountMenuButton.setAttribute("aria-expanded",String(!accountMenu.hidden));});
   accountMenu.addEventListener("click",async event=>{const action=event.target.closest("[data-account-action]")?.dataset.accountAction;if(!action)return;
