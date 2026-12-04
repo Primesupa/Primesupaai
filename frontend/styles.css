@@ -1189,7 +1189,7 @@ body.chat-dialog-open { overflow:hidden; }
   --color-text-muted:#a3a3a3;
   --color-accent:#f5f5f5;
   --color-danger:#ff9b9b;
-  --color-success:#b7e4c7;
+  --color-success:#b7e4c7;--color-overlay:rgba(0,0,0,.72);
   --font-ui:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   --font-display:Georgia,"Times New Roman",serif;
   --type-12:12px;--type-14:14px;--type-16:16px;--type-20:20px;--type-28:28px;--type-48:48px;
@@ -1211,7 +1211,7 @@ body.chat-dialog-open { overflow:hidden; }
   --color-background:#ffffff;--color-surface:#ffffff;--color-surface-raised:#f5f5f5;--color-surface-hover:#f0f0f0;
   --color-border:#dedede;--color-border-strong:#b8b8b8;
   --color-text-primary:#111111;--color-text-secondary:#444444;--color-text-muted:#626262;
-  --color-accent:#171717;--color-danger:#a32626;--color-success:#176b3a;
+  --color-accent:#171717;--color-danger:#a32626;--color-success:#176b3a;--color-overlay:rgba(0,0,0,.52);
   --focus-ring:0 0 0 3px rgba(23,23,23,.16);
   --bg:var(--color-background);--sidebar:#fafafa;--surface:var(--color-surface);--surface-hover:var(--color-surface-hover);--surface-soft:#f7f7f7;
   --border:var(--color-border);--text:var(--color-text-primary);--muted:var(--color-text-secondary);--subtle:var(--color-text-muted);
@@ -1386,7 +1386,7 @@ body{font-family:var(--font-ui);background:var(--color-background);color:var(--c
 .auth-loading[hidden]{display:none!important}
 .auth-loading{
   position:fixed;z-index:5000;inset:0;display:grid;place-items:center;
-  padding:var(--space-6);background:rgba(0,0,0,.72);
+  padding:var(--space-6);background:var(--color-overlay);
   backdrop-filter:blur(var(--space-4));-webkit-backdrop-filter:blur(var(--space-4));
 }
 .auth-loading-card{
