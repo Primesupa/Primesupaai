@@ -44,11 +44,11 @@ public final class MongoDatabaseService implements AutoCloseable {
         }
         MongoClientSettings settings = MongoClientSettings.builder()
             .applyConnectionString(new ConnectionString(connection))
-            .applyToClusterSettings(builder -> builder.serverSelectionTimeout(30, TimeUnit.SECONDS))
-            .applyToSocketSettings(builder -> builder.connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(15, TimeUnit.SECONDS))
+            .applyToClusterSettings(builder -> builder.serverSelectionTimeout(12, TimeUnit.SECONDS))
+            .applyToSocketSettings(builder -> builder.connectTimeout(8, TimeUnit.SECONDS)
+                .readTimeout(12, TimeUnit.SECONDS))
             .applyToConnectionPoolSettings(builder -> builder.maxSize(20)
-                .minSize(0).maxWaitTime(10, TimeUnit.SECONDS))
+                .minSize(0).maxWaitTime(5, TimeUnit.SECONDS))
             .build();
         this.client = MongoClients.create(settings);
     }
