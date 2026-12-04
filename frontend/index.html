@@ -137,7 +137,7 @@
 
         <div class="auth-security-caption">QUICK SECURITY CHECK</div>
       <div id="captchaMount" class="captcha-mount">
-          <altcha-widget id="authCaptcha" name="captchaToken" challenge="/api/auth/captcha/challenge" type="checkbox" auto="onload" min-duration="500" workers="2" language="en"></altcha-widget>
+          <altcha-widget id="authCaptcha" name="captchaToken" challenge="/api/auth/captcha/challenge" type="checkbox" auto="off" min-duration="500" workers="2" language="en"></altcha-widget>
         </div>
       <div id="googleSignIn" class="google-signin">
         <button id="googleFallbackButton" class="google-fallback" type="button">
@@ -178,6 +178,16 @@
       </section>
       <p class="auth-switch"><span id="authSwitchText">New to Primesupa?</span> <button id="authSwitch" type="button">Create an account</button></p>
       <p class="auth-legal">By continuing, you agree to use Primesupa responsibly. Account security is enabled; chat history remains in this browser until cloud sync is added.</p>
+    </div>
+  </section>
+
+  <section class="auth-loading" id="authLoading" role="status" aria-live="polite" aria-label="Signing in" hidden>
+    <div class="auth-loading-card">
+      <div class="auth-loading-orbit" aria-hidden="true"><span></span><span></span><span></span><img src="/brand-mark.svg" alt=""></div>
+      <p class="auth-loading-kicker">PRIMESUPA SECURE SIGN-IN</p>
+      <h2 id="authLoadingTitle">Connecting your account</h2>
+      <p id="authLoadingMessage">Verifying your Google account and preparing your workspace.</p>
+      <div class="auth-loading-track" aria-hidden="true"><span></span></div>
     </div>
   </section>
 
