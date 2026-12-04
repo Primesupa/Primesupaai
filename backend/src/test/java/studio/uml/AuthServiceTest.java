@@ -24,7 +24,7 @@ class AuthServiceTest {
     @Test
     void googleRequiresCredentialsButSelfHostedCaptchaDoesNot() {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
-            AuthService auth = new AuthService(database, "");
+            AuthService auth = new AuthService(database, "", EmailService.disabled(), "test-secret-for-captcha-architecture");
             assertFalse(auth.googleConfigured());
             assertTrue(auth.captchaEnabled());
             assertFalse(auth.emailVerificationConfigured());
@@ -33,7 +33,7 @@ class AuthServiceTest {
     @Test
     void captchaChallengesAreSignedAndBoundToAuthentication() throws Exception {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
-            AuthService auth = new AuthService(database, "");
+            AuthService auth = new AuthService(database, "", EmailService.disabled(), "test-secret-for-captcha-architecture");
             var challenge = new com.fasterxml.jackson.databind.ObjectMapper().readTree(auth.createCaptchaChallenge());
             assertFalse(challenge.path("signature").asText().isBlank());
             assertEquals("PBKDF2/SHA-256", challenge.path("parameters").path("algorithm").asText());
@@ -44,7 +44,7 @@ class AuthServiceTest {
     @Test
     void captchaRejectsMissingAndMalformedPayloads() {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
-            AuthService auth = new AuthService(database, "");
+            AuthService auth = new AuthService(database, "", EmailService.disabled(), "test-secret-for-captcha-architecture");
             assertThrows(AuthService.AuthException.class, () -> auth.validateCaptcha(""));
             assertThrows(AuthService.AuthException.class, () -> auth.validateCaptcha("not-a-valid-payload"));
         }
