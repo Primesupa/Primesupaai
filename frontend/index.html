@@ -149,10 +149,32 @@
         <label id="authNameWrap" hidden>Your name<input id="authName" type="text" maxlength="80" autocomplete="name" placeholder="Your name"></label>
         <label>Email address<input id="authEmail" type="email" maxlength="254" autocomplete="email" required placeholder="you@example.com"></label>
         <label>Password<input id="authPassword" type="password" minlength="12" maxlength="128" autocomplete="current-password" required placeholder="At least 12 characters"></label>
-
+        <button id="forgotPasswordButton" class="auth-inline-link" type="button">Forgot password?</button>
+        <button id="resendExistingButton" class="auth-inline-link" type="button" hidden>Resend email verification code</button>
         <p id="authError" class="auth-error" role="alert" aria-live="polite"></p>
         <button id="authSubmit" class="auth-submit" type="submit">Sign in</button>
       </form>
+      <section id="authVerifyPanel" class="auth-flow-panel" hidden>
+        <form id="authVerifyForm" class="auth-form">
+          <label>Six-digit verification code<input id="authVerifyCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000"></label>
+          <p id="authVerifyMessage" class="auth-error" role="status" aria-live="polite"></p>
+          <button class="auth-submit" type="submit">Verify email and continue</button>
+        </form>
+        <button id="resendVerificationButton" class="auth-inline-link" type="button">Send a new code</button>
+        <button id="backFromVerifyButton" class="auth-inline-link" type="button">Back to sign in</button>
+      </section>
+      <section id="authResetPanel" class="auth-flow-panel" hidden>
+        <p id="authResetMessage" class="auth-error" role="status" aria-live="polite"></p>
+        <form id="authResetRequestForm" class="auth-form">
+          <button class="auth-submit" type="submit">Send recovery code</button>
+        </form>
+        <form id="authResetConfirmForm" class="auth-form" hidden>
+          <label>Six-digit recovery code<input id="authResetCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000"></label>
+          <label>New password<input id="authNewPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required placeholder="At least 12 characters"></label>
+          <button class="auth-submit" type="submit">Reset password</button>
+        </form>
+        <button id="backFromResetButton" class="auth-inline-link" type="button">Back to sign in</button>
+      </section>
       <p class="auth-switch"><span id="authSwitchText">New to Primesupa?</span> <button id="authSwitch" type="button">Create an account</button></p>
       <p class="auth-legal">By continuing, you agree to use Primesupa responsibly. Account security is enabled; chat history remains in this browser until cloud sync is added.</p>
     </div>
