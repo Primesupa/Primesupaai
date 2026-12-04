@@ -7,6 +7,7 @@ const sendButton = document.querySelector(".send-button");
 const themeToggle = document.querySelector("#themeToggle");
 const root = document.documentElement;
 let sending = false;
+let activeUser = null;
 let conversationHistory = [];
 const filePicker = document.querySelector("#filePicker");
 const fileEditor = document.querySelector("#fileEditor");
@@ -752,7 +753,7 @@ document.addEventListener("keydown", event => {
   const captchaWidget=document.querySelector("#authCaptcha");
   const profileDialog=document.querySelector("#profileDialog"),profileForm=document.querySelector("#profileForm");
   const profileNameInput=document.querySelector("#profileDisplayName"),profileError=document.querySelector("#profileError");
-  let config=null,csrfToken="",registerMode=false,captchaToken="",activeUser=null;
+  let config=null,csrfToken="",registerMode=false,captchaToken="";
   function setMode(register){
     registerMode=register;heading.textContent=register?"Create your account":"Welcome back";
     intro.textContent=register?"Create a secure account for your Primesupa workspace.":"Sign in to continue to Primesupa.";
