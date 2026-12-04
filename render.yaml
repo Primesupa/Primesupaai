@@ -19,6 +19,10 @@ projects:
                 sync: false
               - key: APP_SECRET
                 sync: false
+              - key: EMAIL_PROVIDER
+                value: brevo
+              - key: BREVO_API_KEY
+                sync: false
               - key: SMTP_HOST
                 sync: false
               - key: SMTP_PORT
