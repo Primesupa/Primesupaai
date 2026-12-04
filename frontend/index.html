@@ -156,11 +156,8 @@
           <p class="auth-intro" id="authIntro">Sign in to continue to Primesupa.</p>
         </div>
 
-        <div id="googleSignIn" class="google-signin">
-          <button id="googleFallbackButton" class="google-fallback" type="button">
-            <span class="google-mark" aria-hidden="true">G</span><span>Continue with Google</span>
-          </button>
-        </div>
+        <div id="googleSignIn" class="google-signin" hidden></div>
+        <p id="googleUnavailable" class="google-unavailable" role="status" aria-live="polite" hidden>Google sign-in is unavailable right now. You can continue with email.</p>
         <div id="authDivider" class="auth-divider"><span>OR</span></div>
 
         <form id="authForm" class="auth-form">
