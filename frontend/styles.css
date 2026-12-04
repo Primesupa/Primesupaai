@@ -1346,3 +1346,6 @@ body{font-family:var(--font-ui);font-size:var(--type-14);background:var(--color-
   .file-editor-dialog{padding:var(--space-3)}
   .account-panel-card{padding:var(--space-5)}
 }
+
+.history-menu-item.danger{color:var(--color-danger)}
+.history-menu-item.danger:hover{background:var(--color-surface-hover)}
