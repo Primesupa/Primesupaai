@@ -61,7 +61,7 @@ public final class Main {
         new ChatServer(gemini, new WorkspaceService(root), frontend,
             env.getOrDefault("TAVILY_API_KEY", ""), database, auth).start(port);
         Thread smtpCheck = new Thread(() ->
-            System.out.println("SMTP authentication check: " + email.verifyConnectionStatus() + "."),
+            System.out.println("Email provider readiness check: " + email.verifyConnectionStatus() + "."),
             "smtp-readiness-check");
         smtpCheck.setDaemon(true);
         smtpCheck.start();
