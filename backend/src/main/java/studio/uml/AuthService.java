@@ -83,8 +83,10 @@ public final class AuthService {
         String email = normalizeEmail(emailInput);
         enforceRateLimit("account:" + sha256(email));
         validatePassword(password);
-        if (name == null || cleanName(name, email).length() < 2)
+        String displayName = safe(name).replaceAll("[\\p{Cntrl}<>]", "").strip();
+        if (displayName.length() < 2)
             throw new AuthException("Enter a display name with at least two characters.");
+        if (displayName.length() > 80) displayName = displayName.substring(0, 80);
         if (database.findUserByEmail(email) != null)
             throw new AuthException("An account with this email already exists.");
         Document existingPending = database.findPendingRegistration(email);
@@ -97,7 +99,6 @@ public final class AuthService {
             byte[] salt = new byte[16];
             RANDOM.nextBytes(salt);
             byte[] hash = derive(password.toCharArray(), salt, ITERATIONS);
-            String displayName = cleanName(name, email);
             database.savePendingRegistration(new Document("_id", email).append("email", email)
                 .append("displayName", displayName)
                 .append("passwordSalt", Base64.getEncoder().encodeToString(salt))
@@ -106,7 +107,7 @@ public final class AuthService {
                 .append("expiresAt", new Date(System.currentTimeMillis() + Duration.ofMinutes(30).toMillis())));
         }
         try {
-            sendCode(email, "verify", existingPending == null ? cleanName(name, email)
+            sendCode(email, "verify", existingPending == null ? displayName
                 : existingPending.getString("displayName"));
         } catch (Exception error) {
             if (existingPending == null) database.deletePendingRegistration(email);
