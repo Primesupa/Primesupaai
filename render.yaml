@@ -20,8 +20,10 @@ projects:
               - key: APP_SECRET
                 sync: false
               - key: EMAIL_PROVIDER
-                value: brevo
-              - key: BREVO_API_KEY
+                value: gmail_relay
+              - key: GMAIL_RELAY_URL
+                sync: false
+              - key: GMAIL_RELAY_SECRET
                 sync: false
               - key: SMTP_HOST
                 sync: false
