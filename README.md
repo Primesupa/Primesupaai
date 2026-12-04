@@ -9,7 +9,7 @@ Primesupa is a general-purpose AI chat application backed by Google Gemini. It c
 - Curated Open Source Society University computer-science learning roadmap for structured self-study guidance.
 - Google Gemini API integration using `gemini-3.5-flash-lite` on the free tier; no paid-provider fallback is configured.
 - General-purpose conversation; ordinary questions are not blocked by a UML-only keyword filter.
-- Project identity: Primesupa introduces itself as Primesupa and identifies Supacactus as the creator/owner. It does not volunteer the model provider; if directly asked, it transparently identifies Google Gemini as the current provider.
+- Product identity: Primesupa introduces itself as Primesupa and presents Fleurbyte Engine as its public AI technology/application layer, developed and maintained by the Fleurbyte team. Model/API/provider identity questions receive a deterministic Fleurbyte Engine response; the engine is not claimed to be a separately trained foundation model. Technical provider integrations remain documented for developers and in the Privacy Notice.
 - Beginner-friendly teaching instructions with English/French support and guidance for common Arabic/French technical vocabulary.
 - Curated UML, OOP, requirements, behavioural diagrams, PlantUML, programming/debugging, general learning and critical-thinking notes loaded from `knowledge/*.md` at server startup.
 - Product identity and creator information are provided to Gemini as trusted application context.
@@ -33,6 +33,9 @@ Gemini receives function declarations and decides which tools to use for each re
 5. PlantUML workspace saving — validates and saves complete PlantUML blocks returned by Gemini.
 
 Tool calls execute server-side through an allow-listed registry. Results are sent back to Gemini for another reasoning turn. The loop is limited to six tool rounds and eight tool calls per request. Arbitrary shell, SQL and unrestricted filesystem access are not exposed. Web search attempts keyless access when `TAVILY_API_KEY` is absent; the key enables authenticated usage.
+
+## Legal and privacy
+The public [Terms of Service & Privacy Notice](frontend/terms.html) explains acceptable use, AI limitations, Fleurbyte intellectual property, account data, conversation handling and third-party processors. The legal document is a project-specific draft and requires verified operator contact/legal details and qualified review before commercial publication.
 
 ## Run locally
 1. Copy `.env.example` to `.env` and set `GEMINI_API_KEY`; set `TAVILY_API_KEY` to enable web research.
