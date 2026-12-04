@@ -795,3 +795,11 @@ body.chat-dialog-open { overflow:hidden; }
 .account-setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:22px;padding:14px;border:1px solid var(--border);border-radius:12px;color:var(--text);font-size:12px}
 .account-setting-row input{width:18px;height:18px;accent-color:var(--accent)}
 @media(max-width:680px){.account-menu{left:10px;bottom:max(72px,calc(env(safe-area-inset-bottom) + 72px))}.account-panel-card{padding:24px 20px}}
+
+/* Account verification and recovery flows */
+.auth-inline-link{justify-self:center;padding:2px 4px;border:0;background:transparent;color:#c5d5c8;font:inherit;font-size:11px;font-weight:650;cursor:pointer}
+.auth-inline-link:hover{text-decoration:underline;color:#f2f7f2}
+.auth-flow-panel{display:grid;gap:12px;margin-top:18px}
+.auth-flow-panel[hidden]{display:none!important}
+.auth-flow-panel .auth-form{margin-top:0}
+.auth-flow-panel .auth-error{min-height:18px}
