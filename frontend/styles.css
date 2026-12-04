@@ -21,7 +21,7 @@
   --space-7:28px;--space-9:36px;--space-11:44px;--type-36:36px;--icon-size:20px;
   --auth-width:440px;--auth-top-space:64px;--auth-compact-top-space:56px;--auth-card-viewport-offset:112px;
   --workspace-width:980px;--welcome-width:720px;--welcome-copy-width:560px;--composer-width:768px;
-  --starter-height:72px;--composer-min-height:112px;--composer-mobile-min-height:104px;
+  --starter-height:72px;--starter-mobile-height:64px;--composer-min-height:112px;--composer-mobile-min-height:104px;
   --composer-line-height:40px;--composer-max-height:192px;
   --space-auth-gap:12px;--radius-auth-control:var(--radius-control);
   --focus-ring:0 0 0 3px rgba(245,245,245,.22);
@@ -1541,7 +1541,7 @@ body{font-family:var(--font-ui);background:var(--color-background);color:var(--c
   .welcome h1{font-size:var(--type-28)}
   .welcome-subtitle{margin-bottom:var(--space-4);font-size:var(--type-14)}
   .starter-grid{grid-template-columns:1fr;gap:var(--space-2)}
-  .starter-card{height:auto;min-height:var(--space-12)}
+  .starter-card{height:var(--starter-mobile-height);min-height:var(--starter-mobile-height)}
   .welcome>.composer-area{margin-top:var(--space-4)}
   .composer-area{max-width:none;margin-top:auto;padding:var(--space-2) 0 max(var(--space-2),env(safe-area-inset-bottom))}
   .composer{min-height:var(--composer-mobile-min-height);padding:var(--space-2) var(--space-3)}
