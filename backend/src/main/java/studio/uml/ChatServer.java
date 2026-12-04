@@ -230,8 +230,11 @@ public final class ChatServer {
                 .put("webResearchConfigured", webResearch.isConfigured())
                 .put("webResearchMode", webResearch.accessMode())
                 .put("databaseConfigured", database.isConfigured())
-                .put("databaseConnected", database.isSchemaReady())
-                .put("databaseSchemaReady", database.isSchemaReady());
+                .put("databaseConnected", database.isConfigured() && database.isSchemaReady() && database.ping())
+                .put("databaseSchemaReady", database.isSchemaReady())
+                .put("modelProvider", "Google Gemini")
+                .put("modelConfigured", llm.isConfigured())
+                .put("model", llm.modelName());
             health.putArray("tools").add("search_web").add("calculate")
                 .add("convert_units").add("get_current_time").add("plantuml-save");
             send(x, 200, JSON.writeValueAsString(health), "application/json");

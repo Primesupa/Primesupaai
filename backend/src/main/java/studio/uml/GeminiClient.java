@@ -24,6 +24,10 @@ public final class GeminiClient {
         this.model = model == null || model.isBlank() ? "gemini-3.5-flash-lite" : model.strip();
     }
 
+    public boolean isConfigured() { return !key.isBlank(); }
+
+    public String modelName() { return model; }
+
     public String complete(String systemPrompt, JsonNode history, String userText,
                            String imageData, AgentToolRegistry tools) throws Exception {
         if (key.isBlank()) throw new IllegalStateException("GEMINI_NOT_CONFIGURED");
