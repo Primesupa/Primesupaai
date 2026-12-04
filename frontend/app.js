@@ -553,9 +553,8 @@ sidebarToggle?.addEventListener("click", () => {
   }
 });
 appShell?.addEventListener("click", event => {
-  if (mobileSidebarQuery.matches && appShell.classList.contains("mobile-sidebar-open") && event.target === appShell) {
-    setSidebarState(false, false);
-  }
+  const clickedNavigation=event.target.closest?.(".history-item, .new-chat, .side-link, .side-prompt");
+  if(mobileSidebarQuery.matches&&appShell.classList.contains("mobile-sidebar-open")&&(event.target===appShell||clickedNavigation))setSidebarState(false,false);
 });
 mobileSidebarQuery.addEventListener?.("change", () => setSidebarState(desktopSidebarCollapsed, false, false));
 document.addEventListener("keydown", event => {
@@ -742,157 +741,87 @@ document.addEventListener("keydown", event => {
 
 /* Authentication bootstrap: chat tools remain covered until the server confirms an account. */
 (() => {
-  const screen = document.querySelector("#authScreen");
-  const form = document.querySelector("#authForm");
-  const heading = document.querySelector("#authHeading");
-  const intro = document.querySelector("#authIntro");
-  const nameWrap = document.querySelector("#authNameWrap");
-  const emailInput = document.querySelector("#authEmail");
-  const passwordInput = document.querySelector("#authPassword");
-  const submitButton = document.querySelector("#authSubmit");
-  const errorBox = document.querySelector("#authError");
-  const switchButton = document.querySelector("#authSwitch");
-  const switchText = document.querySelector("#authSwitchText");
-  const googleHost = document.querySelector("#googleSignIn");
-  const divider = document.querySelector("#authDivider");
-  const turnstileHost = document.querySelector("#turnstileMount");
-  let config = null;
-  let csrfToken = "";
-  let registerMode = false;
-  let captchaToken = "";
-  let turnstileWidget = null;
-
-  function setMode(register) {
-    registerMode = register;
-    heading.textContent = register ? "Create your account" : "Welcome back";
-    intro.textContent = register ? "Create a secure account for your Primesupa workspace." : "Sign in to continue to Primesupa.";
-    nameWrap.hidden = !register;
-    passwordInput.autocomplete = register ? "new-password" : "current-password";
-    passwordInput.minLength = register ? 12 : 1;
-    submitButton.textContent = register ? "Create account" : "Sign in";
-    switchText.textContent = register ? "Already have an account?" : "New to Primesupa?";
-    switchButton.textContent = register ? "Sign in" : "Create an account";
-    errorBox.textContent = "";
+  const screen=document.querySelector("#authScreen"),form=document.querySelector("#authForm");
+  const heading=document.querySelector("#authHeading"),intro=document.querySelector("#authIntro");
+  const nameWrap=document.querySelector("#authNameWrap"),emailInput=document.querySelector("#authEmail");
+  const passwordInput=document.querySelector("#authPassword"),submitButton=document.querySelector("#authSubmit");
+  const errorBox=document.querySelector("#authError"),switchButton=document.querySelector("#authSwitch");
+  const switchText=document.querySelector("#authSwitchText"),googleHost=document.querySelector("#googleSignIn");
+  const googleFallback=document.querySelector("#googleFallbackButton"),divider=document.querySelector("#authDivider");
+  const captchaWidget=document.querySelector("#authCaptcha");
+  let config=null,csrfToken="",registerMode=false,captchaToken="";
+  function setMode(register){
+    registerMode=register;heading.textContent=register?"Create your account":"Welcome back";
+    intro.textContent=register?"Create a secure account for your Primesupa workspace.":"Sign in to continue to Primesupa.";
+    nameWrap.hidden=!register;passwordInput.autocomplete=register?"new-password":"current-password";
+    passwordInput.minLength=register?12:1;submitButton.textContent=register?"Create account":"Sign in";
+    switchText.textContent=register?"Already have an account?":"New to Primesupa?";
+    switchButton.textContent=register?"Sign in":"Create an account";errorBox.textContent="";
   }
-  function resetCaptcha() {
-    captchaToken = "";
-    if (window.turnstile && turnstileWidget !== null) {
-      try { window.turnstile.reset(turnstileWidget); } catch (_) {}
-    }
+  function captchaPayload(){const field=form.querySelector('input[name="captchaToken"]');return field?.value||captchaWidget?.value||captchaToken||"";}
+  function syncCaptchaToken(event){const state=event?.detail?.state;if(state==="verified"||captchaPayload())captchaToken=captchaPayload();else if(["unverified","expired","error"].includes(state))captchaToken="";}
+  function resetCaptcha(){captchaToken="";try{captchaWidget?.reset();}catch(_){}}
+  function loadExternalScript(src,id,module=false){return new Promise((resolve,reject)=>{
+    if(document.getElementById(id)){resolve();return;}const script=document.createElement("script");
+    script.id=id;script.src=src;script.async=true;if(module)script.type="module";else script.defer=true;
+    script.onload=resolve;script.onerror=reject;document.head.append(script);
+  });}
+  async function authRequest(path,payload={}){const response=await fetch(path,{method:"POST",credentials:"same-origin",
+    headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify(payload)});
+    const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Authentication failed. Please try again.");return data;}
+  function activateAccount(user){
+    activeStoreKey=CHAT_STORE_KEY+":"+user.id;savedChats=[];activeChatId=null;activeChatTitle="New chat";
+    conversationHistory=[];messages.replaceChildren();welcome.hidden=false;conversation.hidden=true;loadSavedChats();screen.hidden=true;
+    let account=document.querySelector(".auth-account");if(!account){account=document.createElement("div");account.className="auth-account";document.querySelector(".top-actions").prepend(account);}
+    account.replaceChildren();const label=document.createElement("span");label.className="auth-account-name";
+    label.textContent=user.displayName||user.email;label.title=user.email;
+    const logout=document.createElement("button");logout.className="auth-signout";logout.type="button";logout.textContent="Sign out";
+    logout.addEventListener("click",async()=>{logout.disabled=true;try{await authRequest("/api/auth/logout");
+      savedChats=[];conversationHistory=[];messages.replaceChildren();account.remove();resetCaptcha();screen.hidden=false;setMode(false);
+    }catch(_){logout.title="Sign-out failed. Please retry.";logout.disabled=false;}});
+    account.append(label,logout);
   }
-  function loadExternalScript(src, id) {
-    return new Promise((resolve, reject) => {
-      if (document.getElementById(id)) { resolve(); return; }
-      const script = document.createElement("script");
-      script.id = id; script.src = src; script.async = true; script.defer = true;
-      script.onload = resolve; script.onerror = reject; document.head.append(script);
-    });
+  async function submitAuth(event){
+    event.preventDefault();errorBox.textContent="";const token=captchaPayload();
+    if(config.captchaEnabled&&!token){errorBox.textContent="Complete the security check before continuing.";try{captchaWidget?.verify();}catch(_){}return;}
+    submitButton.disabled=true;submitButton.textContent="Please wait…";
+    try{const payload={email:emailInput.value.trim(),password:passwordInput.value,name:document.querySelector("#authName").value.trim(),captchaToken:token};
+      const result=await authRequest(registerMode?"/api/auth/register":"/api/auth/login",payload);
+      passwordInput.value="";resetCaptcha();activateAccount(result.user);
+    }catch(error){errorBox.textContent=error.message;resetCaptcha();}
+    finally{submitButton.disabled=false;submitButton.textContent=registerMode?"Create account":"Sign in";}
   }
-  async function authRequest(path, payload = {}) {
-    const response = await fetch(path, {
-      method: "POST", credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
-      body: JSON.stringify(payload)
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "Authentication failed. Please try again.");
-    return data;
+  async function googleCredential(response){
+    errorBox.textContent="";const token=captchaPayload();
+    if(config.captchaEnabled&&!token){errorBox.textContent="Complete the security check before using Google sign-in.";try{captchaWidget?.verify();}catch(_){}return;}
+    try{const result=await authRequest("/api/auth/google",{credential:response.credential,captchaToken:token});resetCaptcha();activateAccount(result.user);}
+    catch(error){errorBox.textContent=error.message;resetCaptcha();}
   }
-  function activateAccount(user) {
-    activeStoreKey = CHAT_STORE_KEY + ":" + user.id;
-    savedChats = []; activeChatId = null; activeChatTitle = "New chat";
-    conversationHistory = []; messages.replaceChildren();
-    welcome.hidden = false; conversation.hidden = true;
-    loadSavedChats();
-    screen.hidden = true;
-    let account = document.querySelector(".auth-account");
-    if (!account) {
-      account = document.createElement("div"); account.className = "auth-account";
-      document.querySelector(".top-actions").prepend(account);
-    }
-    account.replaceChildren();
-    const label = document.createElement("span");
-    label.className = "auth-account-name"; label.textContent = user.displayName || user.email; label.title = user.email;
-    const logout = document.createElement("button");
-    logout.className = "auth-signout"; logout.type = "button"; logout.textContent = "Sign out";
-    logout.addEventListener("click", async () => {
-      logout.disabled = true;
-      try {
-        await authRequest("/api/auth/logout");
-        savedChats = []; conversationHistory = []; messages.replaceChildren();
-        account.remove(); screen.hidden = false; setMode(false);
-      } catch (error) {
-        errorBox.textContent = "Sign-out failed. Please retry.";
-        logout.disabled = false;
-      }
-    });
-    account.append(label, logout);
-  }
-  async function submitAuth(event) {
-    event.preventDefault(); errorBox.textContent = "";
-    if (config.turnstileEnabled && !captchaToken) {
-      errorBox.textContent = "Complete the security check before continuing."; return;
-    }
-    submitButton.disabled = true; submitButton.textContent = "Please wait…";
-    try {
-      const payload = {
-        email: emailInput.value.trim(), password: passwordInput.value,
-        name: document.querySelector("#authName").value.trim(), captchaToken
-      };
-      const result = await authRequest(registerMode ? "/api/auth/register" : "/api/auth/login", payload);
-      passwordInput.value = ""; resetCaptcha(); activateAccount(result.user);
-    } catch (error) {
-      errorBox.textContent = error.message; resetCaptcha();
-    } finally {
-      submitButton.disabled = false; submitButton.textContent = registerMode ? "Create account" : "Sign in";
-    }
-  }
-  async function googleCredential(response) {
-    errorBox.textContent = "";
-    if (config.turnstileEnabled && !captchaToken) {
-      errorBox.textContent = "Complete the security check before using Google sign-in."; return;
-    }
-    try {
-      const result = await authRequest("/api/auth/google", { credential: response.credential, captchaToken });
-      resetCaptcha(); activateAccount(result.user);
-    } catch (error) { errorBox.textContent = error.message; resetCaptcha(); }
-  }
-  async function initialize() {
-    try {
-      const response = await fetch("/api/auth/config", { credentials: "same-origin", cache: "no-store" });
-      config = await response.json();
-      if (!response.ok) throw new Error(config.error || "Account service is unavailable.");
-      csrfToken = config.csrfToken || "";
-      if (!csrfToken) throw new Error("Could not initialise secure sign-in. Refresh the page.");
-      if (config.turnstileEnabled) {
-        await loadExternalScript("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit", "turnstile-api");
-        turnstileWidget = window.turnstile.render(turnstileHost, {
-          sitekey: config.turnstileSiteKey, action: "auth", theme: "auto",
-          callback: token => { captchaToken = token; },
-          "expired-callback": () => { captchaToken = ""; },
-          "error-callback": () => { captchaToken = ""; errorBox.textContent = "Security verification could not load. Please retry."; }
+  async function initialize(){
+    try{
+      const response=await fetch("/api/auth/config",{credentials:"same-origin",cache:"no-store"});config=await response.json();
+      if(!response.ok)throw new Error(config.error||"Account service is unavailable.");
+      csrfToken=config.csrfToken||"";if(!csrfToken)throw new Error("Could not initialise secure sign-in. Refresh the page.");
+      if(!config.captchaEnabled)throw new Error("Security verification is unavailable. Please try again later.");
+      await loadExternalScript("/vendor/altcha.min.js","altcha-widget-api",true);
+      await customElements.whenDefined("altcha-widget");if(!captchaWidget)throw new Error("Security verification could not be loaded. Refresh the page.");
+      captchaWidget.addEventListener("statechange",syncCaptchaToken);captchaWidget.addEventListener("verified",syncCaptchaToken);
+      if(config.googleEnabled&&config.googleClientId){
+        await loadExternalScript("https://accounts.google.com/gsi/client","google-identity-api");
+        window.google.accounts.id.initialize({client_id:config.googleClientId,callback:googleCredential});
+        googleHost.replaceChildren();window.google.accounts.id.renderButton(googleHost,{
+          theme:document.documentElement.dataset.theme==="dark"?"filled_black":"outline",
+          size:"large",shape:"rectangular",text:"signin_with",logo_alignment:"left",
+          width:Math.min(350,Math.max(220,Math.floor(googleHost.getBoundingClientRect().width||350)))
         });
       }
-      if (config.googleEnabled && config.googleClientId) {
-        await loadExternalScript("https://accounts.google.com/gsi/client", "google-identity-api");
-        window.google.accounts.id.initialize({ client_id: config.googleClientId, callback: googleCredential });
-        window.google.accounts.id.renderButton(googleHost, {
-          theme: document.documentElement.dataset.theme === "dark" ? "filled_black" : "outline",
-          size: "large", shape: "rectangular", text: "continue_with", width: 350
-        });
-        divider.hidden = false;
-      }
-      const meResponse = await fetch("/api/auth/me", { credentials: "same-origin", cache: "no-store" });
-      const me = await meResponse.json();
-      if (me.authenticated && me.user) activateAccount(me.user);
-      else { screen.hidden = false; setMode(false); }
-    } catch (error) {
-      screen.hidden = false; heading.textContent = "Sign-in unavailable";
-      intro.textContent = error.message || "Please try again later.";
-      form.hidden = true; googleHost.hidden = true; switchButton.hidden = true;
-    }
+      divider.hidden=false;const meResponse=await fetch("/api/auth/me",{credentials:"same-origin",cache:"no-store"});
+      const me=await meResponse.json();if(me.authenticated&&me.user)activateAccount(me.user);else{screen.hidden=false;setMode(false);}
+    }catch(error){screen.hidden=false;heading.textContent="Sign-in unavailable";intro.textContent=error.message||"Please try again later.";
+      form.hidden=true;googleHost.hidden=true;divider.hidden=true;switchButton.hidden=true;}
   }
-  form.addEventListener("submit", submitAuth);
-  switchButton.addEventListener("click", () => setMode(!registerMode));
-  setMode(false); initialize();
+  googleFallback?.addEventListener("click",()=>{errorBox.textContent=config?.googleEnabled
+    ?"Google sign-in could not load. Please refresh and try again."
+    :"Google sign-in is ready to connect. Add your Google OAuth Web Client ID to Render as GOOGLE_CLIENT_ID to activate it.";});
+  form.addEventListener("submit",submitAuth);switchButton.addEventListener("click",()=>setMode(!registerMode));setMode(false);initialize();
 })();

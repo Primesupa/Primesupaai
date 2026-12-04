@@ -1,19 +1,14 @@
 package studio.uml;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
 import org.bson.Document;
+import org.altcha.altcha.v2.Altcha;
 
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
-import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -29,7 +24,6 @@ public final class AuthService {
     private static final int ITERATIONS = 600_000;
     private static final int KEY_BITS = 256;
     private static final long SESSION_MILLIS = Duration.ofDays(30).toMillis();
-    private static final ObjectMapper JSON = new ObjectMapper();
     private static final SecureRandom RANDOM = new SecureRandom();
 
     public record User(String id, String email, String displayName, String picture, boolean emailVerified) {}
@@ -37,30 +31,33 @@ public final class AuthService {
     private record AttemptWindow(long startedAt, int count) {}
 
     private final MongoDatabaseService database;
+    private static final long CAPTCHA_TTL_MILLIS = Duration.ofMinutes(5).toMillis();
+    private static final int MAX_PENDING_CAPTCHAS = 5_000;
     private final String googleClientId;
-    private final String turnstileSecret;
-    private final String turnstileSiteKey;
-    private final String turnstileHostname;
-    private final HttpClient http = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(4)).followRedirects(HttpClient.Redirect.NEVER).build();
+    private final String captchaSecret;
     private final Map<String, AttemptWindow> attempts = new ConcurrentHashMap<>();
+    private final Map<String, Long> pendingCaptchaChallenges = new ConcurrentHashMap<>();
 
-    public AuthService(MongoDatabaseService database, String googleClientId,
-                       String turnstileSiteKey, String turnstileSecret, String turnstileHostname) {
+    public AuthService(MongoDatabaseService database, String googleClientId) {
         this.database = database;
         this.googleClientId = safe(googleClientId);
-        this.turnstileSiteKey = safe(turnstileSiteKey);
-        this.turnstileSecret = safe(turnstileSecret);
-        this.turnstileHostname = safe(turnstileHostname).toLowerCase(Locale.ROOT);
+        byte[] secret = new byte[32];
+        RANDOM.nextBytes(secret);
+        this.captchaSecret = Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
     }
-
     public boolean googleConfigured() { return !googleClientId.isBlank(); }
     public String googleClientId() { return googleClientId; }
-    public boolean turnstileConfigured() { return !turnstileSecret.isBlank() && !turnstileSiteKey.isBlank(); }
-    private boolean turnstilePartiallyConfigured() {
-        return !turnstileSecret.isBlank() || !turnstileSiteKey.isBlank();
+    public boolean captchaEnabled() { return true; }
+    public String createCaptchaChallenge() throws Exception {
+        long now = System.currentTimeMillis();
+        pendingCaptchaChallenges.entrySet().removeIf(entry -> entry.getValue() < now);
+        if (pendingCaptchaChallenges.size() >= MAX_PENDING_CAPTCHAS) throw new RateLimitException();
+        Altcha.Challenge challenge = Altcha.createChallenge(new Altcha.CreateChallengeOptions()
+            .algorithm("PBKDF2/SHA-256").cost(5_000).hmacSignatureSecret(captchaSecret)
+            .expiresInSeconds(300).data(Map.of("action", "auth")));
+        pendingCaptchaChallenges.put(challenge.signature(), now + CAPTCHA_TTL_MILLIS);
+        return challenge.toJson();
     }
-    public String turnstileSiteKey() { return turnstileConfigured() ? turnstileSiteKey : ""; }
 
     public Login register(String emailInput, String password, String name, String captcha, String ip) throws Exception {
         enforceRateLimit(ip);
@@ -155,36 +152,23 @@ public final class AuthService {
         return new Login(user, raw);
     }
 
-    private void validateCaptcha(String token, String action) throws Exception {
-        if (!turnstileConfigured()) {
-            if (turnstilePartiallyConfigured()) {
-                throw new AuthException("Security verification is not fully configured. Please try again later.");
-            }
-            return; // rate limiting remains active until production keys are installed.
-        }
-        if (token == null || token.isBlank() || token.length() > 2048) {
+    void validateCaptcha(String payload) {
+        if (payload == null || payload.isBlank() || payload.length() > 20_000)
             throw new AuthException("Please complete the security check and try again.");
-        }
-        String body = "secret=" + enc(turnstileSecret) + "&response=" + enc(token);
-        HttpRequest request = HttpRequest.newBuilder()
-            .uri(java.net.URI.create("https://challenges.cloudflare.com/turnstile/v0/siteverify"))
-            .timeout(Duration.ofSeconds(8))
-            .header("Content-Type", "application/x-www-form-urlencoded")
-            .POST(HttpRequest.BodyPublishers.ofString(body)).build();
-        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() != 200) throw new AuthException("Security verification is temporarily unavailable.");
-        JsonNode result = JSON.readTree(response.body());
-        if (!result.path("success").asBoolean(false)) {
-            throw new AuthException("Security check failed. Please try again.");
-        }
-        String receivedHost = result.path("hostname").asText("").toLowerCase(Locale.ROOT);
-        if (!turnstileHostname.isBlank() && !turnstileHostname.equals(receivedHost)) {
-            throw new AuthException("Security check failed. Please try again.");
-        }
-        String receivedAction = result.path("action").asText("");
-        if (!receivedAction.isBlank() && !action.equals(receivedAction)) {
-            throw new AuthException("Security check failed. Please try again.");
-        }
+        try {
+            Altcha.Payload parsed = Altcha.parsePayload(payload);
+            Altcha.Challenge challenge = parsed.challenge();
+            if (challenge == null || challenge.signature() == null || challenge.parameters() == null
+                || challenge.parameters().data() == null
+                || !"auth".equals(challenge.parameters().data().get("action")))
+                throw new AuthException("Security check failed. Please try again.");
+            Long issuedUntil = pendingCaptchaChallenges.remove(challenge.signature());
+            if (issuedUntil == null || issuedUntil < System.currentTimeMillis())
+                throw new AuthException("Security check expired. Please verify again.");
+            Altcha.VerifySolutionResult result = Altcha.verifySolution(payload, captchaSecret, Altcha.kdf("PBKDF2/SHA-256"));
+            if (!result.verified()) throw new AuthException("Security check failed. Please try again.");
+        } catch (AuthException error) { throw error; }
+        catch (Exception error) { throw new AuthException("Security check failed. Please verify again."); }
     }
 
     void enforceRateLimit(String ip) {
@@ -234,7 +218,6 @@ public final class AuthService {
     }
 
     private static String safe(String value) { return value == null ? "" : value.strip(); }
-    private static String enc(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8); }
     private static String sha256(String value) {
         try { return Base64.getUrlEncoder().withoutPadding().encodeToString(
             MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))); }

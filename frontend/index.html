@@ -122,13 +122,19 @@
       <div class="auth-eyebrow">YOUR PERSONAL AI WORKSPACE</div>
       <h1 id="authHeading">Welcome back</h1>
       <p class="auth-intro" id="authIntro">Sign in to continue to Primesupa.</p>
-      <div id="googleSignIn" class="google-signin"></div>
-      <div id="authDivider" class="auth-divider" hidden><span>or continue with email</span></div>
+      <div id="googleSignIn" class="google-signin">
+        <button id="googleFallbackButton" class="google-fallback" type="button">
+          <span class="google-mark" aria-hidden="true">G</span><span>Sign in with Google</span>
+        </button>
+      </div>
+      <div id="authDivider" class="auth-divider"><span>or continue with email</span></div>
       <form id="authForm" class="auth-form">
         <label id="authNameWrap" hidden>Your name<input id="authName" type="text" maxlength="80" autocomplete="name" placeholder="Your name"></label>
         <label>Email address<input id="authEmail" type="email" maxlength="254" autocomplete="email" required placeholder="you@example.com"></label>
         <label>Password<input id="authPassword" type="password" minlength="12" maxlength="128" autocomplete="current-password" required placeholder="At least 12 characters"></label>
-        <div id="turnstileMount" class="turnstile-mount"></div>
+        <div id="captchaMount" class="captcha-mount">
+          <altcha-widget id="authCaptcha" name="captchaToken" challenge="/api/auth/captcha/challenge" type="checkbox" auto="onload" min-duration="500" workers="2" language="en"></altcha-widget>
+        </div>
         <p id="authError" class="auth-error" role="alert" aria-live="polite"></p>
         <button id="authSubmit" class="auth-submit" type="submit">Sign in</button>
       </form>

@@ -26,19 +26,39 @@ class AuthServiceTest {
     }
 
     @Test
-    void authProvidersRemainDisabledWithoutProviderCredentials() {
+    void googleRequiresCredentialsButSelfHostedCaptchaDoesNot() {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
-            AuthService auth = new AuthService(database, "", "", "", "");
+            AuthService auth = new AuthService(database, "");
             assertFalse(auth.googleConfigured());
-            assertFalse(auth.turnstileConfigured());
-            assertEquals("", auth.turnstileSiteKey());
+            assertTrue(auth.captchaEnabled());
+        }
+    }
+
+    @Test
+    void captchaChallengesAreSignedAndBoundToAuthentication() throws Exception {
+        try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
+            AuthService auth = new AuthService(database, "");
+            var challenge = new com.fasterxml.jackson.databind.ObjectMapper().readTree(auth.createCaptchaChallenge());
+            assertFalse(challenge.path("signature").asText().isBlank());
+            assertEquals("PBKDF2/SHA-256", challenge.path("parameters").path("algorithm").asText());
+            assertEquals("auth", challenge.path("parameters").path("data").path("action").asText());
+            assertTrue(challenge.path("parameters").path("expiresAt").asLong() > 0);
+        }
+    }
+
+    @Test
+    void captchaRejectsMissingAndMalformedPayloads() {
+        try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
+            AuthService auth = new AuthService(database, "");
+            assertThrows(AuthService.AuthException.class, () -> auth.validateCaptcha(""));
+            assertThrows(AuthService.AuthException.class, () -> auth.validateCaptcha("not-a-valid-payload"));
         }
     }
 
     @Test
     void rateLimiterBlocksTheThirteenthAttemptInAWindow() {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
-            AuthService auth = new AuthService(database, "", "", "", "");
+            AuthService auth = new AuthService(database, "");
             for (int i = 0; i < 12; i++) auth.enforceRateLimit("test-ip");
             assertThrows(AuthService.RateLimitException.class, () -> auth.enforceRateLimit("test-ip"));
         }

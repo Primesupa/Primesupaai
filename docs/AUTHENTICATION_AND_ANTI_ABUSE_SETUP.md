@@ -1,50 +1,52 @@
 # Authentication and anti-abuse setup
 
-The application supports local email/password accounts and Google Sign-In through Google Identity Services. The chat endpoint requires a valid server-side session; local browser chat history is partitioned by authenticated account to prevent accidental cross-account display. The chat endpoint requires a valid server-side session; local browser chat history is partitioned by authenticated account to prevent accidental cross-account display. Google ID tokens are verified server-side against the configured web OAuth client ID; the verified Google subject, not an email address supplied by the browser, identifies the federated account.
+Primesupa supports email/password accounts and Google sign-in through the official Google Identity Services (GIS) JavaScript library. Google ID tokens are verified on the backend against the configured Web OAuth client ID. The stable Google subject identifies the account; a browser-supplied email is never trusted.
 
-Cloudflare Turnstile is integrated as a managed anti-bot challenge. The browser widget is not trusted by itself: the backend validates its one-use token with Siteverify, and checks hostname/action when Cloudflare returns them. Authentication endpoints also have server-side rate limiting. Until production Turnstile keys are configured, rate limiting remains active but CAPTCHA is not enforced.
+## Google OAuth 2.0 setup
 
-## Render environment variables
+Google sign-in is integrated, but it cannot complete until a real OAuth client ID is configured.
 
-- `GOOGLE_CLIENT_ID`: OAuth 2.0 Client ID for a Web application in Google Cloud Console.
-- `TURNSTILE_SITE_KEY`: Cloudflare Turnstile widget sitekey.
-- `TURNSTILE_SECRET_KEY`: Cloudflare Turnstile secret key (server only).
-- `TURNSTILE_HOSTNAME`: expected production hostname, e.g. `uml-studio-6lko.onrender.com`.
+1. Open the [Google Cloud Console OAuth clients page](https://console.cloud.google.com/auth/clients).
+2. Select or create a Google Cloud project and configure the OAuth consent screen / audience for the application.
+3. Create an OAuth client with application type **Web application**.
+4. Add this exact Authorized JavaScript origin: `https://uml-studio-6lko.onrender.com`.
+5. For local development, also add the origin you use, such as `http://localhost:8080`.
+6. Copy the generated **Client ID** and add it to Render as `GOOGLE_CLIENT_ID`.
+7. Redeploy after saving the variable.
 
-Do not place Google client secrets, Turnstile secrets, MongoDB URIs or API keys in frontend files or Git.
+This GIS ID-token flow does not request Gmail, Drive, Calendar or other API access. A client secret is not required and must never be placed in frontend code.
 
-## Google Cloud Console
+When `GOOGLE_CLIENT_ID` is absent, the sign-in screen still displays the Google option and explains the missing setup. Once configured, it is replaced with Google's official rendered **Sign in with Google** button. The backend verifies the returned credential before creating a session.
 
-Create/select a project, configure the OAuth consent screen and create an OAuth Client ID of type **Web application**. Add `https://uml-studio-6lko.onrender.com` as an authorized JavaScript origin. This implementation uses Google Identity Services ID-token sign-in (authentication-only scopes: openid/email/profile); it does not request Google Drive, Gmail or Calendar access and does not need a client secret. Add the resulting client ID to Render as `GOOGLE_CLIENT_ID`.
+## Self-hosted ALTCHA CAPTCHA
 
-## Cloudflare Turnstile
+Primesupa uses [ALTCHA](https://github.com/altcha-org/altcha), an MIT-licensed open-source proof-of-work CAPTCHA.
 
-Create a Managed widget and allow the production hostname. Add its sitekey and secret to the two Render variables above and set `TURNSTILE_HOSTNAME`. Keep the secret only in Render. Turnstile tokens expire after five minutes and are single-use; the server rejects invalid/replayed tokens.
+- ALTCHA v3.8.0 is bundled locally at `frontend/vendor/altcha.min.js`; the widget is not loaded from a third-party CDN.
+- The backend creates signed challenges at `GET /api/auth/captcha/challenge`.
+- The browser solves the challenge locally and submits the payload with registration, email login or Google login.
+- The official `org.altcha:altcha:2.1.1` Java library verifies each payload.
+- Challenges use PBKDF2-HMAC-SHA-256, are bound to the `auth` action, expire after five minutes and are accepted only once.
+- No Cloudflare credentials or hosted CAPTCHA account are required.
 
-## Important account lifecycle limitations
+The one-time replay cache is in memory because Render currently runs one instance. Before scaling horizontally, move it to a shared store such as MongoDB with a TTL index or Redis. Keep server-side rate limits; proof-of-work is an additional abuse barrier, not a guarantee against every bot.
 
-- Passwords are hashed with PBKDF2-HMAC-SHA-256 (600,000 iterations, per-account random salt).
-- Session IDs are random opaque values; only SHA-256 hashes are stored in MongoDB. Cookies are HttpOnly, SameSite=Lax and Secure on HTTPS.
-- Email/password accounts are not email-verified because no email delivery provider is configured. Password reset, email verification and account deletion are not advertised as available until a transactional email workflow and account lifecycle UI are implemented.
-- Google accounts require a verified Google email. Existing email accounts are linked only when Google's verified email matches.
-- CAPTCHA is not active until the production sitekey and secret are configured in Render. A production deployment must not be described as fully bot-protected before then.
+The upstream widget MIT license is included at `frontend/vendor/ALTCHA-LICENSE.txt`.
 
+## Session security
 
-## CAPTCHA activation
+- Passwords use PBKDF2-HMAC-SHA-256 with 600,000 iterations and per-account salts.
+- Session IDs are random opaque values; only SHA-256 hashes are stored in MongoDB.
+- Cookies are HttpOnly, SameSite=Lax and Secure on HTTPS.
+- Authentication mutations require same-origin and CSRF validation.
+- Registration, password login and Google login use server-side rate limiting.
+- Google accounts require a verified email. Existing accounts are linked only when Google's verified email matches.
+- Email verification and password reset require a transactional email provider and are not yet available.
 
-Turnstile is wired into registration and login and validated server-side. Until production keys are configured, server-side rate limiting remains active but CAPTCHA is not enforced. Create a real Cloudflare Managed widget and set the Render variables before claiming CAPTCHA is active. Never use Cloudflare dummy test keys in production.
+## Render deployment safety
 
-
-## Database startup resilience
-
-MongoDB index initialization runs in a retrying background task. The web process can start while Atlas is temporarily unreachable, but account and chat endpoints remain unavailable until the owner-scoped indexes are ready. This avoids a transient Atlas network timeout causing repeated Render crash/restart cycles.
-
+The repository `render.yaml` now sets `autoDeployTrigger: checksPass`. For the existing service, also set **Settings → Auto-Deploy → After CI Checks Pass** if the live service setting has not been synchronized from the Blueprint.
 
 ## Workspace ownership
 
-Generated PlantUML artifacts are now stored under a canonical per-account directory keyed by the server-generated UUID. Each request uses the authenticated session owner; client-supplied IDs are never used to select a workspace. The workspace root rejects non-UUID owner identifiers and canonicalizes the directory before writing. Render's local filesystem remains ephemeral, so this isolates users but does not provide durable file storage across instance replacement/redeploy. Durable workspace storage remains a later object-storage integration.
-
-
-## Current deployment status
-
-The authentication backend, account-scoped local chat history, and per-owner PlantUML workspace are deployed. MongoDB schema initialization has succeeded on the live Render instance. Google and Turnstile remain dormant until their real provider credentials are configured as described above. The app does not claim to provide email verification or password recovery until an email delivery provider is configured.
+Generated PlantUML artifacts are isolated by the authenticated server-generated account UUID. Render's local filesystem remains ephemeral, so this is user isolation, not durable storage.

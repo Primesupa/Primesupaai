@@ -13,7 +13,7 @@ projects:
             dockerfilePath: ./Dockerfile
             dockerContext: .
             healthCheckPath: /api/health
-            autoDeployTrigger: commit
+            autoDeployTrigger: checksPass
             envVars:
               - key: GEMINI_API_KEY
                 sync: false

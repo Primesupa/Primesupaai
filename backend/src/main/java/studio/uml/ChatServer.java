@@ -237,6 +237,7 @@ public final class ChatServer {
             send(x, 200, JSON.writeValueAsString(health), "application/json");
         });
         server.createContext("/api/auth/config", this::authConfig);
+        server.createContext("/api/auth/captcha/challenge", this::authCaptchaChallenge);
         server.createContext("/api/auth/me", this::authMe);
         server.createContext("/api/auth/register", x -> authAction(x, "register"));
         server.createContext("/api/auth/login", x -> authAction(x, "login"));
@@ -263,9 +264,16 @@ public final class ChatServer {
             + (isHttps(x) ? "; Secure" : ""));
         ObjectNode config = JSON.createObjectNode().put("googleEnabled", authService.googleConfigured())
             .put("googleClientId", authService.googleConfigured() ? googleClientIdForClient() : "")
-            .put("turnstileEnabled", authService.turnstileConfigured())
-            .put("turnstileSiteKey", authService.turnstileSiteKey()).put("csrfToken", csrf);
+            .put("captchaEnabled", authService.captchaEnabled()).put("csrfToken", csrf);
         send(x, 200, JSON.writeValueAsString(config), "application/json");
+    }
+
+    private void authCaptchaChallenge(HttpExchange x) throws IOException {
+        if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x,405,"{\"error\":\"GET required\"}","application/json"); return; }
+        if (authService == null) { send(x,503,"{\"error\":\"Security verification is unavailable.\"}","application/json"); return; }
+        try { send(x,200,authService.createCaptchaChallenge(),"application/json"); }
+        catch (AuthService.RateLimitException error) { send(x,429,"{\"error\":\"Too many security checks. Please wait and try again.\"}","application/json"); }
+        catch (Exception error) { send(x,503,"{\"error\":\"Security verification is temporarily unavailable.\"}","application/json"); }
     }
 
     private String googleClientIdForClient() {
@@ -522,10 +530,11 @@ public final class ChatServer {
         if (isHttps(x)) x.getResponseHeaders().set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
         x.getResponseHeaders().set("Content-Security-Policy",
             "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; "
-            + "script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/client https://challenges.cloudflare.com; "
-            + "style-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; font-src 'self' https://cdn.jsdelivr.net; "
-            + "frame-src https://viliusle.github.io https://accounts.google.com/gsi/ https://challenges.cloudflare.com; "
-            + "connect-src 'self' https://challenges.cloudflare.com https://accounts.google.com https://oauth2.googleapis.com; "
+            + "script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/client; "
+            + "style-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/style 'unsafe-inline'; "
+            + "font-src 'self' https://cdn.jsdelivr.net; worker-src 'self' blob:; "
+            + "frame-src https://viliusle.github.io https://accounts.google.com/gsi/; "
+            + "connect-src 'self' https://accounts.google.com/gsi/ https://oauth2.googleapis.com; "
             + "img-src 'self' data: blob: https://*.googleusercontent.com");
         if ("HEAD".equalsIgnoreCase(x.getRequestMethod())) {
             x.getResponseHeaders().set("Content-Length", Integer.toString(bytes.length));
