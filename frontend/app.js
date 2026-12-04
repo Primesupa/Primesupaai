@@ -751,6 +751,13 @@ document.addEventListener("keydown", event => {
   const switchText=document.querySelector("#authSwitchText"),googleHost=document.querySelector("#googleSignIn");
   const googleFallback=document.querySelector("#googleFallbackButton"),divider=document.querySelector("#authDivider");
   const captchaWidget=document.querySelector("#authCaptcha");
+  const verifyPanel=document.querySelector("#authVerifyPanel"),verifyForm=document.querySelector("#authVerifyForm");
+  const verifyCode=document.querySelector("#authVerifyCode"),verifyMessage=document.querySelector("#authVerifyMessage");
+  const resetPanel=document.querySelector("#authResetPanel"),resetRequestForm=document.querySelector("#authResetRequestForm");
+  const resetConfirmForm=document.querySelector("#authResetConfirmForm"),resetCode=document.querySelector("#authResetCode");
+  const newPassword=document.querySelector("#authNewPassword"),resetMessage=document.querySelector("#authResetMessage");
+  const forgotButton=document.querySelector("#forgotPasswordButton"),resendExistingButton=document.querySelector("#resendExistingButton");
+  let pendingEmail="";
   const profileDialog=document.querySelector("#profileDialog"),profileForm=document.querySelector("#profileForm");
   const profileNameInput=document.querySelector("#profileDisplayName"),profileError=document.querySelector("#profileError");
   const accountMenu=document.querySelector("#accountMenu"),accountMenuButton=document.querySelector("#accountMenuButton");
@@ -764,6 +771,8 @@ document.addEventListener("keydown", event => {
     passwordInput.minLength=register?12:1;submitButton.textContent=register?"Create account":"Sign in";
     switchText.textContent=register?"Already have an account?":"New to Primesupa?";
     switchButton.textContent=register?"Sign in":"Create an account";errorBox.textContent="";
+    form.hidden=false;verifyPanel.hidden=true;resetPanel.hidden=true;googleHost.hidden=false;divider.hidden=false;
+    switchButton.hidden=false;forgotButton.hidden=register;resendExistingButton.hidden=true;
   }
   function captchaPayload(){const field=form.querySelector('input[name="captchaToken"]');return field?.value||captchaWidget?.value||captchaToken||"";}
   function syncCaptchaToken(event){const state=event?.detail?.state;if(state==="verified"||captchaPayload())captchaToken=captchaPayload();else if(["unverified","expired","error"].includes(state))captchaToken="";}
@@ -793,13 +802,19 @@ document.addEventListener("keydown", event => {
     document.querySelector("#accountMenuAvatar").innerHTML=user.picture?'<img alt="" src="'+user.picture.replace(/"/g,"&quot;")+'">':(user.displayName||"P").slice(0,1).toUpperCase();
   }
   async function submitAuth(event){
-    event.preventDefault();errorBox.textContent="";const token=captchaPayload();
+    event.preventDefault();errorBox.textContent="";resendExistingButton.hidden=true;const token=captchaPayload();
     if(config.captchaEnabled&&!token){errorBox.textContent="Complete the security check before continuing.";try{captchaWidget?.verify();}catch(_){}return;}
     submitButton.disabled=true;submitButton.textContent="Please wait…";
     try{const payload={email:emailInput.value.trim(),password:passwordInput.value,name:document.querySelector("#authName").value.trim(),captchaToken:token};
       const result=await authRequest(registerMode?"/api/auth/register":"/api/auth/login",payload);
-      passwordInput.value="";resetCaptcha();activateAccount(result.user);
-    }catch(error){errorBox.textContent=error.message;resetCaptcha();}
+      passwordInput.value="";resetCaptcha();
+      if(registerMode&&result.verificationRequired){
+        pendingEmail=emailInput.value.trim();form.hidden=true;googleHost.hidden=true;divider.hidden=true;switchButton.hidden=true;
+        verifyPanel.hidden=false;heading.textContent="Check your email";intro.textContent="Enter the six-digit code we sent to "+pendingEmail+".";
+        verifyMessage.textContent="The code expires in 10 minutes.";verifyCode.focus();return;
+      }
+      activateAccount(result.user);
+    }catch(error){errorBox.textContent=error.message;resendExistingButton.hidden=!/verify your email/i.test(error.message);resetCaptcha();}
     finally{submitButton.disabled=false;submitButton.textContent=registerMode?"Create account":"Sign in";}
   }
   async function googleCredential(response){
@@ -881,5 +896,40 @@ document.addEventListener("keydown", event => {
   document.querySelector("#profileCancel").addEventListener("click",()=>profileDialog.hidden=true);
   document.querySelector("#profileDialogBackdrop").addEventListener("click",()=>profileDialog.hidden=true);
   document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!profileDialog.hidden)profileDialog.hidden=true;});
+  verifyForm.addEventListener("submit",async event=>{
+    event.preventDefault();verifyMessage.textContent="Verifying…";
+    try{const result=await authRequest("/api/auth/verify-email",{email:pendingEmail||emailInput.value.trim(),code:verifyCode.value.trim()});
+      verifyCode.value="";activateAccount(result.user);
+    }catch(error){verifyMessage.textContent=error.message;}
+  });
+  document.querySelector("#resendVerificationButton").addEventListener("click",async()=>{
+    verifyMessage.textContent="Sending a new code…";
+    try{const result=await authRequest("/api/auth/resend-verification",{email:pendingEmail||emailInput.value.trim()});verifyMessage.textContent=result.message||"If the account is pending, a new code has been sent.";}
+    catch(error){verifyMessage.textContent=error.message;}
+  });
+  document.querySelector("#backFromVerifyButton").addEventListener("click",()=>setMode(false));
+  resendExistingButton.addEventListener("click",async()=>{
+    try{const result=await authRequest("/api/auth/resend-verification",{email:emailInput.value.trim()});errorBox.textContent=result.message||"If the account is pending, a code has been sent.";resendExistingButton.hidden=true;}
+    catch(error){errorBox.textContent=error.message;}
+  });
+  forgotButton.addEventListener("click",()=>{
+    pendingEmail=emailInput.value.trim();form.hidden=true;googleHost.hidden=true;divider.hidden=true;switchButton.hidden=true;
+    resetPanel.hidden=false;resetRequestForm.hidden=false;resetConfirmForm.hidden=true;resetMessage.textContent="Enter your account email above, then request a recovery code.";
+    heading.textContent="Reset your password";intro.textContent="We'll send a code if a verified account exists for that address.";
+  });
+  resetRequestForm.addEventListener("submit",async event=>{
+    event.preventDefault();resetMessage.textContent="Requesting recovery code…";
+    try{const result=await authRequest("/api/auth/password-reset/request",{email:emailInput.value.trim()});
+      pendingEmail=emailInput.value.trim();resetRequestForm.hidden=true;resetConfirmForm.hidden=false;
+      resetMessage.textContent=result.message||"If a verified account exists, a recovery code has been sent.";resetCode.focus();
+    }catch(error){resetMessage.textContent=error.message;}
+  });
+  resetConfirmForm.addEventListener("submit",async event=>{
+    event.preventDefault();resetMessage.textContent="Updating your password…";
+    try{const result=await authRequest("/api/auth/password-reset/confirm",{email:pendingEmail||emailInput.value.trim(),code:resetCode.value.trim(),newPassword:newPassword.value});
+      newPassword.value="";resetCode.value="";resetPanel.hidden=true;setMode(false);errorBox.textContent=result.message||"Password updated. Please sign in.";
+    }catch(error){resetMessage.textContent=error.message;}
+  });
+  document.querySelector("#backFromResetButton").addEventListener("click",()=>setMode(false));
   form.addEventListener("submit",submitAuth);switchButton.addEventListener("click",()=>setMode(!registerMode));setMode(false);initialize();
 })();
