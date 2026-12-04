@@ -243,6 +243,7 @@ async function submit(text, imageAttachment = null) {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "The request could not be completed.");
+    if(data.user&&activeUser){activeUser=data.user;const accountName=document.querySelector(".auth-account-name");if(accountName){accountName.textContent=activeUser.displayName||activeUser.email;accountName.title=activeUser.email;}}
     const reply = normalizeAssistantText(data.reply || "The assistant returned an empty response.");
     pending.remove();
     addMessage("assistant", reply, data.savedFile, saveRequested);
@@ -749,7 +750,9 @@ document.addEventListener("keydown", event => {
   const switchText=document.querySelector("#authSwitchText"),googleHost=document.querySelector("#googleSignIn");
   const googleFallback=document.querySelector("#googleFallbackButton"),divider=document.querySelector("#authDivider");
   const captchaWidget=document.querySelector("#authCaptcha");
-  let config=null,csrfToken="",registerMode=false,captchaToken="";
+  const profileDialog=document.querySelector("#profileDialog"),profileForm=document.querySelector("#profileForm");
+  const profileNameInput=document.querySelector("#profileDisplayName"),profileError=document.querySelector("#profileError");
+  let config=null,csrfToken="",registerMode=false,captchaToken="",activeUser=null;
   function setMode(register){
     registerMode=register;heading.textContent=register?"Create your account":"Welcome back";
     intro.textContent=register?"Create a secure account for your Primesupa workspace.":"Sign in to continue to Primesupa.";
@@ -770,16 +773,19 @@ document.addEventListener("keydown", event => {
     headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify(payload)});
     const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Authentication failed. Please try again.");return data;}
   function activateAccount(user){
+    activeUser=user;
     activeStoreKey=CHAT_STORE_KEY+":"+user.id;savedChats=[];activeChatId=null;activeChatTitle="New chat";
     conversationHistory=[];messages.replaceChildren();welcome.hidden=false;conversation.hidden=true;loadSavedChats();screen.hidden=true;
     let account=document.querySelector(".auth-account");if(!account){account=document.createElement("div");account.className="auth-account";document.querySelector(".top-actions").prepend(account);}
     account.replaceChildren();const label=document.createElement("span");label.className="auth-account-name";
     label.textContent=user.displayName||user.email;label.title=user.email;
+    const profile=document.createElement("button");profile.className="auth-profile-button";profile.type="button";profile.textContent="Profile";
+    profile.addEventListener("click",()=>{profileNameInput.value=activeUser?.displayName||"";profileError.textContent="";profileDialog.hidden=false;profileNameInput.focus();});
     const logout=document.createElement("button");logout.className="auth-signout";logout.type="button";logout.textContent="Sign out";
     logout.addEventListener("click",async()=>{logout.disabled=true;try{await authRequest("/api/auth/logout");
-      savedChats=[];conversationHistory=[];messages.replaceChildren();account.remove();resetCaptcha();screen.hidden=false;setMode(false);
+      activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();account.remove();resetCaptcha();profileDialog.hidden=true;screen.hidden=false;setMode(false);
     }catch(_){logout.title="Sign-out failed. Please retry.";logout.disabled=false;}});
-    account.append(label,logout);
+    account.append(label,profile,logout);
   }
   async function submitAuth(event){
     event.preventDefault();errorBox.textContent="";const token=captchaPayload();
@@ -810,8 +816,8 @@ document.addEventListener("keydown", event => {
         await loadExternalScript("https://accounts.google.com/gsi/client","google-identity-api");
         window.google.accounts.id.initialize({client_id:config.googleClientId,callback:googleCredential});
         googleHost.replaceChildren();window.google.accounts.id.renderButton(googleHost,{
-          theme:document.documentElement.dataset.theme==="dark"?"filled_black":"outline",
-          size:"large",shape:"rectangular",text:"signin_with",logo_alignment:"left",
+          theme:"outline",
+          size:"large",shape:"pill",text:"continue_with",logo_alignment:"left",
           width:Math.min(350,Math.max(220,Math.floor(googleHost.getBoundingClientRect().width||350)))
         });
       }
@@ -822,6 +828,16 @@ document.addEventListener("keydown", event => {
   }
   googleFallback?.addEventListener("click",()=>{errorBox.textContent=config?.googleEnabled
     ?"Google sign-in could not load. Please refresh and try again."
-    :"Google sign-in is ready to connect. Add your Google OAuth Web Client ID to Render as GOOGLE_CLIENT_ID to activate it.";});
+    :"Google sign-in is not configured yet. Please use email sign-in or try again later.";});
+  profileForm.addEventListener("submit",async event=>{event.preventDefault();profileError.textContent="";const name=profileNameInput.value.trim();
+    if(!name){profileError.textContent="Enter a display name.";return;}const save=document.querySelector("#profileSave");save.disabled=true;save.textContent="Saving…";
+    try{const result=await authRequest("/api/auth/profile",{displayName:name});activeUser=result.user;
+      const label=document.querySelector(".auth-account-name");if(label){label.textContent=activeUser.displayName||activeUser.email;label.title=activeUser.email;}
+      profileDialog.hidden=true;
+    }catch(error){profileError.textContent=error.message;}finally{save.disabled=false;save.textContent="Save changes";}
+  });
+  document.querySelector("#profileCancel").addEventListener("click",()=>profileDialog.hidden=true);
+  document.querySelector("#profileDialogBackdrop").addEventListener("click",()=>profileDialog.hidden=true);
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!profileDialog.hidden)profileDialog.hidden=true;});
   form.addEventListener("submit",submitAuth);switchButton.addEventListener("click",()=>setMode(!registerMode));setMode(false);initialize();
 })();

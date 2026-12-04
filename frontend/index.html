@@ -117,6 +117,7 @@
 
 
   <section class="auth-screen" id="authScreen" aria-label="Sign in to Primesupa">
+    <div class="auth-atmosphere" aria-hidden="true"><span class="forest-mist"></span><span class="forest-glow"></span><span class="forest-line"></span></div>
     <div class="auth-card">
       <img class="auth-logo" src="/brand-mark.svg" alt="">
       <div class="auth-eyebrow">YOUR PERSONAL AI WORKSPACE</div>
@@ -140,6 +141,22 @@
       </form>
       <p class="auth-switch"><span id="authSwitchText">New to Primesupa?</span> <button id="authSwitch" type="button">Create an account</button></p>
       <p class="auth-legal">By continuing, you agree to use Primesupa responsibly. Account security is enabled; chat history remains in this browser until cloud sync is added.</p>
+    </div>
+  </section>
+
+  <section class="profile-dialog" id="profileDialog" hidden aria-label="Edit your profile">
+    <button class="profile-dialog-backdrop" id="profileDialogBackdrop" type="button" aria-label="Close profile"></button>
+    <div class="profile-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="profileDialogTitle">
+      <div class="profile-dialog-icon" aria-hidden="true">✦</div>
+      <div class="profile-dialog-kicker">YOUR PRIMESUPA ACCOUNT</div>
+      <h2 id="profileDialogTitle">Your profile</h2>
+      <p class="profile-dialog-copy">Your Google name is filled in automatically. You can change it anytime; Primesupa also keeps facts you explicitly ask it to remember.</p>
+      <form id="profileForm" class="profile-form">
+        <label for="profileDisplayName">Display name</label>
+        <input id="profileDisplayName" name="displayName" maxlength="80" autocomplete="name" required>
+        <p id="profileError" class="profile-error" role="alert"></p>
+        <div class="profile-dialog-actions"><button id="profileCancel" class="chat-dialog-secondary" type="button">Cancel</button><button id="profileSave" class="chat-dialog-primary" type="submit">Save changes</button></div>
+      </form>
     </div>
   </section>
 

@@ -130,6 +130,15 @@ public final class AuthService {
         return createLogin(user(account));
     }
 
+    public User updateDisplayName(String userId, String requestedName) {
+        if (requestedName == null || requestedName.isBlank())
+            throw new AuthException("Enter a display name.");
+        String displayName = cleanName(requestedName, "user@example.com");
+        if (displayName.length() < 2) throw new AuthException("Your display name must contain at least two characters.");
+        database.updateDisplayName(userId, displayName);
+        return user(database.findUserById(userId));
+    }
+
     public User authenticate(String rawToken) {
         if (rawToken == null || rawToken.isBlank() || rawToken.length() > 256) return null;
         Document session = database.findActiveSession(sha256(rawToken));

@@ -11,6 +11,8 @@ import com.mongodb.client.model.Indexes;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Updates;
+import com.mongodb.client.model.UpdateOptions;
+import com.mongodb.client.model.Sorts;
 import org.bson.types.ObjectId;
 import org.bson.Document;
 import java.util.concurrent.TimeUnit;
@@ -117,10 +119,39 @@ public final class MongoDatabaseService implements AutoCloseable {
     }
 
     public void linkGoogleIdentity(String userId, String googleSub, String name, String picture) {
-        collection("users").updateOne(Filters.eq("_id", userId),
-            Updates.combine(Updates.set("googleSub", googleSub),
-                Updates.set("displayName", name), Updates.set("picture", picture),
-                Updates.set("emailVerified", true), Updates.set("updatedAt", new java.util.Date())));
+        Document current = findUserById(userId);
+        var changes = new java.util.ArrayList<com.mongodb.client.model.Bson>();
+        changes.add(Updates.set("googleSub", googleSub));
+        changes.add(Updates.set("picture", picture));
+        changes.add(Updates.set("emailVerified", true));
+        changes.add(Updates.set("updatedAt", new java.util.Date()));
+        if (current == null || !Boolean.TRUE.equals(current.getBoolean("displayNameCustom", false)))
+            changes.add(Updates.set("displayName", name));
+        collection("users").updateOne(Filters.eq("_id", userId), Updates.combine(changes));
+    }
+
+    public void updateDisplayName(String userId, String displayName) {
+        collection("users").updateOne(Filters.eq("_id", userId), Updates.combine(
+            Updates.set("displayName", displayName), Updates.set("displayNameCustom", true),
+            Updates.set("updatedAt", new java.util.Date())));
+    }
+
+    public void saveMemory(String ownerId, String content) {
+        java.util.Date now = new java.util.Date();
+        collection("memories").updateOne(Filters.and(Filters.eq("ownerId", ownerId), Filters.eq("content", content)),
+            Updates.combine(Updates.setOnInsert("ownerId", ownerId), Updates.setOnInsert("content", content),
+                Updates.setOnInsert("createdAt", now), Updates.set("updatedAt", now)),
+            new UpdateOptions().upsert(true));
+    }
+
+    public void deleteMemory(String ownerId, String content) {
+        collection("memories").deleteOne(Filters.and(Filters.eq("ownerId", ownerId), Filters.eq("content", content)));
+    }
+
+    public java.util.List<Document> findMemories(String ownerId, int limit) {
+        return collection("memories").find(Filters.eq("ownerId", ownerId))
+            .sort(Sorts.descending("updatedAt")).limit(Math.max(1, Math.min(limit, 30)))
+            .into(new java.util.ArrayList<>());
     }
 
     public void createSession(String ownerId, String tokenHash, java.util.Date expiresAt) {
