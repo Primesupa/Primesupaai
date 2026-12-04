@@ -254,11 +254,14 @@ public final class AuthService {
             throw new AuthException("Too many incorrect codes. Request a new one.");
         }
         String supplied = code == null ? "" : code.strip();
+        String storedHash = challenge.getString("codeHash");
+        String suppliedHash = otpDigest(otpSecret, email, purpose, supplied);
         if (!supplied.matches("\\d{6}") || !MessageDigest.isEqual(
-            challenge.getString("codeHash").getBytes(StandardCharsets.UTF_8),
-            otpDigest(otpSecret, email, purpose, supplied).getBytes(StandardCharsets.UTF_8))) {
+            storedHash.getBytes(StandardCharsets.UTF_8), suppliedHash.getBytes(StandardCharsets.UTF_8))) {
             throw new AuthException("The verification code is incorrect.");
         }
+        if (!database.consumeEmailChallenge(email, purpose, storedHash))
+            throw new AuthException("That code has already been used. Request a new one.");
         return challenge;
     }
 
