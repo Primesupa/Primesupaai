@@ -1054,3 +1054,47 @@ body.chat-dialog-open { overflow:hidden; }
 @media(prefers-reduced-motion:reduce){
   .app-loading::before,.app-loading::after,.app-loading-card,.app-loading-orbit::before,.app-loading-orbit::after,.app-loading-track span{animation:none!important}
 }
+
+
+/* Image attachments stay in the composer until the user sends their prompt. */
+.pending-attachment{display:flex;align-items:center;gap:12px;padding:10px 12px;margin:0 0 10px;border:1px solid var(--border);border-radius:14px;background:var(--surface-soft);}
+.pending-attachment[hidden]{display:none!important}
+.pending-attachment>img{width:54px;height:54px;flex:0 0 54px;object-fit:cover;border-radius:9px;background:var(--surface-hover);}
+.pending-attachment-info{display:grid;gap:4px;min-width:0;flex:1}
+.pending-attachment-info b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);font-size:12px;font-weight:650}
+.pending-attachment-info small{color:var(--muted);font-size:10px}
+.pending-attachment>button{width:30px;height:30px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:22px;cursor:pointer}
+.pending-attachment>button:hover{background:var(--surface-hover);color:var(--text)}
+.message-image-attachment{display:block;width:auto;max-width:min(360px,100%);max-height:340px;object-fit:contain;margin:8px 0 10px;border:1px solid var(--border);border-radius:14px;background:var(--surface-soft)}
+/* Authentication: match the workspace's restrained charcoal palette and clear form-first hierarchy. */
+.auth-screen{background:radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.055),transparent 42%),var(--bg,#0b0b0c);color:var(--text,#f4f4f5)}
+.auth-atmosphere::before{background:radial-gradient(circle,rgba(180,180,190,.12),transparent 68%)}
+.auth-atmosphere::after{background:radial-gradient(circle,rgba(110,110,120,.10),transparent 68%)}
+.auth-card{width:min(440px,100%);padding:36px 34px 30px;border:1px solid rgba(255,255,255,.11);border-radius:22px;background:rgba(20,20,22,.94);box-shadow:0 28px 90px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.045);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+.auth-logo{width:42px;height:40px;margin-bottom:18px}
+.auth-eyebrow{color:#a1a1aa;font-size:9px;letter-spacing:1.55px}
+.auth-card h1{color:#fafafa;font-size:28px;letter-spacing:-.8px}
+.auth-intro{margin-bottom:22px;color:#a1a1aa}
+.auth-form{display:grid;gap:13px;margin-top:0}
+.auth-form label{color:#d4d4d8;font-size:11px}
+.auth-form input{height:47px;border:1px solid rgba(255,255,255,.13);border-radius:11px;background:#111113;color:#fafafa}
+.auth-form input::placeholder{color:#71717a}
+.auth-form input:focus{border-color:rgba(228,228,231,.65);box-shadow:0 0 0 3px rgba(228,228,231,.08)}
+.auth-inline-link{color:#d4d4d8}
+.auth-security-caption{margin:4px 0 -4px;color:#a1a1aa;font-size:9px;letter-spacing:1.15px}
+.captcha-mount{min-height:54px;padding:5px 8px;border:1px solid rgba(255,255,255,.10);border-radius:12px;background:rgba(255,255,255,.025)}
+.captcha-mount altcha-widget{--altcha-color-base:rgba(255,255,255,.025);--altcha-color-base-content:#e4e4e7;--altcha-color-primary:#d4d4d8;--altcha-color-primary-content:#18181b;--altcha-color-success:#d4d4d8;--altcha-color-success-content:#18181b;--altcha-color-neutral:rgba(255,255,255,.2);--altcha-color-neutral-content:#d4d4d8;--altcha-color-error:#fca5a5;--altcha-border-color:rgba(255,255,255,.12);--altcha-checkbox-border-color:rgba(212,212,216,.62);--altcha-checkbox-native-accent-color:#d4d4d8;--altcha-border-radius:10px;--altcha-checkbox-border-radius:5px;--altcha-padding:.5rem;--altcha-spinner-color:#d4d4d8;color:#e4e4e7}
+.auth-submit{min-height:48px;height:48px;border:1px solid #e4e4e7;border-radius:11px;background:#e4e4e7;color:#18181b;font-size:13px;font-weight:700;box-shadow:none}
+.auth-submit:hover{background:#fff;filter:none}
+.auth-divider{margin:19px 0 15px;color:#8b8b94;font-size:10px}
+.auth-divider::before,.auth-divider::after{background:rgba(255,255,255,.12)}
+.google-signin{min-height:48px;padding:0;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:#171719}
+.google-signin:hover{border-color:rgba(255,255,255,.24);background:#1d1d20;transform:none}
+.google-signin iframe{max-width:100%;border-radius:10px}
+.google-fallback{width:100%;min-height:46px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:#f4f4f5;color:#18181b;font-size:13px;font-weight:650}
+.google-fallback:hover{background:#fff;transform:none}
+.auth-switch{margin-top:20px;color:#a1a1aa}
+.auth-switch button{color:#f4f4f5}
+.auth-legal{color:#777780;line-height:1.6}
+@media(max-width:680px){.auth-card{padding:30px 22px 24px}.auth-card h1{font-size:25px}.auth-form{gap:12px}.captcha-mount{overflow-x:auto}.google-signin iframe{max-width:100%}}
+@media(prefers-reduced-motion:reduce){.auth-atmosphere::before,.auth-atmosphere::after{animation:none!important}}
