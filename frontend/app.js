@@ -905,7 +905,7 @@ document.addEventListener("keydown", event => {
     if(registerMode&&passwordInput.value.length<12){passwordError.textContent="Use at least 12 characters.";passwordInput.focus();return;}
     const token=captchaPayload();
     if(config.captchaEnabled&&!token){errorBox.textContent="Please complete the security check before continuing.";captchaMount.scrollIntoView({behavior:"smooth",block:"center"});return;}
-    submitButton.disabled=true;submitButton.textContent=registerMode?"Creating account…":"Signing in…";
+    submitButton.disabled=true;submitButton.textContent=registerMode?"Creating account…":"Signing in…";form.setAttribute("aria-busy","true");
     try{const payload={email:emailInput.value.trim(),password:passwordInput.value,name:document.querySelector("#authName").value.trim(),captchaToken:token};
       const result=await authRequest(registerMode?"/api/auth/register":"/api/auth/login",payload);
       passwordInput.value="";resetCaptcha();
@@ -924,7 +924,7 @@ document.addEventListener("keydown", event => {
       }
       resetCaptcha();
     }
-    finally{hideAuthLoading();submitButton.disabled=false;submitButton.textContent=registerMode?"Create account":"Sign in";}
+    finally{hideAuthLoading();form.setAttribute("aria-busy","false");submitButton.disabled=false;submitButton.textContent=registerMode?"Create account":"Sign in";}
   }
   async function googleCredential(response){
     errorBox.textContent="";const token=captchaPayload();
