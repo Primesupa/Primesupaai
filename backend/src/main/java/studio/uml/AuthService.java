@@ -52,8 +52,7 @@ public final class AuthService {
         this.googleClientId = safe(googleClientId);
         this.emailService = emailService == null ? EmailService.disabled() : emailService;
         this.otpSecret = safe(otpSecret);
-        this.captchaSecret = this.otpSecret.isBlank() ? "" : Base64.getUrlEncoder().withoutPadding()
-            .encodeToString(sha256Bytes(("primesupa-altcha-v1:" + this.otpSecret).getBytes(StandardCharsets.UTF_8)));
+        this.captchaSecret = this.otpSecret.isBlank() ? "" : sha256("primesupa-altcha-v1:" + this.otpSecret);
     }
 
     public boolean googleConfigured() { return !googleClientId.isBlank(); }
