@@ -751,6 +751,7 @@ document.addEventListener("keydown", event => {
   const switchText=document.querySelector("#authSwitchText"),googleHost=document.querySelector("#googleSignIn");
   const googleFallback=document.querySelector("#googleFallbackButton"),divider=document.querySelector("#authDivider");
   const captchaWidget=document.querySelector("#authCaptcha");
+  const captchaMount=document.querySelector("#captchaMount"),resetEmailInput=document.querySelector("#authResetEmail");
   const verifyPanel=document.querySelector("#authVerifyPanel"),verifyForm=document.querySelector("#authVerifyForm");
   const verifyCode=document.querySelector("#authVerifyCode"),verifyMessage=document.querySelector("#authVerifyMessage");
   const resetPanel=document.querySelector("#authResetPanel"),resetRequestForm=document.querySelector("#authResetRequestForm");
@@ -771,7 +772,7 @@ document.addEventListener("keydown", event => {
     passwordInput.minLength=register?12:1;submitButton.textContent=register?"Create account":"Sign in";
     switchText.textContent=register?"Already have an account?":"New to Primesupa?";
     switchButton.textContent=register?"Sign in":"Create an account";errorBox.textContent="";
-    form.hidden=false;verifyPanel.hidden=true;resetPanel.hidden=true;googleHost.hidden=false;divider.hidden=false;
+    form.hidden=false;verifyPanel.hidden=true;resetPanel.hidden=true;googleHost.hidden=false;divider.hidden=false;captchaMount.hidden=false;
     switchButton.hidden=false;forgotButton.hidden=register;resendExistingButton.hidden=true;
   }
   function captchaPayload(){const field=form.querySelector('input[name="captchaToken"]');return field?.value||captchaWidget?.value||captchaToken||"";}
@@ -810,7 +811,7 @@ document.addEventListener("keydown", event => {
       passwordInput.value="";resetCaptcha();
       if(registerMode&&result.verificationRequired){
         pendingEmail=emailInput.value.trim();form.hidden=true;googleHost.hidden=true;divider.hidden=true;switchButton.hidden=true;
-        verifyPanel.hidden=false;heading.textContent="Check your email";intro.textContent="Enter the six-digit code we sent to "+pendingEmail+".";
+        verifyPanel.hidden=false;captchaMount.hidden=true;heading.textContent="Check your email";intro.textContent="Enter the six-digit code we sent to "+pendingEmail+".";
         verifyMessage.textContent="The code expires in 10 minutes.";verifyCode.focus();return;
       }
       activateAccount(result.user);
@@ -913,14 +914,14 @@ document.addEventListener("keydown", event => {
     catch(error){errorBox.textContent=error.message;}
   });
   forgotButton.addEventListener("click",()=>{
-    pendingEmail=emailInput.value.trim();form.hidden=true;googleHost.hidden=true;divider.hidden=true;switchButton.hidden=true;
-    resetPanel.hidden=false;resetRequestForm.hidden=false;resetConfirmForm.hidden=true;resetMessage.textContent="Enter your account email above, then request a recovery code.";
+    pendingEmail=emailInput.value.trim();resetEmailInput.value=pendingEmail;form.hidden=true;googleHost.hidden=true;divider.hidden=true;captchaMount.hidden=true;switchButton.hidden=true;
+    resetPanel.hidden=false;resetRequestForm.hidden=false;resetConfirmForm.hidden=true;resetMessage.textContent="Enter your account email, then request a recovery code.";
     heading.textContent="Reset your password";intro.textContent="We'll send a code if a verified account exists for that address.";
   });
   resetRequestForm.addEventListener("submit",async event=>{
     event.preventDefault();resetMessage.textContent="Requesting recovery code…";
-    try{const result=await authRequest("/api/auth/password-reset/request",{email:emailInput.value.trim()});
-      pendingEmail=emailInput.value.trim();resetRequestForm.hidden=true;resetConfirmForm.hidden=false;
+    try{const result=await authRequest("/api/auth/password-reset/request",{email:resetEmailInput.value.trim()});
+      pendingEmail=resetEmailInput.value.trim();resetRequestForm.hidden=true;resetConfirmForm.hidden=false;
       resetMessage.textContent=result.message||"If a verified account exists, a recovery code has been sent.";resetCode.focus();
     }catch(error){resetMessage.textContent=error.message;}
   });
