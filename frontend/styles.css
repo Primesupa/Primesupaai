@@ -797,6 +797,7 @@ body.chat-dialog-open { overflow:hidden; }
 
 
 /* Refined, responsive account experience */
+.auth-atmosphere { position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none; }
 .auth-screen {
   background:
     radial-gradient(ellipse at 18% 16%, rgba(116,139,126,.19), transparent 38%),

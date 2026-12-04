@@ -834,7 +834,7 @@ document.addEventListener("keydown", event => {
     catch(error){errorBox.textContent=error.message;resetCaptcha();}
   }
   async function initialize(){
-    screen.hidden=false;setMode(false);
+    screen.hidden=false;setMode(false);submitButton.disabled=true;
     try{
       const response=await fetch("/api/auth/config",{credentials:"same-origin",cache:"no-store"});
       config=await response.json();
@@ -869,9 +869,10 @@ document.addEventListener("keydown", event => {
       const meReady=fetch("/api/auth/me",{credentials:"same-origin",cache:"no-store"});
       const [meResponse]=await Promise.all([meReady,captchaReady,googleReady]);
       const me=await meResponse.json();
+      submitButton.disabled=false;
       if(me.authenticated&&me.user)activateAccount(me.user);
     }catch(error){
-      screen.hidden=false;heading.textContent="Sign-in unavailable";
+      screen.hidden=false;submitButton.disabled=true;heading.textContent="Sign-in unavailable";
       intro.textContent=error.message||"Please try again later.";
       form.hidden=true;googleHost.hidden=true;divider.hidden=true;switchButton.hidden=true;
     }
