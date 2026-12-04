@@ -311,10 +311,11 @@ public final class ChatServer {
             }
             AuthService.User signedIn = authService.authenticate(cookie(x, "primesupa_session"));
             if (signedIn == null) { send(x, 401, "{\"error\":\"Please sign in again.\"}", "application/json"); return; }
-            byte[] body = x.getRequestBody().readNBytes(8_193);
-            if (body.length > 8_192) { send(x, 413, "{\"error\":\"Profile update is too large.\"}", "application/json"); return; }
+            byte[] body = x.getRequestBody().readNBytes(250_001);
+            if (body.length > 250_000) { send(x, 413, "{\"error\":\"Profile update is too large.\"}", "application/json"); return; }
             JsonNode input = JSON.readTree(body);
-            AuthService.User updated = authService.updateDisplayName(signedIn.id(), input.path("displayName").asText(""));
+            String picture = input.has("picture") ? input.path("picture").asText("") : null;
+            AuthService.User updated = authService.updateProfile(signedIn.id(), input.path("displayName").asText(""), picture);
             send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().put("ok", true).set("user", userJson(updated))), "application/json");
         } catch (AuthService.AuthException error) {
             send(x, 400, JSON.writeValueAsString(JSON.createObjectNode().put("error", error.getMessage())), "application/json");

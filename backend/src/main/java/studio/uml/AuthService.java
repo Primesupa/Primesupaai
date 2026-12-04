@@ -130,13 +130,23 @@ public final class AuthService {
         return createLogin(user(account));
     }
 
-    public User updateDisplayName(String userId, String requestedName) {
+    public User updateProfile(String userId, String requestedName, String picture) {
         if (requestedName == null || requestedName.isBlank())
             throw new AuthException("Enter a display name.");
         String displayName = cleanName(requestedName, "user@example.com");
         if (displayName.length() < 2) throw new AuthException("Your display name must contain at least two characters.");
-        database.updateDisplayName(userId, displayName);
+        String safePicture = null;
+        if (picture != null && !picture.isBlank()) {
+            if (picture.length() > 220_000 || !picture.matches("^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$"))
+                throw new AuthException("Choose a PNG, JPG or WebP profile picture smaller than 150 KB.");
+            safePicture = picture;
+        }
+        database.updateProfile(userId, displayName, safePicture);
         return user(database.findUserById(userId));
+    }
+
+    public User updateDisplayName(String userId, String requestedName) {
+        return updateProfile(userId, requestedName, null);
     }
 
     public User authenticate(String rawToken) {

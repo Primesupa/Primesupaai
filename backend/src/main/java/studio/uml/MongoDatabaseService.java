@@ -130,10 +130,17 @@ public final class MongoDatabaseService implements AutoCloseable {
         collection("users").updateOne(Filters.eq("_id", userId), Updates.combine(changes));
     }
 
+    public void updateProfile(String userId, String displayName, String picture) {
+        var changes = new java.util.ArrayList<org.bson.conversions.Bson>();
+        changes.add(Updates.set("displayName", displayName));
+        changes.add(Updates.set("displayNameCustom", true));
+        if (picture != null) changes.add(Updates.set("picture", picture));
+        changes.add(Updates.set("updatedAt", new java.util.Date()));
+        collection("users").updateOne(Filters.eq("_id", userId), Updates.combine(changes));
+    }
+
     public void updateDisplayName(String userId, String displayName) {
-        collection("users").updateOne(Filters.eq("_id", userId), Updates.combine(
-            Updates.set("displayName", displayName), Updates.set("displayNameCustom", true),
-            Updates.set("updatedAt", new java.util.Date())));
+        updateProfile(userId, displayName, null);
     }
 
     public void saveMemory(String ownerId, String content) {

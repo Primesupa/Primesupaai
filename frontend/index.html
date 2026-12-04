@@ -41,7 +41,18 @@
       </div>
       <div class="sidebar-bottom">
         <div class="guard-card"><span class="guard-icon">✓</span><span><b>AI assistant online</b><small>General help · UML specialist</small></span><span class="online-dot"></span></div>
-        <div class="profile"><span class="profile-avatar"><img src="/brand-mark.svg" alt=""></span><span class="profile-name">Primesupa<small>Created by Supacactus</small></span><span class="profile-menu">···</span></div>
+        <div class="profile" id="sidebarAccount"><span class="profile-avatar" id="sidebarAvatar"><img src="/brand-mark.svg" alt=""></span><span class="profile-name" id="sidebarProfileName">Primesupa<small id="sidebarProfileEmail">Your account</small></span><button class="profile-menu" id="accountMenuButton" type="button" aria-label="Account menu" aria-haspopup="true" aria-expanded="false">···</button></div>
+        <div class="account-menu" id="accountMenu" role="menu" hidden>
+          <div class="account-menu-heading"><span class="account-menu-avatar" id="accountMenuAvatar">P</span><span><b id="accountMenuName">Your account</b><small id="accountMenuEmail"></small></span></div>
+          <button type="button" role="menuitem" data-account-action="profile"> <span>◉</span> Profile</button>
+          <button type="button" role="menuitem" data-account-action="personalization"><span>✧</span> Personalization</button>
+          <button type="button" role="menuitem" data-account-action="settings"><span>⚙</span> Settings</button>
+          <div class="account-menu-separator"></div>
+          <button type="button" role="menuitem" data-account-action="help"><span>?</span> Help</button>
+          <button type="button" role="menuitem" data-account-action="terms"><span>▤</span> Terms of service</button>
+          <div class="account-menu-separator"></div>
+          <button type="button" role="menuitem" data-account-action="logout"><span>↪</span> Log out</button>
+        </div>
       </div>
     </aside>
 
@@ -156,6 +167,8 @@
       <p class="profile-dialog-copy">Your Google name is filled in automatically. You can change it anytime; Primesupa also keeps facts you explicitly ask it to remember.</p>
       <form id="profileForm" class="profile-form">
         <label for="profileDisplayName">Display name</label>
+        <div class="profile-photo-row"><img id="profilePhotoPreview" src="/brand-mark.svg" alt="Profile picture preview"><div><label class="profile-photo-button" for="profilePhotoInput">Change photo</label><input id="profilePhotoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden><small>PNG, JPG or WebP · max 3 MB before resizing</small></div></div>
+        <label for="profileDisplayName">Display name</label>
         <input id="profileDisplayName" name="displayName" maxlength="80" autocomplete="name" required>
         <p id="profileError" class="profile-error" role="alert"></p>
         <div class="profile-dialog-actions"><button id="profileCancel" class="chat-dialog-secondary" type="button">Cancel</button><button id="profileSave" class="chat-dialog-primary" type="submit">Save changes</button></div>
@@ -163,6 +176,15 @@
     </div>
   </section>
 
+  <section class="account-panel" id="accountPanel" hidden aria-label="Account settings">
+    <button class="account-panel-backdrop" id="accountPanelBackdrop" type="button" aria-label="Close panel"></button>
+    <div class="account-panel-card" role="dialog" aria-modal="true" aria-labelledby="accountPanelTitle">
+      <button class="account-panel-close" id="accountPanelClose" type="button" aria-label="Close">×</button>
+      <div class="account-panel-kicker" id="accountPanelKicker">PRIMESUPA ACCOUNT</div>
+      <h2 id="accountPanelTitle">Settings</h2>
+      <div id="accountPanelContent"></div>
+    </div>
+  </section>
   <section class="chat-dialog" id="chatDialog" hidden aria-label="Chat action">
     <button class="chat-dialog-backdrop" type="button" aria-label="Close dialog"></button>
     <div class="chat-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="chatDialogTitle" aria-describedby="chatDialogDescription">

@@ -753,7 +753,10 @@ document.addEventListener("keydown", event => {
   const captchaWidget=document.querySelector("#authCaptcha");
   const profileDialog=document.querySelector("#profileDialog"),profileForm=document.querySelector("#profileForm");
   const profileNameInput=document.querySelector("#profileDisplayName"),profileError=document.querySelector("#profileError");
-  let config=null,csrfToken="",registerMode=false,captchaToken="";
+  const accountMenu=document.querySelector("#accountMenu"),accountMenuButton=document.querySelector("#accountMenuButton");
+  const accountPanel=document.querySelector("#accountPanel"),accountPanelContent=document.querySelector("#accountPanelContent");
+  const photoInput=document.querySelector("#profilePhotoInput"),photoPreview=document.querySelector("#profilePhotoPreview");
+  let config=null,csrfToken="",registerMode=false,captchaToken="",pendingPicture=null;
   function setMode(register){
     registerMode=register;heading.textContent=register?"Create your account":"Welcome back";
     intro.textContent=register?"Create a secure account for your Primesupa workspace.":"Sign in to continue to Primesupa.";
@@ -778,15 +781,16 @@ document.addEventListener("keydown", event => {
     activeStoreKey=CHAT_STORE_KEY+":"+user.id;savedChats=[];activeChatId=null;activeChatTitle="New chat";
     conversationHistory=[];messages.replaceChildren();welcome.hidden=false;conversation.hidden=true;loadSavedChats();screen.hidden=true;
     let account=document.querySelector(".auth-account");if(!account){account=document.createElement("div");account.className="auth-account";document.querySelector(".top-actions").prepend(account);}
-    account.replaceChildren();const label=document.createElement("span");label.className="auth-account-name";
-    label.textContent=user.displayName||user.email;label.title=user.email;
-    const profile=document.createElement("button");profile.className="auth-profile-button";profile.type="button";profile.textContent="Profile";
-    profile.addEventListener("click",()=>{profileNameInput.value=activeUser?.displayName||"";profileError.textContent="";profileDialog.hidden=false;profileNameInput.focus();});
-    const logout=document.createElement("button");logout.className="auth-signout";logout.type="button";logout.textContent="Sign out";
-    logout.addEventListener("click",async()=>{logout.disabled=true;try{await authRequest("/api/auth/logout");
-      activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();account.remove();resetCaptcha();profileDialog.hidden=true;screen.hidden=false;setMode(false);
-    }catch(_){logout.title="Sign-out failed. Please retry.";logout.disabled=false;}});
-    account.append(label,profile,logout);
+    account.replaceChildren();const avatar=document.createElement("img");avatar.className="account-top-avatar";avatar.alt="";
+    avatar.src=user.picture||"/brand-mark.svg";const profile=document.createElement("button");profile.className="auth-profile-button";profile.type="button";profile.textContent=user.displayName||"Account";
+    profile.addEventListener("click",()=>openAccountPanel("profile"));
+    account.append(avatar,profile);
+    document.querySelector("#sidebarProfileName").childNodes[0].textContent=(user.displayName||"Your account")+" ";
+    document.querySelector("#sidebarProfileEmail").textContent=user.email;
+    document.querySelector("#sidebarAvatar img").src=user.picture||"/brand-mark.svg";
+    document.querySelector("#accountMenuName").textContent=user.displayName||"Your account";
+    document.querySelector("#accountMenuEmail").textContent=user.email;
+    document.querySelector("#accountMenuAvatar").innerHTML=user.picture?'<img alt="" src="'+user.picture.replace(/"/g,"&quot;")+'">':(user.displayName||"P").slice(0,1).toUpperCase();
   }
   async function submitAuth(event){
     event.preventDefault();errorBox.textContent="";const token=captchaPayload();
@@ -830,10 +834,47 @@ document.addEventListener("keydown", event => {
   googleFallback?.addEventListener("click",()=>{errorBox.textContent=config?.googleEnabled
     ?"Google sign-in could not load. Please refresh and try again."
     :"Google sign-in is not configured yet. Please use email sign-in or try again later.";});
+  function closeAccountMenu(){accountMenu.hidden=true;accountMenuButton.setAttribute("aria-expanded","false");}
+  function openAccountPanel(section){
+    closeAccountMenu();accountPanel.hidden=false;accountPanelContent.replaceChildren();
+    const add=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;accountPanelContent.append(el);return el;};
+    const sections={
+      personalization:["Personalization","Make Primesupa feel more useful to you.","Memory","Use saved memories to personalize responses. You can ask Primesupa to remember or forget specific facts."],
+      settings:["Settings","Manage how Primesupa looks and behaves.","Appearance","Choose your preferred appearance and interface preferences."],
+      help:["Help","Get help using your Primesupa account and workspace.","Contact & support","For account or technical issues, contact the project support team."],
+      terms:["Terms of service","Use Primesupa responsibly. AI responses can be inaccurate; review important information and generated diagrams before relying on them.","Your account","Keep your sign-in credentials private. Do not use the service to upload unlawful content or attempt to compromise other users."]
+    };
+    if(section==="profile"){
+      accountPanel.hidden=true;pendingPicture=activeUser?.picture||null;profileNameInput.value=activeUser?.displayName||"";photoPreview.src=pendingPicture||"/brand-mark.svg";profileError.textContent="";profileDialog.hidden=false;profileNameInput.focus();return;
+    }
+    const data=sections[section]||sections.settings;add("div","account-panel-kicker", "PRIMESUPA · "+section.toUpperCase());add("h3","",data[0]);add("p","account-panel-description",data[1]);
+    if(section==="settings"||section==="personalization"){
+      const row=add("label","account-setting-row");row.append(document.createTextNode(section==="settings"?"Dark appearance":"Use saved memories"));
+      const input=document.createElement("input");input.type="checkbox";input.checked=section==="settings"?(localStorage.getItem("primesupa-theme")!=="light"):(localStorage.getItem("primesupa-memory-enabled")!=="false");
+      input.addEventListener("change",()=>{if(section==="settings"){document.documentElement.dataset.theme=input.checked?"dark":"light";localStorage.setItem("primesupa-theme",input.checked?"dark":"light");}else localStorage.setItem("primesupa-memory-enabled",String(input.checked));});row.append(input);
+      if(section==="personalization"){add("h4","",data[2]);add("p","account-panel-description",data[3]);}
+    }else{add("h4","",data[2]);add("p","account-panel-description",data[3]);}
+  }
+  accountMenuButton.addEventListener("click",()=>{accountMenu.hidden=!accountMenu.hidden;accountMenuButton.setAttribute("aria-expanded",String(!accountMenu.hidden));});
+  accountMenu.addEventListener("click",async event=>{const action=event.target.closest("[data-account-action]")?.dataset.accountAction;if(!action)return;
+    if(action==="logout"){closeAccountMenu();try{await authRequest("/api/auth/logout");activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);}catch(error){alert(error.message);}return;}
+    openAccountPanel(action);
+  });
+  document.addEventListener("click",event=>{if(!event.target.closest("#accountMenu")&&!event.target.closest("#accountMenuButton"))closeAccountMenu();});
+  document.querySelector("#accountPanelClose").addEventListener("click",()=>accountPanel.hidden=true);
+  document.querySelector("#accountPanelBackdrop").addEventListener("click",()=>accountPanel.hidden=true);
+  photoInput.addEventListener("change",()=>{const file=photoInput.files?.[0];if(!file)return;if(!["image/png","image/jpeg","image/webp"].includes(file.type)){profileError.textContent="Choose a PNG, JPG or WebP image.";return;}
+    const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{const canvas=document.createElement("canvas");const scale=Math.min(1,512/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);pendingPicture=canvas.toDataURL("image/webp",.82);photoPreview.src=pendingPicture;URL.revokeObjectURL(url);};img.onerror=()=>{profileError.textContent="This image could not be opened.";URL.revokeObjectURL(url);};img.src=url;
+  });
   profileForm.addEventListener("submit",async event=>{event.preventDefault();profileError.textContent="";const name=profileNameInput.value.trim();
     if(!name){profileError.textContent="Enter a display name.";return;}const save=document.querySelector("#profileSave");save.disabled=true;save.textContent="Saving…";
-    try{const result=await authRequest("/api/auth/profile",{displayName:name});activeUser=result.user;
-      const label=document.querySelector(".auth-account-name");if(label){label.textContent=activeUser.displayName||activeUser.email;label.title=activeUser.email;}
+    try{const result=await authRequest("/api/auth/profile",{displayName:name,picture:pendingPicture});activeUser=result.user;
+      document.querySelector(".auth-profile-button").textContent=activeUser.displayName||"Account";
+      document.querySelector(".account-top-avatar").src=activeUser.picture||"/brand-mark.svg";
+      document.querySelector("#sidebarProfileName").childNodes[0].textContent=(activeUser.displayName||"Your account")+" ";
+      document.querySelector("#sidebarAvatar img").src=activeUser.picture||"/brand-mark.svg";
+      document.querySelector("#accountMenuName").textContent=activeUser.displayName||"Your account";
+      document.querySelector("#accountMenuAvatar").innerHTML=activeUser.picture?'<img alt="" src="'+activeUser.picture.replace(/"/g,"&quot;")+'">':(activeUser.displayName||"P").slice(0,1).toUpperCase();
       profileDialog.hidden=true;
     }catch(error){profileError.textContent=error.message;}finally{save.disabled=false;save.textContent="Save changes";}
   });
