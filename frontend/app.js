@@ -848,7 +848,7 @@ document.addEventListener("keydown", event => {
   function setMode(register){
     registerMode=register;heading.textContent=register?"Create your account":"Welcome back";
     intro.textContent=register?"Create a secure account for your Primesupa workspace.":"Sign in to continue to Primesupa.";
-    nameWrap.hidden=!register;passwordInput.autocomplete=register?"new-password":"current-password";
+    nameWrap.hidden=!register;document.querySelector("#authName").required=register;passwordInput.autocomplete=register?"new-password":"current-password";
     passwordInput.minLength=register?12:1;submitButton.textContent=register?"Create account":"Sign in";
     switchText.textContent=register?"Already have an account?":"New to Primesupa?";
     switchButton.textContent=register?"Sign in":"Create an account";errorBox.textContent="";
