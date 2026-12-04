@@ -46,19 +46,22 @@ The upstream widget MIT license is included at `frontend/vendor/ALTCHA-LICENSE.t
 - Password reset uses a generic request response to avoid account enumeration. A successful reset changes the salted PBKDF2 password hash and revokes all existing sessions.
 - Google sign-in continues to trust Google's verified ID token and does not ask Google users to complete a second email-verification step.
 
-## Transactional email provider
+## Gmail delivery on Render Free
 
-Render's Free web services block outbound SMTP on ports 25, 465 and 587. A Gmail App Password therefore cannot be used directly from this deployment, even when the SMTP variables are correct. Primesupa uses the Brevo transactional email API over HTTPS (port 443) on the Free service. SMTP remains available if the service is moved to a paid Render plan.
+Render Free web services block outbound SMTP on ports 25, 465 and 587. A Gmail App Password therefore cannot be used directly from this deployment, even when the SMTP variables are correct. Instead, Primesupa sends through a small Google Apps Script relay over HTTPS (port 443), so the email is sent by the actual `hello.fleurbyte@gmail.com` account. No paid Render plan or third-party email provider is required.
 
-1. Create a Brevo account and generate an API key in **Settings → SMTP & API → API Keys**.
-2. In Brevo, register `hello.fleurbyte@gmail.com` as a sender using the name `Fleur Byte Team`.
-3. Open the verification email sent to that Gmail inbox and verify the sender address. Brevo requires the sender to be registered and verified before it can be used.
-4. Add the Brevo API key to Render as `BREVO_API_KEY`. Keep it secret.
-5. Keep `EMAIL_PROVIDER=brevo`, `MAIL_FROM=hello.fleurbyte@gmail.com`, and `MAIL_FROM_NAME=Fleur Byte Team`.
+### One-time Gmail relay setup
 
-The application checks the Brevo sender list at startup and confirms the configured sender is active, without sending a test email. Actual transactional messages are sent with `POST https://api.brevo.com/v3/smtp/email`. The app never returns API keys or SMTP credentials in health responses or logs. Domain authentication (SPF/DKIM) is recommended by the provider for better deliverability.
+1. Sign in to Google as `hello.fleurbyte@gmail.com` and open [Google Apps Script](https://script.google.com/).
+2. Create a new project and copy the contents of `scripts/gmail-relay/Code.gs` from this repository into its editor.
+3. In **Project Settings → Script Properties**, add `RELAY_SECRET` with a randomly generated secret of at least 32 characters. Keep it private.
+4. In **Deploy → New deployment**, select **Web app**, set **Execute as: Me**, and allow access to **Anyone**. Deploy and authorize the requested mail-sending permission as the Gmail owner.
+5. Copy the deployed Web app URL ending in `/exec`.
+6. In Render, set `EMAIL_PROVIDER=gmail_relay`, `GMAIL_RELAY_URL` to that Web app URL, and `GMAIL_RELAY_SECRET` to the same secret used in Script Properties. Keep `MAIL_FROM=hello.fleurbyte@gmail.com` and `MAIL_FROM_NAME=Fleur Byte Team`.
 
-`APP_SECRET` is recommended as a stable random secret of at least 32 characters for OTP HMAC protection. If it is absent, the implementation derives the HMAC key from the configured email provider secret.
+The relay checks the shared secret before sending and uses Google's `MailApp` service. Its GET readiness check does not send an email. Consumer Gmail Apps Script quotas currently allow 100 email recipients per day; quotas can change and are enforced by Google. This is suitable for a small early user base. If the relay URL or secret is missing, registration fails closed rather than creating an unverified active account.
+
+SMTP settings can remain in Render, but they are not used while `EMAIL_PROVIDER=gmail_relay`. On a paid Render plan, `EMAIL_PROVIDER=smtp` can be selected instead.
 
 ## Render deployment safety
 
