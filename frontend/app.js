@@ -838,8 +838,10 @@ document.addEventListener("keydown", event => {
     script.id=id;script.src=src;script.async=true;if(module)script.type="module";else script.defer=true;
     script.onload=resolve;script.onerror=reject;document.head.append(script);
   });}
-  async function authRequest(path,payload={}){const response=await fetch(path,{method:"POST",credentials:"same-origin",
-    headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify(payload)});
+  async function authRequest(path,payload={}){let response;
+    try{response=await fetch(path,{method:"POST",credentials:"same-origin",
+      headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify(payload),signal:AbortSignal.timeout(18000)});}
+    catch(error){if(error.name==="TimeoutError"||error.name==="AbortError")throw new Error("The sign-in request timed out. Your account service may be busy. Please try again.");throw new Error("Could not reach the account service. Check your connection and try again.");}
     const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Authentication failed. Please try again.");return data;}
   function activateAccount(user,showWelcome=false){
     activeUser=user;
@@ -876,7 +878,15 @@ document.addEventListener("keydown", event => {
         verifyMessage.textContent="The code expires in 10 minutes.";verifyCode.focus();return;
       }
       activateAccount(result.user,true);
-    }catch(error){errorBox.textContent=error.message;resendExistingButton.hidden=!/verify your email/i.test(error.message);resetCaptcha();}
+    }catch(error){
+      errorBox.textContent=error.message;resendExistingButton.hidden=!/verify your email/i.test(error.message);
+      if(/timed out|could not reach the account service/i.test(error.message)){
+        try{const check=await fetch("/api/auth/me",{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(7000)});const session=await check.json().catch(()=>({}));
+          if(check.ok&&session.authenticated&&session.user){activateAccount(session.user,true);return;}}
+        catch(_){}
+      }
+      resetCaptcha();
+    }
     finally{hideAuthLoading();submitButton.disabled=false;submitButton.textContent=registerMode?"Create account":"Sign in";}
   }
   async function googleCredential(response){
