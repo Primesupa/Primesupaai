@@ -88,6 +88,11 @@ public final class AuthService {
         if (database.findUserByEmail(email) != null)
             throw new AuthException("An account with this email already exists.");
         Document existingPending = database.findPendingRegistration(email);
+        if (existingPending != null && (existingPending.getDate("expiresAt") == null
+            || !existingPending.getDate("expiresAt").after(new Date()))) {
+            database.deletePendingRegistration(email);
+            existingPending = null;
+        }
         if (existingPending == null) {
             byte[] salt = new byte[16];
             RANDOM.nextBytes(salt);
@@ -159,8 +164,11 @@ public final class AuthService {
         try {
             sendCode(email, "verify", pending != null ? pending.getString("displayName")
                 : account.getString("displayName"));
-        } catch (AuthException error) { throw error; }
-        catch (Exception error) { throw new AuthException("We couldn't send the verification email. Please try again shortly."); }
+        } catch (RateLimitException ignored) {
+            // Keep the response indistinguishable for unknown and already-throttled addresses.
+        } catch (Exception ignored) {
+            // Do not expose whether an address exists or whether its mailbox rejected delivery.
+        }
     }
 
     public void requestPasswordReset(String emailInput, String ip) {
@@ -173,8 +181,8 @@ public final class AuthService {
             || !account.containsKey("passwordHash")) return;
         try {
             sendCode(email, "reset", account.getString("displayName"));
-        } catch (Exception error) {
-            throw new AuthException("We couldn't send a recovery email right now. Please try again shortly.");
+        } catch (Exception ignored) {
+            // Password-reset requests always return the same public response to prevent enumeration.
         }
     }
 
@@ -218,8 +226,13 @@ public final class AuthService {
             .append("attempts", 0).append("createdAt", new Date(now))
             .append("expiresAt", new Date(now + OTP_TTL_MILLIS));
         database.saveEmailChallenge(challenge);
-        if ("reset".equals(purpose)) emailService.sendPasswordResetCode(email, displayName, code);
-        else emailService.sendVerificationCode(email, displayName, code);
+        try {
+            if ("reset".equals(purpose)) emailService.sendPasswordResetCode(email, displayName, code);
+            else emailService.sendVerificationCode(email, displayName, code);
+        } catch (Exception error) {
+            database.deleteEmailChallenge(email, purpose);
+            throw error;
+        }
     }
 
     private Document checkedChallenge(String email, String purpose, String code) {
