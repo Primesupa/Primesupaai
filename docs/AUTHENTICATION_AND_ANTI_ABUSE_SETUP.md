@@ -46,23 +46,19 @@ The upstream widget MIT license is included at `frontend/vendor/ALTCHA-LICENSE.t
 - Password reset uses a generic request response to avoid account enumeration. A successful reset changes the salted PBKDF2 password hash and revokes all existing sessions.
 - Google sign-in continues to trust Google's verified ID token and does not ask Google users to complete a second email-verification step.
 
-## SMTP configuration
+## Transactional email provider
 
-Configure these variables in the Render service's Environment settings. Never commit or share the password or application secret.
+Render's Free web services block outbound SMTP on ports 25, 465 and 587. A Gmail App Password therefore cannot be used directly from this deployment, even when the SMTP variables are correct. Primesupa uses the Brevo transactional email API over HTTPS (port 443) on the Free service. SMTP remains available if the service is moved to a paid Render plan.
 
-| Variable | Value |
-|---|---|
-| `SMTP_HOST` | `smtp.gmail.com` |
-| `SMTP_PORT` | `587` |
-| `SMTP_USERNAME` | Your Gmail sender address |
-| `SMTP_PASSWORD` | A Google App Password (not the normal Gmail password) |
-| `MAIL_FROM` | The same sender address |
-| `MAIL_FROM_NAME` | `Fleur Byte Team` |
-| `APP_SECRET` | Recommended: a stable random secret of at least 32 characters |
+1. Create a Brevo account and generate an API key in **Settings → SMTP & API → API Keys**.
+2. In Brevo, register `hello.fleurbyte@gmail.com` as a sender using the name `Fleur Byte Team`.
+3. Open the verification email sent to that Gmail inbox and verify the sender address. Brevo requires the sender to be registered and verified before it can be used.
+4. Add the Brevo API key to Render as `BREVO_API_KEY`. Keep it secret.
+5. Keep `EMAIL_PROVIDER=brevo`, `MAIL_FROM=hello.fleurbyte@gmail.com`, and `MAIL_FROM_NAME=Fleur Byte Team`.
 
-If `APP_SECRET` is not set, the current implementation derives the OTP HMAC key from `SMTP_PASSWORD`. Setting a separate stable `APP_SECRET` is recommended so changing the Gmail App Password does not invalidate outstanding codes. The app exposes only a boolean email-configuration status at `GET /api/health`; it never returns secret values.
+The application validates the Brevo API key against its account endpoint at startup without sending a test email. Actual transactional messages are sent with `POST https://api.brevo.com/v3/smtp/email`. The app never returns API keys or SMTP credentials in health responses or logs. Domain authentication (SPF/DKIM) is recommended by the provider for better deliverability.
 
-The sender uses authenticated SMTP with required STARTTLS and bounded connection/read/write timeouts. If email delivery is unavailable, email/password registration fails closed: it does not create an active account or issue a session.
+`APP_SECRET` is recommended as a stable random secret of at least 32 characters for OTP HMAC protection. If it is absent, the implementation derives the HMAC key from the configured email provider secret.
 
 ## Render deployment safety
 
