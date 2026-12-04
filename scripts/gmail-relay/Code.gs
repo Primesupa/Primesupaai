@@ -16,7 +16,9 @@ function doGet() {
 
 function doPost(event) {
   try {
-    const payload = JSON.parse(event && event.postData && event.postData.contents || "{}");
+    const raw = event && event.postData && event.postData.contents || "{}";
+    if (raw.length > 12000) return json_({ ok: false, error: "message_too_large" });
+    const payload = JSON.parse(raw);
     const expected = PropertiesService.getScriptProperties().getProperty("RELAY_SECRET") || "";
     const supplied = String(payload.secret || "");
     if (!expected || !constantTimeEqual_(supplied, expected)) {
@@ -24,7 +26,7 @@ function doPost(event) {
     }
 
     const to = String(payload.to || "").trim();
-    const subject = String(payload.subject || "").trim();
+    const subject = cleanHeader_(payload.subject || "");
     const body = String(payload.body || "");
     const senderName = cleanHeader_(payload.senderName || "Fleur Byte Team");
     const replyTo = String(payload.replyTo || "hello.fleurbyte@gmail.com").trim();
