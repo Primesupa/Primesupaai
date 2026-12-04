@@ -41,7 +41,28 @@ The upstream widget MIT license is included at `frontend/vendor/ALTCHA-LICENSE.t
 - Authentication mutations require same-origin and CSRF validation.
 - Registration, password login and Google login use server-side rate limiting.
 - Google accounts require a verified email. Existing accounts are linked only when Google's verified email matches.
-- Email verification and password reset require a transactional email provider and are not yet available.
+- New email/password registrations remain pending until a six-digit email code is verified. Pending registration records expire after 30 minutes; verification and recovery codes expire after 10 minutes and are single-use.
+- Codes are generated with a cryptographically secure random generator. MongoDB stores an HMAC digest, never the plaintext code; the digest is bound to the email address and purpose. Five incorrect attempts invalidate a code, and resend requests have a 60-second cooldown.
+- Password reset uses a generic request response to avoid account enumeration. A successful reset changes the salted PBKDF2 password hash and revokes all existing sessions.
+- Google sign-in continues to trust Google's verified ID token and does not ask Google users to complete a second email-verification step.
+
+## SMTP configuration
+
+Configure these variables in the Render service's Environment settings. Never commit or share the password or application secret.
+
+| Variable | Value |
+|---|---|
+| `SMTP_HOST` | `smtp.gmail.com` |
+| `SMTP_PORT` | `587` |
+| `SMTP_USERNAME` | Your Gmail sender address |
+| `SMTP_PASSWORD` | A Google App Password (not the normal Gmail password) |
+| `MAIL_FROM` | The same sender address |
+| `MAIL_FROM_NAME` | `Fleur Byte Team` |
+| `APP_SECRET` | Recommended: a stable random secret of at least 32 characters |
+
+If `APP_SECRET` is not set, the current implementation derives the OTP HMAC key from `SMTP_PASSWORD`. Setting a separate stable `APP_SECRET` is recommended so changing the Gmail App Password does not invalidate outstanding codes. The app exposes only a boolean email-configuration status at `GET /api/health`; it never returns secret values.
+
+The sender uses authenticated SMTP with required STARTTLS and bounded connection/read/write timeouts. If email delivery is unavailable, email/password registration fails closed: it does not create an active account or issue a session.
 
 ## Render deployment safety
 
