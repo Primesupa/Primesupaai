@@ -695,6 +695,7 @@ body.chat-dialog-open { overflow:hidden; }
 .auth-form input::placeholder{color:#718078;}
 .auth-form input:focus { border-color:rgba(165,203,172,.72);box-shadow:0 0 0 3px rgba(125,170,135,.13); }
 .captcha-mount{width:100%;min-height:48px;display:flex;justify-content:center;align-items:center;overflow:visible;}
+.auth-security-caption{margin:0 0 5px;color:#91a398;font-size:9px;font-weight:700;letter-spacing:1.2px;text-align:center;}
 .captcha-mount altcha-widget{display:block;width:100%;max-width:100%;}
 .auth-error { min-height:0;margin:0;color:#f0a3a0;font-size:11px;line-height:1.5; }
 .auth-error:empty { display:none; }
