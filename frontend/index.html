@@ -166,6 +166,7 @@
       <section id="authResetPanel" class="auth-flow-panel" hidden>
         <p id="authResetMessage" class="auth-error" role="status" aria-live="polite"></p>
         <form id="authResetRequestForm" class="auth-form">
+          <label>Email address<input id="authResetEmail" type="email" maxlength="254" autocomplete="email" required placeholder="you@example.com"></label>
           <button class="auth-submit" type="submit">Send recovery code</button>
         </form>
         <form id="authResetConfirmForm" class="auth-form" hidden>
