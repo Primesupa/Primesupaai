@@ -110,7 +110,12 @@
 
         <div class="composer-area">
           <form class="composer" id="chatForm">
-            <textarea id="message" rows="1" maxlength="12000" placeholder="Message Primesupa… Ask anything" required aria-label="Message Primesupa"></textarea>
+            <div class="pending-attachment" id="pendingAttachment" hidden>
+              <img id="pendingAttachmentPreview" alt="Image ready to send">
+              <div class="pending-attachment-info"><b id="pendingAttachmentName">Attached image</b><small>Ready to include with your message</small></div>
+              <button id="removePendingAttachment" type="button" aria-label="Remove attached image" title="Remove image">×</button>
+            </div>
+            <textarea id="message" rows="1" maxlength="12000" placeholder="Message Primesupa… Ask anything" aria-label="Message Primesupa"></textarea>
           </form>
           <input id="filePicker" type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif,.txt,.md,.json,.csv,.xml,.html,.css,.js,.jsx,.ts,.tsx,.java,.py,.sql,.yml,.yaml,.toml,.log,.properties,.sh,.c,.h,.cpp,.cs,.go,.rs,.php,.rb">
           <div class="composer-toolbar">
@@ -145,25 +150,25 @@
       <h1 id="authHeading">Welcome back</h1>
       <p class="auth-intro" id="authIntro">Sign in to continue to Primesupa.</p>
 
-        <div class="auth-security-caption">QUICK SECURITY CHECK</div>
-      <div id="captchaMount" class="captcha-mount">
-          <altcha-widget id="authCaptcha" name="captchaToken" challenge="/api/auth/captcha/challenge" type="checkbox" auto="off" min-duration="500" workers="2" language="en"></altcha-widget>
-        </div>
-      <div id="googleSignIn" class="google-signin">
-        <button id="googleFallbackButton" class="google-fallback" type="button">
-          <span class="google-mark" aria-hidden="true">G</span><span>Sign in with Google</span>
-        </button>
-      </div>
-      <div id="authDivider" class="auth-divider"><span>or continue with email</span></div>
       <form id="authForm" class="auth-form">
         <label id="authNameWrap" hidden>Your name<input id="authName" type="text" maxlength="80" autocomplete="name" placeholder="Your name"></label>
         <label>Email address<input id="authEmail" type="email" maxlength="254" autocomplete="email" required placeholder="you@example.com"></label>
         <label>Password<input id="authPassword" type="password" minlength="12" maxlength="128" autocomplete="current-password" required placeholder="At least 12 characters"></label>
         <button id="forgotPasswordButton" class="auth-inline-link" type="button">Forgot password?</button>
         <button id="resendExistingButton" class="auth-inline-link" type="button" hidden>Resend email verification code</button>
+        <div class="auth-security-caption">SECURITY CHECK</div>
+        <div id="captchaMount" class="captcha-mount">
+          <altcha-widget id="authCaptcha" name="captchaToken" challenge="/api/auth/captcha/challenge" type="checkbox" auto="off" min-duration="500" workers="2" language="en"></altcha-widget>
+        </div>
         <p id="authError" class="auth-error" role="alert" aria-live="polite"></p>
         <button id="authSubmit" class="auth-submit" type="submit">Sign in</button>
       </form>
+      <div id="authDivider" class="auth-divider"><span>or continue another way</span></div>
+      <div id="googleSignIn" class="google-signin">
+        <button id="googleFallbackButton" class="google-fallback" type="button">
+          <span class="google-mark" aria-hidden="true">G</span><span>Continue with Google</span>
+        </button>
+      </div>
       <section id="authVerifyPanel" class="auth-flow-panel" hidden>
         <form id="authVerifyForm" class="auth-form">
           <label>Six-digit verification code<input id="authVerifyCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000"></label>
