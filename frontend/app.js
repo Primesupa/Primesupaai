@@ -751,6 +751,9 @@ document.addEventListener("keydown", event => {
   const switchText=document.querySelector("#authSwitchText"),googleHost=document.querySelector("#googleSignIn");
   const googleFallback=document.querySelector("#googleFallbackButton"),divider=document.querySelector("#authDivider");
   const captchaWidget=document.querySelector("#authCaptcha");
+  const authLoading=document.querySelector("#authLoading");
+  const authLoadingTitle=document.querySelector("#authLoadingTitle");
+  const authLoadingMessage=document.querySelector("#authLoadingMessage");
   const captchaMount=document.querySelector("#captchaMount"),resetEmailInput=document.querySelector("#authResetEmail");
   const verifyPanel=document.querySelector("#authVerifyPanel"),verifyForm=document.querySelector("#authVerifyForm");
   const verifyCode=document.querySelector("#authVerifyCode"),verifyMessage=document.querySelector("#authVerifyMessage");
@@ -765,6 +768,12 @@ document.addEventListener("keydown", event => {
   const accountPanel=document.querySelector("#accountPanel"),accountPanelContent=document.querySelector("#accountPanelContent");
   const photoInput=document.querySelector("#profilePhotoInput"),photoPreview=document.querySelector("#profilePhotoPreview");
   let config=null,csrfToken="",registerMode=false,captchaToken="",pendingPicture=null;
+  function showAuthLoading(title,message){
+    if(authLoadingTitle)authLoadingTitle.textContent=title;
+    if(authLoadingMessage)authLoadingMessage.textContent=message;
+    if(authLoading)authLoading.hidden=false;
+  }
+  function hideAuthLoading(){if(authLoading)authLoading.hidden=true;}
   function setMode(register){
     registerMode=register;heading.textContent=register?"Create your account":"Welcome back";
     intro.textContent=register?"Create a secure account for your Primesupa workspace.":"Sign in to continue to Primesupa.";
@@ -813,8 +822,9 @@ document.addEventListener("keydown", event => {
   }
   async function submitAuth(event){
     event.preventDefault();errorBox.textContent="";resendExistingButton.hidden=true;const token=captchaPayload();
-    if(config.captchaEnabled&&!token){errorBox.textContent="Complete the security check before continuing.";try{captchaWidget?.verify();}catch(_){}return;}
+    if(config.captchaEnabled&&!token){errorBox.textContent="Please complete the security check before continuing.";captchaMount.scrollIntoView({behavior:"smooth",block:"center"});return;}
     submitButton.disabled=true;submitButton.textContent="Please wait…";
+    showAuthLoading(registerMode?"Creating your account":"Signing you in","Checking your credentials and preparing your workspace.");
     try{const payload={email:emailInput.value.trim(),password:passwordInput.value,name:document.querySelector("#authName").value.trim(),captchaToken:token};
       const result=await authRequest(registerMode?"/api/auth/register":"/api/auth/login",payload);
       passwordInput.value="";resetCaptcha();
@@ -825,13 +835,15 @@ document.addEventListener("keydown", event => {
       }
       activateAccount(result.user,true);
     }catch(error){errorBox.textContent=error.message;resendExistingButton.hidden=!/verify your email/i.test(error.message);resetCaptcha();}
-    finally{submitButton.disabled=false;submitButton.textContent=registerMode?"Create account":"Sign in";}
+    finally{hideAuthLoading();submitButton.disabled=false;submitButton.textContent=registerMode?"Create account":"Sign in";}
   }
   async function googleCredential(response){
     errorBox.textContent="";const token=captchaPayload();
-    if(config.captchaEnabled&&!token){errorBox.textContent="Complete the security check before using Google sign-in.";try{captchaWidget?.verify();}catch(_){}return;}
+    if(config.captchaEnabled&&!token){errorBox.textContent="Please complete the security check before using Google sign-in.";captchaMount.scrollIntoView({behavior:"smooth",block:"center"});return;}
+    showAuthLoading("Connecting your Google account","Verifying your Google identity and securely loading your account data.");
     try{const result=await authRequest("/api/auth/google",{credential:response.credential,captchaToken:token});resetCaptcha();activateAccount(result.user,true);}
     catch(error){errorBox.textContent=error.message;resetCaptcha();}
+    finally{hideAuthLoading();}
   }
   async function initialize(){
     screen.hidden=false;setMode(false);submitButton.disabled=true;
