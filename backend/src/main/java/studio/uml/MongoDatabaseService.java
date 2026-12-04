@@ -131,7 +131,7 @@ public final class MongoDatabaseService implements AutoCloseable {
 
     public void saveEmailChallenge(Document challenge) {
         collection("email_challenges").replaceOne(Filters.eq("_id", challenge.getString("_id")),
-            challenge, new UpdateOptions().upsert(true));
+            challenge, new com.mongodb.client.model.ReplaceOptions().upsert(true));
     }
 
     public Document findEmailChallenge(String email, String purpose) {
