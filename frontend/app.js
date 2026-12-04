@@ -3,6 +3,8 @@ const input = document.querySelector("#message");
 const messages = document.querySelector("#messages");
 const welcome = document.querySelector("#welcome");
 const conversation = document.querySelector("#conversation");
+const composerArea = document.querySelector(".composer-area");
+const workspace = document.querySelector(".workspace");
 const sendButton = document.querySelector(".send-button");
 const themeToggle = document.querySelector("#themeToggle");
 const root = document.documentElement;
@@ -38,12 +40,32 @@ try {
 } catch (_) { applyTheme("dark"); }
 themeToggle.addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark"));
 
+const routeLinks = document.querySelectorAll(".side-link[href]");
+function syncRouteNavigation() {
+  const currentPath = window.location.pathname.replace(/\/$/, "") || "/";
+  routeLinks.forEach(link => {
+    const linkPath = new URL(link.href, window.location.origin).pathname.replace(/\/$/, "") || "/";
+    const active = linkPath === currentPath;
+    link.classList.toggle("selected", active);
+    if (active) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+}
+syncRouteNavigation();
+window.addEventListener("popstate", syncRouteNavigation);
+
 const hour = new Date().getHours();
 document.querySelector("#greeting").textContent = hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening.";
 
 function showConversation() {
   welcome.hidden = true;
   conversation.hidden = false;
+  workspace.append(composerArea);
+}
+function showWelcome() {
+  conversation.hidden = true;
+  welcome.hidden = false;
+  welcome.append(composerArea);
 }
 function appendInline(parent, value) {
   const tokenPattern = /(\[[^\]\n]+\]\(https:\/\/[^\s)]+\)|\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*)/g;
@@ -215,9 +237,12 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
   article.scrollIntoView({ behavior: "smooth", block: "end" });
   return article;
 }
+function updateSendButtonState() {
+  sendButton.disabled = sending || (!input.value.trim() && !pendingImageAttachment);
+}
 function setBusy(busy) {
   sending = busy;
-  sendButton.disabled = busy;
+  updateSendButtonState();
   sendButton.setAttribute("aria-label", busy ? "Sending message" : "Send message");
   form.setAttribute("aria-busy", String(busy));
 }
@@ -286,7 +311,8 @@ form.addEventListener("submit", event => {
   event.preventDefault();
   submit(input.value);
 });
-input.addEventListener("input", resizeInput);
+input.addEventListener("input", () => { resizeInput(); updateSendButtonState(); });
+updateSendButtonState();
 input.addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
@@ -442,7 +468,7 @@ function createHistoryRow(chat) {
         savedChats = savedChats.filter(item => item.id !== chat.id);
         if (activeChatId === chat.id) {
           activeChatId = null; activeChatTitle = "New chat"; conversationHistory = [];
-          messages.replaceChildren(); conversation.hidden = true; welcome.hidden = false;
+          messages.replaceChildren(); showWelcome();
         }
         saveChatCollection(); renderChatHistory();
       }
@@ -509,7 +535,7 @@ function openSavedChat(id) {
   activeChatId = chat.id; activeChatTitle = chat.title || "New chat";
   conversationHistory = Array.isArray(chat.history) ? chat.history.slice(-16) : [];
   messages.replaceChildren(); conversationHistory.forEach(item => addMessage(item.role, item.content));
-  welcome.hidden = conversationHistory.length > 0; conversation.hidden = conversationHistory.length === 0;
+  if (conversationHistory.length) showConversation(); else showWelcome();
   renderChatHistory();
 }
 historySearch?.addEventListener("input", renderChatHistory);
@@ -533,7 +559,7 @@ document.addEventListener("keydown", event => { if (event.key === "Escape") clos
 document.querySelector("#newChat").addEventListener("click", () => {
   if (sending) return;
   messages.replaceChildren(); conversationHistory = []; activeChatId = null; activeChatTitle = "New chat";
-  conversation.hidden = true; welcome.hidden = false; input.value = ""; resizeInput(); renderChatHistory(); input.focus();
+  showWelcome(); input.value = ""; resizeInput(); updateSendButtonState(); renderChatHistory(); input.focus();
 });
 
 function returnToWorkspaceHome(event) {
@@ -731,6 +757,7 @@ function updatePendingAttachment() {
     preview.removeAttribute("src");
     name.textContent = "Attached image";
   }
+  updateSendButtonState();
 }
 document.querySelector("#removePendingAttachment").addEventListener("click", () => {
   pendingImageAttachment = null;
@@ -790,6 +817,8 @@ document.addEventListener("keydown", event => {
   const nameWrap=document.querySelector("#authNameWrap"),emailInput=document.querySelector("#authEmail");
   const passwordInput=document.querySelector("#authPassword"),submitButton=document.querySelector("#authSubmit");
   const errorBox=document.querySelector("#authError"),switchButton=document.querySelector("#authSwitch");
+  const emailError=document.querySelector("#authEmailError"),passwordError=document.querySelector("#authPasswordError");
+  const passwordToggle=document.querySelector("#togglePassword"),captchaStatus=document.querySelector("#captchaStatus");
   const switchText=document.querySelector("#authSwitchText"),googleHost=document.querySelector("#googleSignIn");
   const googleFallback=document.querySelector("#googleFallbackButton"),divider=document.querySelector("#authDivider");
   const captchaWidget=document.querySelector("#authCaptcha");
@@ -823,14 +852,24 @@ document.addEventListener("keydown", event => {
     passwordInput.minLength=register?12:1;submitButton.textContent=register?"Create account":"Sign in";
     switchText.textContent=register?"Already have an account?":"New to Primesupa?";
     switchButton.textContent=register?"Sign in":"Create an account";errorBox.textContent="";
+    emailError.textContent="";passwordError.textContent="";
     form.hidden=false;verifyPanel.hidden=true;resetPanel.hidden=true;googleHost.hidden=false;divider.hidden=false;captchaMount.hidden=false;
+    passwordToggle.setAttribute("aria-label","Show password");passwordToggle.setAttribute("aria-pressed","false");
+    passwordInput.type="password";
     switchButton.hidden=false;forgotButton.hidden=register;resendExistingButton.hidden=true;
   }
   function captchaPayload(){return captchaToken||captchaWidget?.value||"";}
   function syncCaptchaToken(event){
     const detail=event?.detail||{};
-    if((detail.state==="verified"||event?.type==="verified")&&typeof detail.payload==="string"&&detail.payload)captchaToken=detail.payload;
-    else if(["unverified","expired","error"].includes(detail.state))captchaToken="";
+    const state=detail.state||captchaWidget?.getState?.()||"unverified";
+    if(state==="verified"||event?.type==="verified"){
+      captchaToken=(typeof detail.payload==="string"&&detail.payload)||captchaWidget?.value||"";
+      captchaStatus.textContent=captchaToken?"Security check completed.":"Security check completed. Please try again.";
+    }else{
+      captchaToken="";
+      const messages={unverified:"Complete the security check to continue.",verifying:"Checking your browser…",error:"Security check failed. Please try again.",expired:"Security check expired. Please verify again."};
+      captchaStatus.textContent=messages[state]||"";
+    }
   }
   function resetCaptcha(){captchaToken="";try{captchaWidget?.reset();}catch(_){}}
   function loadExternalScript(src,id,module=false){return new Promise((resolve,reject)=>{
@@ -846,17 +885,12 @@ document.addEventListener("keydown", event => {
   function activateAccount(user,showWelcome=false){
     activeUser=user;
     activeStoreKey=CHAT_STORE_KEY+":"+user.id;savedChats=[];activeChatId=null;activeChatTitle="New chat";
-    conversationHistory=[];messages.replaceChildren();welcome.hidden=false;conversation.hidden=true;loadSavedChats();screen.hidden=true;
+    conversationHistory=[];messages.replaceChildren();showWelcome();loadSavedChats();screen.hidden=true;
     if(showWelcome){
       const firstName=(user.displayName||"there").trim().split(/\s+/)[0];
       document.querySelector("#greeting").textContent="Welcome back, "+firstName+".";
-      document.querySelector(".welcome-subtitle").textContent="You're signed in. What would you like to work on today?";
+      document.querySelector(".welcome-subtitle").textContent="What would you like to work on today?";
     }
-    let account=document.querySelector(".auth-account");if(!account){account=document.createElement("div");account.className="auth-account";document.querySelector(".top-actions").prepend(account);}
-    account.replaceChildren();const avatar=document.createElement("img");avatar.className="account-top-avatar";avatar.alt="";
-    avatar.src=user.picture||"/brand-mark.svg";const profile=document.createElement("button");profile.className="auth-profile-button";profile.type="button";profile.textContent=user.displayName||"Account";
-    profile.addEventListener("click",()=>openAccountPanel("profile"));
-    account.append(avatar,profile);
     document.querySelector("#sidebarProfileName").childNodes[0].textContent=(user.displayName||"Your account")+" ";
     document.querySelector("#sidebarProfileEmail").textContent=user.email;
     document.querySelector("#sidebarAvatar img").src=user.picture||"/brand-mark.svg";
@@ -865,9 +899,13 @@ document.addEventListener("keydown", event => {
     document.querySelector("#accountMenuAvatar").innerHTML=user.picture?'<img alt="" src="'+user.picture.replace(/"/g,"&quot;")+'">':(user.displayName||"P").slice(0,1).toUpperCase();
   }
   async function submitAuth(event){
-    event.preventDefault();errorBox.textContent="";resendExistingButton.hidden=true;const token=captchaPayload();
+    event.preventDefault();errorBox.textContent="";emailError.textContent="";passwordError.textContent="";resendExistingButton.hidden=true;
+    if(!emailInput.validity.valid){emailError.textContent="Enter a valid email address.";emailInput.focus();return;}
+    if(!passwordInput.value){passwordError.textContent="Enter your password.";passwordInput.focus();return;}
+    if(registerMode&&passwordInput.value.length<12){passwordError.textContent="Use at least 12 characters.";passwordInput.focus();return;}
+    const token=captchaPayload();
     if(config.captchaEnabled&&!token){errorBox.textContent="Please complete the security check before continuing.";captchaMount.scrollIntoView({behavior:"smooth",block:"center"});return;}
-    submitButton.disabled=true;submitButton.textContent="Please wait…";
+    submitButton.disabled=true;submitButton.textContent=registerMode?"Creating account…":"Signing in…";
     showAuthLoading(registerMode?"Creating your account":"Signing you in","Checking your credentials and preparing your workspace.");
     try{const payload={email:emailInput.value.trim(),password:passwordInput.value,name:document.querySelector("#authName").value.trim(),captchaToken:token};
       const result=await authRequest(registerMode?"/api/auth/register":"/api/auth/login",payload);
@@ -908,6 +946,17 @@ document.addEventListener("keydown", event => {
   function hideAppLoading(){const loader=document.querySelector("#appLoading");if(loader)loader.hidden=true;}
   async function initialize(){
     screen.hidden=true;setMode(false);submitButton.disabled=true;
+    passwordToggle.addEventListener("click",()=>{
+      const reveal=passwordInput.type==="password";
+      passwordInput.type=reveal?"text":"password";
+      passwordToggle.setAttribute("aria-label",reveal?"Hide password":"Show password");
+      passwordToggle.setAttribute("aria-pressed",String(reveal));
+      passwordInput.focus();
+    });
+    emailInput.addEventListener("input",()=>{emailError.textContent="";});
+    passwordInput.addEventListener("input",()=>{passwordError.textContent="";});
+    emailInput.addEventListener("invalid",()=>{emailError.textContent="Enter a valid email address.";});
+    passwordInput.addEventListener("invalid",()=>{passwordError.textContent=registerMode?"Use at least 12 characters.":"Enter your password.";});
     showAppLoading();
     try{
       let response, configError, attempt=0;
@@ -941,13 +990,14 @@ document.addEventListener("keydown", event => {
       const googleReady=(async()=>{
         if(!config.googleEnabled||!config.googleClientId)return;
         try{
-          await loadExternalScript("https://accounts.google.com/gsi/client","google-identity-api");
+          await loadExternalScript("https://accounts.google.com/gsi/client?hl=en","google-identity-api");
           if(!window.google?.accounts?.id)throw new Error("Google sign-in did not initialise.");
           window.google.accounts.id.initialize({client_id:config.googleClientId,callback:googleCredential});
           googleHost.replaceChildren();
           window.google.accounts.id.renderButton(googleHost,{
-            theme:"outline",size:"large",shape:"rectangular",text:"continue_with",logo_alignment:"left",
-            width:Math.min(350,Math.max(220,Math.floor(googleHost.getBoundingClientRect().width||350)))
+            theme:root.dataset.theme==="light"?"outline":"outline_dark",size:"large",shape:"rectangular",
+            text:"continue_with",logo_alignment:"left",locale:"en",
+            width:Math.min(400,Math.max(220,Math.min(392,window.innerWidth-72)))
           });
         }catch(error){
           googleHost.replaceChildren(googleFallback);
