@@ -90,12 +90,17 @@ public final class EmailService {
         if (!isConfigured()) return "not_configured";
         if (useBrevo()) {
             try {
-                HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.brevo.com/v3/account"))
+                HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.brevo.com/v3/senders"))
                     .timeout(Duration.ofSeconds(12)).header("api-key", brevoApiKey)
                     .header("accept", "application/json").GET().build();
-                HttpResponse<Void> response = http.send(request, HttpResponse.BodyHandlers.discarding());
-                return response.statusCode() == 200 ? "brevo_api_key_valid"
-                    : "failed_brevo_http_" + response.statusCode();
+                HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() != 200) return "failed_brevo_http_" + response.statusCode();
+                var senders = JSON.readTree(response.body()).path("senders");
+                for (var sender : senders) {
+                    if (from.equalsIgnoreCase(sender.path("email").asText()))
+                        return sender.path("active").asBoolean() ? "brevo_ready" : "brevo_sender_not_active";
+                }
+                return "brevo_sender_not_registered";
             } catch (Exception error) {
                 return "failed_" + rootCause(error).getClass().getSimpleName();
             }
