@@ -1254,7 +1254,7 @@ body{font-family:var(--font-ui);font-size:var(--type-14);background:var(--color-
 .chat-dialog-input.invalid{border-color:var(--color-danger)}
 .chat-dialog-actions{gap:var(--space-2);margin-top:var(--space-6)}
 .chat-dialog-actions button{
-  min-height:var(--space-10);padding:0 var(--space-4);border-radius:var(--radius-control);
+  height:var(--control-height);min-height:var(--control-height);padding:0 var(--space-4);border-radius:var(--radius-control);
   font-size:var(--type-12);
 }
 .chat-dialog-secondary{border-color:var(--color-border);background:transparent;color:var(--color-text-primary)}
