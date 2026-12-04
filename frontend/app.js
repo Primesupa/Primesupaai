@@ -775,8 +775,12 @@ document.addEventListener("keydown", event => {
     form.hidden=false;verifyPanel.hidden=true;resetPanel.hidden=true;googleHost.hidden=false;divider.hidden=false;captchaMount.hidden=false;
     switchButton.hidden=false;forgotButton.hidden=register;resendExistingButton.hidden=true;
   }
-  function captchaPayload(){const field=form.querySelector('input[name="captchaToken"]');return field?.value||captchaWidget?.value||captchaToken||"";}
-  function syncCaptchaToken(event){const state=event?.detail?.state;if(state==="verified"||captchaPayload())captchaToken=captchaPayload();else if(["unverified","expired","error"].includes(state))captchaToken="";}
+  function captchaPayload(){return captchaToken||captchaWidget?.value||"";}
+  function syncCaptchaToken(event){
+    const detail=event?.detail||{};
+    if(detail.state==="verified"&&typeof detail.payload==="string"&&detail.payload)captchaToken=detail.payload;
+    else if(["unverified","expired","error"].includes(detail.state))captchaToken="";
+  }
   function resetCaptcha(){captchaToken="";try{captchaWidget?.reset();}catch(_){}}
   function loadExternalScript(src,id,module=false){return new Promise((resolve,reject)=>{
     if(document.getElementById(id)){resolve();return;}const script=document.createElement("script");
