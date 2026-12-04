@@ -1098,3 +1098,5 @@ body.chat-dialog-open { overflow:hidden; }
 .auth-legal{color:#777780;line-height:1.6}
 @media(max-width:680px){.auth-card{padding:30px 22px 24px}.auth-card h1{font-size:25px}.auth-form{gap:12px}.captcha-mount{overflow-x:auto}.google-signin iframe{max-width:100%}}
 @media(prefers-reduced-motion:reduce){.auth-atmosphere::before,.auth-atmosphere::after{animation:none!important}}
+
+@media(max-width:520px){.pending-attachment{padding:8px;gap:9px}.pending-attachment>img{width:48px;height:48px;flex-basis:48px}.message-image-attachment{max-width:100%;max-height:280px}}
