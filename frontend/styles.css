@@ -1551,3 +1551,30 @@ body{font-family:var(--font-ui);font-size:var(--type-14);background:var(--color-
   .composer-toolbar{min-height:var(--space-10)}
   .composer-context,.enter-hint{display:none}
 }
+
+
+/* Theme-specific legacy overrides are intentionally routed back through tokens. */
+.auth-screen{background:var(--color-background)!important;color:var(--color-text-primary)!important}
+.auth-card{background:var(--color-surface)!important;color:var(--color-text-primary)!important;border-color:var(--color-border)!important}
+.auth-form input,.auth-field input{
+  background:var(--color-surface-raised)!important;color:var(--color-text-primary)!important;
+  border-color:var(--color-border-strong)!important;
+}
+.captcha-mount{background:transparent!important;border:0!important}
+.google-signin{background:transparent!important;border:0!important}
+.auth-submit{
+  background:var(--color-text-primary)!important;color:var(--color-background)!important;
+  border-color:var(--color-text-primary)!important;
+}
+.auth-submit:hover:not(:disabled){
+  background:var(--color-text-secondary)!important;color:var(--color-background)!important;
+  border-color:var(--color-text-secondary)!important;
+}
+.auth-submit:disabled{
+  background:var(--color-text-secondary)!important;color:var(--color-background)!important;
+  border-color:var(--color-text-secondary)!important;
+}
+:root[data-theme="dark"] .side-link.selected{background:var(--color-surface-hover)}
+:root[data-theme="dark"] .composer{
+  background:var(--color-surface-raised);border-color:var(--color-border-strong);
+}
