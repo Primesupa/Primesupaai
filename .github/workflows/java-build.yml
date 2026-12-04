@@ -16,5 +16,7 @@ jobs:
           cache: maven
       - name: Check frontend JavaScript syntax
         run: node --check frontend/app.js
+      - name: Check Gmail relay script syntax
+        run: node --check < scripts/gmail-relay/Code.gs
       - name: Compile and test
         run: mvn -f backend/pom.xml --batch-mode clean verify
