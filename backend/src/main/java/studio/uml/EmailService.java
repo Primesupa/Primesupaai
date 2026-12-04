@@ -64,22 +64,24 @@ public final class EmailService {
         });
     }
 
-    /** Opens and authenticates an SMTP session without sending an email. */
-    public boolean verifyConnection() {
-        if (!isConfigured()) return false;
+    /** Authenticates with SMTP without sending an email; returns only a safe status label. */
+    public String verifyConnectionStatus() {
+        if (!isConfigured()) return "not_configured";
         Transport transport = null;
         try {
             transport = createSession().getTransport("smtp");
             transport.connect(host, port, username, password);
-            return transport.isConnected();
+            return transport.isConnected() ? "connected" : "not_connected";
         } catch (Exception error) {
-            return false;
+            return "failed_" + error.getClass().getSimpleName();
         } finally {
             if (transport != null) {
                 try { transport.close(); } catch (Exception ignored) {}
             }
         }
     }
+
+    public boolean verifyConnection() { return "connected".equals(verifyConnectionStatus()); }
 
     private void send(String recipient, String subject, String body) throws Exception {
         if (!isConfigured()) throw new IllegalStateException("SMTP_NOT_CONFIGURED");
