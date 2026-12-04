@@ -47,8 +47,7 @@ public final class EmailService {
             + "\n\nThis code expires in 10 minutes and can only be used once. If you did not request a password reset, ignore this email and your password will remain unchanged.\n\n— Primesupa");
     }
 
-    private void send(String recipient, String subject, String body) throws Exception {
-        if (!isConfigured()) throw new IllegalStateException("SMTP_NOT_CONFIGURED");
+    private Session createSession() {
         Properties props = new Properties();
         props.put("mail.smtp.host", host);
         props.put("mail.smtp.port", Integer.toString(port));
@@ -58,11 +57,33 @@ public final class EmailService {
         props.put("mail.smtp.connectiontimeout", "10000");
         props.put("mail.smtp.timeout", "10000");
         props.put("mail.smtp.writetimeout", "10000");
-        Session session = Session.getInstance(props, new Authenticator() {
+        return Session.getInstance(props, new Authenticator() {
             @Override protected PasswordAuthentication getPasswordAuthentication() {
                 return new PasswordAuthentication(username, password);
             }
         });
+    }
+
+    /** Opens and authenticates an SMTP session without sending an email. */
+    public boolean verifyConnection() {
+        if (!isConfigured()) return false;
+        Transport transport = null;
+        try {
+            transport = createSession().getTransport("smtp");
+            transport.connect(host, port, username, password);
+            return transport.isConnected();
+        } catch (Exception error) {
+            return false;
+        } finally {
+            if (transport != null) {
+                try { transport.close(); } catch (Exception ignored) {}
+            }
+        }
+    }
+
+    private void send(String recipient, String subject, String body) throws Exception {
+        if (!isConfigured()) throw new IllegalStateException("SMTP_NOT_CONFIGURED");
+        Session session = createSession();
         MimeMessage message = new MimeMessage(session);
         message.setFrom(new InternetAddress(from, fromName, StandardCharsets.UTF_8.name()));
         message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipient, true));
