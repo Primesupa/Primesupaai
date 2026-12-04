@@ -118,7 +118,7 @@ public final class MongoDatabaseService implements AutoCloseable {
 
     public void savePendingRegistration(Document pending) {
         collection("pending_registrations").replaceOne(Filters.eq("email", pending.getString("email")),
-            pending, new UpdateOptions().upsert(true));
+            pending, new com.mongodb.client.model.ReplaceOptions().upsert(true));
     }
 
     public Document findPendingRegistration(String email) {
