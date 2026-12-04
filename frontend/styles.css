@@ -1397,3 +1397,16 @@ body{font-family:var(--font-ui);background:var(--color-background);color:var(--c
   .attach-button{width:36px;height:36px}
   .send-button{width:38px;height:38px;flex-basis:38px}
 }
+
+
+/* Final type hierarchy for the workspace's navigation and supporting labels. */
+.sidebar-label,.history-group-label{font-size:var(--type-12);letter-spacing:.06em}
+.side-link,.side-prompt{font-size:var(--type-14)}
+.profile-name{font-size:var(--type-14)}
+.profile-name small{font-size:var(--type-12)}
+.history-clear{font-size:var(--type-12)}
+.history-search-wrap input{font-size:var(--type-14)}
+.history-row .history-item{font-size:var(--type-14)}
+.message-meta{font-size:var(--type-12)}
+.composer-context,.enter-hint{font-size:var(--type-12)}
+:root[data-theme="dark"] .side-link.selected{background:var(--surface-hover)}
