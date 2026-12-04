@@ -56,7 +56,7 @@ Render's Free web services block outbound SMTP on ports 25, 465 and 587. A Gmail
 4. Add the Brevo API key to Render as `BREVO_API_KEY`. Keep it secret.
 5. Keep `EMAIL_PROVIDER=brevo`, `MAIL_FROM=hello.fleurbyte@gmail.com`, and `MAIL_FROM_NAME=Fleur Byte Team`.
 
-The application validates the Brevo API key against its account endpoint at startup without sending a test email. Actual transactional messages are sent with `POST https://api.brevo.com/v3/smtp/email`. The app never returns API keys or SMTP credentials in health responses or logs. Domain authentication (SPF/DKIM) is recommended by the provider for better deliverability.
+The application checks the Brevo sender list at startup and confirms the configured sender is active, without sending a test email. Actual transactional messages are sent with `POST https://api.brevo.com/v3/smtp/email`. The app never returns API keys or SMTP credentials in health responses or logs. Domain authentication (SPF/DKIM) is recommended by the provider for better deliverability.
 
 `APP_SECRET` is recommended as a stable random secret of at least 32 characters for OTP HMAC protection. If it is absent, the implementation derives the HMAC key from the configured email provider secret.
 
