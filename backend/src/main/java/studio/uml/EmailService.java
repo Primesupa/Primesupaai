@@ -1,5 +1,7 @@
 package studio.uml;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.mail.Authenticator;
 import jakarta.mail.Message;
 import jakarta.mail.PasswordAuthentication;
@@ -8,46 +10,143 @@ import jakarta.mail.Transport;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Properties;
 
-/** Small SMTP sender for account verification and password recovery. */
+/** Transactional email delivery through Brevo's HTTPS API or SMTP on paid hosts. */
 public final class EmailService {
-    private final String host, username, password, from, fromName;
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private final String provider, host, username, password, from, fromName, brevoApiKey;
     private final int port;
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
 
     public EmailService(java.util.Map<String, String> env) {
+        provider = clean(first(env.get("EMAIL_PROVIDER"), "auto")).toLowerCase(java.util.Locale.ROOT);
         host = clean(env.get("SMTP_HOST"));
         username = clean(env.get("SMTP_USERNAME"));
         password = clean(env.get("SMTP_PASSWORD")).replaceAll("\\s+", "");
         from = clean(first(env.get("MAIL_FROM"), env.get("SMTP_FROM"), username));
-        fromName = clean(first(env.get("MAIL_FROM_NAME"), env.get("SMTP_FROM_NAME"), "Primesupa")).replaceAll("[\\r\\n]", " ");
+        fromName = clean(first(env.get("MAIL_FROM_NAME"), env.get("SMTP_FROM_NAME"), "Primesupa"))
+            .replaceAll("[\\r\\n]", " ");
+        brevoApiKey = clean(env.get("BREVO_API_KEY"));
         int parsedPort = 587;
         try { parsedPort = Integer.parseInt(clean(env.get("SMTP_PORT"))); } catch (Exception ignored) {}
         port = parsedPort;
     }
 
-    private EmailService() { host=""; username=""; password=""; from=""; fromName=""; port=587; }
+    private EmailService() {
+        provider="disabled"; host=""; username=""; password=""; from=""; fromName="";
+        brevoApiKey=""; port=587;
+    }
+
     public static EmailService disabled() { return new EmailService(); }
+
+    public String providerName() {
+        if (useBrevo()) return "brevo_api";
+        if ("smtp".equals(provider) || "auto".equals(provider)) return "smtp";
+        return "disabled";
+    }
+
     public boolean isConfigured() {
-        if (host.isBlank() || username.isBlank() || password.isBlank() || from.isBlank() || port < 1 || port > 65535) return false;
+        if (!validSender()) return false;
+        if (useBrevo()) return !brevoApiKey.isBlank();
+        return smtpConfigured();
+    }
+
+    private boolean useBrevo() {
+        return "brevo".equals(provider) || (!"smtp".equals(provider) && !brevoApiKey.isBlank());
+    }
+
+    private boolean smtpConfigured() {
+        return !host.isBlank() && !username.isBlank() && !password.isBlank()
+            && port > 0 && port <= 65535;
+    }
+
+    private boolean validSender() {
+        if (from.isBlank()) return false;
         try { new InternetAddress(from, true).validate(); return true; }
         catch (Exception error) { return false; }
     }
 
     public void sendVerificationCode(String recipient, String displayName, String code) throws Exception {
-        send(recipient, "Verify your Primesupa email address",
+        send(recipient, greeting(displayName), "Verify your Primesupa email address",
             "Hello " + greeting(displayName) + ",\n\nYour Primesupa verification code is: " + code
             + "\n\nThis code expires in 10 minutes and can only be used once. If you did not create this account, you can ignore this email.\n\n— Primesupa");
     }
 
     public void sendPasswordResetCode(String recipient, String displayName, String code) throws Exception {
-        send(recipient, "Your Primesupa password reset code",
+        send(recipient, greeting(displayName), "Your Primesupa password reset code",
             "Hello " + greeting(displayName) + ",\n\nYour Primesupa password reset code is: " + code
             + "\n\nThis code expires in 10 minutes and can only be used once. If you did not request a password reset, ignore this email and your password will remain unchanged.\n\n— Primesupa");
     }
 
-    private Session createSession() {
+    /** Validates the configured provider without sending a test email. */
+    public String verifyConnectionStatus() {
+        if (!isConfigured()) return "not_configured";
+        if (useBrevo()) {
+            try {
+                HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.brevo.com/v3/account"))
+                    .timeout(Duration.ofSeconds(12)).header("api-key", brevoApiKey)
+                    .header("accept", "application/json").GET().build();
+                HttpResponse<Void> response = http.send(request, HttpResponse.BodyHandlers.discarding());
+                return response.statusCode() == 200 ? "brevo_api_key_valid"
+                    : "failed_brevo_http_" + response.statusCode();
+            } catch (Exception error) {
+                return "failed_" + rootCause(error).getClass().getSimpleName();
+            }
+        }
+        Transport transport = null;
+        try {
+            transport = createSmtpSession().getTransport("smtp");
+            transport.connect(host, port, username, password);
+            return transport.isConnected() ? "smtp_connected" : "smtp_not_connected";
+        } catch (Exception error) {
+            return "failed_" + rootCause(error).getClass().getSimpleName();
+        } finally {
+            if (transport != null) {
+                try { transport.close(); } catch (Exception ignored) {}
+            }
+        }
+    }
+
+    private void send(String recipient, String recipientName, String subject, String body) throws Exception {
+        if (!isConfigured()) throw new IllegalStateException("EMAIL_PROVIDER_NOT_CONFIGURED");
+        if (useBrevo()) sendWithBrevo(recipient, recipientName, subject, body);
+        else sendWithSmtp(recipient, subject, body);
+    }
+
+    private void sendWithBrevo(String recipient, String recipientName, String subject, String body) throws Exception {
+        ObjectNode payload = JSON.createObjectNode();
+        payload.putObject("sender").put("email", from).put("name", fromName);
+        payload.putArray("to").addObject().put("email", recipient).put("name", recipientName);
+        payload.put("subject", subject);
+        payload.put("textContent", body);
+        HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.brevo.com/v3/smtp/email"))
+            .timeout(Duration.ofSeconds(20)).header("api-key", brevoApiKey)
+            .header("accept", "application/json").header("content-type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(payload))).build();
+        HttpResponse<Void> response = http.send(request, HttpResponse.BodyHandlers.discarding());
+        if (response.statusCode() < 200 || response.statusCode() >= 300)
+            throw new IllegalStateException("BREVO_HTTP_" + response.statusCode());
+    }
+
+    private void sendWithSmtp(String recipient, String subject, String body) throws Exception {
+        Session session = createSmtpSession();
+        MimeMessage message = new MimeMessage(session);
+        message.setFrom(new InternetAddress(from, fromName, StandardCharsets.UTF_8.name()));
+        message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipient, true));
+        message.setSubject(subject, StandardCharsets.UTF_8.name());
+        message.setText(body, StandardCharsets.UTF_8.name());
+        message.setSentDate(new java.util.Date());
+        Transport.send(message);
+    }
+
+    private Session createSmtpSession() {
         Properties props = new Properties();
         props.put("mail.smtp.host", host);
         props.put("mail.smtp.port", Integer.toString(port));
@@ -64,35 +163,10 @@ public final class EmailService {
         });
     }
 
-    /** Authenticates with SMTP without sending an email; returns only a safe status label. */
-    public String verifyConnectionStatus() {
-        if (!isConfigured()) return "not_configured";
-        Transport transport = null;
-        try {
-            transport = createSession().getTransport("smtp");
-            transport.connect(host, port, username, password);
-            return transport.isConnected() ? "connected" : "not_connected";
-        } catch (Exception error) {
-            return "failed_" + error.getClass().getSimpleName();
-        } finally {
-            if (transport != null) {
-                try { transport.close(); } catch (Exception ignored) {}
-            }
-        }
-    }
-
-    public boolean verifyConnection() { return "connected".equals(verifyConnectionStatus()); }
-
-    private void send(String recipient, String subject, String body) throws Exception {
-        if (!isConfigured()) throw new IllegalStateException("SMTP_NOT_CONFIGURED");
-        Session session = createSession();
-        MimeMessage message = new MimeMessage(session);
-        message.setFrom(new InternetAddress(from, fromName, StandardCharsets.UTF_8.name()));
-        message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipient, true));
-        message.setSubject(subject, StandardCharsets.UTF_8.name());
-        message.setText(body, StandardCharsets.UTF_8.name());
-        message.setSentDate(new java.util.Date());
-        Transport.send(message);
+    private static Throwable rootCause(Throwable error) {
+        Throwable current = error;
+        while (current.getCause() != null && current.getCause() != current) current = current.getCause();
+        return current;
     }
 
     private static String greeting(String name) {
