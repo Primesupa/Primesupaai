@@ -12,6 +12,8 @@ import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Updates;
 import com.mongodb.client.model.UpdateOptions;
+import com.mongodb.client.model.FindOneAndUpdateOptions;
+import com.mongodb.client.model.ReturnDocument;
 import com.mongodb.client.model.Sorts;
 import org.bson.types.ObjectId;
 import org.bson.Document;
@@ -139,10 +141,16 @@ public final class MongoDatabaseService implements AutoCloseable {
     }
 
     public int incrementEmailChallengeAttempts(String email, String purpose) {
-        collection("email_challenges").updateOne(Filters.eq("_id", email + ":" + purpose),
-            Updates.inc("attempts", 1));
-        Document updated = findEmailChallenge(email, purpose);
+        Document updated = collection("email_challenges").findOneAndUpdate(
+            Filters.eq("_id", email + ":" + purpose), Updates.inc("attempts", 1),
+            new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER));
         return updated == null ? Integer.MAX_VALUE : updated.getInteger("attempts", 0);
+    }
+
+    public boolean consumeEmailChallenge(String email, String purpose, String expectedHash) {
+        return collection("email_challenges").deleteOne(Filters.and(
+            Filters.eq("_id", email + ":" + purpose), Filters.eq("codeHash", expectedHash),
+            Filters.gt("expiresAt", new java.util.Date()))).getDeletedCount() == 1;
     }
 
     public void deleteEmailChallenge(String email, String purpose) {
