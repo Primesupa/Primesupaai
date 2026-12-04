@@ -1194,7 +1194,7 @@ body.chat-dialog-open { overflow:hidden; }
   --type-12:12px;--type-14:14px;--type-16:16px;--type-20:20px;--type-28:28px;--type-48:48px;
   --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;--space-10:40px;--space-12:48px;
   --radius-control:10px;--radius-card:16px;--control-height:48px;
-  --space-7:28px;--space-9:36px;--type-36:36px;--icon-size:20px;
+  --space-7:28px;--space-9:36px;--space-11:44px;--type-36:36px;--icon-size:20px;
   --auth-width:440px;--auth-top-space:64px;--auth-compact-top-space:56px;--auth-card-viewport-offset:112px;
   --workspace-width:980px;--welcome-width:720px;--welcome-copy-width:560px;--composer-width:768px;
   --starter-height:72px;--composer-min-height:112px;--composer-mobile-min-height:104px;
