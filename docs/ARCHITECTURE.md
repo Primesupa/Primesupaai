@@ -48,3 +48,11 @@ Primesupa is a deliberately lightweight, single-process Java 17 application with
 ## Architectural direction
 
 Keep the core small while introducing explicit interfaces and tests around provider requests, tools, persistence and retrieval. Gemini now controls tool selection through native function calling; the server remains the policy and execution boundary. The next substantial architecture step should be authenticated users plus durable conversation storage; persistent memory and document retrieval should be built on top of that ownership boundary, not browser-only IDs.
+
+
+## Product identity and legal transparency
+- Public product identity: Primesupa, powered by Fleurbyte Engine, the branded AI application/service layer maintained by the Fleurbyte team.
+- Do not describe Fleurbyte Engine as a separately trained foundation model or claim ownership of third-party foundation models.
+- Model/API/provider questions are answered by deterministic server-side identity handling before the generative model is invoked.
+- Public Terms of Service and Privacy Notice: `frontend/terms.html`. Keep it aligned with actual data flows and provider integrations.
+- The privacy notice discloses third-party processors even though the assistant's conversational product identity is Fleurbyte Engine.
