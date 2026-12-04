@@ -30,6 +30,7 @@ public final class AuthService {
     private static final long OTP_RESEND_MILLIS = Duration.ofSeconds(60).toMillis();
     private static final int OTP_MAX_ATTEMPTS = 5;
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Map<String, GoogleIdTokenVerifier> GOOGLE_VERIFIERS = new ConcurrentHashMap<>();
 
     public record User(String id, String email, String displayName, String picture, boolean emailVerified) {}
     public record Login(User user, String sessionToken) {}
@@ -65,6 +66,9 @@ public final class AuthService {
         Altcha.Challenge challenge = Altcha.createChallenge(new Altcha.CreateChallengeOptions()
             .algorithm("PBKDF2/SHA-256").cost(5_000).hmacSignatureSecret(captchaSecret)
             .expiresInSeconds(300).data(Map.of("action", "auth")));
+        if (database.isConfigured() && database.isSchemaReady())
+            database.saveCaptchaChallenge(challenge.signature(),
+                new Date(System.currentTimeMillis() + Duration.ofMinutes(5).toMillis()));
         return challenge.toJson();
     }
 
@@ -285,8 +289,9 @@ public final class AuthService {
         validateCaptcha(captcha);
         if (!googleConfigured()) throw new AuthException("Google sign-in is not configured yet.");
         if (idToken == null || idToken.length() > 12000) throw new AuthException("Google sign-in could not be verified.");
-        GoogleIdTokenVerifier verifier = new GoogleIdTokenVerifier.Builder(
-            new NetHttpTransport(), GsonFactory.getDefaultInstance()).setAudience(List.of(googleClientId)).build();
+        GoogleIdTokenVerifier verifier = GOOGLE_VERIFIERS.computeIfAbsent(googleClientId, id ->
+            new GoogleIdTokenVerifier.Builder(new NetHttpTransport(), GsonFactory.getDefaultInstance())
+                .setAudience(List.of(id)).build());
         GoogleIdToken token = verifier.verify(idToken);
         if (token == null) throw new AuthException("Google sign-in could not be verified.");
         GoogleIdToken.Payload payload = token.getPayload();
@@ -363,6 +368,9 @@ public final class AuthService {
             if (!captchaEnabled()) throw new AuthException("Security verification is unavailable. Please try again later.");
             Altcha.VerifySolutionResult result = Altcha.verifySolution(payload, captchaSecret, Altcha.kdf("PBKDF2/SHA-256"));
             if (!result.verified()) throw new AuthException("Security check failed. Please try again.");
+            if (!database.isConfigured() || !database.isSchemaReady()
+                || !database.consumeCaptchaChallenge(challenge.signature()))
+                throw new AuthException("This security check has already been used or has expired. Please verify again.");
         } catch (AuthException error) { throw error; }
         catch (Exception error) { throw new AuthException("Security check failed. Please verify again."); }
     }

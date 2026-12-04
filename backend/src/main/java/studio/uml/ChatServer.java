@@ -281,7 +281,9 @@ public final class ChatServer {
 
     private void authCaptchaChallenge(HttpExchange x) throws IOException {
         if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x,405,"{\"error\":\"GET required\"}","application/json"); return; }
-        if (authService == null) { send(x,503,"{\"error\":\"Security verification is unavailable.\"}","application/json"); return; }
+        if (authService == null || !database.isConfigured() || !database.isSchemaReady()) {
+            send(x,503,"{\"error\":\"Security verification is temporarily unavailable.\"}","application/json"); return;
+        }
         try { send(x,200,authService.createCaptchaChallenge(),"application/json"); }
         catch (AuthService.RateLimitException error) { send(x,429,"{\"error\":\"Too many security checks. Please wait and try again.\"}","application/json"); }
         catch (Exception error) { send(x,503,"{\"error\":\"Security verification is temporarily unavailable.\"}","application/json"); }

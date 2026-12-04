@@ -92,6 +92,8 @@ public final class MongoDatabaseService implements AutoCloseable {
             new IndexOptions().expireAfter(0L, TimeUnit.SECONDS).name("pending_registrations_expiry_ttl"));
         db.getCollection("email_challenges").createIndex(Indexes.ascending("expiresAt"),
             new IndexOptions().expireAfter(0L, TimeUnit.SECONDS).name("email_challenges_expiry_ttl"));
+        db.getCollection("captcha_challenges").createIndex(Indexes.ascending("expiresAt"),
+            new IndexOptions().expireAfter(0L, TimeUnit.SECONDS).name("captcha_challenges_expiry_ttl"));
         db.getCollection("conversations").createIndex(
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.descending("updatedAt")),
             new IndexOptions().name("conversations_owner_updated"));
@@ -113,6 +115,15 @@ public final class MongoDatabaseService implements AutoCloseable {
         schemaReady = true;
     }
 
+
+    public void saveCaptchaChallenge(String signature, java.util.Date expiresAt) {
+        collection("captcha_challenges").insertOne(new Document("_id", signature).append("expiresAt", expiresAt));
+    }
+
+    public boolean consumeCaptchaChallenge(String signature) {
+        return collection("captcha_challenges").deleteOne(Filters.and(
+            Filters.eq("_id", signature), Filters.gt("expiresAt", new java.util.Date()))).getDeletedCount() == 1;
+    }
 
     public void createUser(Document user) {
         collection("users").insertOne(user);

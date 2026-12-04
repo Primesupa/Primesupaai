@@ -790,10 +790,15 @@ document.addEventListener("keydown", event => {
   async function authRequest(path,payload={}){const response=await fetch(path,{method:"POST",credentials:"same-origin",
     headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify(payload)});
     const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Authentication failed. Please try again.");return data;}
-  function activateAccount(user){
+  function activateAccount(user,showWelcome=false){
     activeUser=user;
     activeStoreKey=CHAT_STORE_KEY+":"+user.id;savedChats=[];activeChatId=null;activeChatTitle="New chat";
     conversationHistory=[];messages.replaceChildren();welcome.hidden=false;conversation.hidden=true;loadSavedChats();screen.hidden=true;
+    if(showWelcome){
+      const firstName=(user.displayName||"there").trim().split(/\s+/)[0];
+      document.querySelector("#greeting").textContent="Welcome back, "+firstName+".";
+      document.querySelector(".welcome-subtitle").textContent="You're signed in. What would you like to work on today?";
+    }
     let account=document.querySelector(".auth-account");if(!account){account=document.createElement("div");account.className="auth-account";document.querySelector(".top-actions").prepend(account);}
     account.replaceChildren();const avatar=document.createElement("img");avatar.className="account-top-avatar";avatar.alt="";
     avatar.src=user.picture||"/brand-mark.svg";const profile=document.createElement("button");profile.className="auth-profile-button";profile.type="button";profile.textContent=user.displayName||"Account";
@@ -818,38 +823,58 @@ document.addEventListener("keydown", event => {
         verifyPanel.hidden=false;captchaMount.hidden=true;heading.textContent="Check your email";intro.textContent="Enter the six-digit code we sent to "+pendingEmail+".";
         verifyMessage.textContent="The code expires in 10 minutes.";verifyCode.focus();return;
       }
-      activateAccount(result.user);
+      activateAccount(result.user,true);
     }catch(error){errorBox.textContent=error.message;resendExistingButton.hidden=!/verify your email/i.test(error.message);resetCaptcha();}
     finally{submitButton.disabled=false;submitButton.textContent=registerMode?"Create account":"Sign in";}
   }
   async function googleCredential(response){
     errorBox.textContent="";const token=captchaPayload();
     if(config.captchaEnabled&&!token){errorBox.textContent="Complete the security check before using Google sign-in.";try{captchaWidget?.verify();}catch(_){}return;}
-    try{const result=await authRequest("/api/auth/google",{credential:response.credential,captchaToken:token});resetCaptcha();activateAccount(result.user);}
+    try{const result=await authRequest("/api/auth/google",{credential:response.credential,captchaToken:token});resetCaptcha();activateAccount(result.user,true);}
     catch(error){errorBox.textContent=error.message;resetCaptcha();}
   }
   async function initialize(){
+    screen.hidden=false;setMode(false);
     try{
-      const response=await fetch("/api/auth/config",{credentials:"same-origin",cache:"no-store"});config=await response.json();
+      const response=await fetch("/api/auth/config",{credentials:"same-origin",cache:"no-store"});
+      config=await response.json();
       if(!response.ok)throw new Error(config.error||"Account service is unavailable.");
-      csrfToken=config.csrfToken||"";if(!csrfToken)throw new Error("Could not initialise secure sign-in. Refresh the page.");
+      csrfToken=config.csrfToken||"";
+      if(!csrfToken)throw new Error("Could not initialise secure sign-in. Refresh the page.");
       if(!config.captchaEnabled)throw new Error("Security verification is unavailable. Please try again later.");
-      await loadExternalScript("/vendor/altcha.min.js","altcha-widget-api",true);
-      await customElements.whenDefined("altcha-widget");if(!captchaWidget)throw new Error("Security verification could not be loaded. Refresh the page.");
-      captchaWidget.addEventListener("statechange",syncCaptchaToken);captchaWidget.addEventListener("verified",syncCaptchaToken);
-      if(config.googleEnabled&&config.googleClientId){
-        await loadExternalScript("https://accounts.google.com/gsi/client","google-identity-api");
-        window.google.accounts.id.initialize({client_id:config.googleClientId,callback:googleCredential});
-        googleHost.replaceChildren();window.google.accounts.id.renderButton(googleHost,{
-          theme:"outline",
-          size:"large",shape:"pill",text:"continue_with",logo_alignment:"left",
-          width:Math.min(350,Math.max(220,Math.floor(googleHost.getBoundingClientRect().width||350)))
-        });
-      }
-      divider.hidden=false;const meResponse=await fetch("/api/auth/me",{credentials:"same-origin",cache:"no-store"});
-      const me=await meResponse.json();if(me.authenticated&&me.user)activateAccount(me.user);else{screen.hidden=false;setMode(false);}
-    }catch(error){screen.hidden=false;heading.textContent="Sign-in unavailable";intro.textContent=error.message||"Please try again later.";
-      form.hidden=true;googleHost.hidden=true;divider.hidden=true;switchButton.hidden=true;}
+
+      const captchaReady=(async()=>{
+        await loadExternalScript("/vendor/altcha.min.js","altcha-widget-api",true);
+        await customElements.whenDefined("altcha-widget");
+        if(!captchaWidget)throw new Error("Security verification could not be loaded. Refresh the page.");
+        captchaWidget.addEventListener("statechange",syncCaptchaToken);
+        captchaWidget.addEventListener("verified",syncCaptchaToken);
+      })();
+      const googleReady=(async()=>{
+        if(!config.googleEnabled||!config.googleClientId)return;
+        try{
+          await loadExternalScript("https://accounts.google.com/gsi/client","google-identity-api");
+          if(!window.google?.accounts?.id)throw new Error("Google sign-in did not initialise.");
+          window.google.accounts.id.initialize({client_id:config.googleClientId,callback:googleCredential});
+          googleHost.replaceChildren();
+          window.google.accounts.id.renderButton(googleHost,{
+            theme:"outline",size:"large",shape:"rectangular",text:"continue_with",logo_alignment:"left",
+            width:Math.min(350,Math.max(220,Math.floor(googleHost.getBoundingClientRect().width||350)))
+          });
+        }catch(error){
+          googleHost.replaceChildren(googleFallback);
+          googleFallback.hidden=false;
+        }
+      })();
+      const meReady=fetch("/api/auth/me",{credentials:"same-origin",cache:"no-store"});
+      const [meResponse]=await Promise.all([meReady,captchaReady,googleReady]);
+      const me=await meResponse.json();
+      if(me.authenticated&&me.user)activateAccount(me.user);
+    }catch(error){
+      screen.hidden=false;heading.textContent="Sign-in unavailable";
+      intro.textContent=error.message||"Please try again later.";
+      form.hidden=true;googleHost.hidden=true;divider.hidden=true;switchButton.hidden=true;
+    }
   }
   googleFallback?.addEventListener("click",()=>{errorBox.textContent=config?.googleEnabled
     ?"Google sign-in could not load. Please refresh and try again."
@@ -904,7 +929,7 @@ document.addEventListener("keydown", event => {
   verifyForm.addEventListener("submit",async event=>{
     event.preventDefault();verifyMessage.textContent="Verifying…";
     try{const result=await authRequest("/api/auth/verify-email",{email:pendingEmail||emailInput.value.trim(),code:verifyCode.value.trim()});
-      verifyCode.value="";activateAccount(result.user);
+      verifyCode.value="";activateAccount(result.user,true);
     }catch(error){verifyMessage.textContent=error.message;}
   });
   document.querySelector("#resendVerificationButton").addEventListener("click",async()=>{
