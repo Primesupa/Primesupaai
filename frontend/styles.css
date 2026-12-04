@@ -1000,3 +1000,57 @@ body.chat-dialog-open { overflow:hidden; }
 @keyframes auth-progress{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
 @media(max-width:520px){.auth-loading-card{padding:31px 22px 26px;border-radius:22px;}.auth-loading-card h2{font-size:19px;}}
 @media(prefers-reduced-motion:reduce){.auth-atmosphere::before,.auth-atmosphere::after,.auth-loading-orbit::before,.auth-loading-orbit::after,.auth-loading-track span{animation:none!important;}}
+
+
+/* Global startup / session-restoration experience */
+.app-loading[hidden]{display:none!important}
+.app-loading{
+  position:fixed;z-index:5000;inset:0;display:grid;place-items:center;overflow:hidden;padding:24px;
+  color:#f4f6f8;background:radial-gradient(ellipse at 50% 42%,rgba(72,81,98,.24),transparent 42%),#0c0e12;
+  isolation:isolate;
+}
+.app-loading::before,.app-loading::after{
+  content:"";position:absolute;width:min(70vw,620px);aspect-ratio:1;border-radius:50%;filter:blur(75px);
+  opacity:.22;pointer-events:none;animation:app-loading-drift 9s ease-in-out infinite alternate;
+}
+.app-loading::before{top:-42%;left:-20%;background:radial-gradient(circle,rgba(148,163,184,.32),transparent 68%)}
+.app-loading::after{right:-24%;bottom:-48%;background:radial-gradient(circle,rgba(100,116,139,.28),transparent 68%);animation-delay:-4s}
+.app-loading-card{
+  position:relative;z-index:1;width:min(390px,100%);padding:38px 32px 28px;text-align:center;
+  border:1px solid rgba(226,232,240,.13);border-radius:26px;
+  background:linear-gradient(145deg,rgba(31,35,44,.78),rgba(15,18,25,.76));
+  box-shadow:0 28px 90px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.07);
+  backdrop-filter:blur(28px) saturate(130%);-webkit-backdrop-filter:blur(28px) saturate(130%);
+  animation:app-loading-enter .45s ease both;
+}
+.app-loading-orbit{
+  position:relative;width:76px;height:76px;margin:0 auto 23px;display:grid;place-items:center;
+  border:1px solid rgba(203,213,225,.15);border-radius:50%;
+}
+.app-loading-orbit::before,.app-loading-orbit::after{
+  content:"";position:absolute;inset:-5px;border:1px solid transparent;border-top-color:rgba(226,232,240,.85);
+  border-right-color:rgba(148,163,184,.22);border-radius:50%;animation:app-loading-spin 1.8s linear infinite;
+}
+.app-loading-orbit::after{inset:5px;border-top-color:rgba(203,213,225,.48);border-right-color:transparent;animation-duration:2.6s;animation-direction:reverse}
+.app-loading-orbit img{width:37px;height:35px;object-fit:contain;opacity:.94;filter:drop-shadow(0 3px 12px rgba(203,213,225,.2))}
+.app-loading-orbit span{position:absolute;width:6px;height:6px;border-radius:50%;background:#e2e8f0;box-shadow:0 0 13px rgba(226,232,240,.45)}
+.app-loading-orbit span:nth-child(1){top:-3px;left:34px}
+.app-loading-orbit span:nth-child(2){right:2px;bottom:12px;width:4px;height:4px;opacity:.7}
+.app-loading-orbit span:nth-child(3){left:5px;bottom:14px;width:4px;height:4px;opacity:.55}
+.app-loading-kicker{margin:0 0 10px;color:#aab3c1;font-size:9px;font-weight:750;letter-spacing:1.8px}
+.app-loading-card h1{margin:0;color:#f5f6f8;font-size:21px;letter-spacing:-.45px;font-weight:680}
+.app-loading-card>p:not(.app-loading-kicker){margin:9px 0 22px;color:#aab3c1;font-size:12px;line-height:1.65}
+.app-loading-track{height:3px;overflow:hidden;border-radius:99px;background:rgba(226,232,240,.12)}
+.app-loading-track span{display:block;width:38%;height:100%;border-radius:99px;background:linear-gradient(90deg,rgba(148,163,184,.35),#e2e8f0,rgba(148,163,184,.35));animation:app-loading-progress 1.5s ease-in-out infinite}
+.app-loading-footnote{display:block;margin-top:17px;color:#7f8998;font-size:10px;letter-spacing:.02em}
+@keyframes app-loading-spin{to{transform:rotate(360deg)}}
+@keyframes app-loading-progress{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}
+@keyframes app-loading-enter{from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes app-loading-drift{from{transform:translate3d(-2%,0,0) scale(.94)}to{transform:translate3d(3%,4%,0) scale(1.08)}}
+.model-pill{padding:7px 0;border:0;background:transparent;cursor:pointer;font:inherit;text-align:left}
+.model-pill:hover{opacity:.82}
+.mobile-brand{padding:0;border:0;background:transparent;color:var(--text);font:inherit;font-weight:650;cursor:pointer}
+@media(max-width:520px){.app-loading-card{padding:32px 22px 26px;border-radius:22px}.app-loading-card h1{font-size:19px}}
+@media(prefers-reduced-motion:reduce){
+  .app-loading::before,.app-loading::after,.app-loading-card,.app-loading-orbit::before,.app-loading-orbit::after,.app-loading-track span{animation:none!important}
+}
