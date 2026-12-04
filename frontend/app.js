@@ -16,6 +16,7 @@ const imageEditorPane = document.querySelector("#imageEditorPane");
 const imageCanvas = document.querySelector("#imageCanvas");
 const imageContext = imageCanvas.getContext("2d");
 let activeFile = null;
+let pendingImageAttachment = null;
 let activeImage = null;
 let originalImage = null;
 let imageFlip = false;
@@ -151,7 +152,7 @@ function downloadTextBlob(blob, fileName) {
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function addMessage(role, text, savedFile, saveRequested = false) {
+function addMessage(role, text, savedFile, saveRequested = false, imageAttachment = null) {
   showConversation();
   const article = document.createElement("article");
   article.className = "message " + role;
@@ -194,7 +195,16 @@ function addMessage(role, text, savedFile, saveRequested = false) {
       console.warn("Math rendering skipped:", error);
     }
   }
-  article.append(meta, body);
+  if (role === "user" && imageAttachment && imageAttachment.data) {
+    const imagePreview = document.createElement("img");
+    imagePreview.className = "message-image-attachment";
+    imagePreview.src = imageAttachment.data;
+    imagePreview.alt = imageAttachment.name || "Attached image";
+    imagePreview.loading = "lazy";
+    article.append(meta, imagePreview, body);
+  } else {
+    article.append(meta, body);
+  }
   if (savedFile) {
     const note = document.createElement("div");
     note.className = "saved-note";
@@ -224,9 +234,13 @@ function isExplicitSaveRequest(text) {
 }
 async function submit(text, imageAttachment = null) {
   const prompt = text.trim();
-  const saveRequested = isExplicitSaveRequest(prompt);
-  if (!prompt || sending) return;
-  addMessage("user", prompt);
+  const attachment = imageAttachment || pendingImageAttachment;
+  const messageText = prompt || (attachment ? "Please analyze the attached image." : "");
+  const saveRequested = isExplicitSaveRequest(messageText);
+  if ((!messageText && !attachment) || sending) return;
+  addMessage("user", messageText, null, false, attachment);
+  pendingImageAttachment = null;
+  updatePendingAttachment();
   input.value = "";
   resizeInput();
   const pending = document.createElement("article");
@@ -239,7 +253,7 @@ async function submit(text, imageAttachment = null) {
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: prompt, history: conversationHistory.slice(-16), attachment: imageAttachment }),
+      body: JSON.stringify({ message: messageText, history: conversationHistory.slice(-16), attachment }),
       signal: AbortSignal.timeout(100000)
     });
     const data = await response.json().catch(() => ({}));
@@ -248,7 +262,7 @@ async function submit(text, imageAttachment = null) {
     const reply = normalizeAssistantText(data.reply || "The assistant returned an empty response.");
     pending.remove();
     addMessage("assistant", reply, data.savedFile, saveRequested);
-    conversationHistory.push({ role: "user", content: prompt }, { role: "assistant", content: reply });
+    conversationHistory.push({ role: "user", content: messageText }, { role: "assistant", content: reply });
     if (conversationHistory.length > 16) conversationHistory = conversationHistory.slice(-16);
     persistCurrentChat();
   } catch (error) {
@@ -704,14 +718,34 @@ document.querySelector("#saveEditedFile").addEventListener("click", () => {
     saveBlobAs(new Blob([textFileEditor.value], { type: activeFile.type || "text/plain;charset=utf-8" }), activeFile.name, activeFile.type || "text/plain");
   }
 });
+function updatePendingAttachment() {
+  const wrap = document.querySelector("#pendingAttachment");
+  const preview = document.querySelector("#pendingAttachmentPreview");
+  const name = document.querySelector("#pendingAttachmentName");
+  if (!wrap || !preview || !name) return;
+  wrap.hidden = !pendingImageAttachment;
+  if (pendingImageAttachment) {
+    preview.src = pendingImageAttachment.data;
+    name.textContent = pendingImageAttachment.name;
+  } else {
+    preview.removeAttribute("src");
+    name.textContent = "Attached image";
+  }
+}
+document.querySelector("#removePendingAttachment").addEventListener("click", () => {
+  pendingImageAttachment = null;
+  updatePendingAttachment();
+  input.focus();
+});
 document.querySelector("#sendFileToAI").addEventListener("click", () => {
   if (activeImage) {
     const data = imageCanvas.toDataURL("image/jpeg", 0.84);
     const name = activeFile.name.replace(/\.[^.]+$/, "") + "-edited.jpg";
+    pendingImageAttachment = { name, mimeType: "image/jpeg", data };
     closeFileEditor();
-    submit("Please inspect this image and help me with it. The attached file is " + name + ".", {
-      name, mimeType: "image/jpeg", data
-    });
+    updatePendingAttachment();
+    input.focus();
+    input.placeholder = "Ask Primesupa about this image…";
   } else {
     const fileText = textFileEditor.value.slice(0, 10000);
     const prompt = "Please read and help me with this file: " + activeFile.name + "\n\n<FILE CONTENT>\n" + fileText + "\n</FILE CONTENT>";
