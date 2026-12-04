@@ -906,7 +906,6 @@ document.addEventListener("keydown", event => {
     const token=captchaPayload();
     if(config.captchaEnabled&&!token){errorBox.textContent="Please complete the security check before continuing.";captchaMount.scrollIntoView({behavior:"smooth",block:"center"});return;}
     submitButton.disabled=true;submitButton.textContent=registerMode?"Creating account…":"Signing in…";
-    showAuthLoading(registerMode?"Creating your account":"Signing you in","Checking your credentials and preparing your workspace.");
     try{const payload={email:emailInput.value.trim(),password:passwordInput.value,name:document.querySelector("#authName").value.trim(),captchaToken:token};
       const result=await authRequest(registerMode?"/api/auth/register":"/api/auth/login",payload);
       passwordInput.value="";resetCaptcha();
