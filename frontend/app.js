@@ -778,7 +778,7 @@ document.addEventListener("keydown", event => {
   function captchaPayload(){return captchaToken||captchaWidget?.value||"";}
   function syncCaptchaToken(event){
     const detail=event?.detail||{};
-    if(detail.state==="verified"&&typeof detail.payload==="string"&&detail.payload)captchaToken=detail.payload;
+    if((detail.state==="verified"||event?.type==="verified")&&typeof detail.payload==="string"&&detail.payload)captchaToken=detail.payload;
     else if(["unverified","expired","error"].includes(detail.state))captchaToken="";
   }
   function resetCaptcha(){captchaToken="";try{captchaWidget?.reset();}catch(_){}}
