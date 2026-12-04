@@ -999,7 +999,7 @@ document.addEventListener("keydown", event => {
           window.google.accounts.id.renderButton(googleHost,{
             theme:root.dataset.theme==="light"?"outline":"outline_dark",size:"large",shape:"rectangular",
             text:"continue_with",logo_alignment:"left",locale:"en",
-            width:Math.max(180,Math.floor(Math.min(440,window.innerWidth-32)-(window.innerWidth<=600?32:(window.innerHeight<=820?42:50))))
+            width:Math.max(180,Math.floor(Math.min(440,window.innerWidth-32)-(window.innerWidth<=600?34:(window.innerHeight<=820?42:50))))
           });
           googleAvailable=true;
         }catch(error){
