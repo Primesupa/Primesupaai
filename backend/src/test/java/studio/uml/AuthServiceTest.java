@@ -11,29 +11,25 @@ class AuthServiceTest {
         assertThrows(AuthService.AuthException.class, () -> AuthService.validatePassword("x".repeat(129)));
         assertThrows(AuthService.AuthException.class, () -> AuthService.validatePassword(null));
     }
-
     @Test
     void emailIsTrimmedAndNormalizedBeforeStorage() {
-        assertEquals("ayoub+test@example.com",
-            AuthService.normalizeEmail("  Ayoub+Test@Example.COM  "));
+        assertEquals("ayoub+test@example.com", AuthService.normalizeEmail("  Ayoub+Test@Example.COM  "));
         assertThrows(AuthService.AuthException.class, () -> AuthService.normalizeEmail("not-an-email"));
     }
-
     @Test
     void displayNameRemovesMarkupAndControlCharacters() {
         assertEquals("Ayoub", AuthService.cleanName("<Ayoub>" + (char) 0, "ayoub@example.com"));
         assertEquals("ayoub", AuthService.cleanName(" ", "ayoub@example.com"));
     }
-
     @Test
     void googleRequiresCredentialsButSelfHostedCaptchaDoesNot() {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
             AuthService auth = new AuthService(database, "");
             assertFalse(auth.googleConfigured());
             assertTrue(auth.captchaEnabled());
+            assertFalse(auth.emailVerificationConfigured());
         }
     }
-
     @Test
     void captchaChallengesAreSignedAndBoundToAuthentication() throws Exception {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
@@ -45,7 +41,6 @@ class AuthServiceTest {
             assertTrue(challenge.path("parameters").path("expiresAt").asLong() > 0);
         }
     }
-
     @Test
     void captchaRejectsMissingAndMalformedPayloads() {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
@@ -54,7 +49,6 @@ class AuthServiceTest {
             assertThrows(AuthService.AuthException.class, () -> auth.validateCaptcha("not-a-valid-payload"));
         }
     }
-
     @Test
     void rateLimiterBlocksTheThirteenthAttemptInAWindow() {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
@@ -62,5 +56,13 @@ class AuthServiceTest {
             for (int i = 0; i < 12; i++) auth.enforceRateLimit("test-ip");
             assertThrows(AuthService.RateLimitException.class, () -> auth.enforceRateLimit("test-ip"));
         }
+    }
+    @Test
+    void verificationDigestIsContextBoundAndDoesNotStoreTheCode() {
+        String digest = AuthService.otpDigest("stable-secret", "user@example.com", "verify", "123456");
+        assertEquals(digest, AuthService.otpDigest("stable-secret", "user@example.com", "verify", "123456"));
+        assertNotEquals(digest, AuthService.otpDigest("stable-secret", "user@example.com", "reset", "123456"));
+        assertNotEquals(digest, AuthService.otpDigest("stable-secret", "other@example.com", "verify", "123456"));
+        assertNotEquals(digest, AuthService.otpDigest("different-secret", "user@example.com", "verify", "123456"));
     }
 }

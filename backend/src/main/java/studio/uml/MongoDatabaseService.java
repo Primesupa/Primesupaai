@@ -84,6 +84,12 @@ public final class MongoDatabaseService implements AutoCloseable {
             new IndexOptions().unique(true).name("sessions_token_hash_unique"));
         db.getCollection("sessions").createIndex(Indexes.ascending("expiresAt"),
             new IndexOptions().expireAfter(0L, TimeUnit.SECONDS).name("sessions_expiry_ttl"));
+        db.getCollection("pending_registrations").createIndex(Indexes.ascending("email"),
+            new IndexOptions().unique(true).name("pending_registrations_email_unique"));
+        db.getCollection("pending_registrations").createIndex(Indexes.ascending("expiresAt"),
+            new IndexOptions().expireAfter(0L, TimeUnit.SECONDS).name("pending_registrations_expiry_ttl"));
+        db.getCollection("email_challenges").createIndex(Indexes.ascending("expiresAt"),
+            new IndexOptions().expireAfter(0L, TimeUnit.SECONDS).name("email_challenges_expiry_ttl"));
         db.getCollection("conversations").createIndex(
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.descending("updatedAt")),
             new IndexOptions().name("conversations_owner_updated"));
@@ -109,6 +115,52 @@ public final class MongoDatabaseService implements AutoCloseable {
     public void createUser(Document user) {
         collection("users").insertOne(user);
     }
+
+    public void savePendingRegistration(Document pending) {
+        collection("pending_registrations").replaceOne(Filters.eq("email", pending.getString("email")),
+            pending, new UpdateOptions().upsert(true));
+    }
+
+    public Document findPendingRegistration(String email) {
+        return collection("pending_registrations").find(Filters.eq("email", email)).first();
+    }
+
+    public void deletePendingRegistration(String email) {
+        collection("pending_registrations").deleteOne(Filters.eq("email", email));
+    }
+
+    public void saveEmailChallenge(Document challenge) {
+        collection("email_challenges").replaceOne(Filters.eq("_id", challenge.getString("_id")),
+            challenge, new UpdateOptions().upsert(true));
+    }
+
+    public Document findEmailChallenge(String email, String purpose) {
+        return collection("email_challenges").find(Filters.eq("_id", email + ":" + purpose)).first();
+    }
+
+    public int incrementEmailChallengeAttempts(String email, String purpose) {
+        collection("email_challenges").updateOne(Filters.eq("_id", email + ":" + purpose),
+            Updates.inc("attempts", 1));
+        Document updated = findEmailChallenge(email, purpose);
+        return updated == null ? Integer.MAX_VALUE : updated.getInteger("attempts", 0);
+    }
+
+    public void deleteEmailChallenge(String email, String purpose) {
+        collection("email_challenges").deleteOne(Filters.eq("_id", email + ":" + purpose));
+    }
+
+    public void markEmailVerified(String userId) {
+        collection("users").updateOne(Filters.eq("_id", userId),
+            Updates.combine(Updates.set("emailVerified", true), Updates.set("updatedAt", new java.util.Date())));
+    }
+
+    public void updatePassword(String userId, String salt, String hash, int iterations) {
+        collection("users").updateOne(Filters.eq("_id", userId), Updates.combine(
+            Updates.set("passwordSalt", salt), Updates.set("passwordHash", hash),
+            Updates.set("passwordIterations", iterations), Updates.set("updatedAt", new java.util.Date())));
+        collection("sessions").deleteMany(Filters.eq("ownerId", userId));
+    }
+
 
     public Document findUserByEmail(String email) {
         return collection("users").find(Filters.eq("email", email)).first();

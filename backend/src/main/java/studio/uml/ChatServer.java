@@ -234,7 +234,8 @@ public final class ChatServer {
                 .put("databaseSchemaReady", database.isSchemaReady())
                 .put("modelProvider", "Google Gemini")
                 .put("modelConfigured", llm.isConfigured())
-                .put("model", llm.modelName());
+                .put("model", llm.modelName())
+                .put("emailVerificationConfigured", authService != null && authService.emailVerificationConfigured());
             health.putArray("tools").add("search_web").add("calculate")
                 .add("convert_units").add("get_current_time").add("plantuml-save");
             send(x, 200, JSON.writeValueAsString(health), "application/json");
@@ -244,6 +245,10 @@ public final class ChatServer {
         server.createContext("/api/auth/me", this::authMe);
         server.createContext("/api/auth/profile", this::authProfile);
         server.createContext("/api/auth/register", x -> authAction(x, "register"));
+        server.createContext("/api/auth/verify-email", x -> authEmailAction(x, "verify-email"));
+        server.createContext("/api/auth/resend-verification", x -> authEmailAction(x, "resend-verification"));
+        server.createContext("/api/auth/password-reset/request", x -> authEmailAction(x, "password-reset-request"));
+        server.createContext("/api/auth/password-reset/confirm", x -> authEmailAction(x, "password-reset-confirm"));
         server.createContext("/api/auth/login", x -> authAction(x, "login"));
         server.createContext("/api/auth/google", x -> authAction(x, "google"));
         server.createContext("/api/auth/logout", x -> authAction(x, "logout"));
@@ -268,7 +273,9 @@ public final class ChatServer {
             + (isHttps(x) ? "; Secure" : ""));
         ObjectNode config = JSON.createObjectNode().put("googleEnabled", authService.googleConfigured())
             .put("googleClientId", authService.googleConfigured() ? googleClientIdForClient() : "")
-            .put("captchaEnabled", authService.captchaEnabled()).put("csrfToken", csrf);
+            .put("captchaEnabled", authService.captchaEnabled())
+            .put("emailVerificationEnabled", authService.emailVerificationConfigured())
+            .put("csrfToken", csrf);
         send(x, 200, JSON.writeValueAsString(config), "application/json");
     }
 
@@ -353,9 +360,15 @@ public final class ChatServer {
             String captcha = input.path("captchaToken").asText("");
             String ip = x.getRemoteAddress() == null ? "unknown" : x.getRemoteAddress().getAddress().getHostAddress();
             AuthService.Login login;
+            if ("register".equals(action)) {
+                authService.register(input.path("email").asText(""), input.path("password").asText(""),
+                    input.path("name").asText(""), captcha, ip);
+                send(x, 202, JSON.writeValueAsString(JSON.createObjectNode().put("ok", true)
+                    .put("verificationRequired", true)
+                    .put("message", "A verification code has been sent to your email address.")), "application/json");
+                return;
+            }
             switch (action) {
-                case "register" -> login = authService.register(input.path("email").asText(""),
-                    input.path("password").asText(""), input.path("name").asText(""), captcha, ip);
                 case "login" -> login = authService.login(input.path("email").asText(""),
                     input.path("password").asText(""), captcha, ip);
                 case "google" -> login = authService.googleLogin(input.path("credential").asText(""), captcha, ip);
@@ -373,6 +386,54 @@ public final class ChatServer {
         } catch (Exception e) {
             System.err.println("Authentication request failed (" + e.getClass().getSimpleName() + ").");
             send(x, 503, "{\"error\":\"Sign-in is temporarily unavailable. Please try again.\"}", "application/json");
+        }
+    }
+
+    private void authEmailAction(HttpExchange x, String action) throws IOException {
+        if (!"POST".equalsIgnoreCase(x.getRequestMethod())) {
+            send(x, 405, "{\\"error\\":\\"POST required\\"}", "application/json"); return;
+        }
+        if (authService == null || !database.isConfigured() || !database.isSchemaReady()) {
+            send(x, 503, "{\\"error\\":\\"Account service is unavailable.\\"}", "application/json"); return;
+        }
+        try {
+            if (!sameOrigin(x) || !validCsrf(x)) {
+                send(x, 403, "{\\"error\\":\\"Request verification failed. Refresh and try again.\\"}", "application/json"); return;
+            }
+            byte[] body = x.getRequestBody().readNBytes(16_385);
+            if (body.length > 16_384) { send(x, 413, "{\\"error\\":\\"Request too large.\\"}", "application/json"); return; }
+            JsonNode input = JSON.readTree(body);
+            String email = input.path("email").asText("");
+            String code = input.path("code").asText("");
+            String ip = x.getRemoteAddress() == null ? "unknown" : x.getRemoteAddress().getAddress().getHostAddress();
+            switch (action) {
+                case "verify-email" -> {
+                    AuthService.Login login = authService.verifyEmail(email, code, ip);
+                    x.getResponseHeaders().add("Set-Cookie", sessionCookie(login.sessionToken(), x, false));
+                    send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().put("ok", true)
+                        .set("user", userJson(login.user()))), "application/json");
+                }
+                case "resend-verification" -> {
+                    authService.resendVerification(email, ip);
+                    send(x, 200, "{\\"ok\\":true,\\"message\\":\\"If this address has a pending account, a new verification code will be sent.\\"}", "application/json");
+                }
+                case "password-reset-request" -> {
+                    authService.requestPasswordReset(email, ip);
+                    send(x, 200, "{\\"ok\\":true,\\"message\\":\\"If a verified account exists for this address, a recovery code will be sent.\\"}", "application/json");
+                }
+                case "password-reset-confirm" -> {
+                    authService.resetPassword(email, code, input.path("newPassword").asText(""), ip);
+                    send(x, 200, "{\\"ok\\":true,\\"message\\":\\"Your password has been updated. Please sign in.\\"}", "application/json");
+                }
+                default -> send(x, 404, "{\\"error\\":\\"Unknown account action.\\"}", "application/json");
+            }
+        } catch (AuthService.RateLimitException error) {
+            send(x, 429, JSON.writeValueAsString(JSON.createObjectNode().put("error", error.getMessage())), "application/json");
+        } catch (AuthService.AuthException error) {
+            send(x, 400, JSON.writeValueAsString(JSON.createObjectNode().put("error", error.getMessage())), "application/json");
+        } catch (Exception error) {
+            System.err.println("Email account action failed (" + error.getClass().getSimpleName() + ").");
+            send(x, 503, "{\\"error\\":\\"Your account request could not be completed. Please try again.\\"}", "application/json");
         }
     }
 

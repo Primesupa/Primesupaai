@@ -7,8 +7,10 @@ import com.google.api.client.json.gson.GsonFactory;
 import org.bson.Document;
 import org.altcha.altcha.v2.Altcha;
 
+import javax.crypto.Mac;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
+import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -24,6 +26,9 @@ public final class AuthService {
     private static final int ITERATIONS = 600_000;
     private static final int KEY_BITS = 256;
     private static final long SESSION_MILLIS = Duration.ofDays(30).toMillis();
+    private static final long OTP_TTL_MILLIS = Duration.ofMinutes(10).toMillis();
+    private static final long OTP_RESEND_MILLIS = Duration.ofSeconds(60).toMillis();
+    private static final int OTP_MAX_ATTEMPTS = 5;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     public record User(String id, String email, String displayName, String picture, boolean emailVerified) {}
@@ -31,6 +36,8 @@ public final class AuthService {
     private record AttemptWindow(long startedAt, int count) {}
 
     private final MongoDatabaseService database;
+    private final EmailService emailService;
+    private final String otpSecret;
     private static final long CAPTCHA_TTL_MILLIS = Duration.ofMinutes(5).toMillis();
     private static final int MAX_PENDING_CAPTCHAS = 5_000;
     private final String googleClientId;
@@ -39,15 +46,25 @@ public final class AuthService {
     private final Map<String, Long> pendingCaptchaChallenges = new ConcurrentHashMap<>();
 
     public AuthService(MongoDatabaseService database, String googleClientId) {
+        this(database, googleClientId, EmailService.disabled(), "");
+    }
+
+    public AuthService(MongoDatabaseService database, String googleClientId,
+                       EmailService emailService, String otpSecret) {
         this.database = database;
         this.googleClientId = safe(googleClientId);
+        this.emailService = emailService == null ? EmailService.disabled() : emailService;
+        this.otpSecret = safe(otpSecret);
         byte[] secret = new byte[32];
         RANDOM.nextBytes(secret);
         this.captchaSecret = Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
     }
+
     public boolean googleConfigured() { return !googleClientId.isBlank(); }
     public String googleClientId() { return googleClientId; }
     public boolean captchaEnabled() { return true; }
+    public boolean emailVerificationConfigured() { return emailService.isConfigured() && !otpSecret.isBlank(); }
+
     public String createCaptchaChallenge() throws Exception {
         long now = System.currentTimeMillis();
         pendingCaptchaChallenges.entrySet().removeIf(entry -> entry.getValue() < now);
@@ -59,25 +76,181 @@ public final class AuthService {
         return challenge.toJson();
     }
 
-    public Login register(String emailInput, String password, String name, String captcha, String ip) throws Exception {
+    public void register(String emailInput, String password, String name, String captcha, String ip) throws Exception {
         enforceRateLimit(ip);
         validateCaptcha(captcha);
+        requireEmailDelivery();
         String email = normalizeEmail(emailInput);
         enforceRateLimit("account:" + sha256(email));
         validatePassword(password);
-        if (database.findUserByEmail(email) != null) throw new AuthException("An account with this email already exists.");
+        if (name == null || cleanName(name, email).length() < 2)
+            throw new AuthException("Enter a display name with at least two characters.");
+        if (database.findUserByEmail(email) != null)
+            throw new AuthException("An account with this email already exists.");
+        Document existingPending = database.findPendingRegistration(email);
+        if (existingPending == null) {
+            byte[] salt = new byte[16];
+            RANDOM.nextBytes(salt);
+            byte[] hash = derive(password.toCharArray(), salt, ITERATIONS);
+            String displayName = cleanName(name, email);
+            database.savePendingRegistration(new Document("_id", email).append("email", email)
+                .append("displayName", displayName)
+                .append("passwordSalt", Base64.getEncoder().encodeToString(salt))
+                .append("passwordHash", Base64.getEncoder().encodeToString(hash))
+                .append("passwordIterations", ITERATIONS).append("createdAt", new Date())
+                .append("expiresAt", new Date(System.currentTimeMillis() + Duration.ofMinutes(30).toMillis())));
+        }
+        try {
+            sendCode(email, "verify", existingPending == null ? cleanName(name, email)
+                : existingPending.getString("displayName"));
+        } catch (Exception error) {
+            if (existingPending == null) database.deletePendingRegistration(email);
+            throw new AuthException("We couldn't send your verification email. Please try again shortly.");
+        }
+    }
+
+    public Login verifyEmail(String emailInput, String code, String ip) {
+        enforceRateLimit(ip);
+        String email = normalizeEmail(emailInput);
+        enforceRateLimit("account:" + sha256(email));
+        Document challenge = checkedChallenge(email, "verify", code);
+        Document pending = database.findPendingRegistration(email);
+        User verified;
+        if (pending != null && pending.getDate("expiresAt") != null
+            && pending.getDate("expiresAt").after(new Date())) {
+            String id = java.util.UUID.randomUUID().toString();
+            Document account = new Document("_id", id).append("email", email)
+                .append("displayName", pending.getString("displayName"))
+                .append("emailVerified", true)
+                .append("passwordSalt", pending.getString("passwordSalt"))
+                .append("passwordHash", pending.getString("passwordHash"))
+                .append("passwordIterations", pending.getInteger("passwordIterations", ITERATIONS))
+                .append("createdAt", new Date()).append("updatedAt", new Date())
+                .append("authProviders", List.of("password"));
+            try {
+                database.createUser(account);
+            } catch (com.mongodb.MongoException duplicate) {
+                if (database.findUserByEmail(email) == null) throw duplicate;
+                throw new AuthException("An account with this email already exists.");
+            }
+            database.deletePendingRegistration(email);
+            verified = user(database.findUserById(id));
+        } else {
+            Document account = database.findUserByEmail(email);
+            if (account == null || Boolean.TRUE.equals(account.getBoolean("emailVerified", false))
+                || !account.containsKey("passwordHash"))
+                throw new AuthException("This verification request has expired. Please create a new account.");
+            database.markEmailVerified(account.getString("_id"));
+            verified = user(database.findUserById(account.getString("_id")));
+        }
+        database.deleteEmailChallenge(email, "verify");
+        return createLogin(verified);
+    }
+
+    public void resendVerification(String emailInput, String ip) {
+        enforceRateLimit(ip);
+        String email = normalizeEmail(emailInput);
+        enforceRateLimit("account:" + sha256(email));
+        requireEmailDelivery();
+        Document pending = database.findPendingRegistration(email);
+        Document account = pending == null ? database.findUserByEmail(email) : null;
+        if (pending == null && (account == null || Boolean.TRUE.equals(account.getBoolean("emailVerified", false))
+            || !account.containsKey("passwordHash"))) return;
+        try {
+            sendCode(email, "verify", pending != null ? pending.getString("displayName")
+                : account.getString("displayName"));
+        } catch (AuthException error) { throw error; }
+        catch (Exception error) { throw new AuthException("We couldn't send the verification email. Please try again shortly."); }
+    }
+
+    public void requestPasswordReset(String emailInput, String ip) {
+        enforceRateLimit(ip);
+        String email = normalizeEmail(emailInput);
+        enforceRateLimit("account:" + sha256(email));
+        requireEmailDelivery();
+        Document account = database.findUserByEmail(email);
+        if (account == null || !Boolean.TRUE.equals(account.getBoolean("emailVerified", false))
+            || !account.containsKey("passwordHash")) return;
+        try {
+            sendCode(email, "reset", account.getString("displayName"));
+        } catch (Exception error) {
+            throw new AuthException("We couldn't send a recovery email right now. Please try again shortly.");
+        }
+    }
+
+    public void resetPassword(String emailInput, String code, String newPassword, String ip) {
+        enforceRateLimit(ip);
+        String email = normalizeEmail(emailInput);
+        enforceRateLimit("account:" + sha256(email));
+        validatePassword(newPassword);
+        checkedChallenge(email, "reset", code);
+        Document account = database.findUserByEmail(email);
+        if (account == null || !Boolean.TRUE.equals(account.getBoolean("emailVerified", false))
+            || !account.containsKey("passwordHash"))
+            throw new AuthException("This recovery request is no longer valid. Request a new code.");
         byte[] salt = new byte[16];
         RANDOM.nextBytes(salt);
-        byte[] hash = derive(password.toCharArray(), salt, ITERATIONS);
-        String id = java.util.UUID.randomUUID().toString();
-        String displayName = cleanName(name, email);
-        database.createUser(new Document("_id", id).append("email", email)
-            .append("displayName", displayName).append("emailVerified", false)
-            .append("passwordSalt", Base64.getEncoder().encodeToString(salt))
-            .append("passwordHash", Base64.getEncoder().encodeToString(hash))
-            .append("passwordIterations", ITERATIONS).append("createdAt", new Date())
-            .append("updatedAt", new Date()).append("authProviders", List.of("password")));
-        return createLogin(user(database.findUserById(id)));
+        try {
+            byte[] hash = derive(newPassword.toCharArray(), salt, ITERATIONS);
+            database.updatePassword(account.getString("_id"),
+                Base64.getEncoder().encodeToString(salt), Base64.getEncoder().encodeToString(hash), ITERATIONS);
+            database.deleteEmailChallenge(email, "reset");
+        } catch (Exception error) {
+            if (error instanceof AuthException authError) throw authError;
+            throw new AuthException("Your password could not be updated. Please try again.");
+        }
+    }
+
+    private void requireEmailDelivery() {
+        if (!emailVerificationConfigured())
+            throw new AuthException("Email verification is not configured. Please contact the administrator.");
+    }
+
+    private void sendCode(String email, String purpose, String displayName) throws Exception {
+        Document previous = database.findEmailChallenge(email, purpose);
+        long now = System.currentTimeMillis();
+        if (previous != null && previous.getDate("createdAt") != null
+            && now - previous.getDate("createdAt").getTime() < OTP_RESEND_MILLIS)
+            throw new RateLimitException("Please wait one minute before requesting another code.");
+        String code = String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
+        Document challenge = new Document("_id", email + ":" + purpose).append("email", email)
+            .append("purpose", purpose).append("codeHash", otpDigest(otpSecret, email, purpose, code))
+            .append("attempts", 0).append("createdAt", new Date(now))
+            .append("expiresAt", new Date(now + OTP_TTL_MILLIS));
+        database.saveEmailChallenge(challenge);
+        if ("reset".equals(purpose)) emailService.sendPasswordResetCode(email, displayName, code);
+        else emailService.sendVerificationCode(email, displayName, code);
+    }
+
+    private Document checkedChallenge(String email, String purpose, String code) {
+        Document challenge = database.findEmailChallenge(email, purpose);
+        if (challenge == null || challenge.getDate("expiresAt") == null
+            || !challenge.getDate("expiresAt").after(new Date())) {
+            database.deleteEmailChallenge(email, purpose);
+            throw new AuthException("That code has expired. Request a new one.");
+        }
+        int attempts = database.incrementEmailChallengeAttempts(email, purpose);
+        if (attempts > OTP_MAX_ATTEMPTS) {
+            database.deleteEmailChallenge(email, purpose);
+            throw new AuthException("Too many incorrect codes. Request a new one.");
+        }
+        String supplied = code == null ? "" : code.strip();
+        if (!supplied.matches("\\d{6}") || !MessageDigest.isEqual(
+            challenge.getString("codeHash").getBytes(StandardCharsets.UTF_8),
+            otpDigest(otpSecret, email, purpose, supplied).getBytes(StandardCharsets.UTF_8))) {
+            throw new AuthException("The verification code is incorrect.");
+        }
+        return challenge;
+    }
+
+    static String otpDigest(String secret, String email, String purpose, String code) {
+        try {
+            byte[] key = MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8));
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(key, "HmacSHA256"));
+            byte[] digest = mac.doFinal((email + ":" + purpose + ":" + code).getBytes(StandardCharsets.UTF_8));
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
+        } catch (Exception error) { throw new IllegalStateException("Could not protect verification code."); }
     }
 
     public Login login(String emailInput, String password, String captcha, String ip) throws Exception {
@@ -86,9 +259,10 @@ public final class AuthService {
         String email = normalizeEmail(emailInput);
         enforceRateLimit("account:" + sha256(email));
         Document found = database.findUserByEmail(email);
-        if (found == null || !found.containsKey("passwordHash") || !verifyPassword(password, found)) {
+        if (found == null || !found.containsKey("passwordHash") || !verifyPassword(password, found))
             throw new AuthException("Email or password is incorrect.");
-        }
+        if (!Boolean.TRUE.equals(found.getBoolean("emailVerified", false)))
+            throw new AuthException("Please verify your email before signing in. Use the resend verification option.");
         return createLogin(user(found));
     }
 
@@ -98,17 +272,15 @@ public final class AuthService {
         if (!googleConfigured()) throw new AuthException("Google sign-in is not configured yet.");
         if (idToken == null || idToken.length() > 12000) throw new AuthException("Google sign-in could not be verified.");
         GoogleIdTokenVerifier verifier = new GoogleIdTokenVerifier.Builder(
-            new NetHttpTransport(), GsonFactory.getDefaultInstance())
-            .setAudience(List.of(googleClientId)).build();
+            new NetHttpTransport(), GsonFactory.getDefaultInstance()).setAudience(List.of(googleClientId)).build();
         GoogleIdToken token = verifier.verify(idToken);
         if (token == null) throw new AuthException("Google sign-in could not be verified.");
         GoogleIdToken.Payload payload = token.getPayload();
         String sub = payload.getSubject();
         String email = normalizeEmail(payload.getEmail());
         enforceRateLimit("google:" + sha256(sub));
-        if (sub == null || sub.isBlank() || !Boolean.TRUE.equals(payload.getEmailVerified())) {
+        if (sub == null || sub.isBlank() || !Boolean.TRUE.equals(payload.getEmailVerified()))
             throw new AuthException("Google must confirm this email address before sign-in.");
-        }
         Document account = database.findUserByGoogleSub(sub);
         String displayName = cleanName((String) payload.get("name"), email);
         String picture = safe((String) payload.get("picture"));
@@ -131,8 +303,7 @@ public final class AuthService {
     }
 
     public User updateProfile(String userId, String requestedName, String picture) {
-        if (requestedName == null || requestedName.isBlank())
-            throw new AuthException("Enter a display name.");
+        if (requestedName == null || requestedName.isBlank()) throw new AuthException("Enter a display name.");
         String displayName = cleanName(requestedName, "user@example.com");
         if (displayName.length() < 2) throw new AuthException("Your display name must contain at least two characters.");
         String safePicture = null;
@@ -145,27 +316,22 @@ public final class AuthService {
         return user(database.findUserById(userId));
     }
 
-    public User updateDisplayName(String userId, String requestedName) {
-        return updateProfile(userId, requestedName, null);
-    }
+    public User updateDisplayName(String userId, String requestedName) { return updateProfile(userId, requestedName, null); }
 
     public User authenticate(String rawToken) {
         if (rawToken == null || rawToken.isBlank() || rawToken.length() > 256) return null;
         Document session = database.findActiveSession(sha256(rawToken));
         if (session == null) return null;
         Document account = database.findUserById(session.getString("ownerId"));
-        return account == null ? null : user(account);
+        return account == null || !Boolean.TRUE.equals(account.getBoolean("emailVerified", false)) ? null : user(account);
     }
 
     public void logout(String rawToken) {
-        if (rawToken != null && !rawToken.isBlank() && rawToken.length() <= 256) {
-            database.deleteSession(sha256(rawToken));
-        }
+        if (rawToken != null && !rawToken.isBlank() && rawToken.length() <= 256) database.deleteSession(sha256(rawToken));
     }
 
     private Login createLogin(User user) {
-        byte[] token = new byte[32];
-        RANDOM.nextBytes(token);
+        byte[] token = new byte[32]; RANDOM.nextBytes(token);
         String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(token);
         database.createSession(user.id(), sha256(raw), new Date(System.currentTimeMillis() + SESSION_MILLIS));
         return new Login(user, raw);
@@ -178,8 +344,7 @@ public final class AuthService {
             Altcha.Payload parsed = Altcha.parsePayload(payload);
             Altcha.Challenge challenge = parsed.challenge();
             if (challenge == null || challenge.signature() == null || challenge.parameters() == null
-                || challenge.parameters().data() == null
-                || !"auth".equals(challenge.parameters().data().get("action")))
+                || challenge.parameters().data() == null || !"auth".equals(challenge.parameters().data().get("action")))
                 throw new AuthException("Security check failed. Please try again.");
             Long issuedUntil = pendingCaptchaChallenges.remove(challenge.signature());
             if (issuedUntil == null || issuedUntil < System.currentTimeMillis())
@@ -217,16 +382,14 @@ public final class AuthService {
     }
 
     static void validatePassword(String password) {
-        if (password == null || password.length() < 12 || password.length() > 128) {
+        if (password == null || password.length() < 12 || password.length() > 128)
             throw new AuthException("Use a password between 12 and 128 characters.");
-        }
     }
 
     static String normalizeEmail(String value) {
         String email = safe(value).toLowerCase(Locale.ROOT);
-        if (email.length() > 254 || !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+        if (email.length() > 254 || !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))
             throw new AuthException("Enter a valid email address.");
-        }
         return email;
     }
 
@@ -252,5 +415,6 @@ public final class AuthService {
     }
     public static final class RateLimitException extends AuthException {
         public RateLimitException() { super("Too many attempts. Please wait a few minutes and try again."); }
+        public RateLimitException(String message) { super(message); }
     }
 }

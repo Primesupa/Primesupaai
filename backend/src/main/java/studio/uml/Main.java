@@ -48,7 +48,9 @@ public final class Main {
             schemaInitializer.setDaemon(true);
             schemaInitializer.start();
         }
-        AuthService auth = new AuthService(database, env.getOrDefault("GOOGLE_CLIENT_ID", ""));
+        EmailService email = new EmailService(env);
+        String otpSecret = env.getOrDefault("APP_SECRET", env.getOrDefault("SMTP_PASSWORD", ""));
+        AuthService auth = new AuthService(database, env.getOrDefault("GOOGLE_CLIENT_ID", ""), email, otpSecret);
         new ChatServer(new GeminiClient(key, model),
             new WorkspaceService(root), frontend, env.getOrDefault("TAVILY_API_KEY", ""), database, auth).start(port);
     }
