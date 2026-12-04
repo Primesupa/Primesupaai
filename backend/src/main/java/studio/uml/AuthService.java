@@ -158,6 +158,11 @@ public final class AuthService {
         enforceRateLimit("account:" + sha256(email));
         requireEmailDelivery();
         Document pending = database.findPendingRegistration(email);
+        if (pending != null && (pending.getDate("expiresAt") == null
+            || !pending.getDate("expiresAt").after(new Date()))) {
+            database.deletePendingRegistration(email);
+            pending = null;
+        }
         Document account = pending == null ? database.findUserByEmail(email) : null;
         if (pending == null && (account == null || Boolean.TRUE.equals(account.getBoolean("emailVerified", false))
             || !account.containsKey("passwordHash"))) return;
