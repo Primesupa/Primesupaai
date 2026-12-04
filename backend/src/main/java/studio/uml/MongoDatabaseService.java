@@ -120,7 +120,7 @@ public final class MongoDatabaseService implements AutoCloseable {
 
     public void linkGoogleIdentity(String userId, String googleSub, String name, String picture) {
         Document current = findUserById(userId);
-        var changes = new java.util.ArrayList<com.mongodb.client.model.Bson>();
+        var changes = new java.util.ArrayList<org.bson.conversions.Bson>();
         changes.add(Updates.set("googleSub", googleSub));
         changes.add(Updates.set("picture", picture));
         changes.add(Updates.set("emailVerified", true));
