@@ -232,8 +232,8 @@ public final class ChatServer {
         StringBuilder content = new StringBuilder("CURATED UML AND SOFTWARE ENGINEERING REFERENCE:\n");
         try (var paths = Files.walk(knowledge)) {
             var priority = java.util.List.of(
-                "uml-foundations.md", "requirements-and-use-cases.md", "oop-and-design.md",
-                "behavioural-diagrams.md", "plantuml-recipes.md", "uml-modeling-workflow.md",
+                "uml-foundations.md", "uml-modeling-workflow.md", "requirements-and-use-cases.md",
+                "oop-and-design.md", "behavioural-diagrams.md", "plantuml-recipes.md", "uml-diagram-catalog.md",
                 "model-review-and-exercises.md",
                 "programming-and-debugging.md", "general-learning-and-explanations.md",
                 "critical-thinking-and-answer-quality.md"
@@ -245,9 +245,9 @@ public final class ChatServer {
                     return index < 0 ? Integer.MAX_VALUE : index;
                 })).toList();
             for (Path file : files) {
-                if (content.length() >= 24000) break;
+                if (content.length() >= 36000) break;
                 String section = Files.readString(file);
-                int remaining = 24000 - content.length();
+                int remaining = 36000 - content.length();
                 if (section.length() > remaining) section = section.substring(0, remaining);
                 content.append("\n\n--- ").append(file.getFileName()).append(" ---\n").append(section);
             }

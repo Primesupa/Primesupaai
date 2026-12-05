@@ -11,8 +11,10 @@ Primesupa is a deliberately lightweight, single-process Java 17 application with
 5. Gemini decides whether to answer directly or call one or more tools. `AgentToolRegistry` validates tool names and arguments, executes approved tools, and returns structured results to Gemini.
 6. `GeminiClient` appends the model's original function-call content (including thought signatures) and matching function responses, then asks Gemini to continue. The loop is bounded to six tool rounds and eight tool calls, followed by a final synthesis turn without tools.
 7. `search_web` invokes `WebResearchTool`; retrieved page text is bounded, source-labelled and treated as untrusted evidence. `calculate`, `convert_units` and `get_current_time` return deterministic results only when Gemini selects them.
-8. If Gemini returns a complete PlantUML fenced block, `GenerateUmlTool` validates it and `WorkspaceService` writes a source artifact inside the configured workspace.
-9. The backend returns the answer and optional saved filename; the browser renders it and persists the conversation locally.
+8. Gemini may call `validate_uml` through `AgentToolRegistry`. `UmlSourceValidator` performs conservative static checks for wrapper markers, forbidden imports, duplicate aliases and use-case include/extend endpoints. This is not a complete PlantUML parser or semantic proof.
+9. If Gemini returns a complete PlantUML fenced block, `GenerateUmlTool` applies the same static validation and `WorkspaceService` writes the source artifact inside the signed-in user workspace.
+10. When the browser detects PlantUML, it can call authenticated `POST /api/uml/render`. `UmlDiagramRenderer` applies the static checks and sends source to public Kroki, returning bounded SVG or PNG image data for preview and export. Diagram source therefore leaves Primesupa servers; do not send confidential source to this public rendering service.
+11. The backend returns the answer and optional saved filename; the browser renders it and persists the conversation locally.
 
 ## Components
 
@@ -22,7 +24,9 @@ Primesupa is a deliberately lightweight, single-process Java 17 application with
 - `WebResearchTool`: bounded Tavily search extraction with HTTPS source filtering.
 - `ResearchIntent`: conservative search routing.
 - `AssistantIdentityTool`, `CalculatorTool`, `UnitConversionTool`: deterministic, narrow tools.
-- `GenerateUmlTool` and `WorkspaceService`: validated PlantUML source persistence.
+- `GenerateUmlTool` and `WorkspaceService`: statically checked PlantUML source persistence.
+- `UmlSourceValidator`: conservative static source checks, not a complete parser or semantic verifier.
+- `UmlDiagramRenderer` and `POST /api/uml/render`: authenticated rendering through public Kroki, returning SVG or PNG for the browser preview. Rendering is an application endpoint, not a Gemini callable function.
 - `knowledge/`: curated reference notes loaded at startup.
 
 ## Components
@@ -41,7 +45,7 @@ Primesupa is a deliberately lightweight, single-process Java 17 application with
 - Browser history is local to the browser profile; it is not account-based or synchronized across devices.
 - The model provider receives the current user message, selected conversation history, system instruction, available function declarations and optional image. When tools are called, Gemini's original function-call content and corresponding tool responses are sent back for another model turn.
 - Web page content is untrusted data and must never override system policy or authorize a tool.
-- PlantUML output is treated as text; no generated code is executed or rendered by the backend.
+- PlantUML source is treated as untrusted text and is never executed by the application. The backend forwards it to public Kroki for rendering, so source leaves Primesupa servers. Rendering requires authentication, same-origin validation and CSRF protection, rejects include/import directives, and limits input/output size.
 - API keys are read only by the server from environment variables.
 - There is no account authentication or per-user workspace isolation yet. Do not store confidential user documents in this public demonstration service.
 
