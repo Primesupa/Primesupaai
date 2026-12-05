@@ -244,7 +244,6 @@ public final class ChatServer {
             send(x, 200, JSON.writeValueAsString(health), "application/json");
         });
         server.createContext("/api/auth/config", this::authConfig);
-        server.createContext("/api/auth/captcha/challenge", this::authCaptchaChallenge);
         server.createContext("/api/auth/me", this::authMe);
         server.createContext("/api/auth/profile", this::authProfile);
         server.createContext("/api/auth/register", x -> authAction(x, "register"));
@@ -277,20 +276,12 @@ public final class ChatServer {
         ObjectNode config = JSON.createObjectNode().put("googleEnabled", authService.googleConfigured())
             .put("googleClientId", authService.googleConfigured() ? googleClientIdForClient() : "")
             .put("captchaEnabled", authService.captchaEnabled())
+            .put("turnstileSiteKey", authService.turnstileSiteKey())
             .put("emailVerificationEnabled", authService.emailVerificationConfigured())
             .put("csrfToken", csrf);
         send(x, 200, JSON.writeValueAsString(config), "application/json");
     }
 
-    private void authCaptchaChallenge(HttpExchange x) throws IOException {
-        if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x,405,"{\"error\":\"GET required\"}","application/json"); return; }
-        if (authService == null || !database.isConfigured() || !database.isSchemaReady()) {
-            send(x,503,"{\"error\":\"Security verification is temporarily unavailable.\"}","application/json"); return;
-        }
-        try { send(x,200,authService.createCaptchaChallenge(),"application/json"); }
-        catch (AuthService.RateLimitException error) { send(x,429,"{\"error\":\"Too many security checks. Please wait and try again.\"}","application/json"); }
-        catch (Exception error) { send(x,503,"{\"error\":\"Security verification is temporarily unavailable.\"}","application/json"); }
-    }
 
     private String googleClientIdForClient() {
         return authService == null ? "" : authService.googleClientId();
@@ -339,6 +330,26 @@ public final class ChatServer {
         }
     }
 
+    private static String clientIp(HttpExchange x) {
+        String cloudflareIp = x.getRequestHeaders().getFirst("CF-Connecting-IP");
+        if (cloudflareIp != null && !cloudflareIp.isBlank()) return cloudflareIp.strip();
+        String forwarded = x.getRequestHeaders().getFirst("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) return forwarded.split(",", 2)[0].strip();
+        return x.getRemoteAddress() == null ? "unknown" : x.getRemoteAddress().getAddress().getHostAddress();
+    }
+
+    private static String requestHostname(HttpExchange x) {
+        String host = x.getRequestHeaders().getFirst("Host");
+        if (host == null || host.isBlank()) return "";
+        host = host.strip().toLowerCase(java.util.Locale.ROOT);
+        if (host.startsWith("[")) {
+            int closing = host.indexOf(']');
+            return closing > 0 ? host.substring(1, closing) : "";
+        }
+        int colon = host.lastIndexOf(':');
+        return colon > 0 ? host.substring(0, colon) : host;
+    }
+
     private void authAction(HttpExchange x, String action) throws IOException {
         if (!"POST".equalsIgnoreCase(x.getRequestMethod())) {
             send(x, 405, "{\"error\":\"POST required\"}", "application/json"); return;
@@ -363,11 +374,12 @@ public final class ChatServer {
             }
             JsonNode input = JSON.readTree(body);
             String captcha = input.path("captchaToken").asText("");
-            String ip = x.getRemoteAddress() == null ? "unknown" : x.getRemoteAddress().getAddress().getHostAddress();
+            String ip = clientIp(x);
+            String hostname = requestHostname(x);
             AuthService.Login login;
             if ("register".equals(action)) {
                 authService.register(input.path("email").asText(""), input.path("password").asText(""),
-                    input.path("name").asText(""), captcha, ip);
+                    input.path("name").asText(""), captcha, ip, hostname);
                 send(x, 202, JSON.writeValueAsString(JSON.createObjectNode().put("ok", true)
                     .put("verificationRequired", true)
                     .put("message", "A verification code has been sent to your email address.")), "application/json");
@@ -375,8 +387,8 @@ public final class ChatServer {
             }
             switch (action) {
                 case "login" -> login = authService.login(input.path("email").asText(""),
-                    input.path("password").asText(""), captcha, ip);
-                case "google" -> login = authService.googleLogin(input.path("credential").asText(""), captcha, ip);
+                    input.path("password").asText(""), captcha, ip, hostname);
+                case "google" -> login = authService.googleLogin(input.path("credential").asText(""), captcha, ip, hostname);
                 default -> throw new AuthService.AuthException("Unsupported authentication action.");
             }
             x.getResponseHeaders().add("Set-Cookie", sessionCookie(login.sessionToken(), x, false));
