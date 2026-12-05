@@ -363,6 +363,11 @@ public final class ChatServer {
                 send(x, 403, "{\"error\":\"Request verification failed. Refresh and try again.\"}", "application/json");
                 return;
             }
+            if ("google-code".equals(action)
+                && !"XmlHttpRequest".equals(x.getRequestHeaders().getFirst("X-Requested-With"))) {
+                send(x, 403, "{\"error\":\"Google sign-in request verification failed. Please refresh and try again.\"}", "application/json");
+                return;
+            }
             if ("logout".equals(action)) {
                 authService.logout(cookie(x, "primesupa_session"));
                 x.getResponseHeaders().add("Set-Cookie", sessionCookie("", x, true));
@@ -691,6 +696,7 @@ public final class ChatServer {
         x.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
         x.getResponseHeaders().set("Referrer-Policy", "strict-origin-when-cross-origin");
         x.getResponseHeaders().set("X-Frame-Options", "DENY");
+        x.getResponseHeaders().set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
         x.getResponseHeaders().set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
         if (isHttps(x)) x.getResponseHeaders().set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
         x.getResponseHeaders().set("Content-Security-Policy",
