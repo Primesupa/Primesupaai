@@ -1010,7 +1010,7 @@ test("mobile home keeps the composer at the safe-area bottom, 2x2 shortcuts and 
   assert.ok(layout.composerBottom<=layout.viewport,"mobile composer must sit inside the bottom safe area");
   assert.ok(Math.abs(layout.composerLeft-12)<1&&Math.abs(layout.composerRight-(390-12))<1,"composer must have 12px side margins");
   assert.equal(layout.columns,2);assert.equal(layout.cardCount,4);
-  assert.ok(layout.descriptions.every(d=>d.clamp==="2"||d.clamp==="2"&&d.lines<=2.1),"shortcut descriptions must clamp to two lines");
+  assert.ok(layout.descriptions.every(d=>d.clamp==="2"&&d.lines<=2.1),"shortcut descriptions must clamp to two lines");
   assert.notEqual(layout.context,"none","General assistant chip must remain visible");
   assert.ok(layout.gridBottom<layout.composerBottom,"shortcut cards must remain above the fixed composer");
   assert.equal(layout.scrollHeight,layout.viewport,"mobile home must not overflow vertically");
@@ -1077,7 +1077,7 @@ test("profile photo selection opens keyboard and touch cropper and uploads a 512
   await page.locator("#profilePhotoInput").setInputFiles({name:"portrait.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGP4z8DA8J8BAAf/Af8Bf4mnAAAAAElFTkSuQmCC","base64")});
   await page.locator("#profileCropDialog").waitFor({state:"visible"});
   await page.screenshot({path:path.join(screenshotDir,"mobile-profile-crop-390x844.png")});
-  await page.locator("#profileCropCanvas").focus();await page.locator("#profileCropCanvas").press("ArrowRight");await page.locator("#profileCropCanvas").press("+");
+  await page.locator("#profileCropCanvas").focus();await page.locator("#profileCropCanvas").press("ArrowRight");await page.locator("#profileCropCanvas").press("Shift+Equal");
   assert.ok(Number(await page.locator("#profileCropZoom").inputValue())>1,"keyboard plus should zoom the crop");
   await page.locator("#profileCropReset").click();assert.equal(await page.locator("#profileCropZoom").inputValue(),"1");
   await page.locator("#profileCropSave").click();await page.locator("#profileCropDialog").waitFor({state:"hidden"});
@@ -1086,9 +1086,9 @@ test("profile photo selection opens keyboard and touch cropper and uploads a 512
   await page.route("**/api/auth/profile",async route=>{uploaded=route.request().postDataJSON();await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({user:{id:"ci-user-1",email:"ci@example.test",displayName:"CI User",picture:uploaded.picture}})});});
   await page.locator("#profileSave").click();await page.locator("#profileDialog").waitFor({state:"hidden"});
   assert.ok(uploaded?.picture?.startsWith("data:image/webp;base64,"));assert.ok(uploaded.picture.length<=220000);
-  await page.locator("#sidebarAvatar img").waitFor({state:"visible"});await page.locator("#accountMenuButton").click();await page.locator("#accountMenuAvatar img").waitFor({state:"visible"});
-  await page.locator("#sidebarProfileOpen").click();await page.locator(".profile-view-avatar img").waitFor({state:"visible"});
+  await page.locator("#sidebarAvatar img").waitFor({state:"visible"});await page.locator(".profile-view-avatar img").waitFor({state:"visible"});
   const dims=await page.locator(".profile-view-avatar img").evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]});
+  await page.locator("#accountPanelClose").click();await page.locator("#accountMenuButton").click();await page.locator("#accountMenuAvatar img").waitFor({state:"visible"});
   assert.deepEqual(dims,[512,512]);assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
  }finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
 });
