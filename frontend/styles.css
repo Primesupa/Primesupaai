@@ -1595,7 +1595,7 @@ html,body{max-width:100%;overflow-x:hidden;overscroll-behavior-x:none}
  button,a,[role=button]{-webkit-tap-highlight-color:transparent}
  .auth-screen{min-height:100dvh;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
  .auth-layout{min-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding-top:92px;padding-bottom:24px}
- .auth-left{gap:16px}.auth-card{padding:20px 16px}
+ .auth-left{gap:16px}.auth-card{padding:20px 14px}
  .auth-form input,.auth-field input,.auth-submit,.google-custom-button{font-size:16px;min-height:44px;height:44px}
 }
 @media(max-width:390px){
