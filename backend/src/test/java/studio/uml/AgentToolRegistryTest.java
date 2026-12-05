@@ -24,6 +24,20 @@ class AgentToolRegistryTest {
         assertEquals("forget_memory", declarations.get(5).path("name").asText());
     }
 
+    @Test void memoryFunctionSchemasDefineEveryRequiredProperty() {
+        var declarations = registry.declarations().get(0).path("functionDeclarations");
+        var save = declarations.get(4).path("parameters");
+        assertTrue(save.path("properties").has("key"));
+        assertTrue(save.path("properties").has("content"));
+        assertEquals(2, save.path("required").size());
+        assertTrue(save.path("properties").has(save.path("required").get(0).asText()));
+        assertTrue(save.path("properties").has(save.path("required").get(1).asText()));
+
+        var forget = declarations.get(5).path("parameters");
+        assertTrue(forget.path("properties").has("query"));
+        assertEquals("query", forget.path("required").get(0).asText());
+    }
+
     @Test void memoryToolsRejectUnsignedUsers() throws Exception {
         var result = registry.execute("save_memory", json.readTree(
             "{\"key\":\"language\",\"content\":\"Prefers Java\"}"));
