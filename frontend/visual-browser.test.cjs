@@ -471,7 +471,7 @@ test("account and editor overlays keep keyboard focus contained and close with E
     await page.locator("#accountPanel").waitFor({ state: "visible" });
     await page.waitForFunction(() => document.activeElement?.id === "accountPanelClose");
     await page.keyboard.press("Shift+Tab");
-    assert.equal(await page.evaluate(() => document.activeElement?.type), "checkbox",
+    assert.equal(await page.evaluate(() => document.activeElement?.id), "dictationSettingsLanguage",
       "Shift+Tab from the first account-panel control must wrap to its last control");
     await page.keyboard.press("Escape");
     await page.locator("#accountPanel").waitFor({ state: "hidden" });
