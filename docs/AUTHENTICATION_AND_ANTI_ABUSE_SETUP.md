@@ -15,7 +15,9 @@ Google sign-in is integrated, but it cannot complete until a real OAuth client I
 7. Under the same OAuth client, reveal/copy the **Client secret** and add it to Render as `GOOGLE_CLIENT_SECRET`. Keep this secret only on the backend; never put it in frontend code, HTML, JavaScript, or a committed file.
 8. Save both variables and wait for Render to redeploy.
 
-For this popup authorization-code flow, the origin is `https://uml-studio-6lko.onrender.com` and it must be in **Authorized JavaScript origins**. No **Authorized redirect URI** is needed for GIS popup mode. The backend sends the exact page origin as the `redirect_uri` during the token exchange, as required by the popup code flow. The browser only receives the public client ID; `GOOGLE_CLIENT_SECRET` is read by the Java backend.
+For this popup authorization-code flow, add `https://uml-studio-6lko.onrender.com` to **Authorized JavaScript origins** and also to **Authorized redirect URIs** (the same origin, no extra callback path). GIS popup mode defaults `redirect_uri` to the calling page's origin; the backend sends that exact origin during the token exchange. No separate callback endpoint URL or path is needed. The browser only receives the public client ID; `GOOGLE_CLIENT_SECRET` is read by the Java backend.
+
+Google's popup flow also requires the `X-Requested-With: XmlHttpRequest` header to be checked server-side and the `Cross-Origin-Opener-Policy: same-origin-allow-popups` response header. Primesupa sends and validates that header and sets the required COOP policy. The existing CSP already permits Google's GIS script, frame and connection origins; the popup token exchange is server-to-server, so no additional browser CSP origin is needed.
 
 ## Cloudflare Turnstile
 
