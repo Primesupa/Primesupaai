@@ -1009,14 +1009,16 @@ test("mobile home keeps the composer at the safe-area bottom, 2x2 shortcuts and 
   page=await preparePage(browser,server.address(),{width:390,height:844},"dark",true);await revealHomeFixture(page);
   const layout=await page.evaluate(()=>{
    const box=s=>document.querySelector(s).getBoundingClientRect(),grid=document.querySelector(".starter-grid"),composer=box("#chatForm"),area=box(".welcome>.composer-area"),welcome=box(".welcome");
-   return {composerTop:composer.top,composerBottom:composer.bottom,composerLeft:composer.left,composerRight:composer.right,areaBottom:area.bottom,viewport:innerHeight,columns:getComputedStyle(grid).gridTemplateColumns.split(" ").length,cardCount:grid.children.length,descriptions:Array.from(grid.querySelectorAll(".starter-copy small")).map(n=>({clamp:getComputedStyle(n).webkitLineClamp,lines:n.getBoundingClientRect().height/parseFloat(getComputedStyle(n).lineHeight)})),context:getComputedStyle(document.querySelector(".composer-context")).display,gridBottom:box(".starter-grid").bottom,welcomeTop:welcome.top,welcomeBottom:welcome.bottom,scrollHeight:document.documentElement.scrollHeight};
+   const greeting=box("#greeting"),topbar=box(".topbar"),gridBottom=box(".starter-grid").bottom;
+   return {composerTop:composer.top,composerBottom:composer.bottom,composerLeft:composer.left,composerRight:composer.right,areaBottom:area.bottom,viewport:innerHeight,columns:getComputedStyle(grid).gridTemplateColumns.split(" ").length,cardCount:grid.children.length,descriptions:Array.from(grid.querySelectorAll(".starter-copy small")).map(n=>({clamp:getComputedStyle(n).webkitLineClamp,lines:n.getBoundingClientRect().height/parseFloat(getComputedStyle(n).lineHeight)})),context:getComputedStyle(document.querySelector(".composer-context")).display,gridBottom,welcomeTop:welcome.top,welcomeBottom:welcome.bottom,contentCenter:(greeting.top+gridBottom)/2,availableCenter:(topbar.bottom+composer.top)/2,scrollHeight:document.documentElement.scrollHeight};
   });
   assert.ok(layout.composerBottom<=layout.viewport-4,"mobile composer must sit above the safe-area edge");
   assert.ok(Math.abs(layout.composerLeft-12)<1&&Math.abs(layout.composerRight-(390-12))<1,"composer must have 12px side margins");
   assert.equal(layout.columns,2);assert.equal(layout.cardCount,4);
   assert.ok(layout.descriptions.every(d=>d.clamp==="2"&&d.lines<=2.1),"shortcut descriptions must clamp to two lines");
   assert.notEqual(layout.context,"none","General assistant chip must remain visible");
-  assert.ok(layout.gridBottom<layout.composerBottom,"shortcut cards must remain above the fixed composer");
+  assert.ok(layout.gridBottom<layout.composerTop,"shortcut cards must remain above the fixed composer");
+  assert.ok(Math.abs(layout.contentCenter-layout.availableCenter)<=24,"greeting and shortcut cards must be vertically centered above the composer");
   assert.equal(layout.scrollHeight,layout.viewport,"mobile home must not overflow vertically");
   await page.screenshot({path:path.join(screenshotDir,"mobile-home-390x844.png")});
   assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
