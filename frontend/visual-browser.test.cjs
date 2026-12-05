@@ -1059,8 +1059,8 @@ test("mobile drawer close control stays in header and drawer reopens at scroll t
 test("failed avatar images fall back to orange initials on desktop and mobile account surfaces",async()=>{
  const server=await startStaticServer(),browser=await chromium.launch({headless:true});
  try{
-  for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
-   const page=await preparePage(browser,server.address(),viewport,"dark",true);
+  for(const theme of ["dark","light"])for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+   const page=await preparePage(browser,server.address(),viewport,theme,true);
    try{
     await page.route("**/api/auth/me",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({authenticated:true,user:{id:"ci-user-1",email:"ayoub@example.test",displayName:"Ayoub",picture:"/broken-avatar.png"}})}));
     await page.route("**/broken-avatar.png",route=>route.fulfill({status:404,contentType:"text/plain",body:"missing"}));
