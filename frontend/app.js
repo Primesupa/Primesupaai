@@ -1017,8 +1017,33 @@ document.addEventListener("keydown", event => {
   const resetPanel=document.querySelector("#authResetPanel"),resetRequestForm=document.querySelector("#authResetRequestForm");
   const resetConfirmForm=document.querySelector("#authResetConfirmForm"),resetCode=document.querySelector("#authResetCode");
   const newPassword=document.querySelector("#authNewPassword"),resetMessage=document.querySelector("#authResetMessage");
+  const resetDelivery=document.querySelector("#authResetDelivery"),resetSentTo=document.querySelector("#authResetSentTo");
+  const resetResendButton=document.querySelector("#authResetResend"),resetDifferentEmail=document.querySelector("#authResetDifferentEmail");
   const forgotButton=document.querySelector("#forgotPasswordButton"),resendExistingButton=document.querySelector("#resendExistingButton");
-  let pendingEmail="";
+  let pendingEmail="",resetResendUntil=0,resetResendTimer=null;
+  function setAuthMessage(element,message,state="info"){
+    if(!element)return;
+    element.textContent=message;
+    element.dataset.state=state;
+  }
+  function maskRecoveryEmail(value){
+    const [local,domain]=String(value||"").split("@");
+    return local&&domain?local.charAt(0)+"•••@"+domain:"your email address";
+  }
+  function updateResetResendCooldown(){
+    const remaining=Math.max(0,resetResendUntil-Date.now());
+    resetResendButton.disabled=remaining>0;
+    resetResendButton.textContent=remaining>0?"Resend code ("+Math.ceil(remaining/1000)+"s)":"Resend code";
+    if(remaining===0&&resetResendTimer!==null){
+      window.clearInterval(resetResendTimer);resetResendTimer=null;
+    }
+  }
+  function startResetResendCooldown(){
+    resetResendUntil=Date.now()+60000;
+    if(resetResendTimer!==null)window.clearInterval(resetResendTimer);
+    updateResetResendCooldown();
+    resetResendTimer=window.setInterval(updateResetResendCooldown,250);
+  }
   const profileDialog=document.querySelector("#profileDialog"),profileForm=document.querySelector("#profileForm");
   const profileNameInput=document.querySelector("#profileDisplayName"),profileError=document.querySelector("#profileError");
   const accountMenu=document.querySelector("#accountMenu"),accountMenuButton=document.querySelector("#accountMenuButton");
@@ -1273,7 +1298,7 @@ document.addEventListener("keydown", event => {
       if(registerMode&&result.verificationRequired){
         pendingEmail=emailInput.value.trim();form.hidden=true;googleHost.hidden=true;divider.hidden=true;switchButton.hidden=true;if(switchRow)switchRow.hidden=true;
         verifyPanel.hidden=false;captchaMount.hidden=true;heading.textContent="Check your email";intro.textContent="Enter the six-digit code we sent to "+pendingEmail+".";
-        verifyMessage.textContent="The code expires in 10 minutes.";verifyCode.focus();return;
+        setAuthMessage(verifyMessage,"The code expires in 10 minutes.","info");verifyCode.focus();return;
       }
       activateAccount(result.user,true);
     }catch(error){
@@ -1537,15 +1562,15 @@ document.addEventListener("keydown", event => {
   document.querySelector("#profileDialogBackdrop").addEventListener("click",()=>profileDialog.hidden=true);
   document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!profileDialog.hidden)profileDialog.hidden=true;});
   verifyForm.addEventListener("submit",async event=>{
-    event.preventDefault();verifyMessage.textContent="Verifying…";
+    event.preventDefault();setAuthMessage(verifyMessage,"Verifying…","info");
     try{const result=await authRequest("/api/auth/verify-email",{email:pendingEmail||emailInput.value.trim(),code:verifyCode.value.trim()});
       verifyCode.value="";activateAccount(result.user,true);
-    }catch(error){verifyMessage.textContent=error.message;}
+    }catch(error){setAuthMessage(verifyMessage,error.message,"error");}
   });
   document.querySelector("#resendVerificationButton").addEventListener("click",async()=>{
-    verifyMessage.textContent="Sending a new code…";
-    try{const result=await authRequest("/api/auth/resend-verification",{email:pendingEmail||emailInput.value.trim()});verifyMessage.textContent=result.message||"If the account is pending, a new code has been sent.";}
-    catch(error){verifyMessage.textContent=error.message;}
+    setAuthMessage(verifyMessage,"Sending a new code…","info");
+    try{const result=await authRequest("/api/auth/resend-verification",{email:pendingEmail||emailInput.value.trim()});setAuthMessage(verifyMessage,result.message||"If the account is pending, a new code has been sent.","info");}
+    catch(error){setAuthMessage(verifyMessage,error.message,"error");}
   });
   document.querySelector("#backFromVerifyButton").addEventListener("click",()=>setMode(false));
   resendExistingButton.addEventListener("click",async()=>{
@@ -1555,21 +1580,41 @@ document.addEventListener("keydown", event => {
   document.querySelector("#editAuthEmail").addEventListener("click",editAuthEmail);
   forgotButton.addEventListener("click",()=>{
     pendingEmail=emailInput.value.trim();resetEmailInput.value=pendingEmail;form.hidden=true;googleHost.hidden=true;divider.hidden=true;captchaMount.hidden=true;switchButton.hidden=true;if(switchRow)switchRow.hidden=true;
-    resetPanel.hidden=false;resetRequestForm.hidden=false;resetConfirmForm.hidden=true;resetMessage.textContent="Enter your account email, then request a recovery code.";
+    resetPanel.hidden=false;resetRequestForm.hidden=false;resetConfirmForm.hidden=true;resetDelivery.hidden=true;
+    setAuthMessage(resetMessage,"Enter your account email, then request a recovery code.","info");
     heading.textContent="Reset your password";intro.textContent="We'll send a code if a verified account exists for that address.";
   });
   resetRequestForm.addEventListener("submit",async event=>{
-    event.preventDefault();resetMessage.textContent="Requesting recovery code…";
-    try{const result=await authRequest("/api/auth/password-reset/request",{email:resetEmailInput.value.trim()});
+    event.preventDefault();setAuthMessage(resetMessage,"Requesting recovery code…","info");
+    try{
+      await authRequest("/api/auth/password-reset/request",{email:resetEmailInput.value.trim()});
       pendingEmail=resetEmailInput.value.trim();resetRequestForm.hidden=true;resetConfirmForm.hidden=false;
-      resetMessage.textContent=result.message||"If a verified account exists, a recovery code has been sent.";resetCode.focus();
-    }catch(error){resetMessage.textContent=error.message;}
+      resetDelivery.hidden=false;resetSentTo.textContent="Code sent to "+maskRecoveryEmail(pendingEmail);
+      setAuthMessage(resetMessage,"If a verified account exists, a recovery code has been sent.","info");
+      startResetResendCooldown();resetCode.focus();
+    }catch(error){setAuthMessage(resetMessage,error.message,"error");}
+  });
+  resetResendButton.addEventListener("click",async()=>{
+    if(resetResendButton.disabled||!pendingEmail)return;
+    setAuthMessage(resetMessage,"Requesting another recovery code…","info");
+    try{
+      await authRequest("/api/auth/password-reset/request",{email:pendingEmail});
+      setAuthMessage(resetMessage,"If a verified account exists, a new recovery code has been sent.","info");
+      startResetResendCooldown();
+    }catch(error){setAuthMessage(resetMessage,error.message,"error");}
+  });
+  resetDifferentEmail.addEventListener("click",()=>{
+    pendingEmail="";resetEmailInput.value="";resetDelivery.hidden=true;resetConfirmForm.hidden=true;resetRequestForm.hidden=false;
+    setAuthMessage(resetMessage,"Enter the email address for your account.","info");resetEmailInput.focus();
   });
   resetConfirmForm.addEventListener("submit",async event=>{
-    event.preventDefault();resetMessage.textContent="Updating your password…";
-    try{const result=await authRequest("/api/auth/password-reset/confirm",{email:pendingEmail||emailInput.value.trim(),code:resetCode.value.trim(),newPassword:newPassword.value});
-      newPassword.value="";resetCode.value="";resetPanel.hidden=true;setMode(false);errorBox.textContent=result.message||"Password updated. Please sign in.";
-    }catch(error){resetMessage.textContent=error.message;}
+    event.preventDefault();setAuthMessage(resetMessage,"Updating your password…","info");
+    try{
+      const result=await authRequest("/api/auth/password-reset/confirm",{email:pendingEmail||emailInput.value.trim(),code:resetCode.value.trim(),newPassword:newPassword.value});
+      newPassword.value="";resetCode.value="";resetConfirmForm.hidden=true;resetRequestForm.hidden=true;resetDelivery.hidden=true;
+      setAuthMessage(resetMessage,result.message||"Password updated. Please sign in.","success");
+      heading.textContent="Reset your password";intro.textContent="Your password has been updated. Sign in with your new password.";
+    }catch(error){setAuthMessage(resetMessage,error.message,"error");}
   });
   document.querySelector("#backFromResetButton").addEventListener("click",()=>setMode(false));
   form.addEventListener("submit",submitAuth);switchButton.addEventListener("click",()=>setMode(!registerMode));setMode(false);initialize();
