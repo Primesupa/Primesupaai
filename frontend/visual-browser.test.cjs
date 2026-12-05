@@ -481,13 +481,14 @@ test("UML answers render previews with zoom controls and SVG and PNG export acti
  try{
   page=await preparePage(browser,address,{width:1280,height:850},"dark",true);
   await page.route("**/api/uml/render",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({format:"svg",imageData:"data:image/svg+xml;base64,"+Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="white"/></svg>').toString("base64")})}));
-  const renderResponsePromise=page.waitForResponse(response=>response.url().includes("/api/uml/render"),{timeout:10000});
+  const renderResponsePromise=page.waitForResponse(response=>response.url().includes("/api/uml/render"),{timeout:10000}).catch(error=>({error}));
   const umlReply=["Diagram:","","```plantuml","@startuml","Alice -> Bob: Hello","@enduml","```"].join(String.fromCharCode(10));
   const messageInfo=await page.evaluate(reply=>{const extracted=window.extractPlantUml(reply),message=window.addMessage("assistant",reply,null,false,null,false,true),card=message.querySelector(".uml-preview-card"),rect=card?.getBoundingClientRect();return {extracted,hasCard:Boolean(card),display:card?getComputedStyle(card).display:"missing",parentHidden:message.closest("#conversation")?.hidden,width:rect?.width,height:rect?.height};},umlReply);
   assert.ok((messageInfo.extracted||"").includes("@startuml")&&(messageInfo.extracted||"").includes("@enduml"),JSON.stringify(messageInfo));
   assert.equal(messageInfo.hasCard,true,JSON.stringify(messageInfo));
   assert.ok(messageInfo.width>0&&messageInfo.height>0,JSON.stringify(messageInfo));
   const renderResponse=await renderResponsePromise;
+  assert.equal(Boolean(renderResponse.error),false,renderResponse.error?.message||"UML render response was not received");
   assert.equal(renderResponse.status(),200);
   const renderPayload=await renderResponse.json();
   assert.equal(renderPayload.format,"svg");
