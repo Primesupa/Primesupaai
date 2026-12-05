@@ -14,6 +14,40 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class GeminiClientTest {
     @Test
+    void includesEveryImageAttachmentInTheSameUserTurn() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        ObjectMapper json = new ObjectMapper();
+        List<String> requests = new CopyOnWriteArrayList<>();
+        server.createContext("/v1beta/models/gemini-test:generateContent", exchange -> {
+            requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] body = "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"I can see both files.\"}]}}]}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/models/";
+            GeminiClient client = new GeminiClient("test-key", "gemini-test", HttpClient.newHttpClient(), endpoint);
+            String answer = client.completeWithAttachments("system", JsonNodeFactory.instance.arrayNode(),
+                "Describe these images.", List.of("data:image/png;base64,AAAA", "data:image/jpeg;base64,BBBB"),
+                new AgentToolRegistry(new CalculatorTool(), new UnitConversionTool(), new WebResearchTool("")));
+            assertEquals("I can see both files.", answer);
+            var request = json.readTree(requests.get(0));
+            var parts = request.path("contents").get(0).path("parts");
+            assertEquals(3, parts.size());
+            assertEquals("Describe these images.", parts.get(0).path("text").asText());
+            assertEquals("image/png", parts.get(1).path("inlineData").path("mimeType").asText());
+            assertEquals("AAAA", parts.get(1).path("inlineData").path("data").asText());
+            assertEquals("image/jpeg", parts.get(2).path("inlineData").path("mimeType").asText());
+            assertEquals("BBBB", parts.get(2).path("inlineData").path("data").asText());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void reportsTheConfiguredGeminiModelWithoutExposingCredentials() {
         GeminiClient configured = new GeminiClient("test-key-not-used", "gemini-test-model");
         assertTrue(configured.isConfigured());

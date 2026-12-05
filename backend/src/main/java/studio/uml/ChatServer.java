@@ -17,6 +17,11 @@ import java.util.regex.Pattern;
 
 public final class ChatServer {
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final int MAX_CHAT_ATTACHMENTS = 5;
+    private static final long MAX_ATTACHMENT_FILE_BYTES = 3L * 1024 * 1024;
+    private static final long MAX_ATTACHMENT_TOTAL_BYTES = 3L * 1024 * 1024;
+    private static final java.util.Set<String> CHAT_IMAGE_MIMES = java.util.Set.of("image/png", "image/jpeg", "image/webp", "image/gif");
+    private static final java.util.Set<String> CHAT_TEXT_EXTENSIONS = java.util.Set.of("txt","md","json","csv","xml","html","css","js","jsx","ts","tsx","java","py","sql","yml","yaml","toml","log","properties","sh","c","h","cpp","cs","go","rs","php","rb");
     private static final String SYSTEM_PROMPT = """
         You are PRIMESUPA — a capable, friendly, honest general-purpose AI assistant.
         Your strongest speciality is UML, object-oriented programming, software engineering,
@@ -560,6 +565,10 @@ public final class ChatServer {
                     if (attachment instanceof org.bson.Document file) {
                         item.set("attachment", JSON.valueToTree(file));
                     }
+                    Object attachments = message.get("attachments");
+                    if (attachments instanceof java.util.List<?> files && !files.isEmpty()) {
+                        item.set("attachments", JSON.valueToTree(files));
+                    }
                     Object storedSources = message.get("sources");
                     if (storedSources instanceof java.util.List<?> sourceList && !sourceList.isEmpty()) {
                         item.set("sources", JSON.valueToTree(sourceList));
@@ -619,16 +628,25 @@ public final class ChatServer {
                 org.bson.Document doc = new org.bson.Document("_id", java.util.UUID.randomUUID().toString())
                     .append("ownerId", user.id()).append("conversationId", suffix)
                     .append("role", role).append("content", content).append("createdAt", new java.util.Date());
-                JsonNode attachment = item.path("attachment");
-                if (role.equals("user") && attachment.isObject()) {
-                    String mime = attachment.path("mimeType").asText("");
-                    String data = attachment.path("data").asText("");
-                    if (!java.util.Set.of("image/png","image/jpeg","image/webp","image/gif").contains(mime)
-                        || !data.startsWith("data:" + mime + ";base64,") || data.length() > 4_200_000) {
-                        send(x, 400, "{\"error\":\"Chat attachment is invalid or too large.\"}", "application/json"); return;
+                if (role.equals("user")) {
+                    java.util.List<JsonNode> attachments = collectChatAttachments(item);
+                    if (attachments.size() > MAX_CHAT_ATTACHMENTS) {
+                        send(x, 413, "{\"error\":\"A message can contain up to 5 attachments.\"}", "application/json"); return;
                     }
-                    doc.append("attachment", new org.bson.Document("name", attachment.path("name").asText("image"))
-                        .append("mimeType", mime).append("data", data));
+                    long attachmentBytes = 0;
+                    java.util.List<org.bson.Document> storedAttachments = new java.util.ArrayList<>();
+                    try {
+                        for (JsonNode attachment : attachments) {
+                            attachmentBytes += validateChatAttachment(attachment);
+                            if (attachmentBytes > MAX_ATTACHMENT_TOTAL_BYTES) {
+                                send(x, 413, "{\"error\":\"Attachments must total 3 MB or less per message.\"}", "application/json"); return;
+                            }
+                            storedAttachments.add(chatAttachmentDocument(attachment));
+                        }
+                    } catch (IllegalArgumentException invalidAttachment) {
+                        send(x, 400, "{\"error\":\"Chat attachment is invalid or unsupported.\"}", "application/json"); return;
+                    }
+                    if (!storedAttachments.isEmpty()) doc.append("attachments", storedAttachments);
                 }
                 if (role.equals("assistant") && item.path("sources").isArray()) {
                     java.util.List<org.bson.Document> safeSources = sanitizeResearchSources(item.path("sources"));
@@ -639,12 +657,72 @@ public final class ChatServer {
             String title = input.path("title").asText("New chat");
             database.replaceConversationMessages(user.id(), suffix, docs, title.substring(0, Math.min(80, title.length())));
             send(x, 200, "{\"ok\":true}", "application/json");
+        } catch (IllegalArgumentException error) {
+            send(x, 400, "{\"error\":\"Chat history contains an invalid attachment or field.\"}", "application/json");
         } catch (SecurityException error) {
             send(x, 404, "{\"error\":\"Chat not found.\"}", "application/json");
         } catch (Exception error) {
             System.err.println("Chat history operation failed (" + error.getClass().getSimpleName() + ").");
             send(x, 503, "{\"error\":\"Chat history could not be updated. Please retry.\"}", "application/json");
         }
+    }
+
+    private static java.util.List<JsonNode> collectChatAttachments(JsonNode item) {
+        java.util.List<JsonNode> attachments = new java.util.ArrayList<>();
+        JsonNode many = item.path("attachments");
+        if (many.isArray()) {
+            many.forEach(attachments::add);
+        } else if (item.path("attachment").isObject()) {
+            attachments.add(item.path("attachment"));
+        }
+        return attachments;
+    }
+
+    private static long validateChatAttachment(JsonNode attachment) {
+        if (attachment == null || !attachment.isObject()) throw new IllegalArgumentException("Invalid attachment.");
+        String name = attachment.path("name").asText("").strip();
+        String mime = attachment.path("mimeType").asText("").toLowerCase(java.util.Locale.ROOT);
+        long declaredSize = attachment.path("size").asLong(-1);
+        if (name.isBlank() || name.length() > 255 || declaredSize > MAX_ATTACHMENT_FILE_BYTES) {
+            throw new IllegalArgumentException("Invalid attachment metadata.");
+        }
+        if (CHAT_IMAGE_MIMES.contains(mime)) {
+            String data = attachment.path("data").asText("");
+            String prefix = "data:" + mime + ";base64,";
+            if (!data.startsWith(prefix)) throw new IllegalArgumentException("Invalid image data.");
+            String encoded = data.substring(prefix.length());
+            if (encoded.isEmpty() || encoded.length() > 4_200_000 || encoded.length() % 4 != 0
+                || !encoded.matches("[A-Za-z0-9+/]*={0,2}")) {
+                throw new IllegalArgumentException("Invalid image encoding.");
+            }
+            int padding = encoded.endsWith("==") ? 2 : encoded.endsWith("=") ? 1 : 0;
+            long decodedSize = (encoded.length() / 4L) * 3L - padding;
+            if (decodedSize > MAX_ATTACHMENT_FILE_BYTES) throw new IllegalArgumentException("Image too large.");
+            return Math.max(decodedSize, Math.max(0, declaredSize));
+        }
+        String extension = "";
+        int dot = name.lastIndexOf('.');
+        if (dot >= 0 && dot < name.length() - 1) extension = name.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
+        boolean textMime = mime.startsWith("text/") || java.util.Set.of("application/json","application/xml","application/javascript").contains(mime);
+        if (!textMime && !CHAT_TEXT_EXTENSIONS.contains(extension)) throw new IllegalArgumentException("Unsupported file type.");
+        String text = attachment.path("text").asText(null);
+        if (text == null || text.length() > 10_000) throw new IllegalArgumentException("Text attachment too large.");
+        long contentBytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        if (contentBytes > MAX_ATTACHMENT_FILE_BYTES) throw new IllegalArgumentException("Text attachment too large.");
+        return Math.max(contentBytes, Math.max(0, declaredSize));
+    }
+
+    private static org.bson.Document chatAttachmentDocument(JsonNode attachment) {
+        String mime = attachment.path("mimeType").asText("").toLowerCase(java.util.Locale.ROOT);
+        org.bson.Document stored = new org.bson.Document("name", attachment.path("name").asText("attachment"))
+            .append("mimeType", mime)
+            .append("size", attachment.path("size").asLong(0));
+        if (CHAT_IMAGE_MIMES.contains(mime)) {
+            stored.append("data", attachment.path("data").asText(""));
+        } else {
+            stored.append("text", attachment.path("text").asText(""));
+        }
+        return stored;
     }
 
     private static long dateMillis(Object value) {
@@ -803,7 +881,31 @@ public final class ChatServer {
             }
 
             JsonNode history = input.path("history");
-            StringBuilder guardContext = new StringBuilder(message);
+            java.util.List<JsonNode> attachments = collectChatAttachments(input);
+            if (attachments.size() > MAX_CHAT_ATTACHMENTS) {
+                send(x, 413, "{\"error\":\"A message can contain up to 5 attachments.\"}", "application/json"); return;
+            }
+            java.util.List<String> imageData = new java.util.ArrayList<>();
+            StringBuilder attachmentContext = new StringBuilder();
+            long attachmentBytes = 0;
+            try {
+                for (JsonNode attachment : attachments) {
+                    attachmentBytes += validateChatAttachment(attachment);
+                    if (attachmentBytes > MAX_ATTACHMENT_TOTAL_BYTES) {
+                        send(x, 413, "{\"error\":\"Attachments must total 3 MB or less per message.\"}", "application/json"); return;
+                    }
+                    if (CHAT_IMAGE_MIMES.contains(attachment.path("mimeType").asText(""))) {
+                        imageData.add(attachment.path("data").asText(""));
+                    } else {
+                        attachmentContext.append("\n\nAttached file: ").append(attachment.path("name").asText("file"))
+                            .append("\n<FILE CONTENT>\n").append(attachment.path("text").asText(""))
+                            .append("\n</FILE CONTENT>");
+                    }
+                }
+            } catch (IllegalArgumentException invalidAttachment) {
+                send(x, 400, "{\"error\":\"One or more attachments are invalid or unsupported.\"}", "application/json"); return;
+            }
+            StringBuilder guardContext = new StringBuilder(message).append(attachmentContext);
             if (isShortFollowUp(message) && history.isArray()) {
                 int start = Math.max(0, history.size() - 6);
                 for (int i = start; i < history.size(); i++) {
@@ -841,24 +943,12 @@ public final class ChatServer {
                 return;
             }
 
-            String imageData = null;
-            JsonNode attachment = input.path("attachment");
-            if (!attachment.isMissingNode() && !attachment.isNull()) {
-                String mimeType = attachment.path("mimeType").asText("");
-                String data = attachment.path("data").asText("");
-                if (!java.util.Set.of("image/png", "image/jpeg", "image/webp", "image/gif").contains(mimeType)
-                    || !data.startsWith("data:" + mimeType + ";base64,")
-                    || data.length() > 4_200_000) {
-                    send(x, 413, "{\"error\":\"Unsupported or oversized image attachment (maximum 3 MB).\"}", "application/json");
-                    return;
-                }
-                imageData = data;
-            }
+            String messageWithAttachments = message + attachmentContext;
             stage = "gemini";
             AgentToolRegistry requestTools = new AgentToolRegistry(
                 new CalculatorTool(), new UnitConversionTool(), webResearch, database,
                 signedIn == null ? null : signedIn.id());
-            String answer = llm.complete(activeSystemPrompt, history, message, imageData, requestTools);
+            String answer = llm.completeWithAttachments(activeSystemPrompt, history, messageWithAttachments, imageData, requestTools);
             String saved = null;
             Matcher matcher = Pattern.compile("```plantuml\\s*\\R([\\s\\S]*?)\\R```",
                 Pattern.CASE_INSENSITIVE).matcher(answer);

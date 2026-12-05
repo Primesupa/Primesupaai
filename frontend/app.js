@@ -25,7 +25,8 @@ const imageEditorPane = document.querySelector("#imageEditorPane");
 const imageCanvas = document.querySelector("#imageCanvas");
 const imageContext = imageCanvas.getContext("2d");
 let activeFile = null;
-let pendingImageAttachment = null;
+let pendingAttachments = [];
+let filePickerPurpose = "composer";
 let activeImage = null;
 let originalImage = null;
 let imageFlip = false;
@@ -391,11 +392,22 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
       console.warn("Math rendering skipped:", error);
     }
   }
-  if (role === "user" && imageAttachment && imageAttachment.data) {
-    const wrap=document.createElement("div");wrap.className="message-image-wrap";
-    const imagePreview=document.createElement("img");imagePreview.className="message-image-attachment";imagePreview.src=imageAttachment.data;imagePreview.alt=imageAttachment.name||"Attached image";imagePreview.loading="lazy";
-    const actions=document.createElement("div");actions.className="message-image-actions";const edit=document.createElement("button");edit.type="button";edit.textContent="Edit image";edit.addEventListener("click",()=>openImageStudioFromAttachment(imageAttachment));
-    actions.append(edit);wrap.append(imagePreview,actions);article.append(meta,wrap,body);
+  const messageAttachments = Array.isArray(imageAttachment) ? imageAttachment : (imageAttachment ? [imageAttachment] : []);
+  if (role === "user" && messageAttachments.length) {
+    const wrap=document.createElement("div");wrap.className="message-attachments";
+    messageAttachments.forEach(attachment=>{
+      if(attachment.data&&String(attachment.mimeType||"").startsWith("image/")){
+        const card=document.createElement("div");card.className="message-image-wrap";
+        const imagePreview=document.createElement("img");imagePreview.className="message-image-attachment";imagePreview.src=attachment.data;imagePreview.alt=attachment.name||"Attached image";imagePreview.loading="lazy";
+        const actions=document.createElement("div");actions.className="message-image-actions";const edit=document.createElement("button");edit.type="button";edit.textContent="Edit image";edit.addEventListener("click",()=>openImageStudioFromAttachment(attachment));
+        actions.append(edit);card.append(imagePreview,actions);wrap.append(card);
+      }else{
+        const chip=document.createElement("div");chip.className="message-attachment-file";
+        const icon=document.createElement("span");icon.className="attachment-file-icon";icon.textContent=/\.(java|js|jsx|ts|tsx|py|sql|css|html|xml|json|yml|yaml|sh|c|h|cpp|cs|go|rs|php|rb)$/i.test(attachment.name||"")?"</>":"▤";
+        const label=document.createElement("span");label.textContent=attachment.name||"Attached file";chip.append(icon,label);wrap.append(chip);
+      }
+    });
+    article.append(meta,wrap,body);
   } else article.append(meta,body);
   if (savedFile) {
     const note = document.createElement("div");
@@ -484,7 +496,7 @@ function addUmlWorkspace(article,text){
   renderPlantUmlPreview(card,source,status);
 }
 function updateSendButtonState() {
-  sendButton.disabled = sending || (!input.value.trim() && !pendingImageAttachment);
+  sendButton.disabled = sending || (!input.value.trim() && !pendingAttachments.length);
 }
 function setBusy(busy) {
   sending = busy;
@@ -503,14 +515,15 @@ function isExplicitSaveRequest(text) {
     || directFileAsk
     || /\b(make|create|generate)\b.{0,45}\b(a|an)\s+\.(txt|md|pdf|docx|csv|json)\b/i.test(request);
 }
-async function submit(text, imageAttachment = null) {
+async function submit(text, attachmentOverride = null) {
   const prompt = text.trim();
-  const attachment = imageAttachment || pendingImageAttachment;
-  const messageText = prompt || (attachment ? "Please analyze the attached image." : "");
+  const attachments = Array.isArray(attachmentOverride) ? attachmentOverride
+    : attachmentOverride ? [attachmentOverride] : pendingAttachments.slice();
+  const messageText = prompt || (attachments.length ? "Please analyze the attached files." : "");
   const saveRequested = isExplicitSaveRequest(messageText);
   if ((!messageText && !attachment) || sending) return;
-  addMessage("user", messageText, null, false, attachment);
-  pendingImageAttachment = null;
+  addMessage("user", messageText, null, false, attachments);
+  pendingAttachments = [];
   updatePendingAttachment();
   input.value = "";
   clearDraft();
@@ -525,7 +538,7 @@ async function submit(text, imageAttachment = null) {
     const response = await fetch("/api/chat", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: messageText, history: conversationHistory.slice(-16), attachment }),
+      body: JSON.stringify({ message: messageText, history: conversationHistory.slice(-16), attachments }),
       signal: AbortSignal.timeout(100000)
     });
     const data = await response.json().catch(() => ({}));
@@ -534,7 +547,7 @@ async function submit(text, imageAttachment = null) {
     const reply = normalizeAssistantText(data.reply || "The assistant returned an empty response.");
     pending.remove();
     addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated), true, data.researchSources || null);
-    conversationHistory.push({ role: "user", content: messageText, ...(attachment ? { attachment } : {}) }, { role: "assistant", content: reply, ...(Array.isArray(data.researchSources) && data.researchSources.length ? { sources: data.researchSources } : {}) });
+    conversationHistory.push({ role: "user", content: messageText, ...(attachments.length ? { attachments } : {}) }, { role: "assistant", content: reply, ...(Array.isArray(data.researchSources) && data.researchSources.length ? { sources: data.researchSources } : {}) });
     if (conversationHistory.length > 16) conversationHistory = conversationHistory.slice(-16);
     persistCurrentChat();
   } catch (error) {
@@ -554,7 +567,7 @@ async function submit(text, imageAttachment = null) {
       const previous = failed.previousElementSibling;
       if (previous?.classList.contains("user")) previous.remove();
       failed.remove();
-      submit(messageText, attachment);
+      submit(messageText, attachments);
     });
     failed.append(retry);
   } finally {
@@ -913,7 +926,7 @@ async function openSavedChat(id) {
   catch (error) { console.warn("Could not load chat:", error.message); return; }
   activeChatId = chat.id; activeChatTitle = chat.title || "New chat";
   conversationHistory = Array.isArray(chat.history) ? chat.history.slice(-100) : [];
-  messages.replaceChildren(); conversationHistory.forEach(item => addMessage(item.role, item.content, null, false, item.attachment || null, false, false, item.sources || null));
+  messages.replaceChildren(); conversationHistory.forEach(item => addMessage(item.role, item.content, null, false, Array.isArray(item.attachments) ? item.attachments : (item.attachment ? [item.attachment] : null), false, false, item.sources || null));
   if (conversationHistory.length) { showConversation(); messages.scrollTop = messages.scrollHeight; } else showWelcome();
   renderChatHistory();
 }
@@ -1171,13 +1184,29 @@ async function openImageStudioFromAttachment(attachment){try{const blob=await(aw
 const attachMenu=document.querySelector("#attachMenu"),attachTrigger=document.querySelector("#openFileEditor");
 function closeAttachMenu(){attachMenu.hidden=true;attachTrigger.setAttribute("aria-expanded","false");}
 attachTrigger.addEventListener("click",event=>{event.stopPropagation();attachMenu.hidden=!attachMenu.hidden;attachTrigger.setAttribute("aria-expanded",String(!attachMenu.hidden));});
-document.querySelector("#chooseLocalFile").addEventListener("click",()=>{closeAttachMenu();filePicker.click();});
+document.querySelector("#chooseLocalFile").addEventListener("click",()=>{closeAttachMenu();filePickerPurpose="composer";filePicker.multiple=true;filePicker.click();});
 document.querySelector("#chooseImageStudio").addEventListener("click",()=>{closeAttachMenu();showImageStudio();});
 document.addEventListener("click",event=>{if(!event.target.closest(".attach-menu-wrap"))closeAttachMenu();});
 document.addEventListener("keydown",event=>{if(event.key==="Escape")closeAttachMenu();});
-filePicker.addEventListener("change",async()=>{const file=filePicker.files&&filePicker.files[0];if(!file)return;if(file.size>3*1024*1024){alert("Please choose a file smaller than 3 MB.");filePicker.value="";return;}activeFile=file;if(file.type.startsWith("image/")){loadImageIntoStudio(file);filePicker.value="";return;}if(/^(text\/|application\/(json|xml|javascript))/.test(file.type)||/\.(txt|md|json|csv|xml|html|css|js|jsx|ts|tsx|java|py|sql|yml|yaml|toml|log|properties|sh|c|h|cpp|cs|go|rs|php|rb)$/i.test(file.name)){textFileEditor.value=await file.text();activeImage=false;document.querySelector("#fileEditorTitle").textContent=file.name;document.querySelector("#sendFileToAI").hidden=false;showFileEditor();}else{alert("Primesupa can edit text files and common images (PNG, JPG, WebP, GIF).");filePicker.value="";}});
+filePicker.addEventListener("change",async()=>{
+  const files=Array.from(filePicker.files||[]);
+  if(!files.length)return;
+  if(filePickerPurpose==="composer"){
+    await addPendingFiles(files);
+    filePicker.value="";
+    return;
+  }
+  const file=files[0];
+  if(file.size>3*1024*1024){alert("Please choose a file smaller than 3 MB.");filePicker.value="";return;}
+  activeFile=file;
+  if(file.type.startsWith("image/")){loadImageIntoStudio(file);filePicker.value="";return;}
+  if(/^(text\/|application\/(json|xml|javascript))/.test(file.type)||/\.(txt|md|json|csv|xml|html|css|js|jsx|ts|tsx|java|py|sql|yml|yaml|toml|log|properties|sh|c|h|cpp|cs|go|rs|php|rb)$/i.test(file.name)){
+    textFileEditor.value=await file.text();activeImage=false;document.querySelector("#fileEditorTitle").textContent=file.name;document.querySelector("#sendFileToAI").hidden=false;showFileEditor();
+  }else{alert("Primesupa can edit text files and common images (PNG, JPG, WebP, GIF).");filePicker.value="";}
+});
 document.querySelector("#closeFileEditor").addEventListener("click",closeFileEditor);document.querySelector("#closeImageStudio").addEventListener("click",closeImageStudio);document.querySelector("#openImageStudio").addEventListener("click",showImageStudio);
-document.querySelector("#imageStudioOpenFile").addEventListener("click",()=>filePicker.click());document.querySelector("#imageStudioEmptyChoose").addEventListener("click",()=>filePicker.click());
+function openImageStudioFilePicker(){filePickerPurpose="studio";filePicker.multiple=false;filePicker.click();}
+document.querySelector("#imageStudioOpenFile").addEventListener("click",openImageStudioFilePicker);document.querySelector("#imageStudioEmptyChoose").addEventListener("click",openImageStudioFilePicker);
 document.querySelector("#rotateImageLeft").addEventListener("click",()=>{imageRotation-=90;redrawImage();captureImageHistory();});document.querySelector("#rotateImageRight").addEventListener("click",()=>{imageRotation+=90;redrawImage();captureImageHistory();});document.querySelector("#flipImage").addEventListener("click",()=>{imageFlip=!imageFlip;redrawImage();captureImageHistory();});
 document.querySelector("#imageFilter").addEventListener("change",event=>{imageFilter=event.target.value;redrawImage();captureImageHistory();});
 for(const id of ["imageBrightness","imageContrast","imageSaturation"]){const control=document.querySelector("#"+id);control.addEventListener("input",event=>{if(id==="imageBrightness")imageBrightness=Number(event.target.value);if(id==="imageContrast")imageContrast=Number(event.target.value);if(id==="imageSaturation")imageSaturation=Number(event.target.value);redrawImage();});control.addEventListener("change",captureImageHistory);}
@@ -1186,10 +1215,133 @@ document.querySelector("#resetImage").addEventListener("click",()=>{if(!imageHis
 document.querySelector("#cropImage").addEventListener("click",()=>{if(!imageCanvas.width||!imageCanvas.height)return;const ratioText=document.querySelector("#imageCropRatio").value;let ratio=imageCanvas.width/imageCanvas.height;if(ratioText!=="free"){const[w,h]=ratioText.split(":").map(Number);ratio=w/h;}let width=imageCanvas.width,height=imageCanvas.height;if(width/height>ratio)width=Math.round(height*ratio);else height=Math.round(width/ratio);const left=Math.floor((imageCanvas.width-width)/2),top=Math.floor((imageCanvas.height-height)/2),crop=document.createElement("canvas");crop.width=width;crop.height=height;crop.getContext("2d").drawImage(imageCanvas,left,top,width,height,0,0,width,height);const cropped=new Image();cropped.onload=()=>{originalImage=cropped;imageRotation=0;imageFlip=false;imageBrightness=100;imageContrast=100;imageSaturation=100;imageFilter="none";redrawImage();captureImageHistory();};cropped.src=crop.toDataURL("image/png");});
 document.querySelector("#saveEditedFile").addEventListener("click",()=>{if(!activeImage)return;imageCanvas.toBlob(blob=>{if(blob)saveBlobAs(blob,(activeFile?.name.replace(/\.[^.]+$/,"")||"edited-image")+".png","image/png");},"image/png");});
 document.querySelector("#saveTextFile").addEventListener("click",()=>{if(!activeFile)return;const type=activeFile.type||"text/plain";saveBlobAs(new Blob([textFileEditor.value],{type}),activeFile.name,type.split(";")[0]);});
-function updatePendingAttachment(){const wrap=document.querySelector("#pendingAttachment"),preview=document.querySelector("#pendingAttachmentPreview"),name=document.querySelector("#pendingAttachmentName");if(!wrap||!preview||!name)return;wrap.hidden=!pendingImageAttachment;if(pendingImageAttachment){preview.src=pendingImageAttachment.data;name.textContent=pendingImageAttachment.name;}else{preview.removeAttribute("src");name.textContent="Attached image";}updateSendButtonState();}
-document.querySelector("#removePendingAttachment").addEventListener("click",()=>{pendingImageAttachment=null;updatePendingAttachment();input.focus();});
+const MAX_PENDING_ATTACHMENTS=5;
+const MAX_ATTACHMENT_FILE_BYTES=3*1024*1024;
+const MAX_ATTACHMENT_TOTAL_BYTES=3*1024*1024;
+const SUPPORTED_IMAGE_MIMES=new Set(["image/png","image/jpeg","image/webp","image/gif"]);
+const SUPPORTED_TEXT_EXTENSIONS=new Set(["txt","md","json","csv","xml","html","css","js","jsx","ts","tsx","java","py","sql","yml","yaml","toml","log","properties","sh","c","h","cpp","cs","go","rs","php","rb"]);
+function attachmentExtension(name){return String(name||"").toLowerCase().split(".").pop();}
+function attachmentIsImage(file){return SUPPORTED_IMAGE_MIMES.has(String(file.type||"").toLowerCase());}
+function attachmentIsText(file){const mime=String(file.type||"").toLowerCase();return mime.startsWith("text/")||["application/json","application/xml","application/javascript"].includes(mime)||SUPPORTED_TEXT_EXTENSIONS.has(attachmentExtension(file.name));}
+function readAttachmentDataUrl(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Could not read "+file.name));reader.readAsDataURL(file);});}
+function updateAttachmentStatus(messages=[]){
+  const status=document.querySelector("#attachmentStatus");if(!status)return;
+  status.textContent=messages.join(" · ");status.hidden=!messages.length;
+}
+async function addPendingFiles(files){
+  const errors=[];
+  for(const file of Array.from(files||[])){
+    if(pendingAttachments.length>=MAX_PENDING_ATTACHMENTS){errors.push("You can attach up to 5 files per message.");continue;}
+    const image=attachmentIsImage(file),text=attachmentIsText(file);
+    if(!image&&!text){errors.push((file.name||"This file")+" isn't supported yet.");continue;}
+    if(file.size>MAX_ATTACHMENT_FILE_BYTES){errors.push((file.name||"This file")+" is larger than 3 MB.");continue;}
+    const currentBytes=pendingAttachments.reduce((sum,item)=>sum+(Number(item.size)||0),0);
+    if(currentBytes+file.size>MAX_ATTACHMENT_TOTAL_BYTES){errors.push("Attachments must total 3 MB or less.");continue;}
+    try{
+      const attachment={id:crypto.randomUUID(),name:file.name||"attachment",mimeType:image?file.type:(file.type||"text/plain"),size:file.size};
+      if(image)attachment.data=await readAttachmentDataUrl(file);
+      else attachment.text=(await file.text()).slice(0,10000);
+      pendingAttachments.push(attachment);
+    }catch(_){errors.push("Could not read "+(file.name||"this file")+".");}
+  }
+  updatePendingAttachment();
+  updateAttachmentStatus(errors);
+  input.focus();
+}
+function updatePendingAttachment(){
+  const wrap=document.querySelector("#pendingAttachment"),list=document.querySelector("#pendingAttachmentList");
+  if(!wrap||!list)return;
+  wrap.hidden=!pendingAttachments.length;list.replaceChildren();
+  pendingAttachments.forEach((attachment,index)=>{
+    const chip=document.createElement("div");chip.className="pending-attachment-chip";
+    if(attachment.data&&String(attachment.mimeType||"").startsWith("image/")){
+      const preview=document.createElement("img");preview.src=attachment.data;preview.alt="";if(index===0)preview.id="pendingAttachmentPreview";chip.append(preview);
+    }else{
+      const icon=document.createElement("span");icon.className="pending-attachment-file-icon";
+      icon.textContent=/\.(java|js|jsx|ts|tsx|py|sql|css|html|xml|json|yml|yaml|sh|c|h|cpp|cs|go|rs|php|rb)$/i.test(attachment.name)?"</>":"▤";chip.append(icon);
+    }
+    const name=document.createElement("b");name.textContent=attachment.name;if(index===0)name.id="pendingAttachmentName";chip.append(name);
+    const remove=document.createElement("button");remove.type="button";remove.className="pending-attachment-remove";remove.textContent="×";remove.setAttribute("aria-label","Remove "+attachment.name);remove.title="Remove file";
+    if(index===0)remove.id="removePendingAttachment";
+    remove.addEventListener("click",()=>{pendingAttachments=pendingAttachments.filter(item=>item.id!==attachment.id);updatePendingAttachment();input.focus();});
+    chip.append(remove);list.append(chip);
+  });
+  updateSendButtonState();
+}
+input.addEventListener("paste",async event=>{
+  const items=Array.from(event.clipboardData?.items||[]);
+  const imageItem=items.find(item=>item.kind==="file"&&String(item.type||"").startsWith("image/"));
+  if(!imageItem)return;
+  const source=imageItem.getAsFile();if(!source)return;
+  event.preventDefault();
+  try{
+    const bitmap=await createImageBitmap(source),canvas=document.createElement("canvas");
+    canvas.width=bitmap.width;canvas.height=bitmap.height;canvas.getContext("2d").drawImage(bitmap,0,0);bitmap.close();
+    const png=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+    const pasted=new File([png||source],"pasted-image-"+Date.now()+".png",{type:png?"image/png":(source.type||"image/png")});
+    await addPendingFiles([pasted]);
+  }catch(_){
+    await addPendingFiles([new File([source],"pasted-image-"+Date.now()+".png",{type:source.type||"image/png"})]);
+  }
+});
+const dropOverlay=document.querySelector("#dropOverlay");
+let fileDragDepth=0,dropOverlayHideTimer=null;
+function dragContainsFiles(event){return Array.from(event.dataTransfer?.types||[]).includes("Files");}
+function touchDevice(){return window.matchMedia("(pointer: coarse)").matches;}
+function showDropOverlay(){
+  if(!dropOverlay||touchDevice())return;
+  window.clearTimeout(dropOverlayHideTimer);dropOverlay.hidden=false;dropOverlay.classList.remove("is-dropping");
+  dropOverlay.setAttribute("aria-hidden","false");
+  requestAnimationFrame(()=>dropOverlay.classList.add("is-visible"));
+}
+function hideDropOverlay(){
+  if(!dropOverlay)return;
+  dropOverlay.classList.remove("is-visible","is-dropping");dropOverlay.setAttribute("aria-hidden","true");
+  window.clearTimeout(dropOverlayHideTimer);
+  dropOverlayHideTimer=window.setTimeout(()=>{if(!dropOverlay.classList.contains("is-visible"))dropOverlay.hidden=true;},160);
+}
+function animateDropOverlayAway(){
+  if(!dropOverlay)return;
+  const composer=document.querySelector(".composer"),source=dropOverlay.querySelector(".drop-file-cluster");
+  if(composer&&source){
+    const from=source.getBoundingClientRect(),to=composer.getBoundingClientRect();
+    dropOverlay.style.setProperty("--drop-x",(to.left+to.width/2-from.left-from.width/2)+"px");
+    dropOverlay.style.setProperty("--drop-y",(to.top+to.height/2-from.top-from.height/2)+"px");
+  }
+  dropOverlay.classList.add("is-dropping");
+  window.setTimeout(hideDropOverlay,200);
+}
+window.addEventListener("dragenter",event=>{
+  if(touchDevice()||!dragContainsFiles(event))return;
+  event.preventDefault();fileDragDepth++;showDropOverlay();
+});
+window.addEventListener("dragover",event=>{
+  if(touchDevice()||!dragContainsFiles(event))return;
+  event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect="copy";
+});
+window.addEventListener("dragleave",event=>{
+  if(touchDevice()||!dragContainsFiles(event))return;
+  event.preventDefault();fileDragDepth=Math.max(0,fileDragDepth-1);
+  if(event.relatedTarget===null||fileDragDepth===0){fileDragDepth=0;hideDropOverlay();}
+});
+window.addEventListener("drop",event=>{
+  if(touchDevice()||!dragContainsFiles(event))return;
+  event.preventDefault();const files=Array.from(event.dataTransfer?.files||[]);
+  fileDragDepth=0;animateDropOverlayAway();if(files.length)addPendingFiles(files);
+});
+window.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&dropOverlay&&!dropOverlay.hidden){fileDragDepth=0;hideDropOverlay();}
+},true);
 document.querySelector("#sendFileToAI").addEventListener("click",()=>{const fileText=textFileEditor.value.slice(0,10000),prompt="Please read and help me with this file: "+activeFile.name+"\n\n<FILE CONTENT>\n"+fileText+"\n</FILE CONTENT>";closeFileEditor();submit(prompt);});
-document.querySelector("#attachEditedImage").addEventListener("click",()=>{if(!originalImage||!imageCanvas.width)return;const data=imageCanvas.toDataURL("image/jpeg",.86);pendingImageAttachment={name:(activeFile?.name||"image").replace(/\.[^.]+$/,"")+"-edited.jpg",mimeType:"image/jpeg",data};closeImageStudio();updatePendingAttachment();input.focus();input.placeholder="Ask Primesupa about this image…";});
+document.querySelector("#attachEditedImage").addEventListener("click",()=>{
+  if(!originalImage||!imageCanvas.width)return;
+  imageCanvas.toBlob(async blob=>{
+    if(!blob)return;
+    const name=(activeFile?.name||"image").replace(/\.[^.]+$/,"")+"-edited.jpg";
+    await addPendingFiles([new File([blob],name,{type:"image/jpeg"})]);
+    closeImageStudio();input.focus();input.placeholder="Ask Primesupa about this image…";
+  },"image/jpeg",.86);
+});
 imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)closeImageStudio();});document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!imageStudio.hidden)closeImageStudio();});
 
 /* Keep keyboard focus inside the active modal surface and make Escape consistent. */

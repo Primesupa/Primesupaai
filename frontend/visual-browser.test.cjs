@@ -838,3 +838,75 @@ test("unsent composer drafts are restored after a reload within the same signed-
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test("chat composer accepts dropped and pasted files with a full-window overlay",async()=>{
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true}),address=server.address();let page;
+ const png="iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGP4z8DA8J8BAAf/Af8Bf4mnAAAAAElFTkSuQmCC";
+ const dispatch=async(target,files)=>{
+  await page.evaluate(({target,files})=>{
+   const transfer=new DataTransfer();
+   files.forEach(file=>transfer.items.add(new File([Uint8Array.from(atob(file.base64),c=>c.charCodeAt(0))],file.name,{type:file.type})));
+   const node=document.querySelector(target);
+   node.dispatchEvent(new DragEvent("dragenter",{bubbles:true,cancelable:true,dataTransfer:transfer}));
+   node.dispatchEvent(new DragEvent("dragover",{bubbles:true,cancelable:true,dataTransfer:transfer}));
+   node.dispatchEvent(new DragEvent("drop",{bubbles:true,cancelable:true,dataTransfer:transfer}));
+  },{target,files});
+ };
+ try{
+  page=await preparePage(browser,address,{width:1440,height:900},"dark",true);
+  await revealHomeFixture(page);
+  await page.evaluate(()=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array([1])],"preview.png",{type:"image/png"}));window.__dropPreviewTransfer=dt;window.dispatchEvent(new DragEvent("dragenter",{bubbles:true,cancelable:true,dataTransfer:dt}));});
+  await page.locator("#dropOverlay.is-visible").waitFor({state:"visible"});
+  await page.waitForTimeout(380);
+  fs.mkdirSync(screenshotDir,{recursive:true});
+  await page.screenshot({path:path.join(screenshotDir,"drop-overlay-dark.png"),fullPage:true});
+  await page.evaluate(()=>{document.documentElement.dataset.theme="light";});
+  await page.waitForTimeout(80);
+  await page.screenshot({path:path.join(screenshotDir,"drop-overlay-light.png"),fullPage:true});
+  await page.evaluate(()=>window.dispatchEvent(new DragEvent("dragleave",{bubbles:true,cancelable:true,dataTransfer:window.__dropPreviewTransfer,relatedTarget:null})));
+  await page.locator("#dropOverlay").waitFor({state:"hidden"});
+  await dispatch(".workspace",[
+   {name:"diagram.png",type:"image/png",base64:png},
+   {name:"Hello.java",type:"text/x-java-source",base64:btoa("public class Hello { public static void main(String[] args) {} }")},
+   {name:"report.pdf",type:"application/pdf",base64:btoa("%PDF-1.4")}
+  ]);
+  await page.locator(".pending-attachment-chip").nth(1).waitFor({state:"visible"});
+  assert.equal(await page.locator(".pending-attachment-chip").count(),2);
+  assert.deepEqual((await page.locator(".pending-attachment-chip b").allTextContents()).sort(),["Hello.java","diagram.png"]);
+  assert.match(await page.locator("#attachmentStatus").textContent(),/report\.pdf isn't supported yet/);
+  await page.locator("#dropOverlay").waitFor({state:"hidden"});
+  await page.evaluate(()=>{
+   const transfer=new DataTransfer();
+   transfer.items.add(new File([Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGP4z8DA8J8BAAf/Af8Bf4mnAAAAAElFTkSuQmCC"),c=>c.charCodeAt(0))],"clipboard.png",{type:"image/png"}));
+   document.querySelector("#message").dispatchEvent(new ClipboardEvent("paste",{bubbles:true,cancelable:true,clipboardData:transfer}));
+  });
+  await page.waitForFunction(()=>document.querySelectorAll(".pending-attachment-chip").length===3);
+  assert.match((await page.locator(".pending-attachment-chip b").allTextContents()).join(" "),/pasted-image-\d+\.png/);
+  await page.evaluate(()=>{const dt=new DataTransfer();dt.setData("text/plain","dragged text, not a file");window.dispatchEvent(new DragEvent("dragenter",{bubbles:true,cancelable:true,dataTransfer:dt}));});
+  assert.equal(await page.locator("#dropOverlay").isVisible(),false,"plain text must not open the drop overlay");
+  await page.evaluate(()=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array([1])],"leave.txt",{type:"text/plain"}));window.__leaveTransfer=dt;window.dispatchEvent(new DragEvent("dragenter",{bubbles:true,cancelable:true,dataTransfer:dt}));});
+  await page.locator("#dropOverlay.is-visible").waitFor({state:"visible"});
+  await page.evaluate(()=>window.dispatchEvent(new DragEvent("dragleave",{bubbles:true,cancelable:true,dataTransfer:window.__leaveTransfer,relatedTarget:null})));
+  await page.locator("#dropOverlay").waitFor({state:"hidden"});
+  await page.evaluate(()=>showConversation());
+  await dispatch(".conversation",[{name:"notes.txt",type:"text/plain",base64:btoa("Conversation drop works.")}]);
+  await page.waitForFunction(()=>document.querySelectorAll(".pending-attachment-chip").length===4);
+  await page.evaluate(()=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array([1])],"escape.txt",{type:"text/plain"}));window.__escapeTransfer=dt;window.dispatchEvent(new DragEvent("dragenter",{bubbles:true,cancelable:true,dataTransfer:dt}));});
+  await page.locator("#dropOverlay.is-visible").waitFor({state:"visible"});
+  await page.keyboard.press("Escape");
+  await page.locator("#dropOverlay").waitFor({state:"hidden"});
+  await page.locator("#openFileEditor").click();
+  await page.locator("#chooseLocalFile").click();
+  await page.locator("#filePicker").setInputFiles({name:"picker.txt",mimeType:"text/plain",buffer:Buffer.from("Picker attachments use the same pending pipeline.")});
+  await page.waitForFunction(()=>document.querySelectorAll(".pending-attachment-chip").length===5);
+  const touchSuppressesOverlay=await page.evaluate(()=>{
+   const original=window.matchMedia.bind(window);
+   window.matchMedia=query=>query==="(pointer: coarse)"?{matches:true}:original(query);
+   const dt=new DataTransfer();dt.items.add(new File([new Uint8Array([1])],"touch.txt",{type:"text/plain"}));
+   window.dispatchEvent(new DragEvent("dragenter",{bubbles:true,cancelable:true,dataTransfer:dt}));
+   return document.querySelector("#dropOverlay").hidden;
+  });
+  assert.equal(touchSuppressesOverlay,true,"touch devices must not show the drag overlay");
+  assert.equal(page.__pageErrors.filter(e=>/ReferenceError|TypeError|Uncaught/i.test(e)).length,0,page.__pageErrors.join("; "));
+ }finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
+});

@@ -2447,3 +2447,52 @@ img[src="/brand-mark.svg"]{object-fit:contain}
   .command-results{max-height:none;overflow:visible}
   .command-footer{display:none}
 }
+
+/* Multi-file composer attachments */
+.attachment-status{margin:0 0 8px;padding:0 4px;color:var(--color-accent);font-size:12px;line-height:1.4}
+.attachment-status[hidden]{display:none!important}
+.pending-attachment{display:block;width:100%;margin:0 0 9px;padding:0;border:0;background:transparent}
+.pending-attachment[hidden]{display:none!important}
+.pending-attachment-list{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pending-attachment-chip{position:relative;display:flex;align-items:center;gap:8px;min-width:0;max-width:min(260px,100%);padding:6px 8px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-surface);animation:attachment-chip-pop .2s cubic-bezier(.34,1.56,.64,1) both}
+.pending-attachment-chip img{width:42px;height:42px;flex:0 0 42px;object-fit:cover;border-radius:8px;background:var(--color-surface-hover)}
+.pending-attachment-chip b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--color-text-primary);font-size:11px;font-weight:600}
+.pending-attachment-file-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:8px;background:rgba(246,130,31,.14);color:#f6821f;font-size:12px;font-weight:700}
+.pending-attachment-remove{width:24px;height:24px;flex:0 0 24px;display:grid;place-items:center;padding:0;border:0;border-radius:7px;background:transparent;color:var(--color-text-muted);font-size:19px;cursor:pointer}
+.pending-attachment-remove:hover{background:var(--color-surface-hover);color:var(--color-text-primary)}
+.message-attachments{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.message-image-wrap{max-width:min(360px,100%)}
+.message-attachment-file{display:flex;align-items:center;gap:8px;max-width:260px;padding:7px 10px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface)}
+.message-attachment-file>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.attachment-file-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:7px;background:rgba(246,130,31,.14);color:#f6821f;font-size:10px;font-weight:700}
+@keyframes attachment-chip-pop{from{opacity:0;transform:translateY(4px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+/* Full-window drag target; it deliberately covers the sidebar as well as the workspace. */
+.drop-overlay{position:fixed;z-index:10000;inset:0;display:grid;place-items:center;overflow:hidden;opacity:0;visibility:hidden;pointer-events:none;transition:opacity 150ms ease,visibility 150ms ease}
+.drop-overlay[hidden]{display:none!important}
+.drop-overlay::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+:root[data-theme="light"] .drop-overlay::before{background:rgba(255,255,255,.7)}
+.drop-overlay.is-visible{opacity:1;visibility:visible}
+.drop-overlay-content{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:0;max-width:min(560px,calc(100vw - 36px));padding:24px;text-align:center}
+.drop-file-cluster{position:relative;width:132px;height:82px;margin:0 auto 20px}
+.drop-file-card{position:absolute;top:14px;left:44px;width:44px;height:54px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.32);border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,.2);opacity:.45;transform:translate(0,0) scale(.6);transition:transform 320ms cubic-bezier(.34,1.56,.64,1),opacity 220ms ease}
+.drop-file-card svg{width:24px;height:24px;display:block}
+.drop-file-code{background:#f6821f}
+.drop-file-image{background:#ffad6c}
+.drop-file-document{background:#c65a0a}
+.drop-overlay.is-visible .drop-file-code{opacity:1;transform:translate(-30px,8px) rotate(-12deg) scale(1);transition-delay:0ms;animation:drop-card-bob 2s ease-in-out .32s infinite}
+.drop-overlay.is-visible .drop-file-image{opacity:1;transform:translate(0,-8px) rotate(0) scale(1);transition-delay:40ms;animation:drop-card-bob 2s ease-in-out .48s infinite}
+.drop-overlay.is-visible .drop-file-document{opacity:1;transform:translate(30px,8px) rotate(12deg) scale(1);transition-delay:80ms;animation:drop-card-bob 2s ease-in-out .64s infinite}
+@keyframes drop-card-bob{0%,100%{translate:0 0}50%{translate:0 -2px}}
+.drop-overlay h2{margin:0;color:#fff;font-size:22px;font-weight:650;line-height:1.3;opacity:0;transform:translateY(6px);transition:opacity 200ms ease,transform 200ms ease;transition-delay:80ms}
+:root[data-theme="light"] .drop-overlay h2{color:#262320}
+.drop-overlay p{margin:8px 0 0;color:rgba(255,255,255,.78);font-size:15px;line-height:1.5;opacity:0;transform:translateY(6px);transition:opacity 200ms ease,transform 200ms ease;transition-delay:80ms}
+:root[data-theme="light"] .drop-overlay p{color:#514c46}
+.drop-overlay.is-visible h2,.drop-overlay.is-visible p{opacity:1;transform:translateY(0)}
+.drop-overlay.is-dropping .drop-file-card{opacity:0;transform:translate(var(--drop-x,0),var(--drop-y,120px)) scale(.25);transition:transform 200ms cubic-bezier(.2,.7,.2,1),opacity 160ms ease}
+.drop-overlay.is-dropping h2,.drop-overlay.is-dropping p{opacity:0;transform:translateY(6px);transition-delay:0ms}
+@media(prefers-reduced-motion:reduce){
+ .drop-overlay,.drop-overlay h2,.drop-overlay p,.drop-file-card{transition:opacity 150ms ease!important;animation:none!important}
+ .drop-overlay.is-visible .drop-file-card,.drop-overlay.is-dropping .drop-file-card{transform:none!important;translate:none!important}
+ .pending-attachment-chip{animation:none}
+}

@@ -8,6 +8,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.List;
 import java.time.Duration;
 
 /** Gemini transport plus a bounded native function-calling loop. */
@@ -163,8 +164,14 @@ public final class GeminiClient {
 
     public String complete(String systemPrompt, JsonNode history, String userText,
                            String imageData, AgentToolRegistry tools) throws Exception {
+        return completeWithAttachments(systemPrompt, history, userText,
+            imageData == null ? List.of() : List.of(imageData), tools);
+    }
+
+    public String completeWithAttachments(String systemPrompt, JsonNode history, String userText,
+                                          List<String> imageData, AgentToolRegistry tools) throws Exception {
         if (key.isBlank()) throw new IllegalStateException("GEMINI_NOT_CONFIGURED");
-        ArrayNode contents = buildContents(history, userText, imageData);
+        ArrayNode contents = buildContentsWithImages(history, userText, imageData == null ? List.of() : imageData);
         int executedCalls = 0;
 
         for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
@@ -244,6 +251,10 @@ public final class GeminiClient {
     }
 
     private static ArrayNode buildContents(JsonNode history, String userText, String imageData) {
+        return buildContentsWithImages(history, userText, imageData == null ? List.of() : List.of(imageData));
+    }
+
+    private static ArrayNode buildContentsWithImages(JsonNode history, String userText, List<String> imageData) {
         ArrayNode contents = JSON.createArrayNode();
         if (history != null && history.isArray()) {
             int start = Math.max(0, history.size() - 6);
@@ -269,12 +280,13 @@ public final class GeminiClient {
         ObjectNode current = contents.addObject().put("role", "user");
         ArrayNode parts = current.putArray("parts");
         parts.addObject().put("text", userText);
-        if (imageData != null && !imageData.isBlank()) {
-            int comma = imageData.indexOf(',');
+        for (String image : imageData) {
+            if (image == null || image.isBlank()) continue;
+            int comma = image.indexOf(',');
             if (comma < 0) throw new IllegalArgumentException("Invalid image attachment.");
-            String mime = imageData.substring(5, imageData.indexOf(';'));
+            String mime = image.substring(5, image.indexOf(';'));
             parts.addObject().putObject("inlineData").put("mimeType", mime)
-                .put("data", imageData.substring(comma + 1));
+                .put("data", image.substring(comma + 1));
         }
         return contents;
     }

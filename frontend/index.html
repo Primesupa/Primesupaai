@@ -100,10 +100,9 @@
           <p class="welcome-subtitle">What would you like to work on today?</p>
           <div class="composer-area">
             <form class="composer" id="chatForm">
+              <p class="attachment-status" id="attachmentStatus" role="status" aria-live="polite" hidden></p>
               <div class="pending-attachment" id="pendingAttachment" hidden>
-                <img id="pendingAttachmentPreview" alt="Image ready to send">
-                <div class="pending-attachment-info"><b id="pendingAttachmentName">Attached image</b><small>Ready to include with your message</small></div>
-                <button id="removePendingAttachment" type="button" aria-label="Remove attached image" title="Remove image">×</button>
+                <div class="pending-attachment-list" id="pendingAttachmentList"></div>
               </div>
               <textarea id="message" rows="1" maxlength="12000" placeholder="Message Primesupa… Ask anything" aria-label="Message Primesupa"></textarea>
               <div class="composer-toolbar">
@@ -124,7 +123,7 @@
                 </div>
               </div>
             </form>
-            <input id="filePicker" type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif,.txt,.md,.json,.csv,.xml,.html,.css,.js,.jsx,.ts,.tsx,.java,.py,.sql,.yml,.yaml,.toml,.log,.properties,.sh,.c,.h,.cpp,.cs,.go,.rs,.php,.rb">
+            <input id="filePicker" type="file" multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,.txt,.md,.json,.csv,.xml,.html,.css,.js,.jsx,.ts,.tsx,.java,.py,.sql,.yml,.yaml,.toml,.log,.properties,.sh,.c,.h,.cpp,.cs,.go,.rs,.php,.rb">
             <p class="disclaimer">Primesupa can make mistakes. Review generated diagrams before using them.</p>
           </div>
           <div class="starter-grid">
@@ -386,6 +385,17 @@
       <footer class="file-editor-footer image-studio-footer"><span id="imageStudioFileName">No image selected</span><div><button id="saveEditedFile" type="button" class="editor-secondary" disabled>Download PNG</button><button id="attachEditedImage" type="button" class="editor-primary" disabled>Attach to chat</button></div></footer>
     </div>
   </section>
+  <div class="drop-overlay" id="dropOverlay" hidden aria-hidden="true">
+    <div class="drop-overlay-content">
+      <div class="drop-file-cluster" aria-hidden="true">
+        <div class="drop-file-card drop-file-code"><svg viewBox="0 0 24 24" fill="none"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" stroke="white" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="drop-file-card drop-file-image"><svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="4" width="17" height="16" rx="2" stroke="white" stroke-width="1.6"/><circle cx="9" cy="9.5" r="1.6" stroke="white" stroke-width="1.5"/><path d="m5 18 5-5 3 3 3-4 3 3" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="drop-file-card drop-file-document"><svg viewBox="0 0 24 24" fill="none"><path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20V4a.5.5 0 0 1 .5-.5Z" stroke="white" stroke-width="1.5" stroke-linejoin="round"/><path d="M14 3.8V8h4M10 12h5M10 15h5M10 18h3" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+      </div>
+      <h2>Drop to attach</h2>
+      <p>Images, text and code files go straight into your message</p>
+    </div>
+  </div>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js"></script>
   <script defer src="/startup-core.js"></script>
