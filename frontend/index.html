@@ -219,14 +219,19 @@
             <form id="authVerifyForm" class="auth-form">
               <label for="authVerifyCode">Six-digit verification code</label>
               <input id="authVerifyCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000">
-              <p id="authVerifyMessage" class="auth-error" role="status" aria-live="polite"></p>
+              <p id="authVerifyMessage" class="auth-error" data-state="info" role="status" aria-live="polite"></p>
               <button class="auth-submit" type="submit">Verify email and continue</button>
             </form>
             <button id="resendVerificationButton" class="auth-inline-link" type="button">Send a new code</button>
             <button id="backFromVerifyButton" class="auth-inline-link" type="button">Back to sign in</button>
           </section>
           <section id="authResetPanel" class="auth-flow-panel" hidden>
-            <p id="authResetMessage" class="auth-error" role="status" aria-live="polite"></p>
+            <p id="authResetMessage" class="auth-error" data-state="info" role="status" aria-live="polite"></p>
+            <div id="authResetDelivery" class="auth-reset-delivery" hidden>
+              <p id="authResetSentTo"></p>
+              <button id="authResetResend" class="auth-inline-link" type="button" disabled>Resend code (60s)</button>
+              <button id="authResetDifferentEmail" class="auth-inline-link" type="button">Use a different email</button>
+            </div>
             <form id="authResetRequestForm" class="auth-form">
               <label for="authResetEmail">Email address</label>
               <input id="authResetEmail" type="email" maxlength="254" autocomplete="email" required placeholder="Enter your email">
