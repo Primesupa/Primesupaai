@@ -38,6 +38,16 @@ class AuthServiceTest {
     }
 
     @Test
+    void googleIdentityVerificationDoesNotRequireTurnstile() {
+        try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
+            AuthService auth = new AuthService(database, "", EmailService.disabled(), "otp-secret", "", "");
+            AuthService.AuthException error = assertThrows(AuthService.AuthException.class,
+                () -> auth.googleLogin("unused", "127.0.0.1", "localhost"));
+            assertEquals("Google sign-in is not configured yet.", error.getMessage());
+        }
+    }
+
+    @Test
     void turnstileRejectsMissingTokensBeforeCallingCloudflare() {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
             AuthService auth = new AuthService(database, "", EmailService.disabled(), "otp-secret",
