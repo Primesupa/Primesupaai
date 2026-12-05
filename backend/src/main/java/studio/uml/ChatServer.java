@@ -663,6 +663,7 @@ public final class ChatServer {
             return;
         }
         AuthService.User signedIn = null;
+        String stage = "authentication";
         try {
             if (authService != null) {
                 if (!database.isSchemaReady()) {
@@ -675,6 +676,7 @@ public final class ChatServer {
                     return;
                 }
             }
+            stage = "request_parse";
             byte[] requestBody = x.getRequestBody().readNBytes(5_000_001);
             if (requestBody.length > 5_000_000) {
                 send(x, 413, "{\"error\":\"Request body too large\"}", "application/json");
@@ -717,13 +719,20 @@ public final class ChatServer {
 
             if (signedIn != null) {
                 String requestedName = requestedDisplayName(message);
-                if (requestedName != null) signedIn = authService.updateDisplayName(signedIn.id(), requestedName);
+                if (requestedName != null) {
+                    try { signedIn = authService.updateDisplayName(signedIn.id(), requestedName); }
+                    catch (Exception profileError) {
+                        System.err.println("Chat profile-name update skipped (" + profileError.getClass().getSimpleName() + ").");
+                    }
+                }
             }
+            stage = "memory_context";
             String activeSystemPrompt = systemPrompt + personalContext(signedIn);
             if (isLearningPathRequest(message)) {
                 activeSystemPrompt += "\n\n" + loadSupplementalKnowledge("open-source-learning-paths.md");
             }
 
+            stage = "prompt_guard";
             if (!guard.isAllowed(guardContext.toString())) {
                 send(x, 200, JSON.writeValueAsString(
                     JSON.createObjectNode().put("reply", guard.rejectionMessage())), "application/json");
@@ -743,6 +752,7 @@ public final class ChatServer {
                 }
                 imageData = data;
             }
+            stage = "gemini";
             AgentToolRegistry requestTools = new AgentToolRegistry(
                 new CalculatorTool(), new UnitConversionTool(), webResearch, database,
                 signedIn == null ? null : signedIn.id());
@@ -758,6 +768,7 @@ public final class ChatServer {
                     System.err.println("PlantUML save skipped: " + toolError.getMessage());
                 }
             }
+            stage = "response";
             ObjectNode out = JSON.createObjectNode().put("reply", answer);
             if (signedIn != null) out.set("user", userJson(signedIn));
             if (saved != null) out.put("savedFile", saved);
@@ -776,9 +787,15 @@ public final class ChatServer {
             } else {
                 userMessage = "I'm having trouble responding right now. Please try again in a moment.";
             }
-            // Keep provider details and request content out of user-facing responses and routine logs.
-            System.err.println("Chat request failed (" + e.getClass().getSimpleName() + ").");
-            send(x, 502, JSON.writeValueAsString(JSON.createObjectNode().put("error", userMessage)),
+            // Log only a bounded diagnostic code and the failing source frame; never log prompts, keys or bodies.
+            String safeCode = diagnostic.matches("[A-Z0-9_:-]{1,100}") ? diagnostic : e.getClass().getSimpleName();
+            StackTraceElement frame = e.getStackTrace().length == 0 ? null : e.getStackTrace()[0];
+            String location = frame == null ? "unknown" : frame.getClassName() + "." + frame.getMethodName()
+                + ":" + frame.getLineNumber();
+            System.err.println("Chat request failed: stage=" + stage + " type="
+                + e.getClass().getSimpleName() + " code=" + safeCode + " at=" + location + ".");
+            send(x, 502, JSON.writeValueAsString(JSON.createObjectNode()
+                .put("error", userMessage).put("retryable", true)),
                 "application/json");
         }
     }
