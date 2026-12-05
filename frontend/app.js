@@ -412,15 +412,26 @@ async function chatApi(path, method = "GET", payload = null) {
   return data;
 }
 async function loadSavedChats() {
+  let legacyChats = [];
+  try { const parsed = JSON.parse(localStorage.getItem(activeStoreKey) || "[]"); legacyChats = Array.isArray(parsed) ? parsed : []; } catch (_) {}
   try {
     const data = await chatApi("/api/chats");
     savedChats = (data.chats || []).slice(0, 13).map(chat => ({ ...chat, history: [], pinned: false, archived: false, serverCreated: true }));
-    serverChatReady = true; renderChatHistory();
+    serverChatReady = true;
+    const available = Math.max(0, 13 - savedChats.length);
+    const migration = legacyChats.filter(chat => Array.isArray(chat.history) && chat.history.length
+      && !savedChats.some(stored => stored.title === chat.title)).sort((a,b) => b.updatedAt - a.updatedAt).slice(0, available).reverse();
+    for (const legacy of migration) {
+      const created = await chatApi("/api/chats", "POST", { title: legacy.title || "New chat" });
+      await chatApi("/api/chats/" + encodeURIComponent(created.id), "PUT", {
+        title: legacy.title || "New chat", history: legacy.history.slice(-100)
+      });
+      savedChats.push({ ...legacy, id: created.id, serverCreated: true });
+    }
+    savedChats.sort((a,b) => b.updatedAt - a.updatedAt); savedChats = savedChats.slice(0,13);
+    saveChatCollection(); renderChatHistory();
   } catch (_) {
-    serverChatReady = false;
-    try { const parsed = JSON.parse(localStorage.getItem(activeStoreKey) || "[]"); savedChats = Array.isArray(parsed) ? parsed.slice(0, 13) : []; }
-    catch (_) { savedChats = []; }
-    renderChatHistory();
+    serverChatReady = false; savedChats = legacyChats.slice(0,13); renderChatHistory();
   }
 }
 function persistCurrentChat() {
