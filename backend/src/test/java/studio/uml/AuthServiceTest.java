@@ -11,44 +11,57 @@ class AuthServiceTest {
         assertThrows(AuthService.AuthException.class, () -> AuthService.validatePassword("x".repeat(129)));
         assertThrows(AuthService.AuthException.class, () -> AuthService.validatePassword(null));
     }
+
     @Test
     void emailIsTrimmedAndNormalizedBeforeStorage() {
         assertEquals("ayoub+test@example.com", AuthService.normalizeEmail("  Ayoub+Test@Example.COM  "));
         assertThrows(AuthService.AuthException.class, () -> AuthService.normalizeEmail("not-an-email"));
     }
+
     @Test
     void displayNameRemovesMarkupAndControlCharacters() {
         assertEquals("Ayoub", AuthService.cleanName("<Ayoub>" + (char) 0, "ayoub@example.com"));
         assertEquals("ayoub", AuthService.cleanName(" ", "ayoub@example.com"));
     }
+
     @Test
-    void googleRequiresCredentialsButSelfHostedCaptchaDoesNot() {
+    void googleRequiresCredentialsAndTurnstileRequiresBothKeys() {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
-            AuthService auth = new AuthService(database, "", EmailService.disabled(), "test-secret-for-captcha-architecture");
-            assertFalse(auth.googleConfigured());
-            assertTrue(auth.captchaEnabled());
-            assertFalse(auth.emailVerificationConfigured());
+            AuthService withoutKeys = new AuthService(database, "", EmailService.disabled(), "otp-secret", "", "");
+            AuthService withKeys = new AuthService(database, "", EmailService.disabled(), "otp-secret",
+                "1x00000000000000000000AA", "1x0000000000000000000000000000000AA");
+            assertFalse(withoutKeys.googleConfigured());
+            assertFalse(withoutKeys.captchaEnabled());
+            assertTrue(withKeys.captchaEnabled());
+            assertFalse(withKeys.emailVerificationConfigured());
         }
     }
+
     @Test
-    void captchaChallengesAreSignedAndBoundToAuthentication() throws Exception {
+    void turnstileRejectsMissingTokensBeforeCallingCloudflare() {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
-            AuthService auth = new AuthService(database, "", EmailService.disabled(), "test-secret-for-captcha-architecture");
-            var challenge = new com.fasterxml.jackson.databind.ObjectMapper().readTree(auth.createCaptchaChallenge());
-            assertFalse(challenge.path("signature").asText().isBlank());
-            assertEquals("PBKDF2/SHA-256", challenge.path("parameters").path("algorithm").asText());
-            assertEquals("auth", challenge.path("parameters").path("data").path("action").asText());
-            assertTrue(challenge.path("parameters").path("expiresAt").asLong() > 0);
+            AuthService auth = new AuthService(database, "", EmailService.disabled(), "otp-secret",
+                "1x00000000000000000000AA", "1x0000000000000000000000000000000AA");
+            assertThrows(AuthService.AuthException.class, () -> auth.validateCaptcha("", "127.0.0.1", "localhost"));
+            assertThrows(AuthService.AuthException.class,
+                () -> auth.validateCaptcha("x".repeat(2049), "127.0.0.1", "localhost"));
         }
     }
+
     @Test
-    void captchaRejectsMissingAndMalformedPayloads() {
+    void officialTurnstileTestKeyPairsPassAndFailSiteverify() {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
-            AuthService auth = new AuthService(database, "", EmailService.disabled(), "test-secret-for-captcha-architecture");
-            assertThrows(AuthService.AuthException.class, () -> auth.validateCaptcha(""));
-            assertThrows(AuthService.AuthException.class, () -> auth.validateCaptcha("not-a-valid-payload"));
+            AuthService alwaysPass = new AuthService(database, "", EmailService.disabled(), "otp-secret",
+                "1x00000000000000000000AA", "1x0000000000000000000000000000000AA");
+            AuthService alwaysFail = new AuthService(database, "", EmailService.disabled(), "otp-secret",
+                "2x00000000000000000000AB", "2x0000000000000000000000000000000AA");
+
+            assertDoesNotThrow(() -> alwaysPass.validateCaptcha("XXXX.DUMMY.TOKEN.XXXX", "127.0.0.1", "localhost"));
+            assertThrows(AuthService.AuthException.class,
+                () -> alwaysFail.validateCaptcha("XXXX.DUMMY.TOKEN.XXXX", "127.0.0.1", "localhost"));
         }
     }
+
     @Test
     void rateLimiterBlocksTheThirteenthAttemptInAWindow() {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
@@ -57,6 +70,7 @@ class AuthServiceTest {
             assertThrows(AuthService.RateLimitException.class, () -> auth.enforceRateLimit("test-ip"));
         }
     }
+
     @Test
     void verificationDigestIsContextBoundAndDoesNotStoreTheCode() {
         String digest = AuthService.otpDigest("stable-secret", "user@example.com", "verify", "123456");
