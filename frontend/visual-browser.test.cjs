@@ -480,7 +480,7 @@ test("UML answers render previews with zoom controls and SVG and PNG export acti
  const server=await startStaticServer(),browser=await chromium.launch({headless:true}),address=server.address();let page;
  try{
   page=await preparePage(browser,address,{width:1280,height:850},"dark",true);
-  await page.route("**/api/uml/render",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({format:"svg",imageData:"data:image/svg+xml;base64,"+Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="white"/></svg>').toString("base64")})}));
+  await page.route("**/api/uml/render",route=>{const format=route.request().postDataJSON()?.format||"png";const svg='<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80" viewBox="0 0 120 80"><rect width="120" height="80" fill="white"/></svg>';const png="iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGP4z8DA8J8BAAf/Af8Bf4mnAAAAAElFTkSuQmCC";const payload=format==="svg"?{format,imageData:"data:image/svg+xml;base64,"+Buffer.from(svg).toString("base64")}:{format:"png",imageData:"data:image/png;base64,"+png};return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(payload)});});
   const renderResponsePromise=page.waitForResponse(response=>response.url().includes("/api/uml/render"),{timeout:10000}).catch(error=>({error}));
   const umlReply=["Diagram:","","```plantuml","@startuml","Alice -> Bob: Hello","@enduml","```"].join(String.fromCharCode(10));
   const messageInfo=await page.evaluate(reply=>{const extracted=window.extractPlantUml(reply),message=window.addMessage("assistant",reply,null,false,null,false,true),card=message.querySelector(".uml-preview-card"),rect=card?.getBoundingClientRect();return {extracted,hasCard:Boolean(card),display:card?getComputedStyle(card).display:"missing",parentHidden:message.closest("#conversation")?.hidden,width:rect?.width,height:rect?.height};},umlReply);
@@ -491,18 +491,26 @@ test("UML answers render previews with zoom controls and SVG and PNG export acti
   assert.equal(Boolean(renderResponse.error),false,renderResponse.error?.message||"UML render response was not received");
   assert.equal(renderResponse.status(),200);
   const renderPayload=await renderResponse.json();
-  assert.equal(renderPayload.format,"svg");
-  assert.ok(String(renderPayload.imageData||"").startsWith("data:image/svg+xml;base64,"));
+  assert.equal(renderPayload.format,"png");
+  assert.ok(String(renderPayload.imageData||"").startsWith("data:image/png;base64,"));
   await page.waitForTimeout(500);
   const previewInfo=await page.evaluate(()=>{const card=document.querySelector(".uml-preview-card"),image=card?.querySelector("img.uml-preview-image");return {hasImage:Boolean(image),hidden:image?.hidden,src:image?.getAttribute("src")?.slice(0,60),complete:image?.complete,naturalWidth:image?.naturalWidth,status:card?.querySelector(".uml-preview-status")?.textContent,statusState:card?.querySelector(".uml-preview-status")?.dataset.state,enabled:card?.querySelectorAll(".uml-preview-actions button:enabled").length};});
   assert.equal(previewInfo.hasImage,true,JSON.stringify(previewInfo));
   assert.equal(previewInfo.hidden,false,JSON.stringify(previewInfo));
-  assert.ok((previewInfo.src||"").startsWith("blob:"),JSON.stringify(previewInfo));
+  assert.ok((previewInfo.src||"").startsWith("data:image/png;base64,"),JSON.stringify(previewInfo));
   assert.equal(previewInfo.naturalWidth>0,true,JSON.stringify(previewInfo));
   assert.equal(previewInfo.enabled,6,JSON.stringify(previewInfo));
   assert.equal(await page.locator(".uml-preview-actions button:enabled").count(),6);
   await page.locator("[data-diagram-action='zoom-in']").click();
   assert.equal(await page.locator(".uml-zoom-value").textContent(),"115%");
+  const pngDownloadPromise=page.waitForEvent("download");
+  await page.locator("[data-diagram-action='export-png']").click();
+  assert.equal((await pngDownloadPromise).suggestedFilename(),"primesupa-diagram.png");
+  const svgResponsePromise=page.waitForResponse(response=>response.url().includes("/api/uml/render")&&response.request().postDataJSON()?.format==="svg");
+  const svgDownloadPromise=page.waitForEvent("download");
+  await page.locator("[data-diagram-action='export-svg']").click();
+  assert.equal((await svgResponsePromise).status(),200);
+  assert.equal((await svgDownloadPromise).suggestedFilename(),"primesupa-diagram.svg");
   assert.equal(page.__pageErrors.filter(e=>/ReferenceError|TypeError|Uncaught/i.test(e)).length,0,page.__pageErrors.join("; "));
  }finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
 });
