@@ -26,13 +26,14 @@
     </div>
   </section>
   <div class="app-shell">
-    <aside class="sidebar" aria-label="Main navigation">
+    <aside class="sidebar" id="mainSidebar" aria-label="Main navigation">
+      <button class="sidebar-mobile-close" id="sidebarClose" type="button" aria-label="Close navigation"><span aria-hidden="true">×</span></button>
       <a class="brand" href="/" aria-label="Primesupa home">
         <img class="brand-symbol" src="/brand-mark.svg" alt=""><span class="brand-name">Primesupa</span>
       </a>
       <button class="new-chat" id="newChat" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-        <span>New chat</span><kbd>Ctrl K</kbd>
+        <span>New chat</span><kbd>Ctrl ⇧ O</kbd>
       </button>
       <div class="sidebar-label">WORKSPACE</div>
       <a class="side-link selected" href="/" aria-current="page">
@@ -50,7 +51,6 @@
       <button class="side-prompt" data-prompt="Build me a structured, beginner-friendly computer science study roadmap using free, reputable courses. Use the Open Source Society University curriculum as a reference, explain prerequisites, weekly milestones and practical projects, and adapt it to my current level."><span>⌁</span> CS learning roadmap</button>
       <div class="sidebar-history">
         <div class="history-heading"><span class="sidebar-label">RECENT</span><button id="clearChatHistory" class="history-clear" type="button" title="Delete all saved chats" aria-label="Delete all saved chats">Clear all</button></div>
-        <label class="history-search-wrap"><span aria-hidden="true">⌕</span><input id="historySearch" type="search" placeholder="Search chats" autocomplete="off" aria-label="Search recent chats"></label>
         <div id="chatHistory" class="chat-history" aria-label="Recent chats"></div>
         <p class="history-retention-note">Your 13 most recent chats are kept.</p>
       </div>
@@ -72,6 +72,7 @@
         </div>
       </div>
     </aside>
+    <button class="mobile-drawer-backdrop" type="button" aria-label="Close navigation menu" tabindex="-1"></button>
 
     <main class="main-panel">
       <header class="topbar">
