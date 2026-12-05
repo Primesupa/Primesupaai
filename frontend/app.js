@@ -633,7 +633,7 @@ const dictationCancel=document.querySelector("#dictationCancel");
 const dictationRetry=document.querySelector("#dictationRetry");
 const dictationLanguage=document.querySelector("#dictationLanguage");
 let dictationMode="idle",speechRecognition=null,dictationStream=null,mediaRecorder=null,audioChunks=[],recordedAudio=null;
-let dictationStartedAt=0,dictationElapsed=0,dictationClock=null,dictationAnimation=0,dictationAnalyser=null,dictationAudioContext=null,dictationBase="",dictationStart=0,dictationEnd=0,dictationLiveText="",dictationAbort=null;
+let dictationStartedAt=0,dictationElapsed=0,dictationClock=null,dictationAnimation=0,dictationAnalyser=null,dictationAudioContext=null,dictationBase="",dictationStart=0,dictationEnd=0,dictationLiveText="",dictationAbort=null,dictationAutoTranscribeAfterStop=false;
 try{dictationLanguage.value=localStorage.getItem("primesupa-dictation-language")||"auto";}catch(_){}
 dictationLanguage.addEventListener("change",()=>{try{localStorage.setItem("primesupa-dictation-language",dictationLanguage.value);}catch(_){}});
 function dictationLanguageName(){return ({ "en-US":"English","fr-FR":"French","ar-DZ":"Arabic" })[dictationLanguage.value]||"";}
@@ -698,12 +698,13 @@ async function startDictationRecording(){
   audioChunks=[];recordedAudio=null;
   mediaRecorder.addEventListener("dataavailable",event=>{if(event.data?.size)audioChunks.push(event.data);});
   mediaRecorder.addEventListener("stop",()=>{
+   const transcribeAfterStop=dictationAutoTranscribeAfterStop;dictationAutoTranscribeAfterStop=false;
    recordedAudio=new Blob(audioChunks,{type:mediaRecorder?.mimeType||mimeType||"audio/webm"});
    audioChunks=[];releaseDictationStream();stopDictationClock();
    if(dictationMode==="idle")return;
    if(!recordedAudio.size){showDictation("error","No audio was captured. Please try recording again.");return;}
    if(recordedAudio.size>2*1024*1024){showDictation("error","This recording is over 2 MB. Record a shorter message.");dictationRetry.hidden=true;return;}
-   showDictation("review");
+   showDictation("review");if(transcribeAfterStop)transcribeDictation();
   });
   mediaRecorder.start(250);showDictation("recording");dictationStartClock();
   try{
@@ -775,7 +776,7 @@ async function transcribeDictation(){
  }
 }
 dictationButton.addEventListener("click",()=>{if(dictationMode==="idle")startDictation();else if(dictationMode==="speech"||dictationMode==="recording")stopDictationRecording();});
-dictationConfirm.addEventListener("click",()=>{if(dictationMode==="speech"||dictationMode==="recording")stopDictationRecording();else if(dictationMode==="review")transcribeDictation();});
+dictationConfirm.addEventListener("click",()=>{if(dictationMode==="recording"){dictationAutoTranscribeAfterStop=true;stopDictationRecording();}else if(dictationMode==="speech")stopDictationRecording();else if(dictationMode==="review")transcribeDictation();});
 dictationCancel.addEventListener("click",()=>resetDictation(true));
 dictationRetry.addEventListener("click",()=>{if(recordedAudio)transcribeDictation();else{resetDictation(true);startDictation();}});
 document.addEventListener("keydown",event=>{

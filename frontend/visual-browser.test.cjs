@@ -1013,8 +1013,6 @@ test("voice dictation records, uploads audio and inserts the returned transcript
     await page.locator("#dictationBar").waitFor({ state: "visible" });
     await page.screenshot({ path: path.join(screenshotDir, "dictation-recording-1440x900.png") });
     await page.locator("#dictationConfirm").click();
-    await page.locator("#dictationState").waitFor({ state: "visible" });
-    await page.locator("#dictationConfirm").click();
     await page.waitForFunction(() => document.querySelector("#message").value.includes("Fallback transcription works"));
     assert.ok(postedBytes > 0, "the recorded audio must be sent to /api/transcribe");
     assert.equal(await page.locator("#message").inputValue(), "Fallback transcription works");
@@ -1062,6 +1060,37 @@ test("voice dictation explains microphone denial and cancel discards the recordi
     await page.locator("#dictationBar").waitFor({ state: "hidden" });
     assert.equal(transcriptionCalls, 0);
     assert.equal(await page.locator("#message").inputValue(), "");
+    assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
+  } finally {
+    if (page) await page.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+
+test("failed voice transcription retains the audio and offers retry", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  let page;
+  try {
+    page = await preparePage(browser, server.address(), { width: 1440, height: 900 }, "dark", true);
+    await revealHomeFixture(page);
+    await installDictationRecorderMocks(page);
+    let attempts = 0;
+    await page.route("**/api/transcribe", async route => {
+      attempts++;
+      if (attempts === 1) await route.fulfill({ status: 502, contentType: "application/json", body: '{"error":"Temporary transcription failure"}' });
+      else await route.fulfill({ status: 200, contentType: "application/json", body: '{"text":"Retry succeeded"}' });
+    });
+    await page.locator("#dictationButton").click();
+    await page.locator("#dictationBar").waitFor({ state: "visible" });
+    await page.locator("#dictationConfirm").click();
+    await page.locator("#dictationError").waitFor({ state: "visible" });
+    assert.match(await page.locator("#dictationError").textContent(), /Temporary transcription failure/);
+    await page.locator("#dictationRetry").click();
+    await page.waitForFunction(() => document.querySelector("#message").value.includes("Retry succeeded"));
+    assert.equal(attempts, 2);
     assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
   } finally {
     if (page) await page.close();
