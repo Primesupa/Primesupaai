@@ -189,7 +189,7 @@
             <button id="forgotPasswordButton" class="auth-inline-link" type="button" hidden>Forgot password?</button>
             <button id="resendExistingButton" class="auth-inline-link" type="button" hidden>Resend email verification code</button>
             <div id="captchaMount" class="captcha-mount" hidden>
-              <altcha-widget id="authCaptcha" name="captchaToken" challenge="/api/auth/captcha/challenge" type="native" auto="off" min-duration="500" workers="2" language="en"></altcha-widget>
+              <altcha-widget id="authCaptcha" name="captchaToken" challenge="/api/auth/captcha/challenge" type="native" display="invisible" auto="off" min-duration="500" workers="2" language="en"></altcha-widget>
             </div>
             <p id="captchaStatus" class="sr-only" role="status" aria-live="polite"></p>
             <p id="authError" class="auth-error" role="alert" aria-live="polite"></p>
