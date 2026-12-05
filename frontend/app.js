@@ -964,7 +964,7 @@ document.addEventListener("keydown", event => {
       captchaStatus.textContent=messages[state]||"";
     }
   }
-  function resetCaptcha(){captchaToken="";captchaMount.hidden=true;if(captchaWidget){captchaWidget.style.display="none";try{captchaWidget.reset();}catch(_){}}}
+  function resetCaptcha(){captchaToken="";captchaMount.hidden=true;if(captchaWidget){captchaWidget.style.display="none";try{captchaWidget.configure({display:"invisible"});captchaWidget.reset();}catch(_){}}}
   function loadExternalScript(src,id,module=false){return new Promise((resolve,reject)=>{
     if(document.getElementById(id)){resolve();return;}const script=document.createElement("script");
     script.id=id;script.src=src;script.async=true;if(module)script.type="module";else script.defer=true;
