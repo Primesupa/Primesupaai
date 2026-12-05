@@ -437,7 +437,11 @@ function persistCurrentChat() {
   chatSyncQueue = chatSyncQueue.then(async () => {
     await chatBootstrapPromise;
     if (!serverChatReady) return;
-    if (!record.serverCreated) { const created = await chatApi("/api/chats", "POST", { title }); record.id = created.id; record.serverCreated = true; }
+    if (!record.serverCreated) {
+      const localId = record.id; const created = await chatApi("/api/chats", "POST", { title });
+      if (activeChatId === localId) activeChatId = created.id;
+      record.id = created.id; record.serverCreated = true;
+    }
     await chatApi("/api/chats/" + encodeURIComponent(record.id), "PUT", { title, history: record.history });
     saveChatCollection(); renderChatHistory();
   }).catch(error => console.warn("Chat sync unavailable:", error.message));
