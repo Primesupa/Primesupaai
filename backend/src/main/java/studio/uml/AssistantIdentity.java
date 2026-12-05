@@ -11,7 +11,23 @@ final class AssistantIdentity {
         + "integrations may change as the platform evolves, while Primesupa remains powered by Fleurbyte Engine.";
 
     private static final String TEAM_ANSWER =
-        "Primesupa is developed and maintained by Fleurbyte, the team behind Fleurbyte Engine.";
+        "Fleurbyte is an AI company founded by Belkacemi Ayoub Abdelillah in 2026. "
+        + "Its goal is to understand the true nature of the universe, explore the limits of artificial intelligence, "
+        + "and pursue questions that remain unanswered. Primesupa is one of the AI models developed by Fleurbyte.";
+
+    private static final String FOUNDER_ANSWER =
+        "Fleurbyte was founded by Belkacemi Ayoub Abdelillah in 2026.";
+
+    private static final Pattern FLEURBYTE_QUESTION = Pattern.compile(
+        "(?is).*\\b(?:who|what)\\s+(?:is|are)\\s+(?:the\\s+)?fleurbyte(?:\\s+team)?\\b.*"
+        + "|(?is).*\\btell\\s+me\\s+about\\s+fleurbyte\\b.*"
+    );
+
+    private static final Pattern FOUNDER_QUESTION = Pattern.compile(
+        "(?is).*\\bwho\\s+(?:founded|created|started)\\s+fleurbyte\\b.*"
+        + "|(?is).*\\bwho\\s+is\\s+the\\s+founder\\s+of\\s+fleurbyte\\b.*"
+        + "|(?is).*\\bwho\\s+is\\s+belkacemi\\s+ayoub\\s+abdelillah\\b.*"
+    );
 
     private static final Pattern ENGINE_QUESTION = Pattern.compile(
         "(?is).*\\b(?:what|which)\\s+(?:ai\\s+)?(?:model|llm|language\\s+model|api|provider|engine)\\b"
@@ -40,9 +56,11 @@ final class AssistantIdentity {
     static String responseFor(String message) {
         if (message == null || message.isBlank() || message.length() > 12000) return null;
         String normalized = message.strip().toLowerCase(Locale.ROOT);
+        if (NAME_QUESTION.matcher(normalized).matches()) return "I'm Primesupa 1.0.";
+        if (FOUNDER_QUESTION.matcher(normalized).matches()) return FOUNDER_ANSWER;
+        if (FLEURBYTE_QUESTION.matcher(normalized).matches()) return TEAM_ANSWER;
         if (ENGINE_QUESTION.matcher(normalized).matches()) return ENGINE_ANSWER;
         if (TEAM_QUESTION.matcher(normalized).matches()) return TEAM_ANSWER;
-        if (NAME_QUESTION.matcher(normalized).matches()) return "I'm Primesupa, your AI assistant.";
         return null;
     }
 }

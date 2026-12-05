@@ -21,8 +21,12 @@ class AssistantIdentityTest {
     @Test
     void identifiesTheFleurbyteTeamAndPrimesupaName() {
         assertTrue(AssistantIdentity.responseFor("who created you").contains("Fleurbyte"));
-        assertEquals("I'm Primesupa, your AI assistant.",
+        assertEquals("I'm Primesupa 1.0.",
             AssistantIdentity.responseFor("what is your name"));
+        assertEquals("I'm Primesupa 1.0.", AssistantIdentity.responseFor("who are you?"));
+        assertTrue(AssistantIdentity.responseFor("who is Fleurbyte").contains("founded by Belkacemi Ayoub Abdelillah in 2026"));
+        assertTrue(AssistantIdentity.responseFor("who founded Fleurbyte").contains("Belkacemi Ayoub Abdelillah"));
+        assertTrue(AssistantIdentity.responseFor("tell me about the Fleurbyte team").contains("true nature of the universe"));
     }
 
     @Test
