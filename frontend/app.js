@@ -827,7 +827,8 @@ document.addEventListener("keydown", event => {
   const captchaWidget=document.querySelector("#authCaptcha");
   const authLoading=document.querySelector("#authLoading");
   const authLoadingTitle=document.querySelector("#authLoadingTitle");
-  const authLoadingMessage=document.querySelector("#authLoadingMessage");\n  form.noValidate=true;
+  const authLoadingMessage=document.querySelector("#authLoadingMessage");
+  form.noValidate=true;
   const captchaMount=document.querySelector("#captchaMount"),resetEmailInput=document.querySelector("#authResetEmail");
   const verifyPanel=document.querySelector("#authVerifyPanel"),verifyForm=document.querySelector("#authVerifyForm");
   const verifyCode=document.querySelector("#authVerifyCode"),verifyMessage=document.querySelector("#authVerifyMessage");
