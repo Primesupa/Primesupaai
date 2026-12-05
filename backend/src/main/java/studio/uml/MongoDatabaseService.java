@@ -249,7 +249,8 @@ public final class MongoDatabaseService implements AutoCloseable {
     }
 
     public void deleteMemoryById(String ownerId, String memoryId) {
-        collection("memories").deleteOne(Filters.and(Filters.eq("ownerId", ownerId), Filters.eq("_id", memoryId)));
+        Object id = ObjectId.isValid(memoryId) ? new ObjectId(memoryId) : memoryId;
+        collection("memories").deleteOne(Filters.and(Filters.eq("ownerId", ownerId), Filters.eq("_id", id)));
     }
 
     public void deleteAllMemories(String ownerId) {
