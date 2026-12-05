@@ -25,6 +25,16 @@ jobs:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
           node --test frontend/auth-browser.test.cjs
+      - name: Capture responsive UI screenshots
+        run: node --test frontend/visual-browser.test.cjs
+      - name: Upload responsive UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: primesupa-ui-screenshots
+          path: artifacts/screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 14
       - name: Check Gmail relay script syntax
         run: node --check < scripts/gmail-relay/Code.gs
       - name: Compile and test

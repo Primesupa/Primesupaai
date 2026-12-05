@@ -1,0 +1,205 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const { chromium } = require("playwright");
+
+const frontendRoot = __dirname;
+const screenshotDir = path.resolve(frontendRoot, "..", "artifacts", "screenshots");
+
+function startStaticServer() {
+  const server = http.createServer((request, response) => {
+    const pathname = new URL(request.url, "http://localhost").pathname;
+    const file = path.resolve(frontendRoot, "." + pathname);
+    if (!file.startsWith(frontendRoot + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+      response.writeHead(404).end("Not found");
+      return;
+    }
+    const type = file.endsWith(".html") ? "text/html"
+      : file.endsWith(".js") ? "text/javascript"
+      : file.endsWith(".css") ? "text/css"
+      : file.endsWith(".svg") ? "image/svg+xml" : "application/octet-stream";
+    response.writeHead(200, { "Content-Type": type });
+    fs.createReadStream(file).pipe(response);
+  });
+  return new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve(server)));
+}
+
+async function preparePage(browser, address, viewport, theme, authenticated) {
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+  await page.addInitScript(selected => localStorage.setItem("primesupa-theme", selected), theme);
+  await page.route("**/api/auth/config", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      csrfToken: "ci-csrf-token",
+      googleEnabled: false,
+      googleClientId: "",
+      captchaEnabled: false
+    })
+  }));
+  await page.route("**/api/auth/me", route => route.fulfill({
+    status: authenticated ? 200 : 401,
+    contentType: "application/json",
+    body: JSON.stringify(authenticated ? {
+      authenticated: true,
+      user: {
+        id: "visual-ci-user",
+        email: "visual@example.com",
+        displayName: "Ayoub",
+        picture: "",
+        emailVerified: true
+      }
+    } : { authenticated: false })
+  }));
+  await page.route("**/api/chats", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ chats: [] })
+  }));
+  await page.route("https://fonts.googleapis.com/**", route => route.abort());
+  await page.route("https://fonts.gstatic.com/**", route => route.abort());
+  await page.route("https://cdn.jsdelivr.net/**", route => route.fulfill({
+    status: 200, contentType: "text/css", body: ""
+  }));
+  await page.route("https://accounts.google.com/**", route => route.fulfill({
+    status: 200, contentType: "text/javascript",
+    body: "window.google={accounts:{oauth2:{initCodeClient:function(){return {requestCode:function(){}};}}}};"
+  }));
+  await page.route("https://images.unsplash.com/**", route => route.abort());
+  await page.goto(`http://127.0.0.1:${address.port}/index.html`, { waitUntil: "domcontentloaded" });
+  return page;
+}
+
+test("capture and verify the requested responsive sign-in and home screens", async () => {
+  fs.mkdirSync(screenshotDir, { recursive: true });
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  const address = server.address();
+  const pages = [];
+  try {
+    const signInDesktop = await preparePage(browser, address, { width: 1440, height: 900 }, "dark", false);
+    pages.push(signInDesktop);
+    await signInDesktop.locator("#appLoading").waitFor({ state: "hidden" });
+    await signInDesktop.locator("#authSwitch").waitFor({ state: "visible" });
+    assert.match(await signInDesktop.locator(".auth-brand span").evaluate(node => getComputedStyle(node).fontFamily),
+      /Newsreader|Georgia|Times New Roman/, "the desktop wordmark must use the serif display font");
+    await signInDesktop.screenshot({ path: path.join(screenshotDir, "sign-in-1440x900.png") });
+
+    const signInMobile = await preparePage(browser, address, { width: 390, height: 844 }, "dark", false);
+    pages.push(signInMobile);
+    await signInMobile.locator("#appLoading").waitFor({ state: "hidden" });
+    await signInMobile.locator("#authSwitch").waitFor({ state: "visible" });
+    const signInFit = await signInMobile.evaluate(() => {
+      const card = document.querySelector("#authCard").getBoundingClientRect();
+      const createAccount = document.querySelector("#authSwitch").getBoundingClientRect();
+      const brand = document.querySelector(".auth-brand").getBoundingClientRect();
+      const headline = document.querySelector(".auth-story h1").getBoundingClientRect();
+      return {
+        createAccountBottom: createAccount.bottom,
+        viewportHeight: window.innerHeight,
+        wordmarkFont: getComputedStyle(document.querySelector(".auth-brand span")).fontFamily,
+        brandTop: brand.top,
+        headlineGap: headline.top - brand.bottom,
+        headlineFontSize: parseFloat(getComputedStyle(document.querySelector(".auth-story h1")).fontSize),
+        cardPadding: parseFloat(getComputedStyle(document.querySelector("#authCard")).paddingTop),
+        inputHeight: document.querySelector("#authEmail").getBoundingClientRect().height,
+        buttonHeight: document.querySelector("#authSubmit").getBoundingClientRect().height,
+        legalFontSize: parseFloat(getComputedStyle(document.querySelector(".auth-legal")).fontSize),
+        cardBottom: card.bottom
+      };
+    });
+    assert.ok(signInFit.createAccountBottom <= signInFit.viewportHeight,
+      "the complete sign-in card and Create an account link must fit at 390x844");
+    assert.ok(signInFit.headlineFontSize <= 40, "mobile sign-in headline must not exceed 40px");
+    assert.ok(signInFit.brandTop >= 23 && signInFit.brandTop <= 25, "mobile logo row should start around 24px from the top");
+    assert.ok(signInFit.headlineGap >= 28 && signInFit.headlineGap <= 36,
+      "the headline should sit about 32px below the logo row");
+    assert.equal(signInFit.cardPadding, 20, "mobile auth card padding should be 20px");
+    assert.equal(signInFit.inputHeight, 48, "mobile inputs should be 48px high");
+    assert.equal(signInFit.buttonHeight, 48, "mobile primary button should be 48px high");
+    assert.equal(signInFit.legalFontSize, 13, "mobile legal text should be 13px");
+    assert.match(signInFit.wordmarkFont, /Newsreader|Georgia|Times New Roman/,
+      "the mobile wordmark must use the serif display font");
+    await signInMobile.screenshot({ path: path.join(screenshotDir, "sign-in-390x844.png") });
+
+    const homeDesktopLight = await preparePage(browser, address, { width: 1440, height: 900 }, "light", true);
+    pages.push(homeDesktopLight);
+    await homeDesktopLight.locator("#authScreen").waitFor({ state: "hidden" });
+    await homeDesktopLight.locator(".starter-grid").waitFor({ state: "visible" });
+    const desktopLight = await homeDesktopLight.evaluate(() => {
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      const grid = document.querySelector(".starter-grid");
+      return {
+        theme: document.documentElement.dataset.theme,
+        columns: getComputedStyle(grid).gridTemplateColumns.trim().split(" ").filter(Boolean).length,
+        greetingTop: rect("#greeting").top,
+        topbarBottom: rect(".topbar").bottom,
+        composerBottom: rect(".welcome > .composer-area").bottom,
+        cardsTop: rect(".starter-grid").top,
+        preview: getComputedStyle(document.querySelector(".starter-preview")).display,
+        action: getComputedStyle(document.querySelector(".starter-action")).display,
+        cardCount: grid.querySelectorAll(".starter-card").length
+      };
+    });
+    assert.equal(desktopLight.theme, "light");
+    assert.equal(desktopLight.cardCount, 4);
+    assert.equal(desktopLight.columns, 4, "desktop shortcut cards should occupy one row");
+    assert.ok(desktopLight.greetingTop >= desktopLight.topbarBottom,
+      "the top bar must not cover the greeting");
+    assert.ok(desktopLight.composerBottom <= desktopLight.cardsTop,
+      "home order must be greeting/title, composer, then shortcut cards");
+    assert.notEqual(desktopLight.preview, "none", "desktop cards must show their preview illustrations");
+    assert.notEqual(desktopLight.action, "none", "desktop cards must show their outlined actions");
+    await homeDesktopLight.screenshot({ path: path.join(screenshotDir, "home-1440x900-light.png") });
+
+    const homeDesktopDark = await preparePage(browser, address, { width: 1440, height: 900 }, "dark", true);
+    pages.push(homeDesktopDark);
+    await homeDesktopDark.locator("#authScreen").waitFor({ state: "hidden" });
+    await homeDesktopDark.locator(".starter-grid").waitFor({ state: "visible" });
+    assert.equal(await homeDesktopDark.locator("html").getAttribute("data-theme"), "dark");
+    await homeDesktopDark.screenshot({ path: path.join(screenshotDir, "home-1440x900-dark.png") });
+
+    const homeMobile = await preparePage(browser, address, { width: 390, height: 844 }, "dark", true);
+    pages.push(homeMobile);
+    await homeMobile.locator("#authScreen").waitFor({ state: "hidden" });
+    await homeMobile.locator(".starter-grid").waitFor({ state: "visible" });
+    const mobileHome = await homeMobile.evaluate(() => {
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      const grid = document.querySelector(".starter-grid");
+      return {
+        theme: document.documentElement.dataset.theme,
+        columns: getComputedStyle(grid).gridTemplateColumns.trim().split(" ").filter(Boolean).length,
+        cardCount: grid.querySelectorAll(".starter-card").length,
+        greetingTop: rect("#greeting").top,
+        topbarBottom: rect(".topbar").bottom,
+        composerBottom: rect(".welcome > .composer-area").bottom,
+        cardsTop: rect(".starter-grid").top,
+        cardsBottom: rect(".starter-grid").bottom,
+        preview: getComputedStyle(document.querySelector(".starter-preview")).display,
+        action: getComputedStyle(document.querySelector(".starter-action")).display,
+        viewportHeight: window.innerHeight
+      };
+    });
+    assert.equal(mobileHome.theme, "dark");
+    assert.equal(mobileHome.cardCount, 4);
+    assert.equal(mobileHome.columns, 2, "mobile shortcuts must be a compact 2x2 grid");
+    assert.ok(mobileHome.greetingTop >= mobileHome.topbarBottom,
+      "the top bar must not cover the mobile greeting");
+    assert.ok(mobileHome.composerBottom <= mobileHome.cardsTop,
+      "the composer must appear before the shortcut cards");
+    assert.equal(mobileHome.preview, "none", "mobile cards must hide illustrations");
+    assert.equal(mobileHome.action, "none", "mobile cards must hide action buttons");
+    assert.ok(mobileHome.cardsBottom <= mobileHome.viewportHeight,
+      "the complete 2x2 shortcut grid must fit within the 390x844 viewport");
+    await homeMobile.screenshot({ path: path.join(screenshotDir, "home-390x844-dark.png") });
+
+    const screenshots = fs.readdirSync(screenshotDir).filter(name => name.endsWith(".png"));
+    assert.equal(screenshots.length, 5, "all five requested screenshots must be captured");
+  } finally {
+    await Promise.all(pages.map(page => page.close()));
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
