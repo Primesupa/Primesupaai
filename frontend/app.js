@@ -174,7 +174,7 @@ function downloadTextBlob(blob, fileName) {
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function addMessage(role, text, savedFile, saveRequested = false, imageAttachment = null) {
+function addMessage(role, text, savedFile, saveRequested = false, imageAttachment = null, memoryUpdated = false) {
   showConversation();
   const article = document.createElement("article");
   article.className = "message " + role;
@@ -233,6 +233,13 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
     note.textContent = "✓ Saved to workspace: " + savedFile;
     article.append(note);
   }
+  if (role === "assistant" && memoryUpdated) {
+    const chip = document.createElement("button");
+    chip.type = "button"; chip.className = "memory-updated-chip";
+    chip.innerHTML = '<span aria-hidden="true">✦</span> Memory updated';
+    chip.addEventListener("click", () => document.querySelector('[data-account-action="memory"]')?.click());
+    article.append(chip);
+  }
   messages.append(article);
   article.scrollIntoView({ behavior: "smooth", block: "end" });
   return article;
@@ -286,7 +293,7 @@ async function submit(text, imageAttachment = null) {
     if(data.user&&activeUser){activeUser=data.user;const accountName=document.querySelector(".auth-account-name");if(accountName){accountName.textContent=activeUser.displayName||activeUser.email;accountName.title=activeUser.email;}}
     const reply = normalizeAssistantText(data.reply || "The assistant returned an empty response.");
     pending.remove();
-    addMessage("assistant", reply, data.savedFile, saveRequested);
+    addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated));
     conversationHistory.push({ role: "user", content: messageText, ...(attachment ? { attachment } : {}) }, { role: "assistant", content: reply });
     if (conversationHistory.length > 16) conversationHistory = conversationHistory.slice(-16);
     persistCurrentChat();
@@ -1296,6 +1303,7 @@ document.addEventListener("keydown", event => {
     const add=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;accountPanelContent.append(el);return el;};
     const sections={
       personalization:["Personalization","Make Primesupa feel more useful to you.","Memory","Use saved memories to personalize responses. You can ask Primesupa to remember or forget specific facts."],
+      memory:["Memory","Manage the facts Primesupa remembers across your conversations.","Saved memories","These facts are stored separately from chat history and remain when chats are deleted."],
       settings:["Settings","Manage how Primesupa looks and behaves.","Appearance","Choose your preferred appearance and interface preferences."],
       help:["Help","Get help using your Primesupa account and workspace.","Contact & support","For account or technical issues, email the Fleurbyte support team at hello.fleurbyte@gmail.com."],
       terms:["Terms & Privacy","Review the service terms, privacy notice, AI limitations, acceptable-use rules and Fleurbyte intellectual-property information.","Fleurbyte Engine","Primesupa is powered by Fleurbyte Engine, the AI service layer developed by the Fleurbyte team."]
@@ -1304,7 +1312,25 @@ document.addEventListener("keydown", event => {
       accountPanel.hidden=true;pendingPicture=activeUser?.picture||null;profileNameInput.value=activeUser?.displayName||"";photoPreview.src=pendingPicture||"/brand-mark.svg";profileError.textContent="";profileDialog.hidden=false;profileNameInput.focus();return;
     }
     const data=sections[section]||sections.settings;add("div","account-panel-kicker", "PRIMESUPA · "+section.toUpperCase());add("h3","",data[0]);add("p","account-panel-description",data[1]);
-    if(section==="settings"||section==="personalization"){
+    if(section==="memory"){
+      const list=add("div","memory-list");const status=add("p","account-panel-description","Loading saved memories…");
+      const refresh=async()=>{
+        try{
+          const result=await chatApi("/api/memories");list.replaceChildren();status.textContent=result.memories.length?result.memories.length+" of 50 saved memories":"No saved memories yet.";
+          result.memories.forEach(memory=>{
+            const item=document.createElement("div");item.className="memory-item";
+            const content=document.createElement("p");content.textContent=memory.content;
+            const remove=document.createElement("button");remove.type="button";remove.className="memory-delete";remove.textContent="Delete";
+            remove.addEventListener("click",async()=>{remove.disabled=true;try{await chatApi("/api/memories/"+encodeURIComponent(memory.id),"DELETE");await refresh();}catch(error){status.textContent=error.message;remove.disabled=false;}});
+            item.append(content,remove);list.append(item);
+          });
+        }catch(error){status.textContent=error.message;}
+      };
+      const clear=add("button","memory-clear-button","Delete all memories");clear.type="button";clear.addEventListener("click",()=>{
+        openChatDialog({title:"Delete all saved memories?",description:"All saved memories will be permanently deleted. Your chats will remain unchanged.",confirmLabel:"Delete all memories",danger:true,onConfirm:async()=>{try{await chatApi("/api/memories/all","DELETE");await refresh();}catch(error){status.textContent=error.message;}}});
+      });
+      refresh();
+    }else if(section==="settings"||section==="personalization"){
       const row=add("label","account-setting-row");row.append(document.createTextNode(section==="settings"?"Dark appearance":"Use saved memories"));
       const input=document.createElement("input");input.type="checkbox";input.checked=section==="settings"?(localStorage.getItem("primesupa-theme")!=="light"):(localStorage.getItem("primesupa-memory-enabled")!=="false");
       input.addEventListener("change",()=>{if(section==="settings"){document.documentElement.dataset.theme=input.checked?"dark":"light";localStorage.setItem("primesupa-theme",input.checked?"dark":"light");}else localStorage.setItem("primesupa-memory-enabled",String(input.checked));});row.append(input);
