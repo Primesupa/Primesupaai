@@ -900,6 +900,7 @@ test("chat composer accepts dropped and pasted files with a full-window overlay"
    document.querySelector("#message").dispatchEvent(new ClipboardEvent("paste",{bubbles:true,cancelable:true,clipboardData:transfer}));
   });
   await page.waitForFunction(()=>document.querySelectorAll(".pending-attachment-chip").length===3);
+  await page.waitForFunction(()=>document.querySelector("#dropOverlay").hidden);
   assert.match((await page.locator(".pending-attachment-chip b").allTextContents()).join(" "),/pasted-image-\d+\.png/);
   await page.evaluate(()=>{const dt=new DataTransfer();dt.setData("text/plain","dragged text, not a file");window.dispatchEvent(new DragEvent("dragenter",{bubbles:true,cancelable:true,dataTransfer:dt}));});
   assert.equal(await page.locator("#dropOverlay").isVisible(),false,"plain text must not open the drop overlay");
@@ -928,4 +929,143 @@ test("chat composer accepts dropped and pasted files with a full-window overlay"
   assert.equal(touchSuppressesOverlay,true,"touch devices must not show the drag overlay");
   assert.equal(page.__pageErrors.filter(e=>/ReferenceError|TypeError|Uncaught/i.test(e)).length,0,page.__pageErrors.join("; "));
  }finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
+});
+
+
+function installDictationRecorderMocks(page, permissionError = false) {
+  return page.evaluate((denied) => {
+    window.SpeechRecognition = undefined;
+    window.webkitSpeechRecognition = undefined;
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia: async () => {
+        if (denied) throw new DOMException("Permission denied", "NotAllowedError");
+        return { getTracks: () => [{ stop() {} }] };
+      } }
+    });
+    window.MediaRecorder = class {
+      static isTypeSupported() { return true; }
+      constructor(stream, options = {}) { this.stream = stream; this.mimeType = options.mimeType || "audio/webm"; this.state = "inactive"; this.listeners = {}; }
+      addEventListener(name, callback) { (this.listeners[name] ||= []).push(callback); }
+      emit(name, event = {}) { (this.listeners[name] || []).forEach(callback => callback(event)); }
+      start() { this.state = "recording"; }
+      stop() {
+        this.state = "inactive";
+        this.emit("dataavailable", { data: new Blob(["mock voice recording"], { type: this.mimeType }) });
+        this.emit("stop");
+      }
+    };
+  }, permissionError);
+}
+
+test("voice dictation uses live browser speech recognition and inserts the transcript", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  let page;
+  try {
+    page = await preparePage(browser, server.address(), { width: 1440, height: 900 }, "dark", true);
+    await revealHomeFixture(page);
+    await page.evaluate(() => {
+      window.SpeechRecognition = class {
+        constructor() { window.__speechRecognition = this; }
+        start() {}
+        stop() { this.onend?.(); }
+        abort() {}
+      };
+    });
+    await page.locator("#dictationButton").click();
+    await page.locator("#dictationBar").waitFor({ state: "visible" });
+    await page.evaluate(() => {
+      const result = { 0: { transcript: "Hello from live dictation" }, length: 1, isFinal: true };
+      window.__speechRecognition.onresult({ results: [result] });
+    });
+    assert.match(await page.locator("#message").inputValue(), /Hello from live dictation/);
+    await page.locator("#dictationConfirm").click();
+    await page.waitForFunction(() => document.querySelector("#dictationBar").hidden);
+    assert.equal(await page.locator("#message").inputValue(), "Hello from live dictation");
+    assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
+  } finally {
+    if (page) await page.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("voice dictation records, uploads audio and inserts the returned transcript", async () => {
+  fs.mkdirSync(screenshotDir, { recursive: true });
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  let page;
+  try {
+    page = await preparePage(browser, server.address(), { width: 1440, height: 900 }, "dark", true);
+    await revealHomeFixture(page);
+    await installDictationRecorderMocks(page);
+    await page.evaluate(() => { document.cookie = "primesupa_csrf=ci-csrf-token; path=/"; });
+    let postedBytes = 0;
+    await page.route("**/api/transcribe", async route => {
+      postedBytes = route.request().postDataBuffer()?.length || 0;
+      assert.equal(route.request().headers()["x-csrf-token"], "ci-csrf-token");
+      assert.match(route.request().headers()["content-type"], /^audio\//);
+      assert.ok(Number(route.request().headers()["x-audio-duration-ms"]) > 0);
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ text: "Fallback transcription works" }) });
+    });
+    await page.locator("#dictationButton").click();
+    await page.locator("#dictationBar").waitFor({ state: "visible" });
+    await page.screenshot({ path: path.join(screenshotDir, "dictation-recording-1440x900.png") });
+    await page.locator("#dictationConfirm").click();
+    await page.locator("#dictationState").waitFor({ state: "visible" });
+    await page.locator("#dictationConfirm").click();
+    await page.waitForFunction(() => document.querySelector("#message").value.includes("Fallback transcription works"));
+    assert.ok(postedBytes > 0, "the recorded audio must be sent to /api/transcribe");
+    assert.equal(await page.locator("#message").inputValue(), "Fallback transcription works");
+    assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
+
+    const mobile = await preparePage(browser, server.address(), { width: 390, height: 844 }, "dark", true);
+    try {
+      await revealHomeFixture(mobile);
+      await installDictationRecorderMocks(mobile);
+      await mobile.locator("#dictationButton").click();
+      await mobile.locator("#dictationBar").waitFor({ state: "visible" });
+      await mobile.screenshot({ path: path.join(screenshotDir, "dictation-recording-390x844.png") });
+      const target = await mobile.locator("#dictationButton").evaluate(node => {
+        const rect = node.getBoundingClientRect(); return { width: rect.width, height: rect.height };
+      });
+      assert.ok(target.width >= 44 && target.height >= 44, JSON.stringify(target));
+    } finally { await mobile.close(); }
+  } finally {
+    if (page) await page.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("voice dictation explains microphone denial and cancel discards the recording", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  let page;
+  try {
+    page = await preparePage(browser, server.address(), { width: 390, height: 844 }, "dark", true);
+    await revealHomeFixture(page);
+    await installDictationRecorderMocks(page, true);
+    await page.locator("#dictationButton").click();
+    await page.locator("#dictationError").waitFor({ state: "visible" });
+    assert.match(await page.locator("#dictationError").textContent(), /Allow the microphone for this site/);
+    await page.locator("#dictationCancel").click();
+    await page.locator("#dictationBar").waitFor({ state: "hidden" });
+
+    await installDictationRecorderMocks(page, false);
+    let transcriptionCalls = 0;
+    await page.route("**/api/transcribe", async route => { transcriptionCalls++; await route.fulfill({ status: 200, contentType: "application/json", body: '{"text":"should not appear"}' }); });
+    await page.locator("#dictationButton").click();
+    await page.locator("#dictationBar").waitFor({ state: "visible" });
+    await page.locator("#dictationCancel").click();
+    await page.locator("#dictationBar").waitFor({ state: "hidden" });
+    assert.equal(transcriptionCalls, 0);
+    assert.equal(await page.locator("#message").inputValue(), "");
+    assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
+  } finally {
+    if (page) await page.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
 });

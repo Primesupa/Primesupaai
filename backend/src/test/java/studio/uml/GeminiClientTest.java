@@ -270,4 +270,33 @@ class GeminiClientTest {
                 new AgentToolRegistry(new CalculatorTool(), new UnitConversionTool(), new WebResearchTool(""))));
         assertEquals("GEMINI_NOT_CONFIGURED", error.getMessage());
     }
+
+
+    @Test
+    void transcribesInlineWebmAudioAndRequestsVerbatimSpokenLanguage() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        ObjectMapper json = new ObjectMapper();
+        List<String> requests = new CopyOnWriteArrayList<>();
+        server.createContext("/v1beta/models/gemini-test:generateContent", exchange -> {
+            requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] body = "{\\"candidates\\":[{\\"content\\":{\\"role\\":\\"model\\",\\"parts\\":[{\\"text\\":\\"Bonjour tout le monde\\"}]}}]}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/models/";
+            GeminiClient client = new GeminiClient("test-key", "gemini-test", HttpClient.newHttpClient(), endpoint);
+            assertEquals("Bonjour tout le monde", client.transcribeAudio(new byte[] {1, 2, 3}, "audio/webm", "French"));
+            var parts = json.readTree(requests.get(0)).path("contents").get(0).path("parts");
+            assertTrue(parts.get(0).path("text").asText().contains("Transcribe exactly what is said"));
+            assertTrue(parts.get(0).path("text").asText().contains("do not translate"));
+            assertEquals("audio/webm", parts.get(1).path("inlineData").path("mimeType").asText());
+            assertEquals("AQID", parts.get(1).path("inlineData").path("data").asText());
+        } finally {
+            server.stop(0);
+        }
+    }
 }

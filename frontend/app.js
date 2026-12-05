@@ -621,6 +621,168 @@ function resizeInput() {
   input.style.height = Math.min(input.scrollHeight, 192) + "px";
   syncComposerReserve();
 }
+
+/* Hybrid speech dictation: browser recognition first, recorded-audio fallback. */
+const dictationButton=document.querySelector("#dictationButton");
+const dictationBar=document.querySelector("#dictationBar");
+const dictationState=document.querySelector("#dictationState");
+const dictationTimer=document.querySelector("#dictationTimer");
+const dictationError=document.querySelector("#dictationError");
+const dictationConfirm=document.querySelector("#dictationConfirm");
+const dictationCancel=document.querySelector("#dictationCancel");
+const dictationRetry=document.querySelector("#dictationRetry");
+const dictationLanguage=document.querySelector("#dictationLanguage");
+let dictationMode="idle",speechRecognition=null,dictationStream=null,mediaRecorder=null,audioChunks=[],recordedAudio=null;
+let dictationStartedAt=0,dictationElapsed=0,dictationClock=null,dictationAnimation=0,dictationAnalyser=null,dictationAudioContext=null,dictationBase="",dictationStart=0,dictationEnd=0,dictationLiveText="",dictationAbort=null;
+try{dictationLanguage.value=localStorage.getItem("primesupa-dictation-language")||"auto";}catch(_){}
+dictationLanguage.addEventListener("change",()=>{try{localStorage.setItem("primesupa-dictation-language",dictationLanguage.value);}catch(_){}});
+function dictationLanguageName(){return ({ "en-US":"English","fr-FR":"French","ar-DZ":"Arabic" })[dictationLanguage.value]||"";}
+function showDictation(mode,message=""){
+ dictationMode=mode;dictationBar.hidden=mode==="idle";dictationButton.classList.toggle("is-recording",["speech","recording","transcribing","review"].includes(mode));
+ dictationButton.setAttribute("aria-label",mode==="idle"?"Start voice input":"Voice input in progress");
+ dictationState.textContent=mode==="transcribing"?"Transcribing…":mode==="review"?"Ready to transcribe":mode==="error"?"Transcription failed":mode==="speech"?"Listening":mode==="recording"?"Recording":"Voice input";
+ dictationBar.classList.toggle("is-transcribing",mode==="transcribing");
+ dictationError.hidden=!message;dictationError.textContent=message;
+ dictationConfirm.hidden=mode==="transcribing"||mode==="error";
+ dictationRetry.hidden=mode!=="error";
+ dictationCancel.hidden=mode==="idle";
+ dictationButton.disabled=mode==="transcribing";
+}
+function dictationSetTimer(ms){dictationElapsed=ms;const seconds=Math.floor(ms/1000);dictationTimer.textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");}
+function dictationStartClock(){
+ dictationStartedAt=Date.now();dictationSetTimer(0);clearInterval(dictationClock);
+ dictationClock=setInterval(()=>{const elapsed=Date.now()-dictationStartedAt;dictationSetTimer(elapsed);if(elapsed>=60000&&dictationMode==="recording")stopDictationRecording();},150);
+}
+function stopDictationClock(){if(dictationStartedAt&&["speech","recording"].includes(dictationMode))dictationSetTimer(Date.now()-dictationStartedAt);clearInterval(dictationClock);dictationClock=null;}
+function dictationInsert(text){
+ const value=String(text||"").trim();if(!value)return;
+ const prefix=dictationBase.slice(0,dictationStart),suffix=dictationBase.slice(dictationEnd);
+ const separator=prefix&&!/\s$/.test(prefix)?" ":"";
+ const inserted=separator+value;
+ input.value=prefix+inserted+suffix;
+ const caret=(prefix+inserted).length;input.setSelectionRange(caret,caret);resizeInput();updateSendButtonState();persistDraft();input.focus();
+}
+function dictationSetLive(text){
+ dictationLiveText=text;
+ const prefix=dictationBase.slice(0,dictationStart),suffix=dictationBase.slice(dictationEnd);
+ input.value=prefix+(prefix&&!/\s$/.test(prefix)?" ":"")+text+suffix;
+ const caret=input.value.length-suffix.length;input.setSelectionRange(caret,caret);resizeInput();updateSendButtonState();
+}
+function releaseDictationStream(){
+ if(dictationStream){dictationStream.getTracks().forEach(track=>track.stop());dictationStream=null;}
+ if(dictationAnimation)cancelAnimationFrame(dictationAnimation);dictationAnimation=0;dictationAnalyser=null;
+ if(dictationAudioContext){dictationAudioContext.close().catch(()=>{});dictationAudioContext=null;}
+}
+function resetDictation(restore=false){
+ stopDictationClock();if(speechRecognition){try{speechRecognition.abort();}catch(_){}speechRecognition=null;}
+ if(mediaRecorder&&mediaRecorder.state!=="inactive"){try{mediaRecorder.stop();}catch(_){}}
+ mediaRecorder=null;audioChunks=[];recordedAudio=null;releaseDictationStream();
+ if(dictationAbort){dictationAbort.abort();dictationAbort=null;}
+ if(restore){input.value=dictationBase;resizeInput();updateSendButtonState();persistDraft();}
+ dictationLiveText="";showDictation("idle");dictationSetTimer(0);
+}
+function dictationPermissionMessage(error){
+ if(error?.name==="NotAllowedError"||error?.name==="SecurityError")return "Microphone access is blocked. Allow the microphone for this site in your browser’s site settings, then try again.";
+ if(error?.name==="NotFoundError"||error?.name==="DevicesNotFoundError")return "No microphone was found. Connect a microphone and try again.";
+ if(error?.name==="NotReadableError")return "Your microphone is busy or unavailable. Close other apps using it and retry.";
+ return "Microphone access could not start. Check your browser permissions and try again.";
+}
+async function startDictationRecording(){
+ const getUserMedia=navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
+ if(!getUserMedia||typeof MediaRecorder==="undefined"){showDictation("error","Audio recording is unavailable in this browser. Use a secure HTTPS connection and a supported browser.");return;}
+ try{
+  dictationStream=await getUserMedia({audio:true,video:false});
+  const candidates=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"];
+  const mimeType=candidates.find(type=>!MediaRecorder.isTypeSupported||MediaRecorder.isTypeSupported(type))||"";
+  mediaRecorder=mimeType?new MediaRecorder(dictationStream,{mimeType}):new MediaRecorder(dictationStream);
+  audioChunks=[];recordedAudio=null;
+  mediaRecorder.addEventListener("dataavailable",event=>{if(event.data?.size)audioChunks.push(event.data);});
+  mediaRecorder.addEventListener("stop",()=>{
+   recordedAudio=new Blob(audioChunks,{type:mediaRecorder?.mimeType||mimeType||"audio/webm"});
+   audioChunks=[];releaseDictationStream();stopDictationClock();
+   if(dictationMode==="idle")return;
+   if(!recordedAudio.size){showDictation("error","No audio was captured. Please try recording again.");return;}
+   if(recordedAudio.size>2*1024*1024){showDictation("error","This recording is over 2 MB. Record a shorter message.");dictationRetry.hidden=true;return;}
+   showDictation("review");
+  });
+  mediaRecorder.start(250);showDictation("recording");dictationStartClock();
+  try{
+   dictationAudioContext=new AudioContext();const source=dictationAudioContext.createMediaStreamSource(dictationStream);
+   dictationAnalyser=dictationAudioContext.createAnalyser();dictationAnalyser.fftSize=64;source.connect(dictationAnalyser);
+   const data=new Uint8Array(dictationAnalyser.frequencyBinCount),bars=[...document.querySelectorAll("#dictationWaveform i")];
+   const draw=()=>{if(!dictationAnalyser)return;dictationAnalyser.getByteFrequencyData(data);bars.forEach((bar,index)=>{bar.style.height=(3+(data[Math.floor(index*data.length/bars.length)]/255)*17)+"px";});dictationAnimation=requestAnimationFrame(draw);};draw();
+  }catch(_){}
+ }catch(error){releaseDictationStream();showDictation("error",dictationPermissionMessage(error));dictationRetry.hidden=true;}
+}
+function startBrowserRecognition(){
+ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Recognition)return false;
+ dictationBase=input.value;dictationStart=input.selectionStart??input.value.length;dictationEnd=input.selectionEnd??input.value.length;dictationLiveText="";
+ try{
+  const recognition=new Recognition();speechRecognition=recognition;recognition.continuous=true;recognition.interimResults=true;
+  const language=dictationLanguage.value;if(language&&language!=="auto")recognition.lang=language;
+  recognition.onresult=event=>{
+   let text="";for(let i=0;i<event.results.length;i++){text+=event.results[i][0]?.transcript||"";}
+   dictationSetLive(text);
+  };
+  recognition.onerror=event=>{
+   const code=event.error||"";
+   if(code==="network"||code==="not-allowed-by-service"){
+    try{recognition.abort();}catch(_){}speechRecognition=null;input.value=dictationBase;resizeInput();
+    showDictation("recording");startDictationRecording();
+   }else if(code==="not-allowed"||code==="service-not-allowed"){
+    speechRecognition=null;showDictation("error","Microphone or speech recognition access was denied. Allow microphone access for this site and try again.");dictationRetry.hidden=true;
+   }else if(code==="audio-capture"){
+    speechRecognition=null;showDictation("error","No microphone was found. Connect a microphone and try again.");dictationRetry.hidden=true;
+   }else{
+    try{recognition.abort();}catch(_){}speechRecognition=null;input.value=dictationBase;resizeInput();startDictationRecording();
+   }
+  };
+  recognition.onend=()=>{
+   if(speechRecognition!==recognition)return;
+   speechRecognition=null;stopDictationClock();
+   if(dictationMode==="speech"){const transcript=dictationLiveText;input.value=dictationBase;dictationInsert(transcript);showDictation("idle");dictationSetTimer(0);}
+  };
+  recognition.start();showDictation("speech");dictationStartClock();return true;
+ }catch(error){speechRecognition=null;input.value=dictationBase;return false;}
+}
+function startDictation(){
+ if(dictationMode!=="idle")return;
+ if(startBrowserRecognition())return;
+ dictationBase=input.value;dictationStart=input.selectionStart??input.value.length;dictationEnd=input.selectionEnd??input.value.length;
+ startDictationRecording();
+}
+function stopDictationRecording(){
+ stopDictationClock();
+ if(dictationMode==="speech"&&speechRecognition){try{speechRecognition.stop();}catch(_){}return;}
+ if(dictationMode==="recording"&&mediaRecorder&&mediaRecorder.state!=="inactive"){try{mediaRecorder.stop();}catch(error){showDictation("error","The recording could not be stopped. Please retry.");}}
+}
+async function transcribeDictation(){
+ if(!recordedAudio)return;
+ showDictation("transcribing");dictationAbort=new AbortController();
+ try{
+  const mimeType=(recordedAudio.type||"audio/webm").split(";")[0];
+  const csrf=(document.cookie.split("; ").find(part=>part.startsWith("primesupa_csrf="))||"").split("=").slice(1).join("=");
+  const language=dictationLanguage.value;
+  const response=await fetch("/api/transcribe",{method:"POST",credentials:"same-origin",headers:{"Content-Type":mimeType,"X-CSRF-Token":csrf,"X-Audio-Duration-Ms":String(Math.max(1,dictationElapsed)),...(language&&language!=="auto"?{"X-Transcription-Language":dictationLanguageName()}: {})},body:recordedAudio,signal:dictationAbort.signal});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"Transcription failed. Please retry.");
+  const transcript=String(data.text||"").trim();if(!transcript)throw new Error("No speech was detected. Record again or try a longer message.");
+  dictationInsert(transcript);dictationAbort=null;showDictation("idle");dictationSetTimer(0);recordedAudio=null;
+ }catch(error){
+  if(error.name==="AbortError")return;
+  dictationAbort=null;showDictation("error",error.message||"Transcription failed. Your recording is still available to retry.");
+ }
+}
+dictationButton.addEventListener("click",()=>{if(dictationMode==="idle")startDictation();else if(dictationMode==="speech"||dictationMode==="recording")stopDictationRecording();});
+dictationConfirm.addEventListener("click",()=>{if(dictationMode==="speech"||dictationMode==="recording")stopDictationRecording();else if(dictationMode==="review")transcribeDictation();});
+dictationCancel.addEventListener("click",()=>resetDictation(true));
+dictationRetry.addEventListener("click",()=>{if(recordedAudio)transcribeDictation();else{resetDictation(true);startDictation();}});
+document.addEventListener("keydown",event=>{
+ if(event.ctrlKey&&event.shiftKey&&event.code==="Space"){event.preventDefault();if(dictationMode==="idle")startDictation();else if(dictationMode==="speech"||dictationMode==="recording")stopDictationRecording();}
+});
+window.addEventListener("pagehide",()=>{stopDictationClock();releaseDictationStream();if(speechRecognition){try{speechRecognition.abort();}catch(_){}}});
+
 form.addEventListener("submit", event => {
   event.preventDefault();
   submit(input.value);
@@ -1288,7 +1450,7 @@ const dropOverlay=document.querySelector("#dropOverlay");
 // Keep the drag surface outside the app shell so it can never participate in its flex/grid layout.
 if(dropOverlay&&dropOverlay.parentElement!==document.body)document.body.appendChild(dropOverlay);
 let fileDragDepth=0,dropOverlayHideTimer=null;
-function dragContainsFiles(event){return Array.from(event.dataTransfer?.types||[]).includes("Files");}
+function dragContainsFiles(event){const transfer=event.dataTransfer;if(!transfer)return false;const hasFilesType=Array.from(transfer.types||[]).some(type=>String(type).toLowerCase()==="files");const items=Array.from(transfer.items||[]);return hasFilesType&&(items.some(item=>item.kind==="file")||Array.from(transfer.files||[]).length>0);}
 function touchDevice(){return window.matchMedia("(pointer: coarse)").matches;}
 function showDropOverlay(){
   if(!dropOverlay||touchDevice())return;

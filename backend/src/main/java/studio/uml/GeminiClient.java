@@ -250,6 +250,38 @@ public final class GeminiClient {
         return candidate;
     }
 
+    public String transcribeAudio(byte[] audio, String mimeType, String language) throws Exception {
+        if (key.isBlank()) throw new IllegalStateException("GEMINI_NOT_CONFIGURED");
+        if (audio == null || audio.length == 0) throw new IllegalArgumentException("AUDIO_EMPTY");
+        String instruction = "Transcribe exactly what is said, in the spoken language. Return only the transcript.";
+        if (language != null && !language.isBlank() && !"auto".equalsIgnoreCase(language)) {
+            instruction += " The expected language is " + language + "; do not translate it.";
+        }
+        ObjectNode body = JSON.createObjectNode();
+        ArrayNode contents = body.putArray("contents");
+        ArrayNode parts = contents.addObject().put("role", "user").putArray("parts");
+        parts.addObject().put("text", instruction);
+        parts.addObject().putObject("inlineData")
+            .put("mimeType", mimeType)
+            .put("data", java.util.Base64.getEncoder().encodeToString(audio));
+        HttpRequest request = HttpRequest.newBuilder(URI.create(endpointBase + model + ":generateContent"))
+            .timeout(Duration.ofSeconds(55))
+            .header("x-goog-api-key", key)
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw providerError(response.statusCode(), response.body());
+        }
+        JsonNode candidate = JSON.readTree(response.body()).path("candidates").path(0).path("content");
+        if (!candidate.isObject() || !candidate.path("parts").isArray()) {
+            throw new IllegalStateException("GEMINI_EMPTY_RESPONSE");
+        }
+        String transcript = extractText(candidate).strip();
+        if (transcript.isBlank()) throw new IllegalStateException("GEMINI_EMPTY_TRANSCRIPT");
+        return transcript;
+    }
+
     private static ArrayNode buildContents(JsonNode history, String userText, String imageData) {
         return buildContentsWithImages(history, userText, imageData == null ? List.of() : List.of(imageData));
     }

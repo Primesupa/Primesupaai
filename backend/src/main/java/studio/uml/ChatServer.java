@@ -20,6 +20,9 @@ public final class ChatServer {
     private static final int MAX_CHAT_ATTACHMENTS = 5;
     private static final long MAX_ATTACHMENT_FILE_BYTES = 3L * 1024 * 1024;
     private static final long MAX_ATTACHMENT_TOTAL_BYTES = 3L * 1024 * 1024;
+    static final int MAX_TRANSCRIPTION_BYTES = 2 * 1024 * 1024;
+    static final long MAX_TRANSCRIPTION_DURATION_MS = 60_000L;
+    private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Long>> TRANSCRIPTION_WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.Set<String> CHAT_IMAGE_MIMES = java.util.Set.of("image/png", "image/jpeg", "image/webp", "image/gif");
     private static final java.util.Set<String> CHAT_TEXT_EXTENSIONS = java.util.Set.of("txt","md","json","csv","xml","html","css","js","jsx","ts","tsx","java","py","sql","yml","yaml","toml","log","properties","sh","c","h","cpp","cs","go","rs","php","rb");
     private static final String SYSTEM_PROMPT = """
@@ -165,6 +168,7 @@ public final class ChatServer {
     private final String systemPrompt;
     private final MongoDatabaseService database;
     private final AuthService authService;
+    private HttpServer httpServer;
 
     public ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend) {
         this(llm, workspace, frontend, "");
@@ -241,6 +245,7 @@ public final class ChatServer {
 
     public void start(int port) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0);
+        this.httpServer = server;
         server.createContext("/api/health", x -> {
             if (!"GET".equalsIgnoreCase(x.getRequestMethod()) && !"HEAD".equalsIgnoreCase(x.getRequestMethod())) {
                 send(x, 405, "{\"error\":\"GET required\"}", "application/json");
@@ -273,6 +278,7 @@ public final class ChatServer {
         server.createContext("/api/auth/google/code", x -> authAction(x, "google-code"));
         server.createContext("/api/auth/logout", x -> authAction(x, "logout"));
         server.createContext("/api/chat", this::chat);
+        server.createContext("/api/transcribe", this::transcribe);
         server.createContext("/api/uml/render", this::renderUml);
         server.createContext("/api/chats", this::chats);
         server.createContext("/api/memories", this::memories);
@@ -281,6 +287,10 @@ public final class ChatServer {
         server.start();
         System.out.println("Primesupa running on port " + port);
     }
+
+    int boundPort() { return httpServer == null ? -1 : httpServer.getAddress().getPort(); }
+    void stop() { if (httpServer != null) httpServer.stop(0); }
+
 
     private void authConfig(HttpExchange x) throws IOException {
         if (!"GET".equalsIgnoreCase(x.getRequestMethod())) {
@@ -837,6 +847,67 @@ public final class ChatServer {
         } catch (Exception ignored) { return null; }
     }
 
+    private void transcribe(HttpExchange x) throws IOException {
+        if (!"POST".equalsIgnoreCase(x.getRequestMethod())) {
+            send(x, 405, "{\\"error\\":\\"POST required\\"}", "application/json"); return;
+        }
+        try {
+            if (authService == null || !database.isSchemaReady()) {
+                send(x, 401, "{\\"error\\":\\"Please sign in to use voice input.\\"}", "application/json"); return;
+            }
+            if (!sameOrigin(x) || !validCsrf(x)) {
+                send(x, 403, "{\\"error\\":\\"Request verification failed. Refresh and try again.\\"}", "application/json"); return;
+            }
+            AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
+            if (user == null) {
+                send(x, 401, "{\\"error\\":\\"Please sign in to use voice input.\\"}", "application/json"); return;
+            }
+            String contentType = x.getRequestHeaders().getFirst("Content-Type");
+            String mimeType = contentType == null ? "" : contentType.split(";", 2)[0].strip().toLowerCase(java.util.Locale.ROOT);
+            if ("audio/mp4".equals(mimeType)) mimeType = "audio/m4a";
+            if (!java.util.Set.of("audio/webm", "audio/ogg", "audio/m4a").contains(mimeType)) {
+                send(x, 415, "{\\"error\\":\\"Use a WebM, Ogg or M4A audio recording.\\"}", "application/json"); return;
+            }
+            long duration;
+            try { duration = Long.parseLong(x.getRequestHeaders().getFirst("X-Audio-Duration-Ms")); }
+            catch (Exception invalidDuration) { duration = -1; }
+            if (duration <= 0 || duration > MAX_TRANSCRIPTION_DURATION_MS) {
+                send(x, 413, "{\\"error\\":\\"Recordings must be 60 seconds or shorter.\\"}", "application/json"); return;
+            }
+            if (!allowTranscription(user.id(), System.currentTimeMillis())) {
+                send(x, 429, "{\\"error\\":\\"Voice transcription is limited to 20 requests per minute. Please wait and retry.\\"}", "application/json"); return;
+            }
+            byte[] audio = x.getRequestBody().readNBytes(MAX_TRANSCRIPTION_BYTES + 1);
+            if (!validTranscriptionAudio(audio, mimeType, duration)) {
+                send(x, 413, "{\\"error\\":\\"Audio must be non-empty, no larger than 2 MB, and at most 60 seconds.\\"}", "application/json"); return;
+            }
+            String language = x.getRequestHeaders().getFirst("X-Transcription-Language");
+            if (!java.util.Set.of("English", "French", "Arabic").contains(language)) language = "";
+            String transcript = llm.transcribeAudio(audio, mimeType, language);
+            send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().put("text", transcript)), "application/json");
+        } catch (Exception error) {
+            System.err.println("Audio transcription failed (" + error.getClass().getSimpleName() + ").");
+            send(x, 502, "{\\"error\\":\\"Transcription failed. Your recording is still available to retry.\\"}", "application/json");
+        }
+    }
+
+    static boolean validTranscriptionAudio(byte[] audio, String mimeType, long durationMs) {
+        return audio != null && audio.length > 0 && audio.length <= MAX_TRANSCRIPTION_BYTES
+            && java.util.Set.of("audio/webm", "audio/ogg", "audio/m4a").contains(mimeType)
+            && durationMs > 0 && durationMs <= MAX_TRANSCRIPTION_DURATION_MS;
+    }
+
+    static boolean allowTranscription(String userId, long nowMillis) {
+        if (userId == null || userId.isBlank()) return false;
+        java.util.ArrayDeque<Long> window = TRANSCRIPTION_WINDOWS.computeIfAbsent(userId, ignored -> new java.util.ArrayDeque<>());
+        synchronized (window) {
+            while (!window.isEmpty() && nowMillis - window.peekFirst() >= 60_000L) window.removeFirst();
+            if (window.size() >= 20) return false;
+            window.addLast(nowMillis);
+            return true;
+        }
+    }
+
     private void chat(HttpExchange x) throws IOException {
         if (!"POST".equalsIgnoreCase(x.getRequestMethod())) {
             send(x, 405, "{\"error\":\"POST required\"}", "application/json");
@@ -1046,7 +1117,7 @@ public final class ChatServer {
         x.getResponseHeaders().set("Referrer-Policy", "strict-origin-when-cross-origin");
         x.getResponseHeaders().set("X-Frame-Options", "DENY");
         x.getResponseHeaders().set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
-        x.getResponseHeaders().set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+        x.getResponseHeaders().set("Permissions-Policy", "camera=(), microphone=(self), geolocation=()");
         if (isHttps(x)) x.getResponseHeaders().set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
         x.getResponseHeaders().set("Content-Security-Policy",
             "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; "
