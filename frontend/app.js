@@ -79,19 +79,28 @@ function showWelcome() {
   welcome.insertBefore(composerArea, welcome.querySelector(".starter-grid"));
 }
 function appendInline(parent, value) {
-  const tokenPattern = /(\[[^\]\n]+\]\(https:\/\/[^\s)]+\)|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|`[^`\n]+`|\*[^*\n]+\*)/g;
+  const tokenPattern = /(\[[^\]\n]+\]\((?:https:\/\/[^\s)]+|#message-[a-f0-9-]+-research-source-\d+)\)|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|`[^`\n]+`|\*[^*\n]+\*)/g;
   let cursor = 0;
   let match;
   while ((match = tokenPattern.exec(value)) !== null) {
     if (match.index > cursor) parent.append(document.createTextNode(value.slice(cursor, match.index)));
     const token = match[0];
-    const link = token.match(/^\[([^\]]+)\]\((https:\/\/[^\s)]+)\)$/);
+    const link = token.match(/^\[([^\]]+)\]\((https:\/\/[^\s)]+|#message-[a-f0-9-]+-research-source-\d+)\)$/);
     if (link) {
       const anchor = document.createElement("a");
       anchor.textContent = link[1];
       anchor.href = link[2];
-      anchor.target = "_blank";
-      anchor.rel = "noopener noreferrer";
+      if (link[2].startsWith("https://")) {
+        anchor.target = "_blank";
+        anchor.rel = "noopener noreferrer";
+      } else {
+        anchor.addEventListener("click", event => {
+          const sources = parent.closest(".message")?.querySelector(".research-sources");
+          if (sources) sources.open = true;
+          const target = document.querySelector(link[2]);
+          if (target) { event.preventDefault(); target.scrollIntoView({ behavior: "smooth", block: "center" }); }
+        });
+      }
       parent.append(anchor);
     } else if (token.startsWith("`")) {
       const code = document.createElement("code");
@@ -327,11 +336,12 @@ function isNearMessageBottom() {
 function scrollMessagesToBottom(behavior = "smooth") {
   requestAnimationFrame(() => messages.scrollTo({ top: messages.scrollHeight, behavior }));
 }
-function addMessage(role, text, savedFile, saveRequested = false, imageAttachment = null, memoryUpdated = false, autoScroll = true) {
+function addMessage(role, text, savedFile, saveRequested = false, imageAttachment = null, memoryUpdated = false, autoScroll = true, researchSources = null) {
   const followLatest = autoScroll && isNearMessageBottom();
   showConversation();
   const article = document.createElement("article");
   article.className = "message " + role;
+  article.id = "message-" + crypto.randomUUID();
   const meta = document.createElement("div");
   meta.className = "message-meta";
   const author = document.createElement("span");
@@ -362,7 +372,10 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
   }
   const body = document.createElement("div");
   body.className = "message-body";
-  appendTextWithCode(body, text);
+  const renderedText = role === "assistant" && Array.isArray(researchSources) && researchSources.length
+    ? String(text).replace(/\[(\d{1,2})\](?!\()/g, "[$1](#" + article.id + "-research-source-$1)")
+    : text;
+  appendTextWithCode(body, renderedText);
   if (typeof window.renderMathInElement === "function") {
     try {
       window.renderMathInElement(body, {
@@ -379,15 +392,11 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
     }
   }
   if (role === "user" && imageAttachment && imageAttachment.data) {
-    const imagePreview = document.createElement("img");
-    imagePreview.className = "message-image-attachment";
-    imagePreview.src = imageAttachment.data;
-    imagePreview.alt = imageAttachment.name || "Attached image";
-    imagePreview.loading = "lazy";
-    article.append(meta, imagePreview, body);
-  } else {
-    article.append(meta, body);
-  }
+    const wrap=document.createElement("div");wrap.className="message-image-wrap";
+    const imagePreview=document.createElement("img");imagePreview.className="message-image-attachment";imagePreview.src=imageAttachment.data;imagePreview.alt=imageAttachment.name||"Attached image";imagePreview.loading="lazy";
+    const actions=document.createElement("div");actions.className="message-image-actions";const edit=document.createElement("button");edit.type="button";edit.textContent="Edit image";edit.addEventListener("click",()=>openImageStudioFromAttachment(imageAttachment));
+    actions.append(edit);wrap.append(imagePreview,actions);article.append(meta,wrap,body);
+  } else article.append(meta,body);
   if (savedFile) {
     const note = document.createElement("div");
     note.className = "saved-note";
@@ -404,6 +413,63 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
   messages.append(article);
   if (followLatest) scrollMessagesToBottom();
   return article;
+}
+function addResearchSources(article, sources) {
+  if (!Array.isArray(sources) || !sources.length) return;
+  const valid=sources.filter(s=>s&&/^https:\/\//i.test(s.url||"")&&s.title);if(!valid.length)return;
+  const details=document.createElement("details");details.className="research-sources";
+  const summary=document.createElement("summary");
+  summary.innerHTML='<span class="research-sources-icon" aria-hidden="true">⌕</span><span>Sources</span><span class="research-source-count">'+valid.length+'</span><span class="research-summary-hint">View references and page previews</span>';
+  details.append(summary);const list=document.createElement("div");list.className="research-source-list";
+  valid.forEach((source,index)=>{
+    const item=document.createElement("article");item.className="research-source-card";item.id=article.id+"-research-source-"+Number(source.index||index+1);
+    const top=document.createElement("div");top.className="research-source-top";
+    if(source.favicon&&/^https:\/\//i.test(source.favicon)){const icon=document.createElement("img");icon.className="research-source-favicon";icon.src=source.favicon;icon.alt="";icon.loading="lazy";icon.onerror=()=>icon.remove();top.append(icon);}
+    const domain=document.createElement("span");try{domain.textContent=new URL(source.url).hostname.replace(/^www\./,"");}catch(_){domain.textContent="Web source";}top.append(domain);
+    if(source.publishedDate){const date=document.createElement("time");date.textContent=String(source.publishedDate).slice(0,40);top.append(date);}
+    const title=document.createElement("a");title.className="research-source-title";title.href=source.url;title.target="_blank";title.rel="noopener noreferrer";title.textContent=source.title;
+    const snippet=document.createElement("p");snippet.className="research-source-preview";snippet.textContent=source.snippet||"Open the source to read the full page.";
+    const open=document.createElement("a");open.className="research-source-open";open.href=source.url;open.target="_blank";open.rel="noopener noreferrer";open.textContent="Open source ↗";
+    item.append(top,title,snippet,open);list.append(item);
+  });details.append(list);article.append(details);
+}
+function extractPlantUml(text){const match=String(text||"").match(/```plantuml\s*\r?\n([\s\S]*?)\r?\n```/i);return match?match[1].trim():"";}
+async function renderPlantUmlPreview(card,source,image,status){
+  status.textContent="Rendering diagram preview…";
+  try{
+    const response=await fetch("/api/uml/render",{method:"POST",credentials:"same-origin",
+      headers:{"Content-Type":"application/json","X-CSRF-Token":window.primesupaCsrfToken||"","X-Requested-With":"XMLHttpRequest"},
+      body:JSON.stringify({source,format:"svg"}),signal:AbortSignal.timeout(35000)});
+    const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||"The diagram preview could not be rendered.");
+    if(!String(result.imageData||"").startsWith("data:image/svg+xml;base64,"))throw new Error("The renderer returned an invalid diagram preview.");
+    image.src=result.imageData;image.hidden=false;status.hidden=true;card._diagramImageData=result.imageData;
+    card.querySelectorAll("button[data-diagram-action]").forEach(control=>{control.disabled=false;});
+  }catch(error){status.textContent=error.message||"Diagram preview unavailable. The PlantUML source is still available above.";status.dataset.state="error";}
+}
+function addUmlWorkspace(article,text){
+  const source=extractPlantUml(text);if(!source)return;
+  const card=document.createElement("section");card.className="uml-preview-card";
+  const header=document.createElement("div");header.className="uml-preview-header";
+  const heading=document.createElement("div");heading.innerHTML='<span class="uml-preview-kicker">UML WORKSPACE</span><h3>Diagram preview</h3>';
+  const actions=document.createElement("div");actions.className="uml-preview-actions";
+  const button=(label,action,title)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.title=title;b.dataset.diagramAction=action;b.disabled=true;actions.append(b);return b;};
+  const zoomOut=button("−","zoom-out","Zoom out"),zoomLabel=document.createElement("span");zoomLabel.className="uml-zoom-value";zoomLabel.textContent="100%";actions.append(zoomLabel);
+  const zoomIn=button("+","zoom-in","Zoom in"),fit=button("Fit","fit","Fit diagram to preview");
+  const exportSvg=button("SVG","export-svg","Download vector SVG"),exportPng=button("PNG","export-png","Download PNG image");
+  const exportSource=button("PUML","export-source","Download PlantUML source");
+  const preview=document.createElement("div");preview.className="uml-preview-viewport";preview.tabIndex=0;preview.setAttribute("role","region");preview.setAttribute("aria-label","Scrollable UML diagram preview");
+  const image=document.createElement("img");image.className="uml-preview-image";image.alt="Rendered UML diagram";image.hidden=true;preview.append(image);
+  const status=document.createElement("p");status.className="uml-preview-status";status.setAttribute("role","status");status.textContent="Preparing a visual preview…";
+  const privacy=document.createElement("p");privacy.className="uml-preview-privacy";privacy.textContent="Rendering uses the public Kroki service. Your PlantUML source is sent to that service. Avoid including private or confidential information.";
+  header.append(heading,actions);card.append(header,preview,status,privacy);article.append(card);
+  let zoom=1;const setZoom=value=>{zoom=Math.max(.25,Math.min(3,value));image.style.width=(zoom*100)+"%";zoomLabel.textContent=Math.round(zoom*100)+"%";};
+  zoomOut.addEventListener("click",()=>setZoom(zoom-.15));zoomIn.addEventListener("click",()=>setZoom(zoom+.15));
+  fit.addEventListener("click",()=>setZoom(Math.min(1,Math.max(1,preview.clientWidth-24)/(image.naturalWidth||1))));
+  const download=(blob,name)=>{const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=name;link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);};
+  exportSvg.addEventListener("click",()=>{if(!card._diagramImageData)return;const raw=atob(card._diagramImageData.split(",")[1]);download(new Blob([Uint8Array.from(raw,c=>c.charCodeAt(0))],{type:"image/svg+xml"}),"primesupa-diagram.svg");});
+  exportPng.addEventListener("click",()=>{if(!card._diagramImageData)return;const raster=new Image();raster.onload=()=>{const canvas=document.createElement("canvas");canvas.width=raster.naturalWidth;canvas.height=raster.naturalHeight;canvas.getContext("2d").drawImage(raster,0,0);canvas.toBlob(blob=>{if(blob)download(blob,"primesupa-diagram.png");},"image/png");};raster.src=card._diagramImageData;});
+  exportSource.addEventListener("click",()=>download(new Blob([source],{type:"text/plain;charset=utf-8"}),"primesupa-diagram.puml"));
+  renderPlantUmlPreview(card,source,image,status);
 }
 function updateSendButtonState() {
   sendButton.disabled = sending || (!input.value.trim() && !pendingImageAttachment);
@@ -455,8 +521,8 @@ async function submit(text, imageAttachment = null) {
     if(data.user&&activeUser){activeUser=data.user;const accountName=document.querySelector(".auth-account-name");if(accountName){accountName.textContent=activeUser.displayName||activeUser.email;accountName.title=activeUser.email;}}
     const reply = normalizeAssistantText(data.reply || "The assistant returned an empty response.");
     pending.remove();
-    addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated));
-    conversationHistory.push({ role: "user", content: messageText, ...(attachment ? { attachment } : {}) }, { role: "assistant", content: reply });
+    addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated), true, data.researchSources || null);
+    conversationHistory.push({ role: "user", content: messageText, ...(attachment ? { attachment } : {}) }, { role: "assistant", content: reply, ...(Array.isArray(data.researchSources) && data.researchSources.length ? { sources: data.researchSources } : {}) });
     if (conversationHistory.length > 16) conversationHistory = conversationHistory.slice(-16);
     persistCurrentChat();
   } catch (error) {
@@ -835,7 +901,7 @@ async function openSavedChat(id) {
   catch (error) { console.warn("Could not load chat:", error.message); return; }
   activeChatId = chat.id; activeChatTitle = chat.title || "New chat";
   conversationHistory = Array.isArray(chat.history) ? chat.history.slice(-100) : [];
-  messages.replaceChildren(); conversationHistory.forEach(item => addMessage(item.role, item.content, null, false, item.attachment || null, false, false));
+  messages.replaceChildren(); conversationHistory.forEach(item => addMessage(item.role, item.content, null, false, item.attachment || null, false, false, item.sources || null));
   if (conversationHistory.length) { showConversation(); messages.scrollTop = messages.scrollHeight; } else showWelcome();
   renderChatHistory();
 }
@@ -992,197 +1058,42 @@ if (newChatShortcut && /Mac|iPhone|iPad/i.test(navigator.userAgentData?.platform
 
 document.querySelector("#newChatMobile").addEventListener("click", () => document.querySelector("#newChat").click());
 
-function showFileEditor() {
-  fileEditor.hidden = false;
-  document.body.classList.add("editor-open");
-  requestAnimationFrame(() => document.querySelector("#closeFileEditor")?.focus());
-}
-function closeFileEditor() {
-  fileEditor.hidden = true;
-  document.body.classList.remove("editor-open");
-  filePicker.value = "";
-}
-function saveBlobAs(blob, fileName, mimeType) {
-  if (typeof window.showSaveFilePicker === "function") {
-    window.showSaveFilePicker({
-      suggestedName: fileName,
-      startIn: "downloads",
-      types: [{ description: "File", accept: { [mimeType]: ["." + fileName.split(".").pop()] } }]
-    }).then(async handle => {
-      const writable = await handle.createWritable();
-      await writable.write(blob);
-      await writable.close();
-    }).catch(error => {
-      if (error && error.name !== "AbortError") downloadTextBlob(blob, fileName);
-    });
-  } else {
-    downloadTextBlob(blob, fileName);
-  }
-}
-function redrawImage() {
-  if (!originalImage) return;
-  const rotated = Math.abs(imageRotation % 180) === 90;
-  const width = rotated ? originalImage.height : originalImage.width;
-  const height = rotated ? originalImage.width : originalImage.height;
-  imageCanvas.width = width;
-  imageCanvas.height = height;
-  imageContext.save();
-  imageContext.translate(width / 2, height / 2);
-  imageContext.rotate(imageRotation * Math.PI / 180);
-  imageContext.scale(imageFlip ? -1 : 1, 1);
-  imageContext.filter = (imageGray ? "grayscale(1) " : "") + "brightness(" + imageBrightness + "%)";
-  imageContext.drawImage(originalImage, -originalImage.width / 2, -originalImage.height / 2);
-  imageContext.restore();
-}
-const attachMenu = document.querySelector("#attachMenu");
-const attachTrigger = document.querySelector("#openFileEditor");
-function closeAttachMenu() {
-  attachMenu.hidden = true;
-  attachTrigger.setAttribute("aria-expanded", "false");
-}
-attachTrigger.addEventListener("click", event => {
-  event.stopPropagation();
-  attachMenu.hidden = !attachMenu.hidden;
-  attachTrigger.setAttribute("aria-expanded", String(!attachMenu.hidden));
-});
-document.querySelector("#chooseLocalFile").addEventListener("click", () => {
-  closeAttachMenu();
-  filePicker.click();
-});
-document.querySelector("#chooseImageStudio").addEventListener("click", () => {
-  closeAttachMenu();
-  openImageStudio();
-});
-document.addEventListener("click", event => {
-  if (!event.target.closest(".attach-menu-wrap")) closeAttachMenu();
-});
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape") closeAttachMenu();
-});
-filePicker.addEventListener("change", async () => {
-  const file = filePicker.files && filePicker.files[0];
-  if (!file) return;
-  if (file.size > 3 * 1024 * 1024) {
-    alert("Please choose a file smaller than 3 MB.");
-    filePicker.value = "";
-    return;
-  }
-  activeFile = file;
-  const isImage = file.type.startsWith("image/");
-  textFileEditor.hidden = isImage;
-  imageEditorPane.hidden = !isImage;
-  document.querySelector("#fileEditorTitle").textContent = file.name;
-  document.querySelector("#sendFileToAI").hidden = false;
-  if (isImage) {
-    const imageUrl = URL.createObjectURL(file);
-    const image = new Image();
-    image.onload = () => {
-      const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
-      const source = document.createElement("canvas");
-      source.width = Math.max(1, Math.round(image.naturalWidth * scale));
-      source.height = Math.max(1, Math.round(image.naturalHeight * scale));
-      source.getContext("2d").drawImage(image, 0, 0, source.width, source.height);
-      originalImage = new Image();
-      originalImage.onload = () => {
-        imageRotation = 0; imageFlip = false; imageGray = false; imageBrightness = 100;
-        document.querySelector("#imageBrightness").value = "100";
-        redrawImage();
-        URL.revokeObjectURL(imageUrl);
-      };
-      originalImage.src = source.toDataURL("image/png");
-    };
-    image.onerror = () => { URL.revokeObjectURL(imageUrl); alert("This image could not be opened."); };
-    image.src = imageUrl;
-    activeImage = true;
-  } else if (/^(text\/|application\/(json|xml|javascript))/.test(file.type) || /\.(txt|md|json|csv|xml|html|css|js|jsx|ts|tsx|java|py|sql|yml|yaml|toml|log|properties|sh|c|h|cpp|cs|go|rs|php|rb)$/i.test(file.name)) {
-    textFileEditor.value = await file.text();
-    activeImage = false;
-  } else {
-    alert("For now, Primesupa can edit text files and common images (PNG, JPG, WebP, GIF).");
-    filePicker.value = "";
-    return;
-  }
-  showFileEditor();
-});
-document.querySelector("#closeFileEditor").addEventListener("click", closeFileEditor);
-document.querySelector("#rotateImageLeft").addEventListener("click", () => { imageRotation -= 90; redrawImage(); });
-document.querySelector("#rotateImageRight").addEventListener("click", () => { imageRotation += 90; redrawImage(); });
-document.querySelector("#flipImage").addEventListener("click", () => { imageFlip = !imageFlip; redrawImage(); });
-document.querySelector("#grayscaleImage").addEventListener("click", () => { imageGray = !imageGray; redrawImage(); });
-document.querySelector("#imageBrightness").addEventListener("input", event => { imageBrightness = Number(event.target.value); redrawImage(); });
-document.querySelector("#saveEditedFile").addEventListener("click", () => {
-  if (activeImage) {
-    imageCanvas.toBlob(blob => { if (blob) saveBlobAs(blob, (activeFile.name.replace(/\.[^.]+$/, "") || "edited-image") + ".png", "image/png"); }, "image/png");
-  } else {
-    const ext = activeFile.name.includes(".") ? activeFile.name.split(".").pop() : "txt";
-    saveBlobAs(new Blob([textFileEditor.value], { type: activeFile.type || "text/plain;charset=utf-8" }), activeFile.name, activeFile.type || "text/plain");
-  }
-});
-function updatePendingAttachment() {
-  const wrap = document.querySelector("#pendingAttachment");
-  const preview = document.querySelector("#pendingAttachmentPreview");
-  const name = document.querySelector("#pendingAttachmentName");
-  if (!wrap || !preview || !name) return;
-  wrap.hidden = !pendingImageAttachment;
-  if (pendingImageAttachment) {
-    preview.src = pendingImageAttachment.data;
-    name.textContent = pendingImageAttachment.name;
-  } else {
-    preview.removeAttribute("src");
-    name.textContent = "Attached image";
-  }
-  updateSendButtonState();
-}
-document.querySelector("#removePendingAttachment").addEventListener("click", () => {
-  pendingImageAttachment = null;
-  updatePendingAttachment();
-  input.focus();
-});
-document.querySelector("#sendFileToAI").addEventListener("click", () => {
-  if (activeImage) {
-    const data = imageCanvas.toDataURL("image/jpeg", 0.84);
-    const name = activeFile.name.replace(/\.[^.]+$/, "") + "-edited.jpg";
-    pendingImageAttachment = { name, mimeType: "image/jpeg", data };
-    closeFileEditor();
-    updatePendingAttachment();
-    input.focus();
-    input.placeholder = "Ask Primesupa about this image…";
-  } else {
-    const fileText = textFileEditor.value.slice(0, 10000);
-    const prompt = "Please read and help me with this file: " + activeFile.name + "\n\n<FILE CONTENT>\n" + fileText + "\n</FILE CONTENT>";
-    closeFileEditor();
-    submit(prompt);
-  }
-});
-
-
-const imageStudio = document.querySelector("#imageStudio");
-const imageStudioFrame = document.querySelector("#imageStudioFrame");
-function openImageStudio() {
-  imageStudio.hidden = false;
-  document.body.classList.add("editor-open");
-  if (!imageStudioFrame.dataset.loaded) {
-    imageStudioFrame.src = imageStudioFrame.dataset.src;
-    imageStudioFrame.dataset.loaded = "true";
-  }
-  requestAnimationFrame(() => document.querySelector("#closeImageStudio")?.focus());
-}
-function closeImageStudio() {
-  imageStudio.hidden = true;
-  document.body.classList.remove("editor-open");
-}
-document.querySelector("#openImageStudio").addEventListener("click", openImageStudio);
-document.querySelector("#closeImageStudio").addEventListener("click", closeImageStudio);
-document.querySelector("#attachEditedImage").addEventListener("click", () => {
-  closeImageStudio();
-  filePicker.click();
-});
-imageStudio.addEventListener("click", event => {
-  if (event.target === imageStudio) closeImageStudio();
-});
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && !imageStudio.hidden) closeImageStudio();
-});
+const imageStudio=document.querySelector("#imageStudio");
+function showFileEditor(){fileEditor.hidden=false;document.body.classList.add("editor-open");requestAnimationFrame(()=>document.querySelector("#closeFileEditor")?.focus());}
+function closeFileEditor(){fileEditor.hidden=true;document.body.classList.remove("editor-open");filePicker.value="";}
+function saveBlobAs(blob,fileName,mimeType){if(typeof window.showSaveFilePicker==="function"){window.showSaveFilePicker({suggestedName:fileName,startIn:"downloads",types:[{description:"File",accept:{[mimeType]:["."+fileName.split(".").pop()]}}]}).then(async handle=>{const writable=await handle.createWritable();await writable.write(blob);await writable.close();}).catch(error=>{if(error&&error.name!=="AbortError")downloadTextBlob(blob,fileName);});}else downloadTextBlob(blob,fileName);}
+let imageContrast=100,imageSaturation=100,imageFilter="none",imageHistory=[],imageHistoryIndex=-1;
+function redrawImage(){if(!originalImage)return;const rotated=Math.abs(imageRotation%180)===90,width=rotated?originalImage.height:originalImage.width,height=rotated?originalImage.width:originalImage.height;imageCanvas.width=width;imageCanvas.height=height;const filters={none:"",grayscale:"grayscale(1)",sepia:"sepia(1)",warm:"sepia(.32) saturate(1.25)",invert:"invert(1)"};imageContext.save();imageContext.translate(width/2,height/2);imageContext.rotate(imageRotation*Math.PI/180);imageContext.scale(imageFlip?-1:1,1);imageContext.filter=[filters[imageFilter]||"","brightness("+imageBrightness+"%)","contrast("+imageContrast+"%)","saturate("+imageSaturation+"%)"].filter(Boolean).join(" ");imageContext.drawImage(originalImage,-originalImage.width/2,-originalImage.height/2);imageContext.restore();}
+function captureImageHistory(){if(!originalImage||!imageCanvas.width)return;const snapshot=imageCanvas.toDataURL("image/webp",.82);if(imageHistory[imageHistoryIndex]===snapshot)return;imageHistory=imageHistory.slice(0,imageHistoryIndex+1);imageHistory.push(snapshot);if(imageHistory.length>20)imageHistory.shift();imageHistoryIndex=imageHistory.length-1;updateImageHistoryControls();}
+function restoreImageSnapshot(index){const snapshot=imageHistory[index];if(!snapshot)return;const restored=new Image();restored.onload=()=>{originalImage=restored;imageRotation=0;imageFlip=false;imageGray=false;imageBrightness=100;imageContrast=100;imageSaturation=100;imageFilter="none";document.querySelector("#imageBrightness").value="100";document.querySelector("#imageContrast").value="100";document.querySelector("#imageSaturation").value="100";document.querySelector("#imageFilter").value="none";redrawImage();updateImageHistoryControls();};restored.src=snapshot;}
+function updateImageHistoryControls(){document.querySelector("#undoImage").disabled=imageHistoryIndex<=0;document.querySelector("#redoImage").disabled=imageHistoryIndex<0||imageHistoryIndex>=imageHistory.length-1;}
+function showImageStudio(){imageStudio.hidden=false;document.body.classList.add("editor-open");requestAnimationFrame(()=>document.querySelector("#closeImageStudio")?.focus());}
+function closeImageStudio(){imageStudio.hidden=true;document.body.classList.remove("editor-open");}
+function loadImageIntoStudio(file){if(!file||!file.type.startsWith("image/"))return;if(file.size>3*1024*1024){alert("Please choose an image smaller than 3 MB.");return;}activeFile=file;activeImage=true;document.querySelector("#imageStudioFileName").textContent=file.name||"Attached image";const url=URL.createObjectURL(file),image=new Image();image.onload=()=>{const scale=Math.min(1,1800/Math.max(image.naturalWidth,image.naturalHeight)),source=document.createElement("canvas");source.width=Math.max(1,Math.round(image.naturalWidth*scale));source.height=Math.max(1,Math.round(image.naturalHeight*scale));source.getContext("2d").drawImage(image,0,0,source.width,source.height);originalImage=new Image();originalImage.onload=()=>{imageRotation=0;imageFlip=false;imageGray=false;imageBrightness=100;imageContrast=100;imageSaturation=100;imageFilter="none";document.querySelector("#imageBrightness").value="100";document.querySelector("#imageContrast").value="100";document.querySelector("#imageSaturation").value="100";document.querySelector("#imageFilter").value="none";redrawImage();imageHistory=[imageCanvas.toDataURL("image/webp",.82)];imageHistoryIndex=0;updateImageHistoryControls();document.querySelector("#imageStudioEmpty").hidden=true;imageEditorPane.hidden=false;document.querySelector("#saveEditedFile").disabled=false;document.querySelector("#attachEditedImage").disabled=false;URL.revokeObjectURL(url);};originalImage.src=source.toDataURL("image/png");};image.onerror=()=>{URL.revokeObjectURL(url);alert("This image could not be opened.");};image.src=url;showImageStudio();}
+async function openImageStudioFromAttachment(attachment){try{const blob=await(await fetch(attachment.data)).blob();loadImageIntoStudio(new File([blob],attachment.name||"chat-image.png",{type:attachment.mimeType||blob.type||"image/png"}));}catch(_){alert("This image could not be opened in Image Studio.");}}
+const attachMenu=document.querySelector("#attachMenu"),attachTrigger=document.querySelector("#openFileEditor");
+function closeAttachMenu(){attachMenu.hidden=true;attachTrigger.setAttribute("aria-expanded","false");}
+attachTrigger.addEventListener("click",event=>{event.stopPropagation();attachMenu.hidden=!attachMenu.hidden;attachTrigger.setAttribute("aria-expanded",String(!attachMenu.hidden));});
+document.querySelector("#chooseLocalFile").addEventListener("click",()=>{closeAttachMenu();filePicker.click();});
+document.querySelector("#chooseImageStudio").addEventListener("click",()=>{closeAttachMenu();showImageStudio();});
+document.addEventListener("click",event=>{if(!event.target.closest(".attach-menu-wrap"))closeAttachMenu();});
+document.addEventListener("keydown",event=>{if(event.key==="Escape")closeAttachMenu();});
+filePicker.addEventListener("change",async()=>{const file=filePicker.files&&filePicker.files[0];if(!file)return;if(file.size>3*1024*1024){alert("Please choose a file smaller than 3 MB.");filePicker.value="";return;}activeFile=file;if(file.type.startsWith("image/")){loadImageIntoStudio(file);filePicker.value="";return;}if(/^(text\/|application\/(json|xml|javascript))/.test(file.type)||/\.(txt|md|json|csv|xml|html|css|js|jsx|ts|tsx|java|py|sql|yml|yaml|toml|log|properties|sh|c|h|cpp|cs|go|rs|php|rb)$/i.test(file.name)){textFileEditor.value=await file.text();activeImage=false;document.querySelector("#fileEditorTitle").textContent=file.name;document.querySelector("#sendFileToAI").hidden=false;showFileEditor();}else{alert("Primesupa can edit text files and common images (PNG, JPG, WebP, GIF).");filePicker.value="";}});
+document.querySelector("#closeFileEditor").addEventListener("click",closeFileEditor);document.querySelector("#closeImageStudio").addEventListener("click",closeImageStudio);document.querySelector("#openImageStudio").addEventListener("click",showImageStudio);
+document.querySelector("#imageStudioOpenFile").addEventListener("click",()=>filePicker.click());document.querySelector("#imageStudioEmptyChoose").addEventListener("click",()=>filePicker.click());
+document.querySelector("#rotateImageLeft").addEventListener("click",()=>{imageRotation-=90;redrawImage();captureImageHistory();});document.querySelector("#rotateImageRight").addEventListener("click",()=>{imageRotation+=90;redrawImage();captureImageHistory();});document.querySelector("#flipImage").addEventListener("click",()=>{imageFlip=!imageFlip;redrawImage();captureImageHistory();});
+document.querySelector("#imageFilter").addEventListener("change",event=>{imageFilter=event.target.value;redrawImage();captureImageHistory();});
+for(const id of ["imageBrightness","imageContrast","imageSaturation"]){const control=document.querySelector("#"+id);control.addEventListener("input",event=>{if(id==="imageBrightness")imageBrightness=Number(event.target.value);if(id==="imageContrast")imageContrast=Number(event.target.value);if(id==="imageSaturation")imageSaturation=Number(event.target.value);redrawImage();});control.addEventListener("change",captureImageHistory);}
+document.querySelector("#undoImage").addEventListener("click",()=>{if(imageHistoryIndex>0)restoreImageSnapshot(--imageHistoryIndex);});document.querySelector("#redoImage").addEventListener("click",()=>{if(imageHistoryIndex<imageHistory.length-1)restoreImageSnapshot(++imageHistoryIndex);});
+document.querySelector("#resetImage").addEventListener("click",()=>{if(!imageHistory.length)return;restoreImageSnapshot(0);imageHistory=[imageHistory[0]];imageHistoryIndex=0;});
+document.querySelector("#cropImage").addEventListener("click",()=>{if(!imageCanvas.width||!imageCanvas.height)return;const ratioText=document.querySelector("#imageCropRatio").value;let ratio=imageCanvas.width/imageCanvas.height;if(ratioText!=="free"){const[w,h]=ratioText.split(":").map(Number);ratio=w/h;}let width=imageCanvas.width,height=imageCanvas.height;if(width/height>ratio)width=Math.round(height*ratio);else height=Math.round(width/ratio);const left=Math.floor((imageCanvas.width-width)/2),top=Math.floor((imageCanvas.height-height)/2),crop=document.createElement("canvas");crop.width=width;crop.height=height;crop.getContext("2d").drawImage(imageCanvas,left,top,width,height,0,0,width,height);const cropped=new Image();cropped.onload=()=>{originalImage=cropped;imageRotation=0;imageFlip=false;imageBrightness=100;imageContrast=100;imageSaturation=100;imageFilter="none";redrawImage();captureImageHistory();};cropped.src=crop.toDataURL("image/png");});
+document.querySelector("#saveEditedFile").addEventListener("click",()=>{if(!activeImage)return;imageCanvas.toBlob(blob=>{if(blob)saveBlobAs(blob,(activeFile?.name.replace(/\.[^.]+$/,"")||"edited-image")+".png","image/png");},"image/png");});
+document.querySelector("#saveTextFile").addEventListener("click",()=>{if(!activeFile)return;const type=activeFile.type||"text/plain";saveBlobAs(new Blob([textFileEditor.value],{type}),activeFile.name,type.split(";")[0]);});
+function updatePendingAttachment(){const wrap=document.querySelector("#pendingAttachment"),preview=document.querySelector("#pendingAttachmentPreview"),name=document.querySelector("#pendingAttachmentName");if(!wrap||!preview||!name)return;wrap.hidden=!pendingImageAttachment;if(pendingImageAttachment){preview.src=pendingImageAttachment.data;name.textContent=pendingImageAttachment.name;}else{preview.removeAttribute("src");name.textContent="Attached image";}updateSendButtonState();}
+document.querySelector("#removePendingAttachment").addEventListener("click",()=>{pendingImageAttachment=null;updatePendingAttachment();input.focus();});
+document.querySelector("#sendFileToAI").addEventListener("click",()=>{const fileText=textFileEditor.value.slice(0,10000),prompt="Please read and help me with this file: "+activeFile.name+"\n\n<FILE CONTENT>\n"+fileText+"\n</FILE CONTENT>";closeFileEditor();submit(prompt);});
+document.querySelector("#attachEditedImage").addEventListener("click",()=>{if(!originalImage||!imageCanvas.width)return;const data=imageCanvas.toDataURL("image/jpeg",.86);pendingImageAttachment={name:(activeFile?.name||"image").replace(/\.[^.]+$/,"")+"-edited.jpg",mimeType:"image/jpeg",data};closeImageStudio();updatePendingAttachment();input.focus();input.placeholder="Ask Primesupa about this image…";});
+imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)closeImageStudio();});document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!imageStudio.hidden)closeImageStudio();});
 
 /* Keep keyboard focus inside the active modal surface and make Escape consistent. */
 (() => {

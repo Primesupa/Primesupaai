@@ -21,6 +21,7 @@ public final class AgentToolRegistry {
     private final MongoDatabaseService database;
     private final String ownerId;
     private boolean memoryUpdated;
+    private ArrayNode researchSources = JSON.createArrayNode();
 
     public AgentToolRegistry(CalculatorTool calculator, UnitConversionTool unitConverter,
                              WebResearchTool webResearch) {
@@ -37,6 +38,7 @@ public final class AgentToolRegistry {
     }
 
     public boolean memoryUpdated() { return memoryUpdated; }
+    public ArrayNode researchSources() { return researchSources.deepCopy(); }
 
     public ArrayNode declarations() {
         ArrayNode tools = JSON.createArrayNode();
@@ -83,7 +85,11 @@ public final class AgentToolRegistry {
             switch (name == null ? "" : name) {
                 case "search_web" -> {
                     String query = requiredText(args, "query", 500);
-                    result.put("sources", webResearch.research(query));
+                    ObjectNode research = webResearch.researchStructured(query);
+                    result.put("context", research.path("context").asText(""));
+                    researchSources = research.path("sources").isArray()
+                        ? (ArrayNode) research.path("sources").deepCopy() : JSON.createArrayNode();
+                    result.set("sources", researchSources.deepCopy());
                 }
                 case "calculate" -> {
                     String expression = requiredText(args, "expression", 300);

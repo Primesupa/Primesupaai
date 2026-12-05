@@ -361,26 +361,30 @@
     <div class="file-editor-dialog" role="dialog" aria-modal="true" aria-labelledby="fileEditorTitle">
       <header class="file-editor-header"><div><span class="editor-kicker">LOCAL FILE EDITOR</span><h2 id="fileEditorTitle">Edit file</h2></div><button id="closeFileEditor" class="editor-close" type="button" aria-label="Close editor">×</button></header>
       <textarea id="textFileEditor" class="text-file-editor" spellcheck="false" aria-label="Edit file contents" hidden></textarea>
-      <div id="imageEditorPane" class="image-editor-pane" hidden>
-        <div class="image-tools">
-          <button id="rotateImageLeft" type="button">↶ Rotate</button><button id="rotateImageRight" type="button">↷ Rotate</button>
-          <button id="flipImage" type="button">⇋ Flip</button><button id="grayscaleImage" type="button">Grayscale</button>
-          <label>Brightness <input id="imageBrightness" type="range" min="40" max="160" value="100"></label>
-        </div>
-        <div class="image-canvas-wrap"><canvas id="imageCanvas"></canvas></div>
-      </div>
-      <footer class="file-editor-footer"><span>Files stay in your browser until you choose to send or save them.</span><div><button id="saveEditedFile" type="button" class="editor-secondary">Save changes</button><button id="sendFileToAI" type="button" class="editor-primary">Attach to message</button></div></footer>
+
+      <footer class="file-editor-footer"><span>Files stay in your browser until you choose to send or save them.</span><div><button id="saveTextFile" type="button" class="editor-secondary">Save changes</button><button id="sendFileToAI" type="button" class="editor-primary">Attach to message</button></div></footer>
     </div>
   </section>
   <section class="file-editor image-studio" id="imageStudio" hidden aria-label="Image Studio">
     <div class="file-editor-dialog image-studio-dialog" role="dialog" aria-modal="true" aria-labelledby="imageStudioTitle">
-      <header class="file-editor-header">
-        <div><span class="editor-kicker">OPEN-SOURCE IMAGE EDITOR · MINIPAINT</span><h2 id="imageStudioTitle">Image Studio</h2></div>
-        <button id="closeImageStudio" class="editor-close" type="button" aria-label="Close Image Studio">×</button>
+      <header class="file-editor-header"><div><span class="editor-kicker">PRIVATE IN BROWSER EDITOR</span><h2 id="imageStudioTitle">Image Studio</h2></div>
+        <div class="image-studio-header-actions"><button id="imageStudioOpenFile" class="editor-secondary" type="button">Choose image</button><button id="closeImageStudio" class="editor-close" type="button" aria-label="Close Image Studio">×</button></div>
       </header>
-      <p class="image-studio-hint">Open an image inside the editor, make your changes, then export it. When you're done, choose “Open exported image” to load the exported copy into Primesupa’s attachment editor.</p>
-      <iframe id="imageStudioFrame" class="image-studio-frame" title="miniPaint image editor" data-src="https://viliusle.github.io/miniPaint/" allow="clipboard-read; clipboard-write" referrerpolicy="no-referrer"></iframe>
-      <footer class="file-editor-footer"><span>miniPaint edits in your browser. Export the result before attaching it here.</span><div><button id="attachEditedImage" type="button" class="editor-primary">Open exported image</button></div></footer>
+      <p class="image-studio-hint">Edit an image locally, then attach the finished result straight to your next message or download a copy. Your image is not uploaded until you send it in chat.</p>
+      <div id="imageStudioEmpty" class="image-studio-empty"><span aria-hidden="true">▧</span><h3>Start with an image</h3><p>Choose a photo from your device, or open an image from one of your chat messages.</p><button id="imageStudioEmptyChoose" class="editor-primary" type="button">Choose an image</button></div>
+      <div id="imageEditorPane" class="image-editor-pane image-studio-workspace" hidden>
+        <div class="image-tools image-studio-tools">
+          <div class="image-tool-group"><button id="undoImage" type="button" title="Undo">↶ Undo</button><button id="redoImage" type="button" title="Redo">↷ Redo</button><button id="resetImage" type="button">Reset</button></div>
+          <div class="image-tool-group"><button id="rotateImageLeft" type="button">↶ Rotate</button><button id="rotateImageRight" type="button">↷ Rotate</button><button id="flipImage" type="button">⇋ Flip</button><button id="cropImage" type="button">Crop</button></div>
+          <label>Crop ratio <select id="imageCropRatio"><option value="free">Free</option><option value="1:1">1:1</option><option value="4:3">4:3</option><option value="16:9">16:9</option></select></label>
+          <label>Filter <select id="imageFilter"><option value="none">Original</option><option value="grayscale">Black &amp; white</option><option value="sepia">Sepia</option><option value="warm">Warm</option><option value="invert">Invert</option></select></label>
+          <label>Brightness <input id="imageBrightness" type="range" min="50" max="150" value="100"></label>
+          <label>Contrast <input id="imageContrast" type="range" min="50" max="150" value="100"></label>
+          <label>Saturation <input id="imageSaturation" type="range" min="0" max="200" value="100"></label>
+        </div>
+        <div class="image-canvas-wrap"><canvas id="imageCanvas"></canvas></div><p class="image-studio-local-note">All edits are processed on this device. Undo and redo are available while this editor stays open.</p>
+      </div>
+      <footer class="file-editor-footer image-studio-footer"><span id="imageStudioFileName">No image selected</span><div><button id="saveEditedFile" type="button" class="editor-secondary" disabled>Download PNG</button><button id="attachEditedImage" type="button" class="editor-primary" disabled>Attach to chat</button></div></footer>
     </div>
   </section>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>

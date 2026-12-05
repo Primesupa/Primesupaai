@@ -10,6 +10,8 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.net.URI;
+import java.util.Base64;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -152,6 +154,7 @@ public final class ChatServer {
     private final AgentToolRegistry toolRegistry;
     private final GeminiClient llm;
     private final GenerateUmlTool generator;
+    private final UmlDiagramRenderer diagramRenderer = new UmlDiagramRenderer();
     private final WorkspaceService workspace;
     private final Path frontend;
     private final String systemPrompt;
@@ -249,7 +252,7 @@ public final class ChatServer {
                 .put("model", llm.modelName())
                 .put("emailVerificationConfigured", authService != null && authService.emailVerificationConfigured());
             health.putArray("tools").add("search_web").add("calculate")
-                .add("convert_units").add("get_current_time").add("plantuml-save");
+                .add("convert_units").add("get_current_time").add("plantuml-save").add("plantuml-render");
             send(x, 200, JSON.writeValueAsString(health), "application/json");
         });
         server.createContext("/api/auth/config", this::authConfig);
@@ -265,6 +268,7 @@ public final class ChatServer {
         server.createContext("/api/auth/google/code", x -> authAction(x, "google-code"));
         server.createContext("/api/auth/logout", x -> authAction(x, "logout"));
         server.createContext("/api/chat", this::chat);
+        server.createContext("/api/uml/render", this::renderUml);
         server.createContext("/api/chats", this::chats);
         server.createContext("/api/memories", this::memories);
         server.createContext("/", this::staticFiles);
@@ -556,6 +560,10 @@ public final class ChatServer {
                     if (attachment instanceof org.bson.Document file) {
                         item.set("attachment", JSON.valueToTree(file));
                     }
+                    Object storedSources = message.get("sources");
+                    if (storedSources instanceof java.util.List<?> sourceList && !sourceList.isEmpty()) {
+                        item.set("sources", JSON.valueToTree(sourceList));
+                    }
                     messages.add(item);
                 }
                 send(x, 200, JSON.writeValueAsString(JSON.createObjectNode()
@@ -622,6 +630,10 @@ public final class ChatServer {
                     doc.append("attachment", new org.bson.Document("name", attachment.path("name").asText("image"))
                         .append("mimeType", mime).append("data", data));
                 }
+                if (role.equals("assistant") && item.path("sources").isArray()) {
+                    java.util.List<org.bson.Document> safeSources = sanitizeResearchSources(item.path("sources"));
+                    if (!safeSources.isEmpty()) doc.append("sources", safeSources);
+                }
                 docs.add(doc);
             }
             String title = input.path("title").asText("New chat");
@@ -672,6 +684,79 @@ public final class ChatServer {
             System.err.println("Memory operation failed (" + error.getClass().getSimpleName() + ").");
             send(x, 503, "{\"error\":\"Memory could not be updated. Please retry.\"}", "application/json");
         }
+    }
+
+    private void renderUml(HttpExchange x) throws IOException {
+        if (!"POST".equalsIgnoreCase(x.getRequestMethod())) {
+            send(x, 405, "{\"error\":\"POST required.\"}", "application/json"); return;
+        }
+        try {
+            if (authService == null || !database.isSchemaReady()) {
+                send(x, 503, "{\"error\":\"Diagram rendering requires a ready signed in workspace.\"}", "application/json"); return;
+            }
+            if (!sameOrigin(x) || !validCsrf(x)) {
+                send(x, 403, "{\"error\":\"Request verification failed. Refresh and try again.\"}", "application/json"); return;
+            }
+            AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
+            if (user == null) {
+                send(x, 401, "{\"error\":\"Please sign in to render diagrams.\"}", "application/json"); return;
+            }
+            byte[] body = x.getRequestBody().readNBytes(120_001);
+            if (body.length > 120_000) {
+                send(x, 413, "{\"error\":\"Diagram source is too large.\"}", "application/json"); return;
+            }
+            JsonNode input = JSON.readTree(body);
+            String source = UmlDiagramRenderer.validateSource(input.path("source").asText(""));
+            String format = input.path("format").asText("svg");
+            byte[] rendered = diagramRenderer.render(source, format);
+            String mime = "png".equalsIgnoreCase(format) ? "image/png" : "image/svg+xml";
+            ObjectNode result = JSON.createObjectNode()
+                .put("format", mime.equals("image/png") ? "png" : "svg")
+                .put("imageData", "data:" + mime + ";base64," + Base64.getEncoder().encodeToString(rendered));
+            send(x, 200, JSON.writeValueAsString(result), "application/json");
+        } catch (IllegalArgumentException error) {
+            send(x, 400, JSON.writeValueAsString(JSON.createObjectNode().put("error", error.getMessage())), "application/json");
+        } catch (Exception error) {
+            String code = error.getMessage() == null ? "" : error.getMessage();
+            String message = code.startsWith("UML_RENDER_")
+                ? "The diagram could not be rendered. Check its PlantUML syntax and try again."
+                : "The diagram renderer is temporarily unavailable. Please try again.";
+            System.err.println("UML render failed (" + error.getClass().getSimpleName() + ").");
+            send(x, 502, JSON.writeValueAsString(JSON.createObjectNode().put("error", message)), "application/json");
+        }
+    }
+
+    private static java.util.List<org.bson.Document> sanitizeResearchSources(JsonNode sources) {
+        java.util.List<org.bson.Document> safe = new java.util.ArrayList<>();
+        int count = 0;
+        for (JsonNode source : sources) {
+            if (++count > 6) break;
+            String url = safeResearchUrl(source.path("url").asText(""));
+            String title = source.path("title").asText("").strip();
+            String snippet = source.path("snippet").asText("").strip();
+            if (url == null || title.isBlank()) continue;
+            org.bson.Document item = new org.bson.Document("index", count)
+                .append("title", title.substring(0, Math.min(220, title.length())))
+                .append("url", url).append("snippet", snippet.substring(0, Math.min(700, snippet.length())));
+            String date = source.path("publishedDate").asText("").strip();
+            if (!date.isBlank()) item.append("publishedDate", date.substring(0, Math.min(100, date.length())));
+            String favicon = safeResearchUrl(source.path("favicon").asText(""));
+            if (favicon != null) item.append("favicon", favicon);
+            if (source.path("score").isNumber()) item.append("score", Math.max(0, Math.min(1, source.path("score").asDouble())));
+            safe.add(item);
+        }
+        return safe;
+    }
+
+    private static String safeResearchUrl(String value) {
+        try {
+            URI uri = URI.create(value);
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null
+                || (uri.getPort() != -1 && uri.getPort() != 443)) return null;
+            String host = uri.getHost().toLowerCase(java.util.Locale.ROOT);
+            if (host.equals("localhost") || host.endsWith(".localhost") || host.endsWith(".local")) return null;
+            return uri.toASCIIString();
+        } catch (Exception ignored) { return null; }
     }
 
     private void chat(HttpExchange x) throws IOException {
@@ -789,6 +874,7 @@ public final class ChatServer {
             ObjectNode out = JSON.createObjectNode().put("reply", answer);
             if (signedIn != null) out.set("user", userJson(signedIn));
             if (saved != null) out.put("savedFile", saved);
+            if (!requestTools.researchSources().isEmpty()) out.set("researchSources", requestTools.researchSources());
             if (requestTools.memoryUpdated()) out.put("memoryUpdated", true);
             send(x, 200, JSON.writeValueAsString(out), "application/json");
         } catch (Exception e) {
@@ -877,7 +963,7 @@ public final class ChatServer {
             + "script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/client https://challenges.cloudflare.com; "
             + "style-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/style https://fonts.googleapis.com 'unsafe-inline'; "
             + "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; worker-src 'self' blob:; "
-            + "frame-src https://viliusle.github.io https://accounts.google.com/gsi/ https://challenges.cloudflare.com; "
+            + "frame-src https://accounts.google.com/gsi/ https://challenges.cloudflare.com; "
             + "connect-src 'self' https://accounts.google.com/gsi/ https://oauth2.googleapis.com; "
             + "img-src 'self' data: blob: https://*.googleusercontent.com https://images.unsplash.com");
         if ("HEAD".equalsIgnoreCase(x.getRequestMethod())) {
