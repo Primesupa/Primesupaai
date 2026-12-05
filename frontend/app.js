@@ -446,8 +446,13 @@ async function renderPlantUmlPreview(card,source,image,status){
       body:JSON.stringify({source,format:"svg"}),signal:AbortSignal.timeout(35000)});
     const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||"The diagram preview could not be rendered.");
     if(!String(result.imageData||"").startsWith("data:image/svg+xml;base64,"))throw new Error("The renderer returned an invalid diagram preview.");
-    image.src=result.imageData;image.removeAttribute("hidden");status.hidden=true;card._diagramImageData=result.imageData;
-    card.querySelectorAll(".uml-preview-actions button").forEach(control=>{control.disabled=false;});
+    const raw=atob(result.imageData.split(",")[1]);
+    const svgBlob=new Blob([Uint8Array.from(raw,char=>char.charCodeAt(0))],{type:"image/svg+xml"});
+    card._diagramSvgBlob=svgBlob;card._diagramImageData=result.imageData;
+    const previewUrl=URL.createObjectURL(svgBlob);
+    image.onload=()=>{URL.revokeObjectURL(previewUrl);status.hidden=true;card.querySelectorAll(".uml-preview-actions button").forEach(control=>{control.disabled=false;});};
+    image.onerror=()=>{URL.revokeObjectURL(previewUrl);status.textContent="The diagram image could not be decoded by this browser.";status.dataset.state="error";};
+    image.src=previewUrl;image.removeAttribute("hidden");
   }catch(error){status.textContent=error.message||"Diagram preview unavailable. The PlantUML source is still available above.";status.dataset.state="error";}
 }
 function addUmlWorkspace(article,text){
@@ -470,8 +475,8 @@ function addUmlWorkspace(article,text){
   zoomOut.addEventListener("click",()=>setZoom(zoom-.15));zoomIn.addEventListener("click",()=>setZoom(zoom+.15));
   fit.addEventListener("click",()=>setZoom(Math.min(1,Math.max(1,preview.clientWidth-24)/(image.naturalWidth||1))));
   const download=(blob,name)=>{const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=name;link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);};
-  exportSvg.addEventListener("click",()=>{if(!card._diagramImageData)return;const raw=atob(card._diagramImageData.split(",")[1]);download(new Blob([Uint8Array.from(raw,c=>c.charCodeAt(0))],{type:"image/svg+xml"}),"primesupa-diagram.svg");});
-  exportPng.addEventListener("click",()=>{if(!card._diagramImageData)return;const raster=new Image();raster.onload=()=>{const canvas=document.createElement("canvas");canvas.width=raster.naturalWidth;canvas.height=raster.naturalHeight;canvas.getContext("2d").drawImage(raster,0,0);canvas.toBlob(blob=>{if(blob)download(blob,"primesupa-diagram.png");},"image/png");};raster.src=card._diagramImageData;});
+  exportSvg.addEventListener("click",()=>{if(card._diagramSvgBlob)download(card._diagramSvgBlob,"primesupa-diagram.svg");});
+  exportPng.addEventListener("click",()=>{if(!card._diagramSvgBlob)return;const url=URL.createObjectURL(card._diagramSvgBlob),raster=new Image();raster.onload=()=>{const canvas=document.createElement("canvas");canvas.width=raster.naturalWidth;canvas.height=raster.naturalHeight;canvas.getContext("2d").drawImage(raster,0,0);canvas.toBlob(blob=>{if(blob)download(blob,"primesupa-diagram.png");},"image/png");URL.revokeObjectURL(url);};raster.onerror=()=>URL.revokeObjectURL(url);raster.src=url;});
   exportSource.addEventListener("click",()=>download(new Blob([source],{type:"text/plain;charset=utf-8"}),"primesupa-diagram.puml"));
   renderPlantUmlPreview(card,source,image,status);
 }

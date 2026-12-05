@@ -493,7 +493,7 @@ test("UML answers render previews with zoom controls and SVG and PNG export acti
   const previewInfo=await page.evaluate(()=>{const card=document.querySelector(".uml-preview-card"),image=card?.querySelector("img.uml-preview-image");return {hasImage:Boolean(image),hidden:image?.hidden,src:image?.getAttribute("src")?.slice(0,40),status:card?.querySelector(".uml-preview-status")?.textContent,enabled:card?.querySelectorAll(".uml-preview-actions button:enabled").length};});
   assert.equal(previewInfo.hasImage,true,JSON.stringify(previewInfo));
   assert.equal(previewInfo.hidden,false,JSON.stringify(previewInfo));
-  assert.ok((previewInfo.src||"").startsWith("data:image/svg+xml;base64,"),JSON.stringify(previewInfo));
+  assert.ok((previewInfo.src||"").startsWith("blob:"),JSON.stringify(previewInfo));
   assert.equal(previewInfo.enabled,6,JSON.stringify(previewInfo));
   await page.waitForFunction(()=>document.querySelector(".uml-preview-image")?.naturalWidth>0,null,{timeout:8000});
   assert.equal(await page.locator(".uml-preview-actions button:enabled").count(),6);
