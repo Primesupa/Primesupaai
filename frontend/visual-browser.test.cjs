@@ -481,9 +481,14 @@ test("UML answers render previews with zoom controls and SVG and PNG export acti
  try{
   page=await preparePage(browser,address,{width:1280,height:850},"dark",true);
   await page.route("**/api/uml/render",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({format:"svg",imageData:"data:image/svg+xml;base64,"+Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="white"/></svg>').toString("base64")})}));
+  const renderResponsePromise=page.waitForResponse(response=>response.url().includes("/api/uml/render"),{timeout:10000});
   await page.evaluate(()=>window.addMessage("assistant",["Diagram:","","```plantuml","@startuml","Alice -> Bob: Hello","@enduml","```"].join(String.fromCharCode(10)),null,false,null,false,true));
   await page.locator(".uml-preview-card").waitFor({state:"visible"});
-  await page.locator(".uml-preview-image").waitFor({state:"visible"});
+  const renderResponse=await renderResponsePromise;
+  assert.equal(renderResponse.status(),200);
+  await page.waitForFunction(()=>document.querySelectorAll(".uml-preview-actions button:enabled").length===6);
+  await page.locator(".uml-preview-image").evaluate(async image=>{await image.decode();return image.naturalWidth;});
+  assert.equal(await page.locator(".uml-preview-image").isVisible(),true);
   assert.equal(await page.locator(".uml-preview-actions button:enabled").count(),6);
   await page.locator("[data-diagram-action='zoom-in']").click();
   assert.equal(await page.locator(".uml-zoom-value").textContent(),"115%");
