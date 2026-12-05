@@ -928,16 +928,19 @@ document.addEventListener("keydown", event => {
         if(state==="verified"||event?.type==="verified"){
           const token=captchaPayload();if(!token)return;
           settled=true;cleanup();captchaWidget.style.display="none";captchaMount.hidden=true;
+          try{captchaWidget.configure({display:"invisible"});}catch(_){}
           captchaStatus.textContent="Browser verification complete.";resolve(token);return;
         }
         if(state==="error"||state==="expired"){
           settled=true;cleanup();captchaWidget.style.display="none";captchaMount.hidden=true;
+          try{captchaWidget.configure({display:"invisible"});}catch(_){}
           reject(new Error(state==="expired"?"Security verification expired. Please try again.":"Security verification failed. Please try again."));
         }
       };
       const onState=event=>finish(event.detail?.state||captchaWidget.getState?.(),event);
       const onVerified=event=>finish("verified",event);
       const onCodeChallenge=()=>{
+        try{captchaWidget.configure({display:"standard"});}catch(_){}
         captchaMount.hidden=false;captchaWidget.style.display="block";
         captchaStatus.textContent="Additional verification is required.";
       };
