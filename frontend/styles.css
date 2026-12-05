@@ -1760,3 +1760,4 @@ body,.main-panel,.workspace{background:var(--color-background)}
 .auth-brand{font-family:var(--font-ui)!important}
 .history-item-copy{min-width:0;display:grid;gap:1px;text-align:left}
 .history-item-copy .history-title{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:680px){.history-more{width:44px;height:44px;min-width:44px;min-height:44px}.history-item{min-height:44px}}
