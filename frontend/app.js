@@ -339,7 +339,7 @@ function openMobileDrawer(){if(!matchMedia("(max-width:680px)").matches)return;d
 mobileDrawerButton?.setAttribute("aria-expanded","false");
 mobileDrawerButton?.addEventListener("click",()=>document.body.classList.contains("mobile-drawer-open")?closeMobileDrawer():openMobileDrawer());
 mobileBackdrop.addEventListener("click",closeMobileDrawer);
-mobileSidebar?.addEventListener("click",event=>{if(event.target.closest("a,.history-open,.side-prompt,.new-chat"))closeMobileDrawer();});
+mobileSidebar?.addEventListener("click",event=>{if(event.target.closest("a,.history-open,.history-item,.history-more,.side-prompt,.new-chat,.tool-link,[data-account-action]"))closeMobileDrawer();});
 mobileSidebar?.addEventListener("touchstart",event=>{drawerTouchStartX=event.changedTouches[0].clientX;},{passive:true});
 mobileSidebar?.addEventListener("touchend",event=>{if(drawerTouchStartX-event.changedTouches[0].clientX>55)closeMobileDrawer();},{passive:true});
 document.addEventListener("keydown",event=>{if(event.key==="Escape"&&document.body.classList.contains("mobile-drawer-open"))closeMobileDrawer();});
