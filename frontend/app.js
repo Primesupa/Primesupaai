@@ -848,25 +848,39 @@ document.addEventListener("keydown", event => {
     if(authLoading)authLoading.hidden=false;
   }
   function hideAuthLoading(){if(authLoading)authLoading.hidden=true;}
+  function animateAuthCard(update){
+    const card=document.querySelector("#authCard");
+    if(!card||screen.hidden||window.matchMedia("(prefers-reduced-motion: reduce)").matches){update();return;}
+    const start=card.getBoundingClientRect().height;
+    card.style.height=start+"px";card.style.overflow="hidden";update();
+    requestAnimationFrame(()=>{card.style.height=card.scrollHeight+"px";});
+    const finish=()=>{card.style.height="auto";card.style.overflow="visible";};
+    card.addEventListener("transitionend",event=>{if(event.propertyName==="height")finish();},{once:true});
+    window.setTimeout(finish,260);
+  }
   function showEmailStep(){
-    emailStep=true;
-    emailField.hidden=false;emailSummary.hidden=true;passwordField.hidden=true;
-    passwordInput.required=false;forgotButton.hidden=true;captchaMount.hidden=true;
-    submitButton.textContent="Continue with email";submitButton.disabled=false;
-    googleHost.hidden=!googleAvailable||registerMode||pendingGoogle;
-    divider.hidden=!googleAvailable||registerMode||pendingGoogle;
-    googleUnavailable.hidden=registerMode||!googleConfigured||googleAvailable;
-    errorBox.textContent="";
+    animateAuthCard(()=>{
+      emailStep=true;
+      emailField.hidden=false;emailSummary.hidden=true;passwordField.hidden=true;
+      passwordInput.required=false;forgotButton.hidden=true;captchaMount.hidden=true;
+      submitButton.textContent="Continue with email";submitButton.disabled=false;
+      googleHost.hidden=!googleAvailable||registerMode||pendingGoogle;
+      divider.hidden=!googleAvailable||registerMode||pendingGoogle;
+      googleUnavailable.hidden=registerMode||!googleConfigured||googleAvailable;
+      errorBox.textContent="";
+    });
   }
   function showPasswordStep(){
-    emailStep=false;
-    emailField.hidden=true;emailSummary.hidden=false;emailSummaryText.textContent=emailInput.value.trim();
-    passwordField.hidden=false;passwordInput.required=true;forgotButton.hidden=registerMode;
-    captchaMount.hidden=!config?.captchaEnabled;
-    submitButton.textContent=registerMode?"Create account":"Sign in";submitButton.disabled=false;
-    googleHost.hidden=registerMode||!googleAvailable||!pendingGoogle;
-    divider.hidden=true;googleUnavailable.hidden=true;
-    errorBox.textContent="";
+    animateAuthCard(()=>{
+      emailStep=false;
+      emailField.hidden=true;emailSummary.hidden=false;emailSummaryText.textContent=emailInput.value.trim();
+      passwordField.hidden=false;passwordInput.required=true;forgotButton.hidden=registerMode;
+      captchaMount.hidden=!config?.captchaEnabled;
+      submitButton.textContent=registerMode?"Create account":"Sign in";submitButton.disabled=false;
+      googleHost.hidden=registerMode||!googleAvailable||!pendingGoogle;
+      divider.hidden=true;googleUnavailable.hidden=true;
+      errorBox.textContent="";
+    });
   }
   function setMode(register){
     registerMode=register;pendingGoogle=false;
