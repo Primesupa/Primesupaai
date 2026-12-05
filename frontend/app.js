@@ -677,7 +677,7 @@ historyClear?.addEventListener("click", () => {
       try {
         if (serverChatReady) await chatApi("/api/chats", "DELETE");
         savedChats = []; activeChatId = null; activeChatTitle = "New chat"; conversationHistory = [];
-        messages.replaceChildren(); conversation.hidden = true; welcome.hidden = false;
+        messages.replaceChildren(); showWelcome();
         saveChatCollection(); renderChatHistory();
       } catch (error) { alert(error.message); }
     }
