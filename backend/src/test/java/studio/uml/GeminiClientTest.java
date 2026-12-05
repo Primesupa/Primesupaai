@@ -107,6 +107,43 @@ class GeminiClientTest {
     }
 
     @Test
+    void verifiesRealFunctionCallFunctionResponseAndFinalAnswerRoundTrip() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        AtomicInteger calls = new AtomicInteger();
+        List<String> requests = new CopyOnWriteArrayList<>();
+        server.createContext("/v1beta/models/gemini-test:generateContent", exchange -> {
+            requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            String response = calls.getAndIncrement() == 0
+                ? """
+                  {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"calculate","args":{"expression":"2 + 2"}}}]}}]}
+                  """
+                : """
+                  {"candidates":[{"content":{"role":"model","parts":[{"text":"4"}]}}]}
+                  """;
+            byte[] body = response.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/models/";
+            GeminiClient client = new GeminiClient("test-key", "gemini-test",
+                HttpClient.newHttpClient(), endpoint);
+            assertEquals("4", client.verifyFunctionCalling());
+            assertEquals(2, calls.get());
+            var secondRequest = new ObjectMapper().readTree(requests.get(1));
+            var functionResponse = secondRequest.path("contents").get(2).path("parts").get(0).path("functionResponse");
+            assertEquals("calculate", functionResponse.path("name").asText());
+            assertEquals("4", functionResponse.path("response").path("result").asText());
+            assertFalse(secondRequest.has("tools"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void verifiesRealGenerateContentWithAMinimalToolFreeRequest() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         AtomicInteger calls = new AtomicInteger();
