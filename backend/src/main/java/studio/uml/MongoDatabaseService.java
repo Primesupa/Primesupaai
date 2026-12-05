@@ -102,6 +102,9 @@ public final class MongoDatabaseService implements AutoCloseable {
         db.getCollection("memories").createIndex(
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.descending("updatedAt")),
             new IndexOptions().name("memories_owner_updated"));
+        db.getCollection("memories").createIndex(
+            Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.ascending("key")),
+            new IndexOptions().name("memories_owner_key"));
         db.getCollection("pending_actions").createIndex(
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.ascending("status")),
             new IndexOptions().name("actions_owner_status"));
@@ -213,7 +216,8 @@ public final class MongoDatabaseService implements AutoCloseable {
             if (oldest != null) memories.deleteOne(Filters.eq("_id", oldest.get("_id")));
         }
         memories.updateOne(Filters.and(Filters.eq("ownerId", ownerId), Filters.eq("key", normalizedKey)),
-            Updates.combine(Updates.setOnInsert("ownerId", ownerId), Updates.setOnInsert("key", normalizedKey),
+            Updates.combine(Updates.setOnInsert("_id", java.util.UUID.randomUUID().toString()),
+                Updates.setOnInsert("ownerId", ownerId), Updates.setOnInsert("key", normalizedKey),
                 Updates.setOnInsert("createdAt", now), Updates.set("content", content), Updates.set("updatedAt", now)),
             new UpdateOptions().upsert(true));
     }
@@ -254,7 +258,7 @@ public final class MongoDatabaseService implements AutoCloseable {
 
     public java.util.List<Document> findMemories(String ownerId, int limit) {
         return collection("memories").find(Filters.eq("ownerId", ownerId))
-            .sort(Sorts.descending("updatedAt")).limit(Math.max(1, Math.min(limit, 30)))
+            .sort(Sorts.descending("updatedAt")).limit(Math.max(1, Math.min(limit, 50)))
             .into(new java.util.ArrayList<>());
     }
 
