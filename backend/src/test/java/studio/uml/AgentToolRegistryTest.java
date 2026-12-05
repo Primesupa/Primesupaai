@@ -34,9 +34,12 @@ class AgentToolRegistryTest {
         AgentToolRegistry signedInWithoutDatabase = new AgentToolRegistry(
             new CalculatorTool(), new UnitConversionTool(), new WebResearchTool(""),
             MongoDatabaseService.disabled(), "test-owner");
-        var result = signedInWithoutDatabase.execute("save_memory", json.readTree(
-            "{\"key\":\"credential\",\"content\":\"My password is hunter2\"}"));
-        assertTrue(result.path("error").asText().contains("can't save"));
+        for (String secret : java.util.List.of("My password is hunter2", "API key is sk-12345678901234567890",
+            "Card number 4111 1111 1111 1111")) {
+            var args = json.createObjectNode().put("key", "private fact").put("content", secret);
+            var result = signedInWithoutDatabase.execute("save_memory", args);
+            assertTrue(result.path("error").asText().contains("can't save"), secret);
+        }
     }
 
     @Test void executesStructuredCalculatorCalls() throws Exception {
