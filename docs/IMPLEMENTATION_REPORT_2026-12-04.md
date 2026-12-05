@@ -3,9 +3,10 @@
 ## Delivered
 - Always-visible **Sign in with Google** option and official GIS button integration when configured.
 - Clear fallback instructions until a real Google OAuth Web Client ID is supplied.
-- Replaced Cloudflare Turnstile with self-hosted ALTCHA v3.8.0 (MIT) and the official Java verifier.
-- Bundled the widget locally; no Cloudflare keys or external CAPTCHA service are required.
-- Signed, five-minute, action-bound challenges with one-time replay protection and tests.
+- Replaced the previous self-hosted ALTCHA implementation with Cloudflare Turnstile on email registration, password login and Google login.
+- Added explicit widget rendering, responsive flexible sizing, theme-aware appearance, callback/retry handling and one-time token resets.
+- Added backend Siteverify validation with a short timeout, client IP forwarding, hostname enforcement and fail-closed behavior.
+- Added Cloudflare's official always-pass and always-fail test-key pairs for local development.
 - Improved phone layout, safe-area spacing, touch targets, message scrolling, account actions and mobile drawer navigation.
 - Render Blueprint now waits for CI checks before auto-deploying.
 
@@ -19,4 +20,4 @@ Render was configured as `autoDeployTrigger: commit`, which caused intermediate 
 
 ## Scaling note
 
-The ALTCHA replay cache is in memory and assumes the current single-instance Render configuration. Move it to shared storage before adding instances.
+Turnstile verification is performed by Cloudflare Siteverify on every protected authentication request; the previous local ALTCHA replay cache and challenge collection are removed.
