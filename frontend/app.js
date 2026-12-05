@@ -659,7 +659,7 @@ async function transcribeDictation(sendImmediately=dictationPendingSend){
   if(sendNow){const existing=input.value.trimEnd(),message=[existing,transcript].filter(Boolean).join(existing?" ":"");showDictation("idle");dictationSetTimer(0);await submit(message);}else{dictationInsert(transcript);showDictation("idle");dictationSetTimer(0);}
  }catch(error){if(error.name==="AbortError")return;dictationAbort=null;showDictation("error",error.message||"Transcription failed. Your recording is still available to retry.");}
 }
-dictationButton.addEventListener("click",startDictation);dictationConfirm.addEventListener("click",()=>stopDictationRecording("insert"));dictationCancel.addEventListener("click",()=>resetDictation(true));dictationRetry.addEventListener("click",()=>transcribeDictation(dictationPendingSend));
+dictationButton.addEventListener("click",()=>{if(dictationMode==="error"&&!recordedAudio)showDictation("idle");startDictation();});dictationConfirm.addEventListener("click",()=>stopDictationRecording("insert"));dictationCancel.addEventListener("click",()=>resetDictation(true));dictationRetry.addEventListener("click",()=>transcribeDictation(dictationPendingSend));
 document.addEventListener("keydown",event=>{if(event.ctrlKey&&event.shiftKey&&event.code==="Space"){event.preventDefault();if(dictationMode==="idle")startDictation();else if(dictationMode==="recording")stopDictationRecording("insert");}});
 window.addEventListener("pagehide",()=>{stopDictationClock();releaseDictationStream();});
 
