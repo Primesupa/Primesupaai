@@ -63,6 +63,42 @@ test("sign-in page loads without uncaught browser errors", async () => {
     }, { timeout: 15000 });
     await page.locator("#authSwitch").click();
     assert.equal(await page.locator("#authNameWrap").evaluate(node => !node.hidden), true);
+    await page.evaluate(() => { document.querySelector("#authSwitch").click(); });
+    await page.evaluate(() => { document.querySelector("#forgotPasswordButton").hidden = false; });
+    await page.locator("#forgotPasswordButton").click();
+    const resetInfo = page.locator("#authResetMessage");
+    assert.equal(await resetInfo.getAttribute("data-state"), "info");
+    const infoColor = await resetInfo.evaluate(node => getComputedStyle(node).color);
+    await page.route("**/api/auth/password-reset/request", async route => {
+      const body = await route.request().postDataJSON();
+      if (body.email === "ayoub@example.com") {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ message: "If a verified account exists, a recovery code has been sent." }) });
+      } else {
+        await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Email service unavailable." }) });
+      }
+    });
+    await page.locator("#authResetEmail").fill("ayoub@example.com");
+    await page.locator("#authResetRequestForm button[type=submit]").click();
+    assert.equal(await page.locator("#authResetDelivery").isVisible(), true);
+    assert.equal(await page.locator("#authResetSentTo").textContent(), "Code sent to a•••@example.com");
+    assert.equal(await page.locator("#authResetCode").getAttribute("inputmode"), "numeric");
+    assert.equal(await page.locator("#authResetCode").getAttribute("autocomplete"), "one-time-code");
+    assert.equal(await page.locator("#authResetCode").getAttribute("maxlength"), "6");
+    assert.equal(await page.locator("#authHeading").textContent(), "Reset your password");
+    assert.equal(await page.locator("#authResetResend").isDisabled(), true);
+    await page.locator("#authResetDifferentEmail").click();
+    await page.locator("#authResetEmail").fill("failure@example.com");
+    await page.locator("#authResetRequestForm button[type=submit]").click();
+    assert.equal(await resetInfo.getAttribute("data-state"), "error");
+    const errorColor = await resetInfo.evaluate(node => getComputedStyle(node).color);
+    assert.notEqual(errorColor, infoColor, "info and error states must use different colors");
+    await page.route("**/api/auth/verify-email", route => route.fulfill({
+      status: 400, contentType: "application/json", body: JSON.stringify({ error: "The verification code is incorrect." })
+    }));
+    await page.evaluate(() => { document.querySelector("#authVerifyPanel").hidden = false; });
+    await page.locator("#authVerifyCode").fill("000000");
+    await page.locator("#authVerifyForm button[type=submit]").click();
+    assert.equal(await page.locator("#authVerifyMessage").getAttribute("data-state"), "error");
     assert.deepEqual(pageErrors, [], "uncaught page errors: " + pageErrors.join("; "));
   } finally {
     await browser.close();
