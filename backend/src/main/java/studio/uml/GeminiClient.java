@@ -16,12 +16,19 @@ public final class GeminiClient {
     private static final int MAX_TOOL_ROUNDS = 6;
     private static final int MAX_TOOL_CALLS = 8;
     private final String key, model;
-    private final HttpClient http = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(8)).build();
+    private final HttpClient http;
+    private final String endpointBase;
 
     public GeminiClient(String key, String model) {
+        this(key, model, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build(),
+            "https://generativelanguage.googleapis.com/v1beta/models/");
+    }
+
+    GeminiClient(String key, String model, HttpClient http, String endpointBase) {
         this.key = key == null ? "" : key.strip();
         this.model = model == null || model.isBlank() ? "gemini-3.5-flash-lite" : model.strip();
+        this.http = java.util.Objects.requireNonNull(http);
+        this.endpointBase = java.util.Objects.requireNonNull(endpointBase);
     }
 
     public boolean isConfigured() { return !key.isBlank(); }
@@ -35,7 +42,16 @@ public final class GeminiClient {
         int executedCalls = 0;
 
         for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
-            JsonNode candidateContent = request(systemPrompt, contents, tools, true);
+            JsonNode candidateContent;
+            try {
+                candidateContent = request(systemPrompt, contents, tools, true);
+            } catch (IllegalStateException toolRequestError) {
+                String code = toolRequestError.getMessage() == null ? "" : toolRequestError.getMessage();
+                if (!code.startsWith("GEMINI_400")) throw toolRequestError;
+                // Tool declarations are optional capabilities: a schema/API rejection must not take chat offline.
+                System.err.println("Gemini tool request rejected (GEMINI_400); retrying this turn without tools.");
+                candidateContent = request(systemPrompt, contents, tools, false);
+            }
             ArrayNode responses = JSON.createArrayNode();
             int callsThisRound = 0;
             for (JsonNode part : candidateContent.path("parts")) {
@@ -76,7 +92,7 @@ public final class GeminiClient {
                              AgentToolRegistry tools, boolean allowTools) throws Exception {
         ObjectNode body = JSON.createObjectNode();
         body.putObject("systemInstruction").putArray("parts").addObject().put("text", systemPrompt);
-        body.putObject("generationConfig").put("temperature", 0.2).put("maxOutputTokens", 2800);
+        // Keep model defaults: Gemini Flash-Lite ignores/rejects several custom sampling settings.
         body.set("contents", contents.deepCopy());
         if (allowTools) {
             body.set("tools", tools.declarations());
@@ -84,7 +100,7 @@ public final class GeminiClient {
         }
 
         HttpRequest request = HttpRequest.newBuilder(URI.create(
-            "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"))
+            endpointBase + model + ":generateContent"))
             .timeout(Duration.ofSeconds(55))
             .header("x-goog-api-key", key)
             .header("Content-Type", "application/json")
