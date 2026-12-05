@@ -2596,3 +2596,21 @@ img[src="/brand-mark.svg"]{object-fit:contain}
 @media(max-width:680px){
   .welcome>.composer-area{padding-left:0!important;padding-right:0!important}
 }
+
+
+/* Assistant mode selector: keep it in the right-side composer controls on every viewport. */
+.composer-actions .mode-picker-wrap{position:relative;display:inline-flex;align-items:center;flex:0 0 auto;order:0}
+.composer-actions .mode-picker-trigger{display:inline-flex!important;white-space:nowrap;min-height:34px;padding:5px 10px;border:1px solid var(--color-border);border-radius:999px;background:var(--color-surface-raised);color:var(--color-text-secondary)}
+.composer-actions .mode-picker-trigger:hover,.composer-actions .mode-picker-trigger[aria-expanded=true]{background:var(--color-surface-hover);color:var(--color-text-primary);border-color:var(--color-border-strong)}
+.composer-actions .mode-picker{left:auto;right:0;bottom:calc(100% + 10px);width:286px;max-width:min(286px,calc(100vw - 24px))}
+.composer-actions .mode-picker-heading{padding:7px 10px 8px}
+.composer-actions .mode-option{min-height:42px;padding:9px 10px}
+.composer-actions .mode-option-copy small{display:none}
+.composer-actions .dictation-error{order:1}
+.composer-actions .dictation-button,.composer-actions .dictation-inline,.composer-actions .dictation-control{order:2}
+.composer-actions .send-button{order:3}
+@media(max-width:680px){
+  .composer-actions .mode-picker-wrap{position:relative;display:inline-flex!important}
+  .composer-actions .mode-picker-trigger{display:inline-flex!important;max-width:145px;font-size:11px;padding:4px 8px}
+  .composer-actions .mode-picker{position:fixed;left:auto;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));width:286px;max-width:calc(100vw - 24px);margin:0;border-radius:16px}
+}

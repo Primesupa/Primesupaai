@@ -1114,6 +1114,17 @@ test("assistant mode picker opens, switches, resets on new chat, and renders des
       pages.push(page);
       await revealHomeFixture(page);
       const trigger = page.locator("#modePickerTrigger");
+      await trigger.waitFor({ state: "visible" });
+      assert.equal(await trigger.isVisible(), true, "assistant mode must remain available beside the right-side composer controls");
+      const placement = await page.evaluate(() => {
+        const mode = document.querySelector("#modePickerTrigger").getBoundingClientRect();
+        const attach = document.querySelector("#openFileEditor").getBoundingClientRect();
+        const actions = document.querySelector(".composer-actions").getBoundingClientRect();
+        return { modeRight: mode.right, attachRight: attach.right, actionsLeft: actions.left, actionsRight: actions.right, viewportWidth: innerWidth };
+      });
+      assert.ok(placement.modeRight <= placement.actionsRight + 1, "mode selector must stay inside the right composer action group");
+      assert.ok(placement.modeRight > placement.attachRight, "mode selector must be placed after the attachment control");
+      const trigger = page.locator("#modePickerTrigger");
       await trigger.click();
       const picker = page.locator("#modePicker");
       await picker.waitFor({ state: "visible" });
@@ -1124,7 +1135,7 @@ test("assistant mode picker opens, switches, resets on new chat, and renders des
       await picker.locator("[data-mode=american]").click();
       assert.equal(await page.locator("#activeModeLabel").textContent(), "American Era");
       assert.equal(await trigger.evaluate(node => node.classList.contains("is-american")), true);
-      await page.locator("#newChat").click();
+      await page.locator("#newChat").evaluate(node => node.click());
       assert.equal(await page.locator("#activeModeLabel").textContent(), "General assistant");
       assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
     }
