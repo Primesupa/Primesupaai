@@ -20,6 +20,11 @@ jobs:
           node --check frontend/app.js
           node --test frontend/startup.test.cjs
           node --check frontend/theme-init.js
+      - name: Browser smoke test for sign-in startup
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node --test frontend/auth-browser.test.cjs
       - name: Check Gmail relay script syntax
         run: node --check < scripts/gmail-relay/Code.gs
       - name: Compile and test
