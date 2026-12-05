@@ -1423,11 +1423,13 @@ document.addEventListener("keydown", event => {
         openChatDialog({title:"Delete all saved memories?",description:"All saved memories will be permanently deleted. Your chats will remain unchanged.",confirmLabel:"Delete all memories",danger:true,onConfirm:async()=>{try{await chatApi("/api/memories/all","DELETE");await refresh();}catch(error){status.textContent=error.message;}}});
       });
       refresh();
-    }else if(section==="settings"||section==="personalization"){
-      const row=add("label","account-setting-row");row.append(document.createTextNode(section==="settings"?"Dark appearance":"Use saved memories"));
-      const input=document.createElement("input");input.type="checkbox";input.checked=section==="settings"?(localStorage.getItem("primesupa-theme")!=="light"):(localStorage.getItem("primesupa-memory-enabled")!=="false");
-      input.addEventListener("change",()=>{if(section==="settings"){document.documentElement.dataset.theme=input.checked?"dark":"light";localStorage.setItem("primesupa-theme",input.checked?"dark":"light");}else localStorage.setItem("primesupa-memory-enabled",String(input.checked));});row.append(input);
-      if(section==="personalization"){add("h4","",data[2]);add("p","account-panel-description",data[3]);}
+    }else if(section==="settings"){
+      const row=add("label","account-setting-row");row.append(document.createTextNode("Dark appearance"));
+      const input=document.createElement("input");input.type="checkbox";input.checked=root.dataset.theme!=="light";
+      input.addEventListener("change",()=>applyTheme(input.checked?"dark":"light",true));row.append(input);
+    }else if(section==="personalization"){
+      add("h4","",data[2]);add("p","account-panel-description",data[3]);
+      const manage=add("button","memory-clear-button","Manage saved memories");manage.type="button";manage.addEventListener("click",()=>openAccountPanel("memory"));
     }else{
       add("h4","",data[2]);add("p","account-panel-description",data[3]);
       if(section==="help"){
