@@ -69,7 +69,7 @@ public final class Main {
             System.err.println("ERROR: TURNSTILE_SECRET_KEY is missing. Email sign-in and sign-up will remain unavailable.");
         }
         AuthService auth = new AuthService(database, env.getOrDefault("GOOGLE_CLIENT_ID", ""), email,
-            otpSecret, turnstileSiteKey, turnstileSecretKey);
+            otpSecret, turnstileSiteKey, turnstileSecretKey, env.getOrDefault("GOOGLE_CLIENT_SECRET", ""));
         System.out.println("Cloudflare Turnstile configured: " + auth.captchaEnabled() + ".");
         GeminiClient gemini = new GeminiClient(key, model);
         System.out.println("Gemini configured: " + gemini.isConfigured() + " (model: " + gemini.modelName() + ").");
