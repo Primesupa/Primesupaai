@@ -51,6 +51,12 @@
 
   async function runStartup(options) {
     const timeoutMs = options.timeoutMs || 10000;
+    let loaderHidden = false;
+    const hideLoaderOnce = () => {
+      if (loaderHidden) return;
+      loaderHidden = true;
+      options.hideLoader();
+    };
     try {
       const user = await withTimeout(
         Promise.resolve().then(options.checkSession), timeoutMs, "Session check timed out.");
@@ -59,6 +65,8 @@
         return "signed-out";
       }
       options.showApp(user);
+      // The authenticated workspace is visible before chats are fetched.
+      hideLoaderOnce();
       try {
         await withTimeout(Promise.resolve().then(options.loadChats), timeoutMs, "Chat loading timed out.");
         return "ready";
@@ -70,7 +78,7 @@
       options.showSignIn(error);
       return "session-error";
     } finally {
-      options.hideLoader();
+      hideLoaderOnce();
     }
   }
 
