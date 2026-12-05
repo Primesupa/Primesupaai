@@ -1392,30 +1392,6 @@ document.addEventListener("keydown", event => {
         captchaRetry.hidden=true;
       }
 
-      const startupResult=await Startup.runStartup({
-        timeoutMs:65000,
-        checkSession:async()=>{
-          const response=await Startup.fetchWithRetry(fetch,"/api/auth/me",{
-            credentials:"same-origin",cache:"no-store"
-          },10000,5,1000);
-          const session=await response.json().catch(()=>({}));
-          return response.ok&&session.authenticated&&session.user?session.user:null;
-        },
-        showApp:user=>activateAccount(user,false,true),
-        loadChats:async()=>{
-          await loadSavedChats();
-        },
-        showChatError:()=>{
-          savedChats=[];serverChatReady=false;renderChatHistory();showChatHistoryError();
-        },
-        showSignIn:error=>{
-          screen.hidden=false;
-          if(error)errorBox.textContent="We couldn't verify your session. Please sign in again.";
-        },
-        hideLoader:hideAppLoading
-      });
-      if(startupResult==="ready"||startupResult==="chat-error")return;
-
       if(googleConfigured){
         try{
           await loadExternalScript("https://accounts.google.com/gsi/client?hl=en","google-identity-api",false,8000);
@@ -1443,6 +1419,32 @@ document.addEventListener("keydown", event => {
         if(fallbackGoogle){fallbackGoogle.disabled=true;fallbackGoogle.querySelector("span")?.replaceChildren(document.createTextNode("Google sign-in unavailable"));}
         googleUnavailable.hidden=false;
       }
+
+      const startupResult=await Startup.runStartup({
+        timeoutMs:65000,
+        checkSession:async()=>{
+          const response=await Startup.fetchWithRetry(fetch,"/api/auth/me",{
+            credentials:"same-origin",cache:"no-store"
+          },10000,5,1000);
+          const session=await response.json().catch(()=>({}));
+          return response.ok&&session.authenticated&&session.user?session.user:null;
+        },
+        showApp:user=>activateAccount(user,false,true),
+        loadChats:async()=>{
+          await loadSavedChats();
+        },
+        showChatError:()=>{
+          savedChats=[];serverChatReady=false;renderChatHistory();showChatHistoryError();
+        },
+        showSignIn:error=>{
+          screen.hidden=false;
+          if(error)errorBox.textContent="We couldn't verify your session. Please sign in again.";
+        },
+        hideLoader:hideAppLoading
+      });
+      if(startupResult==="ready"||startupResult==="chat-error")return;
+
+
     }catch(error){
       config=null;csrfToken="";googleAvailable=false;googleCodeClient=null;
       screen.hidden=false;
