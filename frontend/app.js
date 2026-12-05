@@ -276,7 +276,7 @@ async function submit(text, imageAttachment = null) {
   setBusy(true);
   try {
     const response = await fetch("/api/chat", {
-      method: "POST",
+      method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: messageText, history: conversationHistory.slice(-16), attachment }),
       signal: AbortSignal.timeout(100000)
@@ -287,7 +287,7 @@ async function submit(text, imageAttachment = null) {
     const reply = normalizeAssistantText(data.reply || "The assistant returned an empty response.");
     pending.remove();
     addMessage("assistant", reply, data.savedFile, saveRequested);
-    conversationHistory.push({ role: "user", content: messageText }, { role: "assistant", content: reply });
+    conversationHistory.push({ role: "user", content: messageText, ...(attachment ? { attachment } : {}) }, { role: "assistant", content: reply });
     if (conversationHistory.length > 16) conversationHistory = conversationHistory.slice(-16);
     persistCurrentChat();
   } catch (error) {
@@ -389,28 +389,43 @@ document.addEventListener("keydown", event => {
 function saveChatCollection() {
   try { localStorage.setItem(activeStoreKey, JSON.stringify(savedChats)); } catch (_) {}
 }
-function loadSavedChats() {
+let serverChatReady = false;
+let chatSyncQueue = Promise.resolve();
+async function chatApi(path, method = "GET", payload = null) {
+  const options = { method, credentials: "same-origin", headers: { "X-CSRF-Token": window.primesupaCsrfToken || "", "X-Requested-With": "XMLHttpRequest" } };
+  if (payload !== null) { options.headers["Content-Type"] = "application/json"; options.body = JSON.stringify(payload); }
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Chat history request failed.");
+  return data;
+}
+async function loadSavedChats() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(activeStoreKey) || "[]");
-    savedChats = Array.isArray(parsed) ? parsed.slice(0, 40).map(chat => ({
-      ...chat, pinned: Boolean(chat.pinned), archived: Boolean(chat.archived)
-    })) : [];
-  } catch (_) { savedChats = []; }
-  renderChatHistory();
+    const data = await chatApi("/api/chats");
+    savedChats = (data.chats || []).slice(0, 13).map(chat => ({ ...chat, history: [], pinned: false, archived: false }));
+    serverChatReady = true; renderChatHistory();
+  } catch (_) {
+    serverChatReady = false;
+    try { const parsed = JSON.parse(localStorage.getItem(activeStoreKey) || "[]"); savedChats = Array.isArray(parsed) ? parsed.slice(0, 13) : []; }
+    catch (_) { savedChats = []; }
+    renderChatHistory();
+  }
 }
 function persistCurrentChat() {
   if (!conversationHistory.length) return;
   const firstUser = conversationHistory.find(item => item.role === "user");
   const title = activeChatTitle === "New chat" ? (firstUser?.content || "New chat").slice(0, 42) : activeChatTitle;
   const existing = savedChats.find(item => item.id === activeChatId);
-  const record = {
-    id: activeChatId || String(Date.now()), title,
-    history: conversationHistory.slice(-16), updatedAt: Date.now(),
-    pinned: existing?.pinned || false, archived: existing?.archived || false
-  };
+  const record = { id: activeChatId || crypto.randomUUID(), title, history: conversationHistory.slice(-100),
+    updatedAt: Date.now(), pinned: existing?.pinned || false, archived: existing?.archived || false };
   activeChatId = record.id; activeChatTitle = title;
-  savedChats = [record, ...savedChats.filter(item => item.id !== record.id)].slice(0, 40);
+  savedChats = [record, ...savedChats.filter(item => item.id !== record.id)].slice(0, 13);
   saveChatCollection(); renderChatHistory();
+  if (serverChatReady) chatSyncQueue = chatSyncQueue.then(async () => {
+    if (!existing) { const created = await chatApi("/api/chats", "POST", { title }); activeChatId = created.id; record.id = created.id; }
+    await chatApi("/api/chats/" + encodeURIComponent(record.id), "PUT", { title, history: record.history });
+    saveChatCollection(); renderChatHistory();
+  }).catch(error => console.warn("Chat sync unavailable:", error.message));
 }
 function exportChat(chat) {
   const lines = [chat.title || "Primesupa chat", "Exported " + new Date().toLocaleString(), ""];
@@ -476,16 +491,15 @@ function createHistoryRow(chat) {
   addAction("Delete", () => {
     openChatDialog({
       title: "Delete conversation?",
-      description: "“" + (chat.title || "This chat") + "” will be removed from this browser. This cannot be undone.",
-      confirmLabel: "Delete chat",
-      danger: true,
-      onConfirm: () => {
-        savedChats = savedChats.filter(item => item.id !== chat.id);
-        if (activeChatId === chat.id) {
-          activeChatId = null; activeChatTitle = "New chat"; conversationHistory = [];
-          messages.replaceChildren(); showWelcome();
-        }
-        saveChatCollection(); renderChatHistory();
+      description: "“" + (chat.title || "This chat") + "” and its stored messages and attachments will be permanently deleted. Saved memories are kept.",
+      confirmLabel: "Delete chat", danger: true,
+      onConfirm: async () => {
+        try {
+          if (serverChatReady) await chatApi("/api/chats/" + encodeURIComponent(chat.id), "DELETE");
+          savedChats = savedChats.filter(item => item.id !== chat.id);
+          if (activeChatId === chat.id) { activeChatId = null; activeChatTitle = "New chat"; conversationHistory = []; messages.replaceChildren(); showWelcome(); }
+          saveChatCollection(); renderChatHistory();
+        } catch (error) { alert(error.message); }
       }
     });
   }, true);
@@ -543,13 +557,15 @@ function renderChatHistory() {
     empty.textContent = query ? "No chats match your search" : "Your recent chats will appear here"; historyHost.append(empty);
   }
 }
-function openSavedChat(id) {
+async function openSavedChat(id) {
   if (sending) return;
-  const chat = savedChats.find(item => item.id === id);
+  let chat = savedChats.find(item => item.id === id);
   if (!chat) return;
+  try { if (serverChatReady) { const stored = await chatApi("/api/chats/" + encodeURIComponent(id)); chat = { ...chat, ...stored }; savedChats = savedChats.map(item => item.id === id ? chat : item); } }
+  catch (error) { console.warn("Could not load chat:", error.message); return; }
   activeChatId = chat.id; activeChatTitle = chat.title || "New chat";
-  conversationHistory = Array.isArray(chat.history) ? chat.history.slice(-16) : [];
-  messages.replaceChildren(); conversationHistory.forEach(item => addMessage(item.role, item.content));
+  conversationHistory = Array.isArray(chat.history) ? chat.history.slice(-100) : [];
+  messages.replaceChildren(); conversationHistory.forEach(item => addMessage(item.role, item.content, null, false, item.attachment || null));
   if (conversationHistory.length) showConversation(); else showWelcome();
   renderChatHistory();
 }
@@ -558,13 +574,15 @@ historyClear?.addEventListener("click", () => {
   if (!savedChats.length) return;
   openChatDialog({
     title: "Clear all conversations?",
-    description: "All saved chats in this browser will be deleted. This cannot be undone.",
-    confirmLabel: "Clear all",
-    danger: true,
-    onConfirm: () => {
-      savedChats = []; activeChatId = null; activeChatTitle = "New chat"; conversationHistory = [];
-      messages.replaceChildren(); conversation.hidden = true; welcome.hidden = false;
-      saveChatCollection(); renderChatHistory();
+    description: "All 13 retained chats, their messages and attachments will be permanently deleted. Saved memories are kept.",
+    confirmLabel: "Clear all", danger: true,
+    onConfirm: async () => {
+      try {
+        if (serverChatReady) await chatApi("/api/chats", "DELETE");
+        savedChats = []; activeChatId = null; activeChatTitle = "New chat"; conversationHistory = [];
+        messages.replaceChildren(); conversation.hidden = true; welcome.hidden = false;
+        saveChatCollection(); renderChatHistory();
+      } catch (error) { alert(error.message); }
     }
   });
 });
@@ -1204,6 +1222,7 @@ document.addEventListener("keydown", event => {
       if(!response.ok)throw new Error(payload.error||"Account service is temporarily unavailable.");
       config=payload;
       csrfToken=config.csrfToken||"";
+      window.primesupaCsrfToken=csrfToken;
       if(!csrfToken)throw new Error("Secure sign-in could not initialise. Please refresh the page.");
 
       googleConfigured=Boolean(config.googleEnabled&&config.googleClientId);
