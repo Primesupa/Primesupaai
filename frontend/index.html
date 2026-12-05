@@ -98,54 +98,98 @@
           <img class="welcome-mark" src="/brand-mark.svg" alt="Primesupa logo">
           <h1 id="greeting">Good evening.</h1>
           <p class="welcome-subtitle">A helpful AI for everyday questions, learning and problem-solving — with a speciality in UML.</p>
+          <div class="composer-area">
+            <form class="composer" id="chatForm">
+              <div class="pending-attachment" id="pendingAttachment" hidden>
+                <img id="pendingAttachmentPreview" alt="Image ready to send">
+                <div class="pending-attachment-info"><b id="pendingAttachmentName">Attached image</b><small>Ready to include with your message</small></div>
+                <button id="removePendingAttachment" type="button" aria-label="Remove attached image" title="Remove image">×</button>
+              </div>
+              <textarea id="message" rows="1" maxlength="12000" placeholder="Message Primesupa… Ask anything" aria-label="Message Primesupa"></textarea>
+              <div class="composer-toolbar">
+                <div class="composer-tools">
+                  <span class="attach-menu-wrap">
+                    <button class="attach-button" id="openFileEditor" type="button" aria-label="Add files" aria-haspopup="true" aria-expanded="false" title="Add photos and files">＋</button>
+                    <div class="attach-menu" id="attachMenu" role="menu" hidden>
+                      <button class="attach-menu-item" id="chooseLocalFile" type="button" role="menuitem"><span class="attach-menu-icon">↥</span><span><b>Add photos &amp; files</b><small>Upload from your computer</small></span></button>
+                      <button class="attach-menu-item" id="chooseImageStudio" type="button" role="menuitem"><span class="attach-menu-icon">▧</span><span><b>Open Image Studio</b><small>Edit an image before attaching</small></span></button>
+                      <div class="attach-menu-note">Images and supported text files · up to 3 MB</div>
+                    </div>
+                  </span>
+                  <span class="composer-context"><span class="context-dot"></span> General assistant</span>
+                </div>
+                <div class="composer-actions">
+                  <span class="enter-hint">↵ Enter to send</span>
+                  <button class="send-button" type="submit" aria-label="Send message" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button>
+                </div>
+              </div>
+            </form>
+            <input id="filePicker" type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif,.txt,.md,.json,.csv,.xml,.html,.css,.js,.jsx,.ts,.tsx,.java,.py,.sql,.yml,.yaml,.toml,.log,.properties,.sh,.c,.h,.cpp,.cs,.go,.rs,.php,.rb">
+            <p class="disclaimer">Primesupa can make mistakes. Review generated diagrams before using them.</p>
+          </div>
           <div class="starter-grid">
-            <button class="starter-card" data-prompt="Explain a difficult topic to me like I'm a complete beginner, using a simple example.">
-              <span class="starter-icon">✳</span><span><b>Learn something</b><small>Clear explanations, step by step</small></span>
+            <button class="starter-card" data-prompt="Explain a difficult topic to me like I'm a complete beginner, using a simple example." type="button">
+              <span class="starter-preview" aria-hidden="true">
+                <svg viewBox="0 0 320 150" fill="none">
+                  <path d="M160 112c-20-15-47-19-76-11V47c29-8 56-4 76 11 20-15 47-19 76-11v54c-29-8-56-4-76 11Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                  <path d="M160 58v54M96 60c18-4 34-1 48 6m-48 8c18-4 34-1 48 6m80-14c-18-4-34-1-48 6m48 8c-18-4-34-1-48 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  <path d="m75 34 3-8 3 8 8 3-8 3-3 8-3-8-8-3 8-3Zm174 5 2-6 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" stroke="#F6821F" stroke-width="1.5" stroke-linejoin="round"/>
+                </svg>
+              </span>
+              <span class="starter-icon" aria-hidden="true">✳</span>
+              <span class="starter-copy"><b>Learn something</b><small>Clear explanations, step by step</small></span>
+              <span class="starter-action">Start learning</span>
             </button>
-            <button class="starter-card" data-prompt="Help me solve this problem. Show the method and explain each step clearly.">
-              <span class="starter-icon">∑</span><span><b>Solve a problem</b><small>Maths, science and reasoning</small></span>
+            <button class="starter-card" data-prompt="Help me solve this problem. Show the method and explain each step clearly." type="button">
+              <span class="starter-preview" aria-hidden="true">
+                <svg viewBox="0 0 320 150" fill="none">
+                  <path d="M77 112V34M77 112h174" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  <path d="m91 95 35-20 29 9 31-37 28 13 27-27" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="m231 33 10 0-1 10" stroke="#F6821F" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  <circle cx="194" cy="47" r="5" fill="#F6821F" stroke="#F6821F" stroke-width="1.5"/>
+                  <path d="M194 47v65M77 47h117" stroke="#F6821F" stroke-width="1" stroke-dasharray="3 5" opacity=".65"/>
+                </svg>
+              </span>
+              <span class="starter-icon" aria-hidden="true">∑</span>
+              <span class="starter-copy"><b>Solve a problem</b><small>Maths, science and reasoning</small></span>
+              <span class="starter-action">Solve a problem</span>
             </button>
-            <button class="starter-card" data-prompt="Help me understand this programming code, explain how it works and identify possible bugs.">
-              <span class="starter-icon">⌘</span><span><b>Understand code</b><small>Programming and debugging help</small></span>
+            <button class="starter-card" data-prompt="Help me understand this programming code, explain how it works and identify possible bugs." type="button">
+              <span class="starter-preview" aria-hidden="true">
+                <svg viewBox="0 0 320 150" fill="none">
+                  <rect x="68" y="27" width="184" height="96" rx="8" stroke="currentColor" stroke-width="1.5"/>
+                  <path d="M68 48h184" stroke="currentColor" stroke-width="1.5"/>
+                  <circle cx="83" cy="38" r="2" fill="currentColor"/><circle cx="93" cy="38" r="2" fill="currentColor"/><circle cx="103" cy="38" r="2" fill="currentColor"/>
+                  <path d="m113 69-12 10 12 10m94-20 12 10-12 10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="m145 94 13-27" stroke="#F6821F" stroke-width="2" stroke-linecap="round"/>
+                  <path d="M131 108h57" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity=".45"/>
+                </svg>
+              </span>
+              <span class="starter-icon" aria-hidden="true">⌘</span>
+              <span class="starter-copy"><b>Understand code</b><small>Programming and debugging help</small></span>
+              <span class="starter-action">Explain code</span>
             </button>
-            <button class="starter-card" data-prompt="Create a UML class diagram for a university management system. State assumptions and explain classes, relationships and multiplicities.">
-              <span class="starter-icon">▤</span><span><b>Build a UML model</b><small>Primesupa's speciality</small></span>
+            <button class="starter-card" data-prompt="Create a UML class diagram for a university management system. State assumptions and explain classes, relationships and multiplicities." type="button">
+              <span class="starter-preview" aria-hidden="true">
+                <svg viewBox="0 0 320 150" fill="none">
+                  <path d="M108 74h104M160 49v50" stroke="currentColor" stroke-width="1.5"/>
+                  <rect x="42" y="34" width="66" height="78" rx="4" stroke="currentColor" stroke-width="1.5"/>
+                  <path d="M42 49h66" stroke="#F6821F" stroke-width="1.5"/><path d="M52 60h45m-45 10h34m-34 10h40" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  <rect x="127" y="21" width="66" height="78" rx="4" stroke="currentColor" stroke-width="1.5"/>
+                  <path d="M127 36h66" stroke="#F6821F" stroke-width="1.5"/><path d="M137 47h45m-45 10h34m-34 10h40" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  <rect x="212" y="34" width="66" height="78" rx="4" stroke="currentColor" stroke-width="1.5"/>
+                  <path d="M212 49h66" stroke="#F6821F" stroke-width="1.5"/><path d="M222 60h45m-45 10h34m-34 10h40" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+              </span>
+              <span class="starter-icon" aria-hidden="true">▤</span>
+              <span class="starter-copy"><b>Build a UML model</b><small>Primesupa's speciality</small></span>
+              <span class="starter-action">Create diagram</span>
             </button>
           </div>
         </div>
 
         <div class="conversation" id="conversation" hidden>
           <div class="messages" id="messages" aria-live="polite"></div>
-        </div>
-
-        <div class="composer-area">
-          <form class="composer" id="chatForm">
-            <div class="pending-attachment" id="pendingAttachment" hidden>
-              <img id="pendingAttachmentPreview" alt="Image ready to send">
-              <div class="pending-attachment-info"><b id="pendingAttachmentName">Attached image</b><small>Ready to include with your message</small></div>
-              <button id="removePendingAttachment" type="button" aria-label="Remove attached image" title="Remove image">×</button>
-            </div>
-            <textarea id="message" rows="1" maxlength="12000" placeholder="Message Primesupa… Ask anything" aria-label="Message Primesupa"></textarea>
-            <div class="composer-toolbar">
-              <div class="composer-tools">
-                <span class="attach-menu-wrap">
-                  <button class="attach-button" id="openFileEditor" type="button" aria-label="Add files" aria-haspopup="true" aria-expanded="false" title="Add photos and files">＋</button>
-                  <div class="attach-menu" id="attachMenu" role="menu" hidden>
-                    <button class="attach-menu-item" id="chooseLocalFile" type="button" role="menuitem"><span class="attach-menu-icon">↥</span><span><b>Add photos &amp; files</b><small>Upload from your computer</small></span></button>
-                    <button class="attach-menu-item" id="chooseImageStudio" type="button" role="menuitem"><span class="attach-menu-icon">▧</span><span><b>Open Image Studio</b><small>Edit an image before attaching</small></span></button>
-                    <div class="attach-menu-note">Images and supported text files · up to 3 MB</div>
-                  </div>
-                </span>
-                <span class="composer-context"><span class="context-dot"></span> General assistant</span>
-              </div>
-              <div class="composer-actions">
-                <span class="enter-hint">↵ Enter to send</span>
-                <button class="send-button" type="submit" aria-label="Send message" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button>
-              </div>
-            </div>
-          </form>
-          <input id="filePicker" type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif,.txt,.md,.json,.csv,.xml,.html,.css,.js,.jsx,.ts,.tsx,.java,.py,.sql,.yml,.yaml,.toml,.log,.properties,.sh,.c,.h,.cpp,.cs,.go,.rs,.php,.rb">
-          <p class="disclaimer">Primesupa can make mistakes. Review generated diagrams before using them.</p>
         </div>
       </section>
     </main>
