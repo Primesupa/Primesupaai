@@ -17,7 +17,7 @@ class ChatModeTest {
         assertEquals(base, ChatServer.systemPromptForMode(base, "invalid"));
         String american = ChatServer.systemPromptForMode(base, "american");
         assertTrue(american.startsWith(base));
-        assertTrue(american.contains("American Era mode"));
+        assertTrue(american.contains("relaxed, confident, friendly American friend"));
         assertTrue(american.contains("AMERICAN ERA PERSONA"));
         assertTrue(american.contains("Do not start every reply"));
         assertTrue(american.contains("blanket refusal to explain the term is not"));
