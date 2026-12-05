@@ -2021,3 +2021,21 @@ img[src="/brand-mark.svg"]{object-fit:contain}
   .auth-switch{margin-top:16px;font-size:14px}
   .auth-legal{margin-top:12px;font-size:13px;line-height:1.4}
 }
+
+
+/* Keep the complete desktop shortcut cards visible and contain compact mobile copy. */
+@media(min-width:641px){
+  .welcome{padding:0}
+}
+@media(max-width:640px){
+  .starter-card{overflow:hidden}
+  .starter-copy{width:100%;align-self:center;overflow:hidden}
+  .starter-copy b{
+    font-size:13px;line-height:1.15;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;
+  }
+  .starter-copy small{
+    font-size:11px;line-height:1.2;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;
+  }
+}

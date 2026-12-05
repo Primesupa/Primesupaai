@@ -80,7 +80,11 @@ async function preparePage(browser, address, viewport, theme) {
     status: 200, contentType: "text/javascript",
     body: "window.google={accounts:{oauth2:{initCodeClient:function(){return {requestCode:function(){}};}}}};"
   }));
-  await page.route("https://images.unsplash.com/**", route => route.abort());
+  await page.route("https://images.unsplash.com/**", route => route.fulfill({
+    status: 200,
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#292826"/><stop offset="1" stop-color="#3b342e"/></linearGradient></defs><rect width="1200" height="900" fill="url(#g)"/><g fill="none" stroke="#f6821f" stroke-width="3" opacity=".7"><path d="M140 690 390 420 590 560 850 250 1060 420"/><circle cx="390" cy="420" r="18"/><circle cx="850" cy="250" r="18"/></g><g fill="#e8e2d9" opacity=".7"><rect x="150" y="130" width="430" height="14" rx="7"/><rect x="150" y="165" width="310" height="10" rx="5"/><rect x="150" y="195" width="360" height="10" rx="5"/></g></svg>'
+  }));
   await page.goto(`http://127.0.0.1:${address.port}/index.html`, { waitUntil: "domcontentloaded" });
   return page;
 }
@@ -156,6 +160,8 @@ test("capture and verify the requested responsive sign-in and home screens", asy
         topbarBottom: rect(".topbar").bottom,
         composerBottom: rect(".welcome > .composer-area").bottom,
         cardsTop: rect(".starter-grid").top,
+        cardsBottom: rect(".starter-grid").bottom,
+        viewportHeight: window.innerHeight,
         preview: getComputedStyle(document.querySelector(".starter-preview")).display,
         action: getComputedStyle(document.querySelector(".starter-action")).display,
         cardCount: grid.querySelectorAll(".starter-card").length
@@ -168,6 +174,8 @@ test("capture and verify the requested responsive sign-in and home screens", asy
       "the top bar must not cover the greeting");
     assert.ok(desktopLight.composerBottom <= desktopLight.cardsTop,
       "home order must be greeting/title, composer, then shortcut cards");
+    assert.ok(desktopLight.cardsBottom <= desktopLight.viewportHeight,
+      "all desktop shortcut cards and their outlined actions must fit in the 1440x900 viewport");
     assert.notEqual(desktopLight.preview, "none", "desktop cards must show their preview illustrations");
     assert.notEqual(desktopLight.action, "none", "desktop cards must show their outlined actions");
     await homeDesktopLight.screenshot({ path: path.join(screenshotDir, "home-1440x900-light.png") });
@@ -195,6 +203,11 @@ test("capture and verify the requested responsive sign-in and home screens", asy
         composerBottom: rect(".welcome > .composer-area").bottom,
         cardsTop: rect(".starter-grid").top,
         cardsBottom: rect(".starter-grid").bottom,
+        copyFits: Array.from(grid.querySelectorAll(".starter-card")).every(card => {
+          const copy = card.querySelector(".starter-copy").getBoundingClientRect();
+          return copy.bottom <= card.getBoundingClientRect().bottom;
+        }),
+        descriptionsVisible: getComputedStyle(document.querySelector(".starter-copy small")).display !== "none",
         preview: getComputedStyle(document.querySelector(".starter-preview")).display,
         action: getComputedStyle(document.querySelector(".starter-action")).display,
         viewportHeight: window.innerHeight
@@ -209,6 +222,8 @@ test("capture and verify the requested responsive sign-in and home screens", asy
       "the composer must appear before the shortcut cards");
     assert.equal(mobileHome.preview, "none", "mobile cards must hide illustrations");
     assert.equal(mobileHome.action, "none", "mobile cards must hide action buttons");
+    assert.equal(mobileHome.copyFits, true, "mobile card titles and descriptions must stay inside their tiles");
+    assert.equal(mobileHome.descriptionsVisible, true, "mobile shortcut tiles should retain compact descriptions");
     assert.ok(mobileHome.cardsBottom <= mobileHome.viewportHeight,
       "the complete 2x2 shortcut grid must fit within the 390x844 viewport");
     await homeMobile.screenshot({ path: path.join(screenshotDir, "home-390x844-dark.png") });
