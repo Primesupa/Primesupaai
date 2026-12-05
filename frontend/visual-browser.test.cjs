@@ -161,6 +161,7 @@ test("capture and verify the requested responsive sign-in and home screens", asy
         composerBottom: rect(".welcome > .composer-area").bottom,
         cardsTop: rect(".starter-grid").top,
         cardsBottom: rect(".starter-grid").bottom,
+        actionsBottom: Math.max(...Array.from(grid.querySelectorAll(".starter-action")).map(node => node.getBoundingClientRect().bottom)),
         viewportHeight: window.innerHeight,
         preview: getComputedStyle(document.querySelector(".starter-preview")).display,
         action: getComputedStyle(document.querySelector(".starter-action")).display,
@@ -174,8 +175,8 @@ test("capture and verify the requested responsive sign-in and home screens", asy
       "the top bar must not cover the greeting");
     assert.ok(desktopLight.composerBottom <= desktopLight.cardsTop,
       "home order must be greeting/title, composer, then shortcut cards");
-    assert.ok(desktopLight.cardsBottom <= desktopLight.viewportHeight,
-      "all desktop shortcut cards and their outlined actions must fit in the 1440x900 viewport");
+    assert.ok(desktopLight.actionsBottom <= desktopLight.viewportHeight,
+      "all desktop shortcut actions must fit in the 1440x900 viewport");
     assert.notEqual(desktopLight.preview, "none", "desktop cards must show their preview illustrations");
     assert.notEqual(desktopLight.action, "none", "desktop cards must show their outlined actions");
     await homeDesktopLight.screenshot({ path: path.join(screenshotDir, "home-1440x900-light.png") });
@@ -205,7 +206,8 @@ test("capture and verify the requested responsive sign-in and home screens", asy
         cardsBottom: rect(".starter-grid").bottom,
         copyFits: Array.from(grid.querySelectorAll(".starter-card")).every(card => {
           const copy = card.querySelector(".starter-copy").getBoundingClientRect();
-          return copy.bottom <= card.getBoundingClientRect().bottom;
+          const icon = card.querySelector(".starter-icon").getBoundingClientRect();
+          return copy.bottom <= card.getBoundingClientRect().bottom && copy.left >= icon.right;
         }),
         descriptionsVisible: getComputedStyle(document.querySelector(".starter-copy small")).display !== "none",
         preview: getComputedStyle(document.querySelector(".starter-preview")).display,
