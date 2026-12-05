@@ -58,7 +58,7 @@ test("sign-in page loads without uncaught browser errors", async () => {
     await page.goto(`http://127.0.0.1:${address.port}/index.html`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector("#authSwitch");
     await page.waitForFunction(() => {
-      const button = document.querySelector("#googleHost button");
+      const button = document.querySelector("#googleSignIn button");
       return button && !button.disabled;
     }, { timeout: 15000 });
     await page.locator("#authSwitch").click();
