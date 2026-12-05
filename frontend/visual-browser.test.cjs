@@ -265,3 +265,43 @@ test("capture and verify the requested responsive sign-in and home screens", asy
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+
+test("account and editor overlays keep keyboard focus contained and close with Escape", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  const address = server.address();
+  let page;
+  try {
+    page = await preparePage(browser, address, { width: 1280, height: 800 }, "dark");
+    await revealHomeFixture(page);
+
+    await page.locator("#accountMenuButton").click();
+    await page.locator('[data-account-action="settings"]').click();
+    await page.locator("#accountPanel").waitFor({ state: "visible" });
+    await page.waitForFunction(() => document.activeElement?.id === "accountPanelClose");
+    await page.keyboard.press("Shift+Tab");
+    assert.equal(await page.evaluate(() => document.activeElement?.type), "checkbox",
+      "Shift+Tab from the first account-panel control must wrap to its last control");
+    await page.keyboard.press("Escape");
+    await page.locator("#accountPanel").waitFor({ state: "hidden" });
+
+    await page.locator("#openImageStudio").click();
+    await page.locator("#imageStudio").waitFor({ state: "visible" });
+    await page.waitForFunction(() => document.activeElement?.id === "closeImageStudio");
+    await page.keyboard.press("Escape");
+    await page.locator("#imageStudio").waitFor({ state: "hidden" });
+
+    await page.locator("#accountMenuButton").click();
+    await page.locator('[data-account-action="profile"]').click();
+    await page.locator("#profileDialog").waitFor({ state: "visible" });
+    await page.keyboard.press("Escape");
+    await page.locator("#profileDialog").waitFor({ state: "hidden" });
+
+    assert.deepEqual(page.__pageErrors, [], "uncaught browser errors: " + page.__pageErrors.join("; "));
+  } finally {
+    if (page) await page.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});

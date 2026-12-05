@@ -801,6 +801,7 @@ document.querySelector("#newChatMobile").addEventListener("click", () => documen
 function showFileEditor() {
   fileEditor.hidden = false;
   document.body.classList.add("editor-open");
+  requestAnimationFrame(() => document.querySelector("#closeFileEditor")?.focus());
 }
 function closeFileEditor() {
   fileEditor.hidden = true;
@@ -970,6 +971,7 @@ function openImageStudio() {
     imageStudioFrame.src = imageStudioFrame.dataset.src;
     imageStudioFrame.dataset.loaded = "true";
   }
+  requestAnimationFrame(() => document.querySelector("#closeImageStudio")?.focus());
 }
 function closeImageStudio() {
   imageStudio.hidden = true;
@@ -987,6 +989,52 @@ imageStudio.addEventListener("click", event => {
 document.addEventListener("keydown", event => {
   if (event.key === "Escape" && !imageStudio.hidden) closeImageStudio();
 });
+
+/* Keep keyboard focus inside the active modal surface and make Escape consistent. */
+(() => {
+  const layers = [
+    { root: "#chatDialog", panel: ".chat-dialog-panel", close: "#chatDialogCancel" },
+    { root: "#profileDialog", panel: ".profile-dialog-panel", close: "#profileCancel" },
+    { root: "#accountPanel", panel: ".account-panel-card", close: "#accountPanelClose" },
+    { root: "#imageStudio", panel: ".image-studio-dialog", close: "#closeImageStudio" },
+    { root: "#fileEditor", panel: ".file-editor-dialog", close: "#closeFileEditor" },
+    { root: "#commandPalette", panel: ".command-dialog", close: "#commandBackdrop" }
+  ];
+  document.addEventListener("keydown", event => {
+    const layer = layers.find(item => {
+      const root = document.querySelector(item.root);
+      return root && !root.hidden;
+    });
+    if (!layer) return;
+    const panel = document.querySelector(layer.root + " " + layer.panel);
+    if (!panel) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      document.querySelector(layer.close)?.click();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const focusable = [...panel.querySelectorAll(
+      'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),iframe,[tabindex]:not([tabindex="-1"])'
+    )].filter(element => element.getClientRects().length && !element.closest("[hidden]"));
+    if (!focusable.length) {
+      event.preventDefault();
+      panel.setAttribute("tabindex", "-1");
+      panel.focus();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !panel.contains(document.activeElement))) {
+      event.preventDefault();
+      first.focus();
+    }
+  }, true);
+})();
 
 
 /* Authentication bootstrap: chat tools remain covered until the server confirms an account. */
@@ -1507,7 +1555,7 @@ document.addEventListener("keydown", event => {
   }
   function closeAccountMenu(){accountMenu.hidden=true;accountMenuButton.setAttribute("aria-expanded","false");}
   function openAccountPanel(section){
-    closeAccountMenu();accountPanel.hidden=false;accountPanelContent.replaceChildren();
+    closeAccountMenu();accountPanel.hidden=false;accountPanelContent.replaceChildren();requestAnimationFrame(()=>accountPanel.querySelector("#accountPanelClose")?.focus());
     const add=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;accountPanelContent.append(el);return el;};
     const sections={
       personalization:["Personalization","Make Primesupa feel more useful to you.","Memory","Use saved memories to personalize responses. You can ask Primesupa to remember or forget specific facts."],
