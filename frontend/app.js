@@ -8,7 +8,7 @@ const workspace = document.querySelector(".workspace");
 const sendButton = document.querySelector(".send-button");
 const themeToggle = document.querySelector("#themeToggle");
 const root = document.documentElement;
-let sending = false;
+const Startup = window.PrimesupaStartup;\nlet sending = false;
 let activeUser = null;
 let conversationHistory = [];
 const filePicker = document.querySelector("#filePicker");
@@ -414,34 +414,69 @@ let chatBootstrapPromise = Promise.resolve();
 async function chatApi(path, method = "GET", payload = null) {
   const options = { method, credentials: "same-origin", headers: { "X-CSRF-Token": window.primesupaCsrfToken || "", "X-Requested-With": "XMLHttpRequest" } };
   if (payload !== null) { options.headers["Content-Type"] = "application/json"; options.body = JSON.stringify(payload); }
-  const response = await fetch(path, options);
+  const response = await Startup.fetchWithTimeout(fetch, path, options, 10000);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || "Chat history request failed.");
   return data;
 }
-async function loadSavedChats() {
-  let legacyChats = [];
-  try { const parsed = JSON.parse(localStorage.getItem(activeStoreKey) || "[]"); legacyChats = Array.isArray(parsed) ? parsed : []; } catch (_) {}
-  try {
-    const data = await chatApi("/api/chats");
-    savedChats = (data.chats || []).slice(0, 13).map(chat => ({ ...chat, history: [], pinned: false, archived: false, serverCreated: true }));
-    serverChatReady = true;
-    const available = Math.max(0, 13 - savedChats.length);
-    const migration = legacyChats.filter(chat => Array.isArray(chat.history) && chat.history.length
-      && !savedChats.some(stored => stored.title === chat.title)).sort((a,b) => b.updatedAt - a.updatedAt).slice(0, available).reverse();
-    for (const legacy of migration) {
-      const created = await chatApi("/api/chats", "POST", { title: legacy.title || "New chat" });
-      await chatApi("/api/chats/" + encodeURIComponent(created.id), "PUT", {
-        title: legacy.title || "New chat", history: legacy.history.slice(-100)
-      });
-      savedChats.push({ ...legacy, id: created.id, serverCreated: true });
-    }
-    savedChats.sort((a,b) => b.updatedAt - a.updatedAt); savedChats = savedChats.slice(0,13);
+const chatHistoryStatus = document.querySelector("#chatHistoryStatus");
+const retryChatHistory = document.querySelector("#retryChatHistory");
+function showChatHistoryError() {
+  if (chatHistoryStatus) chatHistoryStatus.hidden = false;
+}
+function clearChatHistoryError() {
+  if (chatHistoryStatus) chatHistoryStatus.hidden = true;
+}
+async function migrateLegacyChats(legacyChats) {
+  const existingTitles = new Set(savedChats.map(chat => String(chat.title || "").toLowerCase()));
+  const available = Math.max(0, 13 - savedChats.length);
+  const migration = legacyChats
+    .filter(chat => chat.history.length && !existingTitles.has(chat.title.toLowerCase()))
+    .sort((a,b) => b.updatedAt - a.updatedAt).slice(0, available).reverse();
+  if (!migration.length) return;
+  let migrated = 0;
+  for (const legacy of migration) {
+    const created = await chatApi("/api/chats", "POST", { title: legacy.title || "New chat" });
+    if (!created?.id) throw new Error("Chat migration did not return a saved chat ID.");
+    await chatApi("/api/chats/" + encodeURIComponent(created.id), "PUT", {
+      title: legacy.title || "New chat", history: legacy.history.slice(-100)
+    });
+    savedChats.push({ ...legacy, id: created.id, serverCreated: true });
+    migrated++;
+  }
+  if (migrated) {
+    savedChats.sort((a,b) => b.updatedAt - a.updatedAt);
+    savedChats = savedChats.slice(0,13);
+    saveChatCollection();
     renderChatHistory();
-  } catch (_) {
-    serverChatReady = false; savedChats = legacyChats.slice(0,13); renderChatHistory();
   }
 }
+async function loadSavedChats() {
+  let legacyChats = [];
+  try { legacyChats = Startup.normalizeLegacyChats(localStorage.getItem(activeStoreKey) || "[]"); }
+  catch (_) { legacyChats = []; }
+  const data = await chatApi("/api/chats");
+  const serverChats = Array.isArray(data.chats) ? data.chats : [];
+  savedChats = serverChats.filter(chat => chat && typeof chat.id === "string")
+    .slice(0, 13).map(chat => ({ ...chat, history: [], pinned: false, archived: false, serverCreated: true }));
+  serverChatReady = true;
+  clearChatHistoryError();
+  renderChatHistory();
+  // Migration is deliberately detached from startup. Local storage is only replaced
+  // after every selected legacy chat has been confirmed saved by the server.
+  if (legacyChats.length) {
+    migrateLegacyChats(legacyChats).catch(error => {
+      console.warn("Legacy chat migration deferred; local chats were preserved:", error.message);
+    });
+  }
+  return savedChats;
+}
+retryChatHistory?.addEventListener("click", async () => {
+  retryChatHistory.disabled = true;
+  try { await loadSavedChats(); }
+  catch (error) { showChatHistoryError(); }
+  finally { if (retryChatHistory) retryChatHistory.disabled = false; }
+});
 function persistCurrentChat() {
   if (!conversationHistory.length) return;
   const firstUser = conversationHistory.find(item => item.role === "user");
@@ -1203,7 +1238,7 @@ document.addEventListener("keydown", event => {
     activeStoreKey=CHAT_STORE_KEY+":"+user.id;savedChats=[];activeChatId=null;activeChatTitle="New chat";
     const firstName=(user.displayName||"there").trim().split(/\s+/)[0];
     document.querySelector("#greeting").textContent="Welcome back, "+firstName+".";
-    conversationHistory=[];messages.replaceChildren();showWelcome();chatBootstrapPromise=loadSavedChats();screen.hidden=true;
+    conversationHistory=[];messages.replaceChildren();showWelcome();chatBootstrapPromise=Promise.resolve();screen.hidden=true;
     if(showGreeting){
       const firstName=(user.displayName||"there").trim().split(/\s+/)[0];
       document.querySelector("#greeting").textContent="Welcome back, "+firstName+".";
@@ -1308,31 +1343,34 @@ document.addEventListener("keydown", event => {
   }
   function hideAppLoading(){const loader=document.querySelector("#appLoading");if(loader)loader.hidden=true;}
   async function initialize(){
-    // The static sign-in card is visible before any network request or third-party script.
     screen.hidden=false;
-    hideAppLoading();
+    showAppLoading();
+    const wakeTimer=window.setTimeout(()=>{
+      const messageNode=document.querySelector("#appLoadingMessage");
+      if(messageNode)messageNode.textContent="Server is waking up, this can take up to a minute.";
+    },8000);
     setMode(false);
     submitButton.disabled=false;
     const fallbackGoogle=googleHost.querySelector("button");
     if(fallbackGoogle)fallbackGoogle.disabled=true;
-    passwordToggle.addEventListener("click",()=>{
-      const reveal=passwordInput.type==="password";
-      passwordInput.type=reveal?"text":"password";
-      passwordToggle.setAttribute("aria-label",reveal?"Hide password":"Show password");
-      passwordToggle.setAttribute("aria-pressed",String(reveal));
-      passwordInput.focus();
-    });
-    emailInput.addEventListener("input",()=>{emailError.textContent="";});
-    passwordInput.addEventListener("input",()=>{passwordError.textContent="";});
-    emailInput.addEventListener("invalid",()=>{emailError.textContent="Enter a valid email address.";});
-    passwordInput.addEventListener("invalid",()=>{passwordError.textContent=registerMode?"Use at least 12 characters.":"Enter your password.";});
-
     try{
-      const response=await fetch("/api/auth/config",{
-        credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(7000)
+      passwordToggle.addEventListener("click",()=>{
+        const reveal=passwordInput.type==="password";
+        passwordInput.type=reveal?"text":"password";
+        passwordToggle.setAttribute("aria-label",reveal?"Hide password":"Show password");
+        passwordToggle.setAttribute("aria-pressed",String(reveal));
+        passwordInput.focus();
       });
-      const payload=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(payload.error||"Account service is temporarily unavailable.");
+      emailInput.addEventListener("input",()=>{emailError.textContent="";});
+      passwordInput.addEventListener("input",()=>{passwordError.textContent="";});
+      emailInput.addEventListener("invalid",()=>{emailError.textContent="Enter a valid email address.";});
+      passwordInput.addEventListener("invalid",()=>{passwordError.textContent=registerMode?"Use at least 12 characters.":"Enter your password.";});
+
+      const configResponse=await Startup.fetchWithTimeout(fetch,"/api/auth/config",{
+        credentials:"same-origin",cache:"no-store"
+      },10000);
+      const payload=await configResponse.json().catch(()=>({}));
+      if(!configResponse.ok)throw new Error(payload.error||"Account service is temporarily unavailable.");
       config=payload;
       csrfToken=config.csrfToken||"";
       window.primesupaCsrfToken=csrfToken;
@@ -1352,16 +1390,37 @@ document.addEventListener("keydown", event => {
         captchaRetry.hidden=true;
       }
 
+      const startupResult=await Startup.runStartup({
+        timeoutMs:10000,
+        checkSession:async()=>{
+          const response=await Startup.fetchWithTimeout(fetch,"/api/auth/me",{
+            credentials:"same-origin",cache:"no-store"
+          },10000);
+          const session=await response.json().catch(()=>({}));
+          return response.ok&&session.authenticated&&session.user?session.user:null;
+        },
+        showApp:user=>activateAccount(user),
+        loadChats:async()=>{
+          await loadSavedChats();
+        },
+        showChatError:()=>{
+          savedChats=[];serverChatReady=false;renderChatHistory();showChatHistoryError();
+        },
+        showSignIn:error=>{
+          screen.hidden=false;
+          if(error)errorBox.textContent="We couldn't verify your session. Please sign in again.";
+        },
+        hideLoader:hideAppLoading
+      });
+      if(startupResult==="ready"||startupResult==="chat-error")return;
+
       if(googleConfigured){
         try{
           await loadExternalScript("https://accounts.google.com/gsi/client?hl=en","google-identity-api",false,8000);
           if(!window.google?.accounts?.oauth2?.initCodeClient)throw new Error("Google OAuth popup sign-in did not initialise.");
           googleCodeClient=window.google.accounts.oauth2.initCodeClient({
-            client_id:config.googleClientId,
-            scope:"openid email profile",
-            ux_mode:"popup",
-            callback:finishGoogleCode,
-            error_callback:googlePopupError
+            client_id:config.googleClientId,scope:"openid email profile",ux_mode:"popup",
+            callback:finishGoogleCode,error_callback:googlePopupError
           });
           googleHost.replaceChildren();
           const googleButton=document.createElement("button");
@@ -1373,7 +1432,8 @@ document.addEventListener("keydown", event => {
           googleAvailable=true;googleHost.hidden=registerMode;divider.hidden=registerMode;googleUnavailable.hidden=true;googleError.textContent="";
         }catch(error){
           googleAvailable=false;googleCodeClient=null;googleHost.hidden=false;divider.hidden=registerMode;
-          const button=googleHost.querySelector("button");if(button){button.disabled=true;button.querySelector("span")?.replaceChildren(document.createTextNode("Google sign-in unavailable"));}
+          const button=googleHost.querySelector("button");
+          if(button){button.disabled=true;button.querySelector("span")?.replaceChildren(document.createTextNode("Google sign-in unavailable"));}
           googleUnavailable.hidden=false;
         }
       }else{
@@ -1381,27 +1441,19 @@ document.addEventListener("keydown", event => {
         if(fallbackGoogle){fallbackGoogle.disabled=true;fallbackGoogle.querySelector("span")?.replaceChildren(document.createTextNode("Google sign-in unavailable"));}
         googleUnavailable.hidden=false;
       }
-
-      try{
-        const meResponse=await fetch("/api/auth/me",{
-          credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(7000)
-        });
-        const me=await meResponse.json().catch(()=>({}));
-        if(meResponse.ok&&me.authenticated&&me.user){activateAccount(me.user);return;}
-      }catch(_){}
-      if(registerMode&&!emailStep&&turnstileAvailable)scheduleTurnstileRender();
     }catch(error){
       config=null;csrfToken="";googleAvailable=false;googleCodeClient=null;
+      screen.hidden=false;
       errorBox.textContent=error.message||"Account setup is temporarily unavailable. Please refresh and try again.";
       captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
-      captchaRetry.hidden=true;
-      googleHost.hidden=false;divider.hidden=!emailStep;googleError.textContent="";
+      captchaRetry.hidden=true;googleHost.hidden=false;divider.hidden=!emailStep;googleError.textContent="";
       const button=googleHost.querySelector("button");
       if(button){button.disabled=true;button.querySelector("span")?.replaceChildren(document.createTextNode("Google sign-in unavailable"));}
-      googleUnavailable.hidden=false;
-      submitButton.disabled=!emailStep;
+      googleUnavailable.hidden=false;submitButton.disabled=!emailStep;
+    }finally{
+      window.clearTimeout(wakeTimer);
+      hideAppLoading();
     }
-    hideAppLoading();
   }
   function closeAccountMenu(){accountMenu.hidden=true;accountMenuButton.setAttribute("aria-expanded","false");}
   function openAccountPanel(section){
