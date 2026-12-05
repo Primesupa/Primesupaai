@@ -127,7 +127,7 @@ public final class MongoDatabaseService implements AutoCloseable {
             String owner = memory.getString("ownerId");
             String key = memory.getString("key");
             if (owner == null || key == null) continue;
-            if (!seen.add(owner + "\\u0000" + key)) {
+            if (!seen.add(owner.length() + ":" + owner + key)) {
                 memories.deleteOne(Filters.eq("_id", memory.get("_id")));
             }
         }
