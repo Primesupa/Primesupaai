@@ -1471,22 +1471,7 @@ body{font-family:var(--font-ui);font-size:var(--type-14);background:var(--color-
   text-align:right;text-decoration:none;cursor:pointer;
 }
 .auth-inline-link:hover{color:var(--auth-foreground);text-decoration:underline}
-.captcha-mount{
-  width:100%;min-height:40px;display:flex;align-items:center;justify-content:flex-start;
-  margin:0;padding:0;border:0;border-radius:0;background:transparent;overflow:visible;
-}
-.captcha-mount altcha-widget{
-  display:block;width:100%;max-width:100%;--altcha-max-width:100%;
-  --altcha-color-base:transparent;--altcha-color-base-content:var(--auth-foreground);
-  --altcha-color-primary:var(--auth-foreground);--altcha-color-primary-content:var(--auth-page);
-  --altcha-color-success:var(--auth-success);--altcha-color-success-content:var(--auth-page);
-  --altcha-color-neutral:var(--auth-neutral);--altcha-color-neutral-content:var(--auth-secondary);
-  --altcha-color-error:var(--auth-field-error);--altcha-border-color:var(--auth-input-border);
-  --altcha-checkbox-border-color:#aaa69f;--altcha-checkbox-native-accent-color:var(--auth-success);
-  --altcha-border-radius:8px;--altcha-checkbox-border-radius:4px;
-  --altcha-checkbox-size:18px;--altcha-padding:4px;--altcha-spinner-color:var(--auth-foreground);
-  color:var(--auth-foreground);
-}
+
 .auth-error{min-height:0;margin:0;color:var(--auth-field-error);font-size:12px;line-height:1.4}
 .auth-error:empty{display:none}
 .auth-submit{
