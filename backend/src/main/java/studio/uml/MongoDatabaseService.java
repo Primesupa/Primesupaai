@@ -93,8 +93,8 @@ public final class MongoDatabaseService implements AutoCloseable {
         db.getCollection("email_challenges").createIndex(Indexes.ascending("expiresAt"),
             new IndexOptions().expireAfter(0L, TimeUnit.SECONDS).name("email_challenges_expiry_ttl"));
         db.getCollection("conversations").createIndex(
-            Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.descending("updatedAt")),
-            new IndexOptions().name("conversations_owner_updated"));
+            Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.descending("lastActivityAt")),
+            new IndexOptions().name("conversations_owner_activity"));
         db.getCollection("messages").createIndex(
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.ascending("conversationId"),
                 Indexes.ascending("createdAt")),
@@ -203,22 +203,133 @@ public final class MongoDatabaseService implements AutoCloseable {
         updateProfile(userId, displayName, null);
     }
 
-    public void saveMemory(String ownerId, String content) {
+    public void saveMemory(String ownerId, String key, String content) {
         java.util.Date now = new java.util.Date();
-        collection("memories").updateOne(Filters.and(Filters.eq("ownerId", ownerId), Filters.eq("content", content)),
-            Updates.combine(Updates.setOnInsert("ownerId", ownerId), Updates.setOnInsert("content", content),
-                Updates.setOnInsert("createdAt", now), Updates.set("updatedAt", now)),
+        String normalizedKey = key == null || key.isBlank() ? content.toLowerCase(java.util.Locale.ROOT) : key.strip().toLowerCase(java.util.Locale.ROOT);
+        MongoCollection<Document> memories = collection("memories");
+        Document existing = memories.find(Filters.and(Filters.eq("ownerId", ownerId), Filters.eq("key", normalizedKey))).first();
+        if (existing == null && memories.countDocuments(Filters.eq("ownerId", ownerId)) >= 50) {
+            Document oldest = memories.find(Filters.eq("ownerId", ownerId)).sort(Sorts.ascending("updatedAt")).first();
+            if (oldest != null) memories.deleteOne(Filters.eq("_id", oldest.get("_id")));
+        }
+        memories.updateOne(Filters.and(Filters.eq("ownerId", ownerId), Filters.eq("key", normalizedKey)),
+            Updates.combine(Updates.setOnInsert("ownerId", ownerId), Updates.setOnInsert("key", normalizedKey),
+                Updates.setOnInsert("createdAt", now), Updates.set("content", content), Updates.set("updatedAt", now)),
             new UpdateOptions().upsert(true));
     }
 
-    public void deleteMemory(String ownerId, String content) {
-        collection("memories").deleteOne(Filters.and(Filters.eq("ownerId", ownerId), Filters.eq("content", content)));
+    public void deleteMemory(String ownerId, String contentOrKey) {
+        collection("memories").deleteOne(Filters.and(Filters.eq("ownerId", ownerId),
+            Filters.or(Filters.eq("key", contentOrKey.toLowerCase(java.util.Locale.ROOT)),
+                Filters.eq("content", contentOrKey))));
+    }
+
+    public void deleteMemoryById(String ownerId, String memoryId) {
+        collection("memories").deleteOne(Filters.and(Filters.eq("ownerId", ownerId), Filters.eq("_id", memoryId)));
+    }
+
+    public void deleteAllMemories(String ownerId) {
+        collection("memories").deleteMany(Filters.eq("ownerId", ownerId));
     }
 
     public java.util.List<Document> findMemories(String ownerId, int limit) {
         return collection("memories").find(Filters.eq("ownerId", ownerId))
             .sort(Sorts.descending("updatedAt")).limit(Math.max(1, Math.min(limit, 30)))
             .into(new java.util.ArrayList<>());
+    }
+
+    public java.util.List<Document> listConversations(String ownerId) {
+        return collection("conversations").find(Filters.eq("ownerId", ownerId))
+            .sort(Sorts.descending("lastActivityAt")).limit(13)
+            .into(new java.util.ArrayList<>());
+    }
+
+    public Document findConversation(String ownerId, String conversationId) {
+        return collection("conversations").find(Filters.and(Filters.eq("_id", conversationId),
+            Filters.eq("ownerId", ownerId))).first();
+    }
+
+    public java.util.List<Document> findConversationMessages(String ownerId, String conversationId) {
+        if (findConversation(ownerId, conversationId) == null) return java.util.List.of();
+        return collection("messages").find(Filters.and(Filters.eq("ownerId", ownerId),
+            Filters.eq("conversationId", conversationId))).sort(Sorts.ascending("createdAt"))
+            .into(new java.util.ArrayList<>());
+    }
+
+    /** Serializes per-owner creation/pruning across application instances using a MongoDB lease. */
+    public void createConversation(Document conversation) {
+        String ownerId = conversation.getString("ownerId");
+        String lockToken = java.util.UUID.randomUUID().toString();
+        MongoCollection<Document> locks = collection("chat_locks");
+        try { locks.insertOne(new Document("_id", ownerId).append("ownerId", ownerId)); }
+        catch (com.mongodb.MongoWriteException duplicate) {
+            if (duplicate.getError().getCode() != 11000) throw duplicate;
+        }
+        boolean acquired = false;
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+        try {
+            while (System.nanoTime() < deadline) {
+                java.util.Date now = new java.util.Date();
+                Document lock = locks.findOneAndUpdate(Filters.and(Filters.eq("_id", ownerId),
+                    Filters.or(Filters.lt("lockUntil", now), Filters.exists("lockUntil", false))),
+                    Updates.combine(Updates.set("lockToken", lockToken),
+                        Updates.set("lockUntil", new java.util.Date(now.getTime() + 15_000L))),
+                    new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER));
+                if (lock != null) { acquired = true; break; }
+                Thread.sleep(35L);
+            }
+            if (!acquired) throw new IllegalStateException("Chat history is busy. Please retry.");
+            java.util.Date now = new java.util.Date();
+            conversation.put("createdAt", now);
+            conversation.put("updatedAt", now);
+            conversation.put("lastActivityAt", now);
+            collection("conversations").insertOne(conversation);
+            java.util.List<Document> oldest = collection("conversations").find(Filters.eq("ownerId", ownerId))
+                .sort(Sorts.ascending("lastActivityAt")).skip(13).into(new java.util.ArrayList<>());
+            for (Document expired : oldest) {
+                String expiredId = expired.getString("_id");
+                collection("messages").deleteMany(Filters.and(Filters.eq("ownerId", ownerId),
+                    Filters.eq("conversationId", expiredId)));
+                collection("conversations").deleteOne(Filters.and(Filters.eq("_id", expiredId),
+                    Filters.eq("ownerId", ownerId)));
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Chat history creation was interrupted.");
+        } finally {
+            if (acquired) locks.updateOne(Filters.and(Filters.eq("_id", ownerId),
+                Filters.eq("lockToken", lockToken)), Updates.unset("lockUntil"));
+        }
+    }
+
+    public void replaceConversationMessages(String ownerId, String conversationId,
+                                            java.util.List<Document> messages, String title) {
+        MongoCollection<Document> conversations = collection("conversations");
+        Document owned = conversations.find(Filters.and(Filters.eq("_id", conversationId),
+            Filters.eq("ownerId", ownerId))).first();
+        if (owned == null) throw new SecurityException("Conversation not found.");
+        collection("messages").deleteMany(Filters.and(Filters.eq("ownerId", ownerId),
+            Filters.eq("conversationId", conversationId)));
+        if (messages != null && !messages.isEmpty()) collection("messages").insertMany(messages);
+        java.util.Date now = new java.util.Date();
+        conversations.updateOne(Filters.and(Filters.eq("_id", conversationId), Filters.eq("ownerId", ownerId)),
+            Updates.combine(Updates.set("title", title), Updates.set("updatedAt", now),
+                Updates.set("lastActivityAt", now)));
+    }
+
+    public boolean deleteConversation(String ownerId, String conversationId) {
+        Document owned = findConversation(ownerId, conversationId);
+        if (owned == null) return false;
+        collection("messages").deleteMany(Filters.and(Filters.eq("ownerId", ownerId),
+            Filters.eq("conversationId", conversationId)));
+        collection("conversations").deleteOne(Filters.and(Filters.eq("_id", conversationId),
+            Filters.eq("ownerId", ownerId)));
+        return true;
+    }
+
+    public long deleteAllConversations(String ownerId) {
+        collection("messages").deleteMany(Filters.eq("ownerId", ownerId));
+        return collection("conversations").deleteMany(Filters.eq("ownerId", ownerId)).getDeletedCount();
     }
 
     public void createSession(String ownerId, String tokenHash, java.util.Date expiresAt) {
