@@ -681,11 +681,11 @@ public final class ChatServer {
         x.getResponseHeaders().set("Content-Security-Policy",
             "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; "
             + "script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/client; "
-            + "style-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/style 'unsafe-inline'; "
-            + "font-src 'self' https://cdn.jsdelivr.net; worker-src 'self' blob:; "
+            + "style-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/style https://fonts.googleapis.com 'unsafe-inline'; "
+            + "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; worker-src 'self' blob:; "
             + "frame-src https://viliusle.github.io https://accounts.google.com/gsi/; "
             + "connect-src 'self' https://accounts.google.com/gsi/ https://oauth2.googleapis.com; "
-            + "img-src 'self' data: blob: https://*.googleusercontent.com");
+            + "img-src 'self' data: blob: https://*.googleusercontent.com https://images.unsplash.com");
         if ("HEAD".equalsIgnoreCase(x.getRequestMethod())) {
             x.getResponseHeaders().set("Content-Length", Integer.toString(bytes.length));
             x.sendResponseHeaders(status, -1);
