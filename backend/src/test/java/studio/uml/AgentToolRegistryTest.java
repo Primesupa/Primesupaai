@@ -26,7 +26,7 @@ class AgentToolRegistryTest {
 
     @Test void memoryToolsRejectUnsignedUsers() throws Exception {
         var result = registry.execute("save_memory", json.readTree(
-            "{\\"key\\":\\"language\\",\\"content\\":\\"Prefers Java\\"}"));
+            "{\"key\":\"language\",\"content\":\"Prefers Java\"}"));
         assertTrue(result.path("error").asText().contains("signed-in accounts"));
     }
 
@@ -35,7 +35,7 @@ class AgentToolRegistryTest {
             new CalculatorTool(), new UnitConversionTool(), new WebResearchTool(""),
             MongoDatabaseService.disabled(), "test-owner");
         var result = signedInWithoutDatabase.execute("save_memory", json.readTree(
-            "{\\"key\\":\\"credential\\",\\"content\\":\\"My password is hunter2\\"}"));
+            "{\"key\":\"credential\",\"content\":\"My password is hunter2\"}"));
         assertTrue(result.path("error").asText().contains("can't save"));
     }
 
