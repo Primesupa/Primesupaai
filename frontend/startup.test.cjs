@@ -24,13 +24,13 @@ test("a failed conversations endpoint opens the app and hides the loader", async
   const result = await Startup.runStartup({
     checkSession: async () => ({ id: "user-1" }),
     showApp: user => calls.push(["app", user.id]),
-    loadChats: async () => { throw new Error("503"); },
+    loadChats: async () => { assert.ok(calls.some(call => call[0] === "hide-loader"), "loader is hidden before chat history loads"); throw new Error("503"); },
     showChatError: () => calls.push(["chat-error"]),
     showSignIn: () => calls.push(["sign-in"]),
     hideLoader: () => calls.push(["hide-loader"])
   });
   assert.equal(result, "chat-error");
-  assert.deepEqual(calls, [["app", "user-1"], ["chat-error"], ["hide-loader"]]);
+  assert.deepEqual(calls, [["app", "user-1"], ["hide-loader"], ["chat-error"]]);
 });
 
 test("a conversations endpoint timeout opens the app and hides the loader", async () => {
@@ -39,13 +39,13 @@ test("a conversations endpoint timeout opens the app and hides the loader", asyn
     timeoutMs: 15,
     checkSession: async () => ({ id: "user-1" }),
     showApp: () => calls.push("app"),
-    loadChats: () => new Promise(() => {}),
+    loadChats: () => { assert.ok(calls.includes("hide-loader"), "loader is hidden before the request can time out"); return new Promise(() => {}); },
     showChatError: error => calls.push(error.message),
     showSignIn: () => calls.push("sign-in"),
     hideLoader: () => calls.push("hide-loader")
   });
   assert.equal(result, "chat-error");
-  assert.deepEqual(calls, ["app", "Chat loading timed out.", "hide-loader"]);
+  assert.deepEqual(calls, ["app", "hide-loader", "Chat loading timed out."]);
 });
 
 test("an invalid session shows sign-in and hides the loader without loading chats", async () => {
