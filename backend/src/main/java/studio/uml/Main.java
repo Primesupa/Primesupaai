@@ -62,8 +62,15 @@ public final class Main {
             if (turnstileSiteKey.isBlank()) turnstileSiteKey = "1x00000000000000000000AA";
             if (turnstileSecretKey.isBlank()) turnstileSecretKey = "1x0000000000000000000000000000000AA";
         }
+        if (production && turnstileSiteKey.isBlank()) {
+            System.err.println("ERROR: TURNSTILE_SITE_KEY is missing. Email sign-in and sign-up will remain unavailable.");
+        }
+        if (production && turnstileSecretKey.isBlank()) {
+            System.err.println("ERROR: TURNSTILE_SECRET_KEY is missing. Email sign-in and sign-up will remain unavailable.");
+        }
         AuthService auth = new AuthService(database, env.getOrDefault("GOOGLE_CLIENT_ID", ""), email,
             otpSecret, turnstileSiteKey, turnstileSecretKey);
+        System.out.println("Cloudflare Turnstile configured: " + auth.captchaEnabled() + ".");
         GeminiClient gemini = new GeminiClient(key, model);
         System.out.println("Gemini configured: " + gemini.isConfigured() + " (model: " + gemini.modelName() + ").");
         System.out.println("Email provider configured: " + email.isConfigured() + " (" + email.providerName() + ").");
