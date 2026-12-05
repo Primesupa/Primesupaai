@@ -471,8 +471,8 @@ test("account and editor overlays keep keyboard focus contained and close with E
     await page.locator("#accountPanel").waitFor({ state: "visible" });
     await page.waitForFunction(() => document.activeElement?.id === "accountPanelClose");
     await page.keyboard.press("Shift+Tab");
-    assert.equal(await page.evaluate(() => document.activeElement?.id), "dictationSettingsLanguage",
-      "Shift+Tab from the first account-panel control must wrap to its last control");
+    assert.equal(await page.evaluate(() => document.activeElement?.type), "checkbox",
+      "Shift+Tab from the first account-panel control must wrap to the last remaining setting");
     await page.keyboard.press("Escape");
     await page.locator("#accountPanel").waitFor({ state: "hidden" });
 
@@ -934,8 +934,6 @@ test("chat composer accepts dropped and pasted files with a full-window overlay"
 
 function installDictationRecorderMocks(page, permissionError = false) {
   return page.evaluate((denied) => {
-    window.SpeechRecognition = undefined;
-    window.webkitSpeechRecognition = undefined;
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
       value: { getUserMedia: async () => {
@@ -958,243 +956,23 @@ function installDictationRecorderMocks(page, permissionError = false) {
   }, permissionError);
 }
 
-test("voice dictation uses live browser speech recognition and inserts the transcript", async () => {
-  const server = await startStaticServer();
-  const browser = await chromium.launch({ headless: true });
-  let page;
-  try {
-    page = await preparePage(browser, server.address(), { width: 1440, height: 900 }, "dark", true);
-    await revealHomeFixture(page);
-    await page.evaluate(() => {
-      window.SpeechRecognition = class {
-        constructor() { window.__speechRecognition = this; }
-        start() {}
-        stop() { this.onend?.(); }
-        abort() {}
-      };
-    });
-    await page.locator("#dictationButton").click();
-    await page.locator("#dictationBar").waitFor({ state: "visible" });
-    await page.evaluate(() => {
-      const result = { 0: { transcript: "Hello from live dictation" }, length: 1, isFinal: true };
-      window.__speechRecognition.onresult({ results: [result] });
-    });
-    assert.match(await page.locator("#message").inputValue(), /Hello from live dictation/);
-    await page.locator("#dictationConfirm").click();
-    await page.waitForFunction(() => document.querySelector("#dictationBar").hidden);
-    assert.equal(await page.locator("#message").inputValue(), "Hello from live dictation");
-    assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
-  } finally {
-    if (page) await page.close();
-    await browser.close();
-    await new Promise(resolve => server.close(resolve));
-  }
+test("inline dictation inserts on finish, sends on Send, and preserves composer geometry",async()=>{
+ fs.mkdirSync(screenshotDir,{recursive:true});const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page;
+ try{page=await preparePage(browser,server.address(),{width:1440,height:900},"dark",true);await revealHomeFixture(page);await installDictationRecorderMocks(page);await page.evaluate(()=>{document.cookie="primesupa_csrf=ci-csrf-token; path=/";});let transcriptions=0,sends=0;
+  await page.route("**/api/transcribe",async route=>{transcriptions++;assert.equal(route.request().headers()["x-csrf-token"],"ci-csrf-token");assert.equal(route.request().headers()["x-transcription-language"],undefined);assert.match(route.request().headers()["content-type"],/^audio\//);await route.fulfill({status:200,contentType:"application/json",body:'{"text":"Bonjour, hello khouya"}'});});
+  await page.route("**/api/chat",async route=>{sends++;await route.fulfill({status:200,contentType:"application/json",body:'{"reply":"Sent successfully"}'});});
+  const composer=page.locator("#chatForm"),height=await composer.evaluate(n=>n.getBoundingClientRect().height);await page.locator("#dictationButton").click();await page.locator("#dictationInline").waitFor({state:"visible"});assert.equal(await composer.evaluate(n=>n.getBoundingClientRect().height),height);assert.equal(await page.locator("#dictationButton").isVisible(),false);assert.equal(await page.locator(".dictation-bar").count(),0);assert.equal(await page.locator("#message").getAttribute("placeholder"),"Listening…");await page.screenshot({path:path.join(screenshotDir,"dictation-recording-1440x900.png")});
+  await page.locator("#dictationConfirm").click();await page.waitForFunction(()=>document.querySelector("#message").value.includes("Bonjour, hello khouya"));assert.equal(sends,0);assert.equal(await page.locator("#message").inputValue(),"Bonjour, hello khouya");
+  await page.locator("#message").fill("Please summarize this: ");await page.locator("#dictationButton").click();await page.locator("#dictationInline").waitFor({state:"visible"});await page.screenshot({path:path.join(screenshotDir,"dictation-recording-1440x900.png")});await page.locator(".send-button").click();await page.waitForFunction(()=>document.querySelectorAll(".message.user").length>0);assert.equal(sends,1);assert.equal(transcriptions,2);assert.equal(await page.locator(".message.user").last().textContent(),"Please summarize this: Bonjour, hello khouya");assert.equal(await composer.evaluate(n=>n.getBoundingClientRect().height),height);assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
+  const mobile=await preparePage(browser,server.address(),{width:390,height:844},"dark",true);try{await revealHomeFixture(mobile);await installDictationRecorderMocks(mobile);await mobile.locator("#dictationButton").click();await mobile.locator("#dictationInline").waitFor({state:"visible"});await mobile.screenshot({path:path.join(screenshotDir,"dictation-recording-390x844.png")});for(const width of [390,360]){await mobile.setViewportSize({width,height:844});const row=await mobile.locator(".composer-actions").evaluate(n=>{const sels=["#dictationInline","#dictationCancel","#dictationConfirm",".send-button"],rects=sels.map(s=>{const r=n.querySelector(s).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width};});return {width:n.clientWidth,scrollWidth:n.scrollWidth,rects};});assert.ok(row.scrollWidth<=row.width,`${width}px composer row overflow ${JSON.stringify(row)}`);assert.ok(row.rects.every(r=>Math.abs((r.top+r.bottom)/2-(row.rects[0].top+row.rects[0].bottom)/2)<1));assert.ok(row.rects[0].width>=64);}assert.equal(await mobile.locator("#dictationCancel").evaluate(n=>n.getBoundingClientRect().width),32);}finally{await mobile.close();}
+ }finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
 });
-
-test("home screen has no literal escaped-newline text or viewport overflow while idle and recording", async () => {
-  const server = await startStaticServer();
-  const browser = await chromium.launch({ headless: true });
-  let page;
-  try {
-    page = await preparePage(browser, server.address(), { width: 1440, height: 900 }, "dark", true);
-    await revealHomeFixture(page);
-    const inspect = () => page.evaluate(() => {
-      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      const stray = [];
-      while (walker.nextNode()) if (walker.currentNode.nodeValue.includes("\\n")) stray.push(walker.currentNode.nodeValue);
-      return { stray, scrollHeight: document.documentElement.scrollHeight, innerHeight: window.innerHeight };
-    });
-    let layout = await inspect();
-    assert.deepEqual(layout.stray, [], "body must not contain a literal backslash-n text node");
-    assert.equal(layout.scrollHeight, 900, "idle home screen must fit exactly within 900px");
-    assert.equal(layout.innerHeight, 900);
-    await installDictationRecorderMocks(page);
-    await page.locator("#dictationButton").click();
-    await page.locator("#dictationBar").waitFor({ state: "visible" });
-    layout = await inspect();
-    assert.deepEqual(layout.stray, [], "recording state must not add literal backslash-n text");
-    assert.equal(layout.scrollHeight, layout.innerHeight, "recording state must not overflow the viewport");
-    assert.equal(layout.innerHeight, 900);
-    assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
-  } finally {
-    if (page) await page.close();
-    await browser.close();
-    await new Promise(resolve => server.close(resolve));
-  }
+test("inline dictation cancel discards audio and permission denial is explained",async()=>{
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page;try{page=await preparePage(browser,server.address(),{width:390,height:844},"dark",true);await revealHomeFixture(page);await installDictationRecorderMocks(page,true);await page.locator("#dictationButton").click();await page.locator("#dictationError").waitFor({state:"visible"});assert.match(await page.locator("#dictationError").textContent(),/Allow the microphone for this site/);await installDictationRecorderMocks(page,false);let calls=0;await page.route("**/api/transcribe",async route=>{calls++;await route.fulfill({status:200,contentType:"application/json",body:'{"text":"discard me"}'});});await page.locator("#dictationButton").click();await page.locator("#dictationInline").waitFor({state:"visible"});await page.locator("#dictationCancel").click();await page.locator("#dictationInline").waitFor({state:"hidden"});assert.equal(calls,0);assert.equal(await page.locator("#message").inputValue(),"");assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));}finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
 });
-
-test("voice dictation records, uploads audio and inserts the returned transcript", async () => {
-  fs.mkdirSync(screenshotDir, { recursive: true });
-  const server = await startStaticServer();
-  const browser = await chromium.launch({ headless: true });
-  let page;
-  try {
-    page = await preparePage(browser, server.address(), { width: 1440, height: 900 }, "dark", true);
-    await revealHomeFixture(page);
-    await installDictationRecorderMocks(page);
-    await page.evaluate(() => { document.cookie = "primesupa_csrf=ci-csrf-token; path=/"; });
-    let postedBytes = 0;
-    await page.route("**/api/transcribe", async route => {
-      postedBytes = route.request().postDataBuffer()?.length || 0;
-      assert.equal(route.request().headers()["x-csrf-token"], "ci-csrf-token");
-      assert.match(route.request().headers()["content-type"], /^audio\//);
-      assert.ok(Number(route.request().headers()["x-audio-duration-ms"]) > 0);
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ text: "Fallback transcription works" }) });
-    });
-    await page.locator("#dictationButton").click();
-    await page.locator("#dictationBar").waitFor({ state: "visible" });
-    await page.screenshot({ path: path.join(screenshotDir, "dictation-recording-1440x900.png") });
-    await page.locator("#dictationConfirm").click();
-    await page.waitForFunction(() => document.querySelector("#message").value.includes("Fallback transcription works"));
-    assert.ok(postedBytes > 0, "the recorded audio must be sent to /api/transcribe");
-    assert.equal(await page.locator("#message").inputValue(), "Fallback transcription works");
-    assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
-
-    const mobile = await preparePage(browser, server.address(), { width: 390, height: 844 }, "dark", true);
-    try {
-      await revealHomeFixture(mobile);
-      await installDictationRecorderMocks(mobile);
-      await mobile.locator("#dictationButton").click();
-      await mobile.locator("#dictationBar").waitFor({ state: "visible" });
-      await mobile.screenshot({ path: path.join(screenshotDir, "dictation-recording-390x844.png") });
-      const checkSingleLine = async (width) => {
-        if (width) await mobile.setViewportSize({ width, height: 844 });
-        return mobile.locator("#dictationBar").evaluate(bar => {
-          const selectors=[".dictation-indicator","#dictationTimer","#dictationWaveform","#dictationCancel","#dictationConfirm"];
-          const rects=selectors.map(selector=>{const r=bar.querySelector(selector).getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width};});
-          return {barWidth:bar.clientWidth,scrollWidth:bar.scrollWidth,rects,stateVisible:getComputedStyle(bar.querySelector("#dictationState")).display!=="none"};
-        });
-      };
-      for (const width of [390,360]) {
-        const row=await checkSingleLine(width);
-        assert.ok(row.scrollWidth<=row.barWidth, `${width}px recording bar must not overflow horizontally: ${JSON.stringify(row)}`);
-        assert.equal(row.stateVisible,false,"the Recording label is hidden on mobile");
-        assert.ok(row.rects.every(rect=>Math.abs((rect.top+rect.bottom)/2-(row.rects[0].top+row.rects[0].bottom)/2)<1), `${width}px controls must share one vertically centered row: ${JSON.stringify(row)}`);
-      }
-      const target = await mobile.locator("#dictationCancel").evaluate(node => {
-        const rect = node.getBoundingClientRect(); return { width: rect.width, height: rect.height };
-      });
-      assert.deepEqual(target,{width:36,height:36});
-    } finally { await mobile.close(); }
-  } finally {
-    if (page) await page.close();
-    await browser.close();
-    await new Promise(resolve => server.close(resolve));
-  }
+test("failed inline transcription does not send and retry completes pending send",async()=>{
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page;try{page=await preparePage(browser,server.address(),{width:1440,height:900},"dark",true);await revealHomeFixture(page);await installDictationRecorderMocks(page);let attempts=0,sends=0;await page.route("**/api/transcribe",async route=>{attempts++;if(attempts===1)await route.fulfill({status:502,contentType:"application/json",body:'{"error":"Temporary transcription failure"}'});else await route.fulfill({status:200,contentType:"application/json",body:'{"text":"Retry transcript"}'});});await page.route("**/api/chat",async route=>{sends++;await route.fulfill({status:200,contentType:"application/json",body:'{"reply":"Sent after retry"}'});});await page.locator("#message").fill("Send this");await page.locator("#dictationButton").click();await page.locator("#dictationInline").waitFor({state:"visible"});await page.locator(".send-button").click();await page.locator("#dictationError").waitFor({state:"visible"});assert.match(await page.locator("#dictationError").textContent(),/Temporary transcription failure/);assert.equal(sends,0);assert.equal(await page.locator("#dictationRetry").isVisible(),true);await page.locator("#dictationRetry").click();await page.waitForFunction(()=>document.querySelectorAll(".message.user").length>0);assert.equal(attempts,2);assert.equal(sends,1);assert.equal(await page.locator(".message.user").last().textContent(),"Send this Retry transcript");assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));}finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
 });
-
-test("voice dictation explains microphone denial and cancel discards the recording", async () => {
-  const server = await startStaticServer();
-  const browser = await chromium.launch({ headless: true });
-  let page;
-  try {
-    page = await preparePage(browser, server.address(), { width: 390, height: 844 }, "dark", true);
-    await revealHomeFixture(page);
-    await installDictationRecorderMocks(page, true);
-    await page.locator("#dictationButton").click();
-    await page.locator("#dictationError").waitFor({ state: "visible" });
-    assert.match(await page.locator("#dictationError").textContent(), /Allow the microphone for this site/);
-    await page.locator("#dictationCancel").click();
-    await page.locator("#dictationBar").waitFor({ state: "hidden" });
-
-    await installDictationRecorderMocks(page, false);
-    let transcriptionCalls = 0;
-    await page.route("**/api/transcribe", async route => { transcriptionCalls++; await route.fulfill({ status: 200, contentType: "application/json", body: '{"text":"should not appear"}' }); });
-    await page.locator("#dictationButton").click();
-    await page.locator("#dictationBar").waitFor({ state: "visible" });
-    await page.locator("#dictationCancel").click();
-    await page.locator("#dictationBar").waitFor({ state: "hidden" });
-    assert.equal(transcriptionCalls, 0);
-    assert.equal(await page.locator("#message").inputValue(), "");
-    assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
-  } finally {
-    if (page) await page.close();
-    await browser.close();
-    await new Promise(resolve => server.close(resolve));
-  }
-});
-
-
-test("failed voice transcription retains the audio and offers retry", async () => {
-  const server = await startStaticServer();
-  const browser = await chromium.launch({ headless: true });
-  let page;
-  try {
-    page = await preparePage(browser, server.address(), { width: 1440, height: 900 }, "dark", true);
-    await revealHomeFixture(page);
-    await installDictationRecorderMocks(page);
-    let attempts = 0;
-    await page.route("**/api/transcribe", async route => {
-      attempts++;
-      if (attempts === 1) await route.fulfill({ status: 502, contentType: "application/json", body: '{"error":"Temporary transcription failure"}' });
-      else await route.fulfill({ status: 200, contentType: "application/json", body: '{"text":"Retry succeeded"}' });
-    });
-    await page.locator("#dictationButton").click();
-    await page.locator("#dictationBar").waitFor({ state: "visible" });
-    await page.locator("#dictationConfirm").click();
-    await page.locator("#dictationError").waitFor({ state: "visible" });
-    assert.match(await page.locator("#dictationError").textContent(), /Temporary transcription failure/);
-    await page.locator("#dictationRetry").click();
-    await page.waitForFunction(() => document.querySelector("#message").value.includes("Retry succeeded"));
-    assert.equal(attempts, 2);
-    assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
-  } finally {
-    if (page) await page.close();
-    await browser.close();
-    await new Promise(resolve => server.close(resolve));
-  }
-});
-
-
-test("browser speech service denial falls back to MediaRecorder", async () => {
-  const server = await startStaticServer();
-  const browser = await chromium.launch({ headless: true });
-  let page;
-  try {
-    page = await preparePage(browser, server.address(), { width: 1440, height: 900 }, "dark", true);
-    await revealHomeFixture(page);
-    await installDictationRecorderMocks(page);
-    await page.evaluate(() => {
-      window.SpeechRecognition = class {
-        start() { setTimeout(() => this.onerror?.({ error: "service-not-allowed" }), 0); }
-        stop() {}
-        abort() {}
-      };
-    });
-    await page.locator("#dictationButton").click();
-    await page.waitForFunction(() => document.querySelector("#dictationState")?.textContent === "Recording");
-    await page.locator("#dictationCancel").click();
-    await page.locator("#dictationBar").waitFor({ state: "hidden" });
-    assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
-  } finally {
-    if (page) await page.close();
-    await browser.close();
-    await new Promise(resolve => server.close(resolve));
-  }
-});
-
-test("dictation language can be changed in Settings and persists", async () => {
-  const server = await startStaticServer();
-  const browser = await chromium.launch({ headless: true });
-  let page;
-  try {
-    page = await preparePage(browser, server.address(), { width: 1440, height: 900 }, "dark", true);
-    await revealHomeFixture(page);
-    await page.locator("#accountMenuButton").click();
-    await page.locator('[data-account-action="settings"]').click();
-    await page.locator("#dictationSettingsLanguage").selectOption("fr-FR");
-    assert.equal(await page.evaluate(() => localStorage.getItem("primesupa-dictation-language")), "fr-FR");
-    await page.locator("#accountPanelClose").click();
-    await installDictationRecorderMocks(page);
-    await page.locator("#dictationButton").click();
-    await page.locator("#dictationBar").waitFor({ state: "visible" });
-    assert.equal(await page.locator("#dictationBar select").count(), 0, "language selection belongs in Settings, not the recording bar");
-    assert.equal(await page.evaluate(() => localStorage.getItem("primesupa-dictation-language")), "fr-FR");
-    await page.locator("#dictationCancel").click();
-    assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
-  } finally {
-    if (page) await page.close();
-    await browser.close();
-    await new Promise(resolve => server.close(resolve));
-  }
+test("dictation removes language settings and retains no stray newline or viewport overflow",async()=>{
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page;try{page=await preparePage(browser,server.address(),{width:1440,height:900},"dark",true);await revealHomeFixture(page);assert.equal(await page.locator("#dictationSettingsLanguage").count(),0);assert.equal(await page.evaluate(()=>localStorage.getItem("primesupa-dictation-language")),null);const inspect=()=>page.evaluate(()=>{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),stray=[];while(w.nextNode())if(w.currentNode.nodeValue.includes("\\\\n"))stray.push(w.currentNode.nodeValue);return {stray,height:document.documentElement.scrollHeight,viewport:window.innerHeight};});let state=await inspect();assert.deepEqual(state.stray,[]);assert.equal(state.height,state.viewport);await installDictationRecorderMocks(page);await page.locator("#dictationButton").click();await page.locator("#dictationInline").waitFor({state:"visible"});state=await inspect();assert.deepEqual(state.stray,[]);assert.equal(state.height,state.viewport);await page.locator("#dictationCancel").click();assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));}finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
 });

@@ -250,13 +250,10 @@ public final class GeminiClient {
         return candidate;
     }
 
-    public String transcribeAudio(byte[] audio, String mimeType, String language) throws Exception {
+    public String transcribeAudio(byte[] audio, String mimeType) throws Exception {
         if (key.isBlank()) throw new IllegalStateException("GEMINI_NOT_CONFIGURED");
         if (audio == null || audio.length == 0) throw new IllegalArgumentException("AUDIO_EMPTY");
-        String instruction = "Transcribe exactly what is said, in the spoken language. Return only the transcript.";
-        if (language != null && !language.isBlank() && !"auto".equalsIgnoreCase(language)) {
-            instruction += " The expected language is " + language + "; do not translate it.";
-        }
+        String instruction = "Transcribe exactly what is said, in the language(s) spoken. The speaker may mix English, French, Darija/Arabic in one sentence; keep each word in the language it was spoken, using its normal script. Return only the transcript.";
         ObjectNode body = JSON.createObjectNode();
         ArrayNode contents = body.putArray("contents");
         ArrayNode parts = contents.addObject().put("role", "user").putArray("parts");

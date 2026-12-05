@@ -293,10 +293,9 @@ class GeminiClientTest {
         try {
             String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/models/";
             GeminiClient client = new GeminiClient("test-key", "gemini-test", HttpClient.newHttpClient(), endpoint);
-            assertEquals("Bonjour tout le monde", client.transcribeAudio(new byte[] {1, 2, 3}, "audio/webm", "French"));
+            assertEquals("Bonjour tout le monde", client.transcribeAudio(new byte[] {1, 2, 3}, "audio/webm"));
             var parts = json.readTree(requests.get(0)).path("contents").get(0).path("parts");
-            assertTrue(parts.get(0).path("text").asText().contains("Transcribe exactly what is said"));
-            assertTrue(parts.get(0).path("text").asText().contains("do not translate"));
+            assertEquals("Transcribe exactly what is said, in the language(s) spoken. The speaker may mix English, French, Darija/Arabic in one sentence; keep each word in the language it was spoken, using its normal script. Return only the transcript.", parts.get(0).path("text").asText());
             assertEquals("audio/webm", parts.get(1).path("inlineData").path("mimeType").asText());
             assertEquals("AQID", parts.get(1).path("inlineData").path("data").asText());
         } finally {

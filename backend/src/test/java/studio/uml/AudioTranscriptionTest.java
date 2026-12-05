@@ -43,14 +43,6 @@ class AudioTranscriptionTest {
     }
 
     @Test
-    void defaultsToAutomaticLanguageDetectionAndAllowsOnlySupportedOverrides() {
-        assertEquals("", ChatServer.supportedTranscriptionLanguage(null));
-        assertEquals("", ChatServer.supportedTranscriptionLanguage("auto"));
-        assertEquals("Arabic", ChatServer.supportedTranscriptionLanguage("Arabic"));
-        assertEquals("", ChatServer.supportedTranscriptionLanguage("German"));
-    }
-
-    @Test
     void limitsEachUserToTwentyTranscriptionsPerMinute() {
         String user = "transcription-test-" + java.util.UUID.randomUUID();
         long now = 1_000_000L;

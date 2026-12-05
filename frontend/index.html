@@ -104,16 +104,6 @@
               <div class="pending-attachment" id="pendingAttachment" hidden>
                 <div class="pending-attachment-list" id="pendingAttachmentList"></div>
               </div>
-              <div class="dictation-bar" id="dictationBar" hidden aria-live="polite">
-                <span class="dictation-indicator" aria-hidden="true"></span>
-                <span class="dictation-state" id="dictationState">Listening</span>
-                <time class="dictation-timer" id="dictationTimer">00:00</time>
-                <div class="dictation-waveform" id="dictationWaveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-                <button class="dictation-control dictation-cancel" id="dictationCancel" type="button" aria-label="Cancel voice input" title="Discard recording">×</button>
-                <button class="dictation-control dictation-confirm" id="dictationConfirm" type="button" aria-label="Finish voice input" title="Use transcription">✓</button>
-                <button class="dictation-control dictation-retry" id="dictationRetry" type="button" hidden>Retry</button>
-                <p class="dictation-error" id="dictationError" role="status" hidden></p>
-              </div>
               <textarea id="message" rows="1" maxlength="12000" placeholder="Message Primesupa… Ask anything" aria-label="Message Primesupa"></textarea>
               <div class="composer-toolbar">
                 <div class="composer-tools">
@@ -128,9 +118,14 @@
                   <span class="composer-context"><span class="context-dot"></span> General assistant</span>
                 </div>
                 <div class="composer-actions">
+                  <span class="dictation-error" id="dictationError" role="status" hidden></span>
                   <button class="dictation-button" id="dictationButton" type="button" aria-label="Start voice input" title="Dictate (Ctrl+Shift+Space)">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21m-3 0h6"/></svg>
                   </button>
+                  <span class="dictation-inline" id="dictationInline" hidden aria-live="polite"><span class="dictation-waveform" id="dictationWaveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><time class="dictation-timer" id="dictationTimer">00:00</time></span>
+                  <button class="dictation-control dictation-cancel" id="dictationCancel" type="button" aria-label="Cancel recording" title="Discard recording" hidden>×</button>
+                  <button class="dictation-control dictation-confirm" id="dictationConfirm" type="button" aria-label="Finish and insert transcript" title="Finish dictation" hidden>✓</button>
+                  <button class="dictation-control dictation-retry" id="dictationRetry" type="button" aria-label="Retry transcription" title="Retry transcription" hidden>↻</button>
                   <span class="enter-hint">↵ Enter to send</span>
                   <button class="send-button" type="submit" aria-label="Send message" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button>
                 </div>
