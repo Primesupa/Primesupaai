@@ -106,6 +106,7 @@ When a save or forget operation changes memory, the API returns memoryUpdated: t
 - backend/src/main/java/studio/uml/MongoDatabaseService.java — chat lock/retention, chat CRUD, message/attachment deletion, memory keys and indexes.
 - backend/src/main/java/studio/uml/AgentToolRegistry.java — Gemini memory function declarations, execution, owner checks and secret refusal.
 - backend/src/test/java/studio/uml/AgentToolRegistryTest.java — function declarations, unauthenticated memory rejection and secret rejection tests.
+- .github/workflows/java-build.yml — also syntax-checks the pre-paint theme bootstrap script.
 
 ## 6. Automated verification
 
