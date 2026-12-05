@@ -930,38 +930,83 @@ function runCommand(action){
   else if(action==="memory")document.querySelector('[data-account-action="memory"]')?.click();
   else if(action.startsWith("chat:"))openSavedChat(action.slice(5));
   else if(action.startsWith("prompt:"))submit(action.slice(7));
+  else if(action.startsWith("ask:")){
+    const prompt=action.slice(4);
+    document.querySelector("#newChat")?.click();
+    submit(prompt);
+  }
+}
+function commandIcon(name){
+  const paths={
+    plus:'<path d="M12 5v14M5 12h14"/>',
+    image:'<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m20.5 15-5-5-8 9.5"/>',
+    memory:'<path d="M12 3.5 14.5 9.5 20.5 12 14.5 14.5 12 20.5 9.5 14.5 3.5 12 9.5 9.5 12 3.5Z"/>',
+    usecase:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+    class:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M9 9v11"/>',
+    sequence:'<path d="M6 4v16M18 4v16M6 8h12M6 13h12M6 18h12"/><path d="m14 10 2 3-2 3"/>',
+    chat:'<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-9.5A7.5 7.5 0 0 1 10.5 4H12a8 8 0 0 1 8 7.5Z"/>',
+    ask:'<path d="M4 12h15M13 6l6 6-6 6"/>'
+  };
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");
+  svg.setAttribute("fill","none");svg.setAttribute("stroke","currentColor");
+  svg.setAttribute("stroke-width","1.7");svg.setAttribute("stroke-linecap","round");svg.setAttribute("stroke-linejoin","round");
+  svg.innerHTML=paths[name]||paths.chat;
+  return svg;
+}
+function commandDate(value){
+  if(!value)return "";
+  const date=new Date(value);
+  return Number.isNaN(date.getTime())?"":new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric"}).format(date);
 }
 function renderCommandResults(){
   if(!commandResults)return;
-  const query=(commandInput.value||"").trim().toLowerCase();
+  const query=(commandInput.value||"").trim();
+  const normalized=query.toLowerCase();
   const commands=[
-    {label:"Start a new chat",detail:"Workspace",icon:"＋",action:"new"},
-    {label:"Open Image Studio",detail:"Tools",icon:"▧",action:"image"},
-    {label:"Open saved memories",detail:"Personalization",icon:"✦",action:"memory"},
-    {label:"Create a use-case diagram",detail:"UML quick start",icon:"◎",action:"prompt:Create a UML use-case diagram for an online library system. Identify actors, use cases, and their relationships."},
-    {label:"Create a class diagram",detail:"UML quick start",icon:"▤",action:"prompt:Analyse a library management system and create a detailed UML class diagram with attributes, operations, relationships and multiplicities."},
-    {label:"Create a sequence diagram",detail:"UML quick start",icon:"⇄",action:"prompt:Create a UML sequence diagram for a student logging into a university portal. Show the main participants and messages."}
+    {label:"Start a new chat",icon:"plus",action:"new",keywords:"new chat start conversation"},
+    {label:"Open Image Studio",icon:"image",action:"image",keywords:"image studio create edit image"},
+    {label:"Open saved memories",icon:"memory",action:"memory",keywords:"memory personalization saved"}
   ];
-  const items=[
-    ...commands.filter(item=>(item.label+" "+item.detail).toLowerCase().includes(query)),
-    ...savedChats.filter(chat=>(chat.title||"New chat").toLowerCase().includes(query)).map(chat=>({label:chat.title||"New chat",detail:"Recent chat",icon:"◷",action:"chat:"+chat.id}))
-  ].slice(0,12);
+  const templates=[
+    {label:"Use-case diagram",icon:"usecase",action:"prompt:Create a UML use-case diagram for an online library system. Identify actors, use cases, and their relationships.",keywords:"use case uml diagram"},
+    {label:"Class diagram",icon:"class",action:"prompt:Analyse a library management system and create a detailed UML class diagram with attributes, operations, relationships and multiplicities.",keywords:"class uml diagram"},
+    {label:"Sequence diagram",icon:"sequence",action:"prompt:Create a UML sequence diagram for a student logging into a university portal. Show the main participants and messages.",keywords:"sequence uml diagram"}
+  ];
+  const matches=(item)=>(item.label+" "+(item.keywords||"")).toLowerCase().includes(normalized);
+  const recent=savedChats.filter(chat=>(chat.title||"New chat").toLowerCase().includes(normalized))
+    .sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,5);
   commandResults.replaceChildren();commandActiveIndex=0;
-  if(!items.length){const empty=document.createElement("p");empty.className="command-empty";empty.textContent="No matching chats or commands.";commandResults.append(empty);return;}
-  items.forEach((item,index)=>{
+  const rows=[];
+  const appendSection=(heading,items)=>{
+    if(!items.length)return;
+    const label=document.createElement("div");label.className="command-section-heading";label.textContent=heading;commandResults.append(label);
+    items.forEach(item=>rows.push(item));
+  };
+  appendSection("Actions",commands.filter(matches));
+  appendSection("UML templates",templates.filter(matches));
+  appendSection("Recent chats",recent.map(chat=>({label:chat.title||"New chat",icon:"chat",action:"chat:"+chat.id,date:commandDate(chat.updatedAt)})));
+  if(!rows.length&& !query){
+    const empty=document.createElement("p");empty.className="command-empty";empty.textContent="No matches";commandResults.append(empty);
+  }else if(!rows.length){
+    const empty=document.createElement("p");empty.className="command-empty";empty.textContent="No matches";commandResults.append(empty);
+  }
+  if(query)rows.push({label:"Ask Primesupa: '"+query+"'",icon:"ask",action:"ask:"+query});
+  rows.forEach((item,index)=>{
     const button=document.createElement("button");button.type="button";button.className="command-result"+(index===0?" active":"");
-    const icon=document.createElement("span");icon.className="command-result-icon";icon.textContent=item.icon;
-    const copy=document.createElement("span");copy.className="command-result-copy";
-    const title=document.createElement("b");title.textContent=item.label;
-    const detail=document.createElement("small");detail.textContent=item.detail;copy.append(title,detail);
-    const enter=document.createElement("kbd");enter.textContent="↵";button.append(icon,copy,enter);
+    button.setAttribute("role","option");button.setAttribute("aria-selected",index===0?"true":"false");
+    const icon=document.createElement("span");icon.className="command-result-icon";icon.append(commandIcon(item.icon));
+    const title=document.createElement("span");title.className="command-result-title";title.textContent=item.label;
+    button.append(icon,title);
+    if(item.date){const date=document.createElement("time");date.className="command-result-date";date.textContent=item.date;button.append(date);}
+    const enter=document.createElement("kbd");enter.className="command-result-enter";enter.textContent="↵";button.append(enter);
     button.addEventListener("click",()=>runCommand(item.action));commandResults.append(button);
   });
 }
 function openCommandPalette(){
   if(!commandPalette||!activeUser)return;
   commandPalette.hidden=false;document.body.classList.add("command-open");
-  renderCommandResults();requestAnimationFrame(()=>commandInput.focus());
+  commandInput.value="";renderCommandResults();requestAnimationFrame(()=>commandInput.focus());
 }
 document.querySelector("#commandTrigger")?.addEventListener("click",openCommandPalette);
 document.querySelector("#commandBackdrop")?.addEventListener("click",closeCommandPalette);
@@ -971,7 +1016,10 @@ commandInput?.addEventListener("keydown",event=>{
   if(event.key==="ArrowDown"||event.key==="ArrowUp"){
     event.preventDefault();if(!buttons.length)return;
     commandActiveIndex=(commandActiveIndex+(event.key==="ArrowDown"?1:-1)+buttons.length)%buttons.length;
-    buttons.forEach((button,index)=>button.classList.toggle("active",index===commandActiveIndex));
+    buttons.forEach((button,index)=>{
+      button.classList.toggle("active",index===commandActiveIndex);
+      button.setAttribute("aria-selected",index===commandActiveIndex?"true":"false");
+    });
   }else if(event.key==="Enter"){event.preventDefault();buttons[commandActiveIndex]?.click();}
   else if(event.key==="Escape"){event.preventDefault();closeCommandPalette();}
 });
