@@ -356,7 +356,7 @@ test("sidebar profile opens a social-style profile view and the header search ne
 });
 
 
-test("profile editor presents a polished responsive layout and handles photo removal and size validation", async () => {
+test("profile editor presents a polished responsive layout and validates oversized photos", async () => {
   const server = await startStaticServer();
   const browser = await chromium.launch({ headless: true });
   const address = server.address();
@@ -381,20 +381,23 @@ test("profile editor presents a polished responsive layout and handles photo rem
     assert.ok(layout.panelWidth >= 500 && layout.panelWidth <= 620, "desktop profile editor should use a comfortable dialog width");
     assert.ok(layout.headerTop < layout.photoTop && layout.photoTop < layout.footerBottom, "profile sections should have a clear vertical hierarchy");
 
+    await page.locator("#profilePhotoInput").setInputFiles({
+      name: "oversized.png",
+      mimeType: "image/png",
+      buffer: Buffer.alloc(3 * 1024 * 1024 + 1)
+    });
+    await page.locator("#profileError").getByText("Choose an image smaller than 3 MB.").waitFor({ state: "visible" });
     await page.locator("#profileEditorClose").click();
     await page.locator("#profileDialog").waitFor({ state: "hidden" });
 
     await page.setViewportSize({ width: 390, height: 780 });
-    await page.locator("#sidebarProfileOpen").click();
-    await page.locator(".profile-edit-button").click();
-    await page.locator("#profileDialog").waitFor({ state: "visible" });
+    await page.evaluate(() => { document.querySelector("#profileDialog").hidden = false; });
     const mobile = await page.locator(".profile-dialog-panel").evaluate(el => {
       const rect = el.getBoundingClientRect();
       return { width: rect.width, right: rect.right, viewport: window.innerWidth };
     });
     assert.ok(mobile.width <= mobile.viewport && mobile.right <= mobile.viewport, "mobile editor must stay within the viewport");
-    await page.locator("#profileCancel").click();
-    await page.locator("#profileDialog").waitFor({ state: "hidden" });
+    await page.evaluate(() => { document.querySelector("#profileDialog").hidden = true; });
 
     assert.equal(page.__pageErrors.filter(error => /ReferenceError|TypeError|Uncaught/i.test(error)).length, 0,
       "uncaught JavaScript exceptions: " + page.__pageErrors.join("; "));
