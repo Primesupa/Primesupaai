@@ -446,8 +446,8 @@ async function renderPlantUmlPreview(card,source,image,status){
       body:JSON.stringify({source,format:"svg"}),signal:AbortSignal.timeout(35000)});
     const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||"The diagram preview could not be rendered.");
     if(!String(result.imageData||"").startsWith("data:image/svg+xml;base64,"))throw new Error("The renderer returned an invalid diagram preview.");
-    image.src=result.imageData;image.hidden=false;status.hidden=true;card._diagramImageData=result.imageData;
-    card.querySelectorAll("button[data-diagram-action]").forEach(control=>{control.disabled=false;});
+    image.src=result.imageData;image.removeAttribute("hidden");status.hidden=true;card._diagramImageData=result.imageData;
+    card.querySelectorAll(".uml-preview-actions button").forEach(control=>{control.disabled=false;});
   }catch(error){status.textContent=error.message||"Diagram preview unavailable. The PlantUML source is still available above.";status.dataset.state="error";}
 }
 function addUmlWorkspace(article,text){
