@@ -645,7 +645,6 @@ async function openSavedChat(id) {
   if (conversationHistory.length) showConversation(); else showWelcome();
   renderChatHistory();
 }
-historySearch?.addEventListener("input", renderChatHistory);
 
 const commandPalette=document.querySelector("#commandPalette");
 const commandInput=document.querySelector("#commandInput");
