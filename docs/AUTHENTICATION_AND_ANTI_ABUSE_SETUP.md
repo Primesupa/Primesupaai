@@ -18,20 +18,30 @@ This GIS ID-token flow does not request Gmail, Drive, Calendar or other API acce
 
 When `GOOGLE_CLIENT_ID` is absent, the sign-in screen still displays the Google option and explains the missing setup. Once configured, it is replaced with Google's official rendered **Sign in with Google** button. The backend verifies the returned credential before creating a session.
 
-## Self-hosted ALTCHA CAPTCHA
+## Cloudflare Turnstile
 
-Primesupa uses [ALTCHA](https://github.com/altcha-org/altcha), an MIT-licensed open-source proof-of-work CAPTCHA.
+Primesupa uses Cloudflare Turnstile as a hosted verification service. It is not a bundled open-source CAPTCHA library.
 
-- ALTCHA v3.8.0 is bundled locally at `frontend/vendor/altcha.min.js`; the widget is not loaded from a third-party CDN.
-- The backend creates signed challenges at `GET /api/auth/captcha/challenge`.
-- The browser solves the challenge locally and submits the payload with registration, email login or Google login.
-- The official `org.altcha:altcha:2.1.1` Java library verifies each payload.
-- Challenges use PBKDF2-HMAC-SHA-256, are bound to the `auth` action, expire after five minutes and are accepted only once.
-- No Cloudflare credentials or hosted CAPTCHA account are required.
+- Set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` in Render. The site key is public and is returned by `GET /api/auth/config`; the secret is read only by the Java backend.
+- The frontend loads Cloudflare's official `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` script asynchronously and explicitly renders the widget in step 2 of the email sign-in/sign-up flow.
+- The widget uses the current page theme, flexible sizing, English, and `interaction-only` appearance. Success, error, expiration and interactive-timeout callbacks update the form state.
+- Registration, email/password login and Google login send the callback token to the backend. The backend posts the token, secret and client IP to `https://challenges.cloudflare.com/turnstile/v0/siteverify`, with a short timeout and fail-closed behavior.
+- The backend checks both `success` and the returned hostname. The only hostname exception is Cloudflare's exact documented test-key pairs, which always report `example.com`.
+- Tokens are limited to 2,048 characters, expire after five minutes and are single-use. The widget is reset after every failed authentication attempt.
 
-The one-time replay cache is in memory because Render currently runs one instance. Before scaling horizontally, move it to a shared store such as MongoDB with a TTL index or Redis. Keep server-side rate limits; proof-of-work is an additional abuse barrier, not a guarantee against every bot.
+### Local development and tests
 
-The upstream widget MIT license is included at `frontend/vendor/ALTCHA-LICENSE.txt`.
+When running through `Main` outside Render/production, missing Turnstile environment variables default to Cloudflare's official always-passes pair:
+
+- Site key: `1x00000000000000000000AA`
+- Secret key: `1x0000000000000000000000000000000AA`
+
+To exercise the always-fails case, set both local variables to the matching pair:
+
+- Site key: `2x00000000000000000000AB`
+- Secret key: `2x0000000000000000000000000000000AA`
+
+Do not use test keys in production. Production fails closed if either Render key is missing. Never put `TURNSTILE_SECRET_KEY` in frontend code or commit it to Git.
 
 ## Session security
 
