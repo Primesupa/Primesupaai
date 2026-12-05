@@ -402,6 +402,7 @@ function saveChatCollection() {
 }
 let serverChatReady = false;
 let chatSyncQueue = Promise.resolve();
+let chatBootstrapPromise = Promise.resolve();
 async function chatApi(path, method = "GET", payload = null) {
   const options = { method, credentials: "same-origin", headers: { "X-CSRF-Token": window.primesupaCsrfToken || "", "X-Requested-With": "XMLHttpRequest" } };
   if (payload !== null) { options.headers["Content-Type"] = "application/json"; options.body = JSON.stringify(payload); }
@@ -432,7 +433,9 @@ function persistCurrentChat() {
   activeChatId = record.id; activeChatTitle = title;
   savedChats = [record, ...savedChats.filter(item => item.id !== record.id)].slice(0, 13);
   saveChatCollection(); renderChatHistory();
-  if (serverChatReady) chatSyncQueue = chatSyncQueue.then(async () => {
+  chatSyncQueue = chatSyncQueue.then(async () => {
+    await chatBootstrapPromise;
+    if (!serverChatReady) return;
     if (!existing) { const created = await chatApi("/api/chats", "POST", { title }); activeChatId = created.id; record.id = created.id; }
     await chatApi("/api/chats/" + encodeURIComponent(record.id), "PUT", { title, history: record.history });
     saveChatCollection(); renderChatHistory();
@@ -1170,7 +1173,7 @@ document.addEventListener("keydown", event => {
     activeStoreKey=CHAT_STORE_KEY+":"+user.id;savedChats=[];activeChatId=null;activeChatTitle="New chat";
     const firstName=(user.displayName||"there").trim().split(/\s+/)[0];
     document.querySelector("#greeting").textContent="Welcome back, "+firstName+".";
-    conversationHistory=[];messages.replaceChildren();showWelcome();loadSavedChats();screen.hidden=true;
+    conversationHistory=[];messages.replaceChildren();showWelcome();chatBootstrapPromise=loadSavedChats();screen.hidden=true;
     if(showGreeting){
       const firstName=(user.displayName||"there").trim().split(/\s+/)[0];
       document.querySelector("#greeting").textContent="Welcome back, "+firstName+".";
