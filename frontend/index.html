@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#1f1e1d">
   <meta name="description" content="Primesupa — a helpful AI assistant with advanced UML and software design expertise.">
   <title>Primesupa — AI assistant</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">\n  <link rel="preconnect" href="https://fonts.googleapis.com">\n  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&display=swap" rel="stylesheet">
@@ -143,83 +143,88 @@
 
 
   <section class="auth-screen" id="authScreen" aria-label="Sign in to Primesupa" hidden>
-    <div class="auth-atmosphere" aria-hidden="true"></div>
     <header class="auth-brand"><img src="/brand-mark.svg" alt=""><span>Primesupa</span></header>
     <main class="auth-layout">
-      <section class="auth-story" aria-label="Welcome to Primesupa">
-        <h1>Question what’s next.</h1>
-        <p>Your thinking partner for big ambitions.</p>
-      </section>
-      <div class="auth-card">
-        <div class="auth-card-heading">
-          <h2 id="authHeading">Welcome back</h2>
-          <p class="auth-intro" id="authIntro">Sign in to continue to Primesupa.</p>
+      <section class="auth-left" aria-label="Welcome to Primesupa">
+        <div class="auth-story">
+          <h1>Think it. Model it. Build it.</h1>
+          <p>Your partner for diagrams, code and big ideas.</p>
         </div>
-
-        <div id="googleSignIn" class="google-signin" hidden></div>
-        <p id="googleUnavailable" class="google-unavailable" role="status" aria-live="polite" hidden>Google sign-in is unavailable right now. You can continue with email.</p>
-        <div id="authDivider" class="auth-divider"><span>OR</span></div>
-
-        <form id="authForm" class="auth-form">
-          <div id="authNameWrap" class="auth-field" hidden>
-            <label for="authName">Your name</label>
-            <input id="authName" type="text" maxlength="80" autocomplete="name" placeholder="Your name">
+        <div class="auth-card" id="authCard">
+          <div class="auth-card-heading" hidden>
+            <h2 id="authHeading">Sign in to Primesupa</h2>
+            <p class="auth-intro" id="authIntro">Continue to your workspace.</p>
           </div>
-          <div class="auth-field">
-            <label for="authEmail">Email address</label>
-            <input id="authEmail" type="email" maxlength="254" autocomplete="email" required placeholder="Enter your email" aria-describedby="authEmailError">
-            <p id="authEmailError" class="auth-field-error"></p>
-          </div>
-          <div class="auth-field">
-            <label for="authPassword">Password</label>
-            <div class="auth-password-wrap">
-              <input id="authPassword" type="password" minlength="12" maxlength="128" autocomplete="current-password" required placeholder="Enter your password" aria-describedby="authPasswordError">
-              <button id="togglePassword" class="auth-password-toggle" type="button" aria-label="Show password" aria-pressed="false">
-                <svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.3-6 9.5-6 9.5 6 9.5 6-3.3 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>
-                <svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.2 0 9.5 6 9.5 6a15 15 0 0 1-3.1 3.8M6.2 6.4C3.8 8 2.5 12 2.5 12s3.3 6 9.5 6c1 0 1.9-.2 2.8-.5"/></svg>
-              </button>
+          <div id="googleSignIn" class="google-signin" hidden></div>
+          <p id="googleUnavailable" class="google-unavailable" role="status" aria-live="polite" hidden>Google sign-in is unavailable right now. You can continue with email.</p>
+          <div id="authDivider" class="auth-divider"><span>OR</span></div>
+          <form id="authForm" class="auth-form">
+            <div id="authNameWrap" class="auth-field" hidden>
+              <label for="authName">Your name</label>
+              <input id="authName" type="text" maxlength="80" autocomplete="name" placeholder="Your name">
             </div>
-            <p id="authPasswordError" class="auth-field-error"></p>
-          </div>
-          <button id="forgotPasswordButton" class="auth-inline-link" type="button">Forgot password?</button>
-          <button id="resendExistingButton" class="auth-inline-link" type="button" hidden>Resend email verification code</button>
-          <div id="captchaMount" class="captcha-mount">
-            <altcha-widget id="authCaptcha" name="captchaToken" challenge="/api/auth/captcha/challenge" type="native" auto="off" min-duration="500" workers="2" language="en"></altcha-widget>
-          </div>
-          <p id="captchaStatus" class="sr-only" role="status" aria-live="polite"></p>
-          <p id="authError" class="auth-error" role="alert" aria-live="polite"></p>
-          <button id="authSubmit" class="auth-submit" type="submit">Sign in</button>
-        </form>
-
-        <section id="authVerifyPanel" class="auth-flow-panel" hidden>
-          <form id="authVerifyForm" class="auth-form">
-            <label for="authVerifyCode">Six-digit verification code</label>
-            <input id="authVerifyCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000">
-            <p id="authVerifyMessage" class="auth-error" role="status" aria-live="polite"></p>
-            <button class="auth-submit" type="submit">Verify email and continue</button>
+            <div id="authEmailField" class="auth-field">
+              <label class="sr-only" for="authEmail">Email address</label>
+              <input id="authEmail" type="email" maxlength="254" autocomplete="email" required placeholder="Enter your email" aria-describedby="authEmailError">
+              <p id="authEmailError" class="auth-field-error"></p>
+            </div>
+            <div id="authEmailSummary" class="auth-email-summary" hidden>
+              <span id="authEmailSummaryText"></span>
+              <button id="editAuthEmail" type="button">Edit</button>
+            </div>
+            <div id="authPasswordField" class="auth-field" hidden>
+              <label class="sr-only" for="authPassword">Password</label>
+              <div class="auth-password-wrap">
+                <input id="authPassword" type="password" minlength="12" maxlength="128" autocomplete="current-password" required placeholder="Enter your password" aria-describedby="authPasswordError">
+                <button id="togglePassword" class="auth-password-toggle" type="button" aria-label="Show password" aria-pressed="false">
+                  <svg class="eye-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.3-6 9.5-6 9.5 6 9.5 6-3.3 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.7"/></svg>
+                  <svg class="eye-closed" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.2 0 9.5 6 9.5 6a15 15 0 0 1-3.1 3.8M6.2 6.4C3.8 8 2.5 12 2.5 12s3.3 6 9.5 6c1 0 1.9-.2 2.8-.5"/></svg>
+                </button>
+              </div>
+              <p id="authPasswordError" class="auth-field-error"></p>
+            </div>
+            <button id="forgotPasswordButton" class="auth-inline-link" type="button" hidden>Forgot password?</button>
+            <button id="resendExistingButton" class="auth-inline-link" type="button" hidden>Resend email verification code</button>
+            <div id="captchaMount" class="captcha-mount" hidden>
+              <altcha-widget id="authCaptcha" name="captchaToken" challenge="/api/auth/captcha/challenge" type="native" auto="off" min-duration="500" workers="2" language="en"></altcha-widget>
+            </div>
+            <p id="captchaStatus" class="sr-only" role="status" aria-live="polite"></p>
+            <p id="authError" class="auth-error" role="alert" aria-live="polite"></p>
+            <button id="authSubmit" class="auth-submit" type="submit">Continue with email</button>
           </form>
-          <button id="resendVerificationButton" class="auth-inline-link" type="button">Send a new code</button>
-          <button id="backFromVerifyButton" class="auth-inline-link" type="button">Back to sign in</button>
-        </section>
-        <section id="authResetPanel" class="auth-flow-panel" hidden>
-          <p id="authResetMessage" class="auth-error" role="status" aria-live="polite"></p>
-          <form id="authResetRequestForm" class="auth-form">
-            <label for="authResetEmail">Email address</label>
-            <input id="authResetEmail" type="email" maxlength="254" autocomplete="email" required placeholder="Enter your email">
-            <button class="auth-submit" type="submit">Send recovery code</button>
-          </form>
-          <form id="authResetConfirmForm" class="auth-form" hidden>
-            <label for="authResetCode">Six-digit recovery code</label>
-            <input id="authResetCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000">
-            <label for="authNewPassword">New password</label>
-            <input id="authNewPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required placeholder="At least 12 characters">
-            <button class="auth-submit" type="submit">Reset password</button>
-          </form>
-          <button id="backFromResetButton" class="auth-inline-link" type="button">Back to sign in</button>
-        </section>
+          <section id="authVerifyPanel" class="auth-flow-panel" hidden>
+            <form id="authVerifyForm" class="auth-form">
+              <label for="authVerifyCode">Six-digit verification code</label>
+              <input id="authVerifyCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000">
+              <p id="authVerifyMessage" class="auth-error" role="status" aria-live="polite"></p>
+              <button class="auth-submit" type="submit">Verify email and continue</button>
+            </form>
+            <button id="resendVerificationButton" class="auth-inline-link" type="button">Send a new code</button>
+            <button id="backFromVerifyButton" class="auth-inline-link" type="button">Back to sign in</button>
+          </section>
+          <section id="authResetPanel" class="auth-flow-panel" hidden>
+            <p id="authResetMessage" class="auth-error" role="status" aria-live="polite"></p>
+            <form id="authResetRequestForm" class="auth-form">
+              <label for="authResetEmail">Email address</label>
+              <input id="authResetEmail" type="email" maxlength="254" autocomplete="email" required placeholder="Enter your email">
+              <button class="auth-submit" type="submit">Send recovery code</button>
+            </form>
+            <form id="authResetConfirmForm" class="auth-form" hidden>
+              <label for="authResetCode">Six-digit recovery code</label>
+              <input id="authResetCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000">
+              <label for="authNewPassword">New password</label>
+              <input id="authNewPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required placeholder="At least 12 characters">
+              <button class="auth-submit" type="submit">Reset password</button>
+            </form>
+            <button id="backFromResetButton" class="auth-inline-link" type="button">Back to sign in</button>
+          </section>
+          <p class="auth-legal">By continuing, you agree to Primesupa's <a href="/terms.html" target="_blank" rel="noopener noreferrer">Terms of Service &amp; Privacy Notice</a>.</p>
+        </div>
         <p class="auth-switch"><span id="authSwitchText">New to Primesupa?</span> <button id="authSwitch" type="button">Create an account</button></p>
-        <p class="auth-legal">By continuing, you acknowledge the <a href="/terms.html" target="_blank" rel="noopener noreferrer">Terms of Service &amp; Privacy Notice</a>. AI responses can be inaccurate; review important information before relying on them.</p>
-      </div>
+      </section>
+      <figure class="auth-visual">
+        <img src="https://images.unsplash.com/photo-1759884247160-27b8465544b6?auto=format&amp;fit=crop&amp;fm=jpg&amp;q=85&amp;w=1400" alt="Two colleagues collaborating in front of a whiteboard covered with notes and ideas" loading="lazy" decoding="async">
+      </figure>
     </main>
   </section>
 
