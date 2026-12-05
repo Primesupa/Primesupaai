@@ -26,19 +26,23 @@ let imageRotation = 0;
 let imageGray = false;
 let imageBrightness = 100;
 
-function applyTheme(theme) {
+function applyTheme(theme, persist = true) {
   const selected = theme === "light" ? "light" : "dark";
   root.dataset.theme = selected;
   const themeColor = document.querySelector('meta[name="theme-color"]');
-  if (themeColor) themeColor.content = selected === "dark" ? "#0f0f0f" : "#ffffff";
+  if (themeColor) themeColor.content = selected === "dark" ? "#1f1e1d" : "#fafaf9";
   themeToggle.setAttribute("aria-label", selected === "dark" ? "Switch to light mode" : "Switch to dark mode");
-  try { localStorage.setItem("primesupa-theme", selected); } catch (_) {}
+  if (persist) { try { localStorage.setItem("primesupa-theme", selected); } catch (_) {} }
 }
-try {
-  const savedTheme = localStorage.getItem("primesupa-theme");
-  applyTheme(savedTheme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
-} catch (_) { applyTheme("dark"); }
-themeToggle.addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark"));
+let savedTheme = null;
+try { savedTheme = localStorage.getItem("primesupa-theme"); } catch (_) {}
+applyTheme(savedTheme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"), Boolean(savedTheme));
+const systemThemeQuery = matchMedia("(prefers-color-scheme: light)");
+systemThemeQuery.addEventListener?.("change", event => {
+  let preference = null; try { preference = localStorage.getItem("primesupa-theme"); } catch (_) {}
+  if (!preference) applyTheme(event.matches ? "light" : "dark", false);
+});
+themeToggle.addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark", true));
 
 const routeLinks = document.querySelectorAll(".side-link[href]");
 function syncRouteNavigation() {
@@ -1161,6 +1165,8 @@ document.addEventListener("keydown", event => {
   function activateAccount(user,showGreeting=false){
     activeUser=user;
     activeStoreKey=CHAT_STORE_KEY+":"+user.id;savedChats=[];activeChatId=null;activeChatTitle="New chat";
+    const firstName=(user.displayName||"there").trim().split(/\s+/)[0];
+    document.querySelector("#greeting").textContent="Welcome back, "+firstName+".";
     conversationHistory=[];messages.replaceChildren();showWelcome();loadSavedChats();screen.hidden=true;
     if(showGreeting){
       const firstName=(user.displayName||"there").trim().split(/\s+/)[0];
