@@ -457,8 +457,11 @@ function createHistoryRow(chat) {
   row.className = "history-row" + (chat.id === activeChatId ? " active" : "") + (chat.pinned ? " is-pinned" : "");
   const open = document.createElement("button");
   open.type = "button"; open.className = "history-item"; open.title = chat.title || "New chat";
+  const copy = document.createElement("span"); copy.className = "history-item-copy";
   const label = document.createElement("span"); label.className = "history-title"; label.textContent = chat.title || "New chat";
-  open.append(label);
+  const date = document.createElement("small"); date.className = "history-date";
+  date.textContent = new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric"}).format(new Date(chat.updatedAt || Date.now()));
+  copy.append(label,date);open.append(copy);
   if (chat.pinned) {
     const pin = document.createElement("span"); pin.className = "history-pin"; pin.textContent = "◆";
     pin.setAttribute("aria-label", "Pinned chat"); open.append(pin);
