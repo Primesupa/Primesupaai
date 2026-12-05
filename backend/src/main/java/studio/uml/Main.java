@@ -53,7 +53,17 @@ public final class Main {
             ? (env.getOrDefault("SMTP_PASSWORD", "").isBlank()
                 ? env.getOrDefault("GMAIL_RELAY_SECRET", "") : env.get("SMTP_PASSWORD"))
             : env.get("APP_SECRET");
-        AuthService auth = new AuthService(database, env.getOrDefault("GOOGLE_CLIENT_ID", ""), email, otpSecret);
+        boolean production = "true".equalsIgnoreCase(env.getOrDefault("RENDER", ""))
+            || !env.getOrDefault("RENDER_SERVICE_ID", "").isBlank()
+            || "production".equalsIgnoreCase(env.getOrDefault("APP_ENV", ""));
+        String turnstileSiteKey = env.getOrDefault("TURNSTILE_SITE_KEY", "");
+        String turnstileSecretKey = env.getOrDefault("TURNSTILE_SECRET_KEY", "");
+        if (!production) {
+            if (turnstileSiteKey.isBlank()) turnstileSiteKey = "1x00000000000000000000AA";
+            if (turnstileSecretKey.isBlank()) turnstileSecretKey = "1x0000000000000000000000000000000AA";
+        }
+        AuthService auth = new AuthService(database, env.getOrDefault("GOOGLE_CLIENT_ID", ""), email,
+            otpSecret, turnstileSiteKey, turnstileSecretKey);
         GeminiClient gemini = new GeminiClient(key, model);
         System.out.println("Gemini configured: " + gemini.isConfigured() + " (model: " + gemini.modelName() + ").");
         System.out.println("Email provider configured: " + email.isConfigured() + " (" + email.providerName() + ").");
