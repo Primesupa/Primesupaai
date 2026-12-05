@@ -1066,7 +1066,7 @@ document.addEventListener("keydown", event => {
   });}
   async function authRequest(path,payload={}){let response;
     try{response=await fetch(path,{method:"POST",credentials:"same-origin",
-      headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify(payload),signal:AbortSignal.timeout(18000)});}
+      headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken,"X-Requested-With":"XmlHttpRequest"},body:JSON.stringify(payload),signal:AbortSignal.timeout(18000)});}
     catch(error){if(error.name==="TimeoutError"||error.name==="AbortError")throw new Error("The sign-in request timed out. Your account service may be busy. Please try again.");throw new Error("Could not reach the account service. Check your connection and try again.");}
     const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Authentication failed. Please try again.");return data;}
   function activateAccount(user,showGreeting=false){
