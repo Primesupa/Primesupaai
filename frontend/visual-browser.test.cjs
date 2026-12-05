@@ -1069,7 +1069,7 @@ test("voice dictation records, uploads audio and inserts the returned transcript
         const row=await checkSingleLine(width);
         assert.ok(row.scrollWidth<=row.barWidth, `${width}px recording bar must not overflow horizontally: ${JSON.stringify(row)}`);
         assert.equal(row.stateVisible,false,"the Recording label is hidden on mobile");
-        assert.ok(row.rects.every(rect=>Math.abs(rect.top-row.rects[0].top)<1), `${width}px controls must share one row: ${JSON.stringify(row)}`);
+        assert.ok(row.rects.every(rect=>Math.abs((rect.top+rect.bottom)/2-(row.rects[0].top+row.rects[0].bottom)/2)<1), `${width}px controls must share one vertically centered row: ${JSON.stringify(row)}`);
       }
       const target = await mobile.locator("#dictationCancel").evaluate(node => {
         const rect = node.getBoundingClientRect(); return { width: rect.width, height: rect.height };
