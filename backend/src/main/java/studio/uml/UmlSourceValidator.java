@@ -17,6 +17,7 @@ public final class UmlSourceValidator {
     private static final Pattern USE_CASE_RELATION = Pattern.compile(
         "(?im)^\\s*([\\w.$:-]+)\\s+(\\.\\.>|\\.\\.\\|>)\\s+([\\w.$:-]+)\\s*:\\s*<<\\s*(include|extend)\\s*>>");
     private static final Pattern IMPORT = Pattern.compile("(?im)^\\s*!(?:include(?:url)?|import)\\b");
+    private static final Pattern RELATION_LABEL = Pattern.compile("(?i)<<\\s*(include|extend)\\s*>>");
 
     public record Result(boolean valid, List<String> errors, List<String> warnings) { }
 
@@ -56,11 +57,20 @@ public final class UmlSourceValidator {
                 errors.add("The << " + relation + " >> relationship must connect two declared use cases: " + from + " and " + to + ".");
             }
         }
-        if ((clean.contains("<<include>>") || clean.contains("<<extend>>"))
-            && !USE_CASE_RELATION.matcher(clean).find()) {
-            warnings.add("A use-case include/extend label was found, but its dashed relationship could not be checked. Use aliases and a dashed arrow.");
+        int labelledRelations = countMatches(RELATION_LABEL, clean);
+        int checkedRelations = countMatches(USE_CASE_RELATION, clean);
+        if (labelledRelations > checkedRelations) {
+            errors.add("Every <<include>> or <<extend>> label must be attached to a dashed PlantUML relationship between declared use-case aliases.");
         }
+        warnings.add("Static checks passed only. This does not prove PlantUML parser acceptance or semantic correctness against the requirements.");
         return new Result(errors.isEmpty(), List.copyOf(errors), List.copyOf(warnings));
+    }
+
+    private static int countMatches(Pattern pattern, String source) {
+        Matcher matcher = pattern.matcher(source);
+        int total = 0;
+        while (matcher.find()) total++;
+        return total;
     }
 
     private static int count(String source, String token) {
