@@ -311,13 +311,12 @@ public final class AuthService {
         return createLogin(user(found));
     }
 
-    public Login googleLogin(String idToken, String captcha, String ip) throws Exception {
-        return googleLogin(idToken, captcha, ip, "localhost");
+    public Login googleLogin(String idToken, String ip) throws Exception {
+        return googleLogin(idToken, ip, "localhost");
     }
 
-    public Login googleLogin(String idToken, String captcha, String ip, String hostname) throws Exception {
+    public Login googleLogin(String idToken, String ip, String hostname) throws Exception {
         enforceRateLimit(ip);
-        validateCaptcha(captcha, ip, hostname);
         if (!googleConfigured()) throw new AuthException("Google sign-in is not configured yet.");
         if (idToken == null || idToken.length() > 12000) throw new AuthException("Google sign-in could not be verified.");
         GoogleIdTokenVerifier verifier = GOOGLE_VERIFIERS.computeIfAbsent(googleClientId, id ->
