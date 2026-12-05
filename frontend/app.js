@@ -538,7 +538,7 @@ async function submit(text, attachmentOverride = null) {
     const response = await fetch("/api/chat", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: messageText, history: conversationHistory.slice(-16), attachments }),
+      body: JSON.stringify({ message: messageText, mode: activeChatMode, history: conversationHistory.slice(-16), attachments }),
       signal: AbortSignal.timeout(100000)
     });
     const data = await response.json().catch(() => ({}));
@@ -694,6 +694,41 @@ let activeStoreKey = CHAT_STORE_KEY;
 let savedChats = [];
 let activeChatId = null;
 let activeChatTitle = "New chat";
+let activeChatMode = "general";
+const modePickerTrigger = document.querySelector("#modePickerTrigger");
+const modePicker = document.querySelector("#modePicker");
+const activeModeLabel = document.querySelector("#activeModeLabel");
+function setChatMode(mode, persist = true) {
+  activeChatMode = mode === "american" ? "american" : "general";
+  activeModeLabel.textContent = activeChatMode === "american" ? "American Era" : "General assistant";
+  modePickerTrigger.classList.toggle("is-american", activeChatMode === "american");
+  modePicker.querySelectorAll("[data-mode]").forEach(option => {
+    const selected = option.dataset.mode === activeChatMode;
+    option.classList.toggle("active", selected);
+    option.setAttribute("aria-pressed", String(selected));
+  });
+  if (persist) persistCurrentChat();
+}
+function closeModePicker(returnFocus = false) {
+  if (modePicker.hidden) return;
+  modePicker.hidden = true;
+  modePickerTrigger.setAttribute("aria-expanded", "false");
+  document.body.classList.remove("mode-picker-open");
+  if (returnFocus) modePickerTrigger.focus();
+}
+modePickerTrigger.addEventListener("click", () => {
+  const opening = modePicker.hidden;
+  modePicker.hidden = !opening;
+  modePickerTrigger.setAttribute("aria-expanded", String(opening));
+  document.body.classList.toggle("mode-picker-open", opening);
+  if (opening) modePicker.querySelector('[data-mode="' + activeChatMode + '"]').focus();
+});
+modePicker.querySelectorAll("[data-mode]").forEach(option => option.addEventListener("click", () => {
+  setChatMode(option.dataset.mode);
+  closeModePicker(true);
+}));
+document.addEventListener("keydown", event => { if (event.key === "Escape") closeModePicker(true); });
+document.addEventListener("click", event => { if (!event.target.closest(".mode-picker-wrap")) closeModePicker(); });
 let showArchivedChats = false;
 const historyClear = document.querySelector("#clearChatHistory");
 const chatDialog = document.querySelector("#chatDialog");
@@ -809,11 +844,11 @@ retryChatHistory?.addEventListener("click", async () => {
   finally { if (retryChatHistory) retryChatHistory.disabled = false; }
 });
 function persistCurrentChat() {
-  if (!conversationHistory.length) return;
+  if (!conversationHistory.length && !activeChatId) return;
   const firstUser = conversationHistory.find(item => item.role === "user");
   const title = activeChatTitle === "New chat" ? (firstUser?.content || "New chat").slice(0, 42) : activeChatTitle;
   const existing = savedChats.find(item => item.id === activeChatId);
-  const record = { id: activeChatId || crypto.randomUUID(), title, history: conversationHistory.slice(-100),
+  const record = { id: activeChatId || crypto.randomUUID(), title, mode: activeChatMode, history: conversationHistory.slice(-100),
     updatedAt: Date.now(), pinned: existing?.pinned || false, archived: existing?.archived || false,
     serverCreated: existing?.serverCreated || false };
   activeChatId = record.id; activeChatTitle = title;
@@ -823,11 +858,11 @@ function persistCurrentChat() {
     await chatBootstrapPromise;
     if (!serverChatReady) return;
     if (!record.serverCreated) {
-      const localId = record.id; const created = await chatApi("/api/chats", "POST", { title });
+      const localId = record.id; const created = await chatApi("/api/chats", "POST", { title, mode: record.mode });
       if (activeChatId === localId) activeChatId = created.id;
       record.id = created.id; record.serverCreated = true;
     }
-    await chatApi("/api/chats/" + encodeURIComponent(record.id), "PUT", { title, history: record.history });
+    await chatApi("/api/chats/" + encodeURIComponent(record.id), "PUT", { title, mode: record.mode, history: record.history });
     saveChatCollection(); renderChatHistory();
   }).catch(error => console.warn("Chat sync unavailable:", error.message));
 }
@@ -970,6 +1005,7 @@ async function openSavedChat(id) {
   try { if (serverChatReady) { const stored = await chatApi("/api/chats/" + encodeURIComponent(id)); chat = { ...chat, ...stored }; savedChats = savedChats.map(item => item.id === id ? chat : item); } }
   catch (error) { console.warn("Could not load chat:", error.message); return; }
   activeChatId = chat.id; activeChatTitle = chat.title || "New chat";
+  setChatMode(chat.mode, false);
   conversationHistory = Array.isArray(chat.history) ? chat.history.slice(-100) : [];
   messages.replaceChildren(); conversationHistory.forEach(item => addMessage(item.role, item.content, null, false, Array.isArray(item.attachments) ? item.attachments : (item.attachment ? [item.attachment] : null), false, false, item.sources || null));
   if (conversationHistory.length) { showConversation(); messages.scrollTop = messages.scrollHeight; } else showWelcome();
@@ -1145,7 +1181,7 @@ document.addEventListener("keydown", event => { if (event.key === "Escape") clos
 // Account-scoped history is loaded after the authenticated identity is confirmed.
 document.querySelector("#newChat").addEventListener("click", () => {
   if (sending) return;
-  messages.replaceChildren(); conversationHistory = []; activeChatId = null; activeChatTitle = "New chat";
+  messages.replaceChildren(); conversationHistory = []; activeChatId = null; activeChatTitle = "New chat"; setChatMode("general", false);
   showWelcome(); input.value = ""; clearDraft(); resizeInput(); updateSendButtonState(); renderChatHistory(); input.focus();
 });
 
@@ -1751,7 +1787,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     activeUser=user;
     draftStorageKey=DRAFT_STORE_KEY+":"+user.id;
     restoreDraft();
-    activeStoreKey=CHAT_STORE_KEY+":"+user.id;savedChats=[];activeChatId=null;activeChatTitle="New chat";
+    activeStoreKey=CHAT_STORE_KEY+":"+user.id;savedChats=[];activeChatId=null;activeChatTitle="New chat";activeChatMode="general";
     const firstName=(user.displayName||"there").trim().split(/\s+/)[0];
     document.querySelector("#greeting").textContent="Welcome back, "+firstName+".";
     conversationHistory=[];messages.replaceChildren();showWelcome();chatBootstrapPromise=Promise.resolve();screen.hidden=true;

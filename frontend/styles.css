@@ -1095,6 +1095,22 @@ body{font-family:var(--font-ui);font-size:var(--type-14);background:var(--color-
 }
 .composer-tools,.composer-actions{display:flex;align-items:center;gap:var(--space-2);min-width:0}
 .composer-context{color:var(--color-text-muted);font-size:var(--type-12)}
+.mode-picker-wrap{position:relative;display:inline-flex;align-items:center;min-width:0}
+.mode-picker-trigger{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:5px 9px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--color-text-muted);font:inherit;font-size:12px;cursor:pointer}
+.mode-picker-trigger:hover,.mode-picker-trigger[aria-expanded=true]{background:var(--color-surface-hover);border-color:var(--color-border)}
+.mode-picker-trigger .context-dot{width:6px;height:6px;border-radius:50%;background:var(--color-text-muted)}
+.mode-picker-trigger.is-american .context-dot{background:#f28a36;box-shadow:0 0 0 3px rgba(242,138,54,.13)}
+.mode-picker-chevron{font-size:13px;opacity:.65}
+.mode-picker{position:absolute;z-index:90;left:0;bottom:calc(100% + 12px);width:286px;padding:9px;border:1px solid var(--color-border);border-radius:16px;background:var(--color-surface);box-shadow:0 16px 44px rgba(0,0,0,.2)}
+.mode-picker[hidden]{display:none}
+.mode-picker-heading{display:block;padding:6px 9px 9px;color:var(--color-text-muted);font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase}
+.mode-option{width:100%;display:flex;align-items:center;gap:11px;padding:10px;border:0;border-radius:11px;background:transparent;color:var(--color-text-primary);text-align:left;cursor:pointer}
+.mode-option:hover,.mode-option:focus-visible{outline:none;background:var(--color-surface-hover)}
+.mode-option-icon{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border:1px solid var(--color-border);border-radius:10px;color:var(--color-text-secondary);font-size:17px}
+.mode-option-icon.american{color:#f28a36;background:rgba(242,138,54,.09);border-color:rgba(242,138,54,.25)}
+.mode-option-copy{min-width:0;display:grid;gap:3px}.mode-option-copy b{font-size:13px;font-weight:650}.mode-option-copy small{color:var(--color-text-muted);font-size:11px}
+.mode-option-check{margin-left:auto;color:#f28a36;opacity:0}.mode-option.active .mode-option-check{opacity:1}
+@media(max-width:680px){.mode-picker-wrap{position:static}.mode-picker{position:fixed;left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));width:auto;max-width:420px;margin:0 auto;border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.35)}}
 .attach-menu-wrap{position:relative;display:flex;align-items:center}
 .attach-button{
   width:var(--space-10);height:var(--space-10);display:grid;place-items:center;

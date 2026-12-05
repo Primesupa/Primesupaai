@@ -166,6 +166,11 @@ public final class ChatServer {
     private final WorkspaceService workspace;
     private final Path frontend;
     private final String systemPrompt;
+    static final String AMERICAN_ERA_PROMPT = "You are in American Era mode. Talk like a laid-back, confident American friend using casual, modern US slang and expressions (e.g. yo, what's good, bet, no cap, lowkey, fr, that's fire, my bad, you got this). Keep answers correct and genuinely helpful: the vibe changes, the accuracy doesn't. Use American spelling and references. Keep it fun and natural, not overdone. Never use slurs or insults about any group, and don't imitate or stereotype any ethnicity. For code, math and UML, keep the technical content precise and formatted normally; only the surrounding talk is casual.";
+    static String normalizeAssistantMode(String mode) { return "american".equals(mode) ? "american" : "general"; }
+    static String systemPromptForMode(String base, String mode) {
+        return "american".equals(normalizeAssistantMode(mode)) ? base + "\n\n" + AMERICAN_ERA_PROMPT : base;
+    }
     private final MongoDatabaseService database;
     private final AuthService authService;
     private HttpServer httpServer;
@@ -560,7 +565,8 @@ public final class ChatServer {
                     for (org.bson.Document chat : database.listConversations(user.id())) {
                         items.add(JSON.createObjectNode().put("id", chat.getString("_id"))
                             .put("title", chat.getString("title"))
-                            .put("updatedAt", dateMillis(chat.get("lastActivityAt"))));
+                            .put("updatedAt", dateMillis(chat.get("lastActivityAt")))
+                            .put("mode", normalizeAssistantMode(chat.getString("mode"))));
                     }
                     send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().set("chats", items)), "application/json");
                     return;
@@ -586,7 +592,8 @@ public final class ChatServer {
                     messages.add(item);
                 }
                 send(x, 200, JSON.writeValueAsString(JSON.createObjectNode()
-                    .put("id", suffix).put("title", chat.getString("title")).set("history", messages)), "application/json");
+                    .put("id", suffix).put("title", chat.getString("title"))
+                    .put("mode", normalizeAssistantMode(chat.getString("mode"))).set("history", messages)), "application/json");
                 return;
             }
             if (!"POST".equals(method) && !"PUT".equals(method) && !"DELETE".equals(method)) {
@@ -614,7 +621,8 @@ public final class ChatServer {
                 String id = java.util.UUID.randomUUID().toString();
                 String title = input.path("title").asText("New chat").strip();
                 title = title.isBlank() ? "New chat" : title.substring(0, Math.min(80, title.length()));
-                database.createConversation(new org.bson.Document("_id", id).append("ownerId", user.id()).append("title", title));
+                database.createConversation(new org.bson.Document("_id", id).append("ownerId", user.id()).append("title", title)
+                    .append("mode", normalizeAssistantMode(input.path("mode").asText("general"))));
                 send(x, 201, JSON.writeValueAsString(JSON.createObjectNode().put("id", id)), "application/json");
                 return;
             }
@@ -666,6 +674,7 @@ public final class ChatServer {
             }
             String title = input.path("title").asText("New chat");
             database.replaceConversationMessages(user.id(), suffix, docs, title.substring(0, Math.min(80, title.length())));
+            if (input.has("mode")) database.updateConversationMode(user.id(), suffix, normalizeAssistantMode(input.path("mode").asText("")));
             send(x, 200, "{\"ok\":true}", "application/json");
         } catch (IllegalArgumentException error) {
             send(x, 400, "{\"error\":\"Chat history contains an invalid attachment or field.\"}", "application/json");
@@ -1004,7 +1013,8 @@ public final class ChatServer {
                 }
             }
             stage = "memory_context";
-            String activeSystemPrompt = systemPrompt + personalContext(signedIn);
+            String mode = normalizeAssistantMode(input.path("mode").asText("general"));
+            String activeSystemPrompt = systemPromptForMode(systemPrompt, mode) + personalContext(signedIn);
             if (isLearningPathRequest(message)) {
                 activeSystemPrompt += "\n\n" + loadSupplementalKnowledge("open-source-learning-paths.md");
             }

@@ -1102,3 +1102,85 @@ test("profile photo selection opens keyboard and touch cropper and uploads a 512
   assert.deepEqual(dims,[512,512]);assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
  }finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
 });
+
+test("assistant mode picker opens, switches, resets on new chat, and renders desktop and mobile screenshots", async () => {
+  fs.mkdirSync(screenshotDir, { recursive: true });
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  const pages = [];
+  try {
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      const page = await preparePage(browser, server.address(), viewport, "dark", true);
+      pages.push(page);
+      await revealHomeFixture(page);
+      const trigger = page.locator("#modePickerTrigger");
+      await trigger.click();
+      const picker = page.locator("#modePicker");
+      await picker.waitFor({ state: "visible" });
+      await page.screenshot({ path: path.join(screenshotDir, "mode-picker-" + viewport.width + "x" + viewport.height + ".png") });
+      await page.keyboard.press("Escape");
+      assert.equal(await picker.isVisible(), false);
+      await trigger.click();
+      await picker.locator("[data-mode=american]").click();
+      assert.equal(await page.locator("#activeModeLabel").textContent(), "American Era");
+      assert.equal(await trigger.evaluate(node => node.classList.contains("is-american")), true);
+      await page.locator("#newChat").click();
+      assert.equal(await page.locator("#activeModeLabel").textContent(), "General assistant");
+      assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
+    }
+  } finally {
+    await Promise.all(pages.map(page => page.close()));
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("assistant mode persists with its conversation after reload", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  let page;
+  let stored = null;
+  try {
+    page = await preparePage(browser, server.address(), { width: 1440, height: 900 }, "dark", true);
+    await revealHomeFixture(page);
+    await page.route("**/api/chats**", async route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (request.method() === "POST") {
+        const payload = request.postDataJSON();
+        stored = { id: "mode-chat-1", title: payload.title, mode: payload.mode || "general", history: [] };
+        return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ id: stored.id }) });
+      }
+      if (request.method() === "PUT") {
+        const payload = request.postDataJSON();
+        stored = { ...stored, ...payload };
+        return route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
+      }
+      if (url.pathname.endsWith("/mode-chat-1")) {
+        return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(stored) });
+      }
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ chats: stored ? [{ id: stored.id, title: stored.title, mode: stored.mode, updatedAt: Date.now() }] : [] }) });
+    });
+    await page.route("**/api/chat", route => route.fulfill({ status: 200, contentType: "application/json", body: '{"reply":"Saved reply"}' }));
+    await page.locator("#message").fill("Remember this mode");
+    const response = page.waitForResponse(response => response.url().endsWith("/api/chat"));
+    await page.locator(".send-button").click();
+    await response;
+    await page.waitForFunction(() => document.querySelectorAll(".message.assistant").length > 0);
+    await page.waitForFunction(() => localStorage.getItem("primesupa-chat-history-v1:ci-user-1")?.includes('"mode":"general"'));
+    await page.locator("#modePickerTrigger").click();
+    await page.locator("#modePicker [data-mode=american]").click();
+    await page.waitForFunction(() => localStorage.getItem("primesupa-chat-history-v1:ci-user-1")?.includes('"mode":"american"'));
+    await page.waitForFunction(() => document.querySelector(".history-item") !== null);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator("#appLoading").waitFor({ state: "hidden" });
+    await page.locator(".history-item").first().click();
+    await page.waitForFunction(() => document.querySelector("#activeModeLabel")?.textContent === "American Era");
+    assert.equal(stored.mode, "american");
+    assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
+  } finally {
+    if (page) await page.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});

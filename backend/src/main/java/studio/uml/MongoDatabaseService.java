@@ -366,6 +366,13 @@ public final class MongoDatabaseService implements AutoCloseable {
                 Updates.set("lastActivityAt", now)));
     }
 
+    public void updateConversationMode(String ownerId, String conversationId, String mode) {
+        Document owned = findConversation(ownerId, conversationId);
+        if (owned == null) throw new SecurityException("Conversation not found.");
+        collection("conversations").updateOne(Filters.and(Filters.eq("_id", conversationId), Filters.eq("ownerId", ownerId)),
+            Updates.set("mode", "american".equals(mode) ? "american" : "general"));
+    }
+
     public boolean deleteConversation(String ownerId, String conversationId) {
         Document owned = findConversation(ownerId, conversationId);
         if (owned == null) return false;
