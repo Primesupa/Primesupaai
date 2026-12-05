@@ -15,7 +15,8 @@ public final class GeminiClient {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final int MAX_TOOL_ROUNDS = 6;
     private static final int MAX_TOOL_CALLS = 8;
-    private final String key, model;
+    private final String key;
+    private volatile String model;
     private final HttpClient http;
     private final String endpointBase;
 
@@ -34,6 +35,73 @@ public final class GeminiClient {
     public boolean isConfigured() { return !key.isBlank(); }
 
     public String modelName() { return model; }
+
+    /**
+     * Verifies the configured model against Google's live ListModels API.
+     * If it is unavailable for generateContent, select a listed Flash model.
+     */
+    public String verifyModelAvailability() throws Exception {
+        if (key.isBlank()) return "not-configured";
+        int marker = endpointBase.lastIndexOf("/models/");
+        if (marker < 0) throw new IllegalStateException("GEMINI_MODEL_LIST_ENDPOINT_INVALID");
+        URI uri = URI.create(endpointBase.substring(0, marker) + "/models?pageSize=100");
+        HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(12))
+            .header("x-goog-api-key", key).GET().build();
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw new IllegalStateException("GEMINI_MODEL_LIST_HTTP_" + response.statusCode());
+        }
+        JsonNode models = JSON.readTree(response.body()).path("models");
+        if (!models.isArray()) throw new IllegalStateException("GEMINI_MODEL_LIST_INVALID");
+        String configuredName = model.startsWith("models/") ? model : "models/" + model;
+        for (JsonNode candidate : models) {
+            if (configuredName.equals(candidate.path("name").asText())
+                && supportsGenerateContent(candidate)) {
+                System.out.println("Gemini model verified: " + configuredName + " supports generateContent.");
+                return "available";
+            }
+        }
+
+        String selected = null;
+        String[] preferred = {
+            "models/gemini-3.1-flash-lite-preview",
+            "models/gemini-2.5-flash-lite",
+            "models/gemini-2.0-flash-lite",
+            "models/gemini-2.5-flash",
+            "models/gemini-2.0-flash"
+        };
+        for (String preferredName : preferred) {
+            for (JsonNode candidate : models) {
+                if (preferredName.equals(candidate.path("name").asText())
+                    && supportsGenerateContent(candidate)) {
+                    selected = preferredName;
+                    break;
+                }
+            }
+            if (selected != null) break;
+        }
+        if (selected == null) {
+            for (JsonNode candidate : models) {
+                String name = candidate.path("name").asText();
+                if (name.contains("flash") && supportsGenerateContent(candidate)) {
+                    selected = name;
+                    break;
+                }
+            }
+        }
+        if (selected == null) throw new IllegalStateException("GEMINI_NO_AVAILABLE_FLASH_MODEL");
+        model = selected.substring("models/".length());
+        System.err.println("Configured Gemini model is unavailable for generateContent; using verified model "
+            + selected + ".");
+        return "fallback-selected";
+    }
+
+    private static boolean supportsGenerateContent(JsonNode model) {
+        for (JsonNode method : model.path("supportedGenerationMethods")) {
+            if ("generateContent".equals(method.asText())) return true;
+        }
+        return false;
+    }
 
     public String complete(String systemPrompt, JsonNode history, String userText,
                            String imageData, AgentToolRegistry tools) throws Exception {
