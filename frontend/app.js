@@ -827,7 +827,7 @@ document.addEventListener("keydown", event => {
   const captchaWidget=document.querySelector("#authCaptcha");
   const authLoading=document.querySelector("#authLoading");
   const authLoadingTitle=document.querySelector("#authLoadingTitle");
-  const authLoadingMessage=document.querySelector("#authLoadingMessage");
+  const authLoadingMessage=document.querySelector("#authLoadingMessage");\n  form.noValidate=true;
   const captchaMount=document.querySelector("#captchaMount"),resetEmailInput=document.querySelector("#authResetEmail");
   const verifyPanel=document.querySelector("#authVerifyPanel"),verifyForm=document.querySelector("#authVerifyForm");
   const verifyCode=document.querySelector("#authVerifyCode"),verifyMessage=document.querySelector("#authVerifyMessage");
@@ -1004,7 +1004,7 @@ document.addEventListener("keydown", event => {
           if(button)button.disabled=false;
           errorBox.textContent="Google sign-in could not open in this browser. Check popup or sign-in settings, or continue with email.";
         }
-        if(notification.isDismissedMoment?.()&&button)button.disabled=false;
+        if(notification.isDismissedMoment?.()&&button){button.disabled=false;googleHost.hidden=false;}
       });
     }catch(error){
       if(button)button.disabled=false;
