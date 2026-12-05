@@ -2576,3 +2576,7 @@ img[src="/brand-mark.svg"]{object-fit:contain}
   .profile-crop-actions{padding:13px 16px}
 }
 @media(prefers-reduced-motion:reduce){.profile-crop-backdrop{backdrop-filter:none}}
+
+@media(max-width:680px){
+  .welcome>.composer-area{padding-left:0!important;padding-right:0!important}
+}

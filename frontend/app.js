@@ -1735,9 +1735,9 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     image.alt="";
     image.decoding="async";
     image.loading="eager";
-    image.addEventListener("error",fallback,{once:true});
-    image.src=picture;
+    image.addEventListener("error",()=>{if(image.parentElement===container)fallback();},{once:true});
     container.append(image);
+    image.src=picture;
   }
   function renderSidebarAvatar(user){
     const initials=(user?.displayName||user?.email||"P").trim().charAt(0).toUpperCase()||"P";

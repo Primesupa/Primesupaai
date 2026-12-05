@@ -165,7 +165,8 @@ test("capture and verify the requested responsive sign-in and home screens", asy
         columns: getComputedStyle(grid).gridTemplateColumns.trim().split(" ").filter(Boolean).length,
         greetingTop: rect("#greeting").top,
         topbarBottom: rect(".topbar").bottom,
-        composerBottom: rect(".welcome > .composer-area").bottom,
+        composerTop: rect("#chatForm").top,
+        composerBottom: rect("#chatForm").bottom,
         cardsTop: rect(".starter-grid").top,
         cardsBottom: rect(".starter-grid").bottom,
         actionsBottom: Math.max(...Array.from(grid.querySelectorAll(".starter-action")).map(node => node.getBoundingClientRect().bottom)),
@@ -254,8 +255,10 @@ test("capture and verify the requested responsive sign-in and home screens", asy
     assert.equal(mobileHome.columns, 2, "mobile shortcuts must be a compact 2x2 grid");
     assert.ok(mobileHome.greetingTop >= mobileHome.topbarBottom,
       "the top bar must not cover the mobile greeting");
-    assert.ok(mobileHome.composerBottom <= mobileHome.cardsTop,
-      "the composer must appear before the shortcut cards");
+    assert.ok(mobileHome.cardsBottom <= mobileHome.composerTop,
+      "the shortcut grid must sit above the fixed mobile composer");
+    assert.ok(mobileHome.composerBottom <= mobileHome.viewportHeight - 4,
+      "the composer itself must sit above the mobile safe-area edge");
     assert.equal(mobileHome.preview, "none", "mobile cards must hide illustrations");
     assert.equal(mobileHome.action, "none", "mobile cards must hide action buttons");
     assert.equal(mobileHome.copyFits, true, "mobile card titles and descriptions must stay inside their tiles");
@@ -1004,10 +1007,10 @@ test("mobile home keeps the composer at the safe-area bottom, 2x2 shortcuts and 
  try{
   page=await preparePage(browser,server.address(),{width:390,height:844},"dark",true);await revealHomeFixture(page);
   const layout=await page.evaluate(()=>{
-   const box=s=>document.querySelector(s).getBoundingClientRect(),grid=document.querySelector(".starter-grid"),composer=box(".welcome>.composer-area"),welcome=box(".welcome");
-   return {composerBottom:composer.bottom,composerLeft:composer.left,composerRight:composer.right,viewport:innerHeight,columns:getComputedStyle(grid).gridTemplateColumns.split(" ").length,cardCount:grid.children.length,descriptions:Array.from(grid.querySelectorAll(".starter-copy small")).map(n=>({clamp:getComputedStyle(n).webkitLineClamp,lines:n.getBoundingClientRect().height/parseFloat(getComputedStyle(n).lineHeight)})),context:getComputedStyle(document.querySelector(".composer-context")).display,gridBottom:box(".starter-grid").bottom,welcomeTop:welcome.top,welcomeBottom:welcome.bottom,scrollHeight:document.documentElement.scrollHeight};
+   const box=s=>document.querySelector(s).getBoundingClientRect(),grid=document.querySelector(".starter-grid"),composer=box("#chatForm"),area=box(".welcome>.composer-area"),welcome=box(".welcome");
+   return {composerTop:composer.top,composerBottom:composer.bottom,composerLeft:composer.left,composerRight:composer.right,areaBottom:area.bottom,viewport:innerHeight,columns:getComputedStyle(grid).gridTemplateColumns.split(" ").length,cardCount:grid.children.length,descriptions:Array.from(grid.querySelectorAll(".starter-copy small")).map(n=>({clamp:getComputedStyle(n).webkitLineClamp,lines:n.getBoundingClientRect().height/parseFloat(getComputedStyle(n).lineHeight)})),context:getComputedStyle(document.querySelector(".composer-context")).display,gridBottom:box(".starter-grid").bottom,welcomeTop:welcome.top,welcomeBottom:welcome.bottom,scrollHeight:document.documentElement.scrollHeight};
   });
-  assert.ok(layout.composerBottom<=layout.viewport,"mobile composer must sit inside the bottom safe area");
+  assert.ok(layout.composerBottom<=layout.viewport-4,"mobile composer must sit above the safe-area edge");
   assert.ok(Math.abs(layout.composerLeft-12)<1&&Math.abs(layout.composerRight-(390-12))<1,"composer must have 12px side margins");
   assert.equal(layout.columns,2);assert.equal(layout.cardCount,4);
   assert.ok(layout.descriptions.every(d=>d.clamp==="2"&&d.lines<=2.1),"shortcut descriptions must clamp to two lines");
@@ -1042,7 +1045,9 @@ test("mobile drawer close control stays in header and drawer reopens at scroll t
   });
   let state=await inspect();assert.equal(state.scrollTop,0);assert.ok(state.closeLeft>=0&&state.closeRight<=state.headerRight+1);assert.ok(state.closeBottom<=state.navTop,"drawer X must not intersect nav items");assert.equal(state.navHeight,44);assert.equal(state.navFont,"16px");
   await page.evaluate(()=>{document.querySelector("#mainSidebar").scrollTop=180;});
-  await page.locator("#sidebarClose").click();await page.locator("#sidebarToggle").click();state=await inspect();assert.equal(state.scrollTop,0);assert.ok(state.newChatTop>=state.headerTop);
+  await page.locator("#sidebarClose").click();await page.locator("#sidebarToggle").click();
+  await page.waitForFunction(()=>document.querySelector(".app-shell").classList.contains("mobile-sidebar-open"));
+  await page.waitForTimeout(240);state=await inspect();assert.equal(state.scrollTop,0);assert.ok(state.newChatTop>=state.headerTop);
   await page.screenshot({path:path.join(screenshotDir,"mobile-drawer-390x844.png")});
   assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
  }finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
@@ -1057,6 +1062,7 @@ test("failed avatar images fall back to orange initials on desktop and mobile ac
     await page.route("**/api/auth/me",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({authenticated:true,user:{id:"ci-user-1",email:"ayoub@example.test",displayName:"Ayoub",picture:"/broken-avatar.png"}})}));
     await page.route("**/broken-avatar.png",route=>route.fulfill({status:404,contentType:"text/plain",body:"missing"}));
     await page.reload({waitUntil:"domcontentloaded"});await page.locator("#appLoading").waitFor({state:"hidden"});
+    if(viewport.width<=680){await page.locator("#sidebarToggle").click();await page.waitForFunction(()=>document.querySelector(".app-shell").classList.contains("mobile-sidebar-open"));}
     await page.locator("#sidebarAvatar .profile-initials").waitFor({state:"visible"});
     await page.locator("#accountMenuButton").click();await page.locator("#accountMenuAvatar .profile-initials").waitFor({state:"visible"});
     await page.locator("#sidebarProfileOpen").click();await page.locator(".profile-view-avatar .profile-initials").waitFor({state:"visible"});
@@ -1073,6 +1079,7 @@ test("profile photo selection opens keyboard and touch cropper and uploads a 512
  fs.mkdirSync(screenshotDir,{recursive:true});const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page,uploaded=null;
  try{
   page=await preparePage(browser,server.address(),{width:390,height:844},"dark",true);await revealHomeFixture(page);
+  await page.locator("#sidebarToggle").click();await page.waitForFunction(()=>document.querySelector(".app-shell").classList.contains("mobile-sidebar-open"));
   await page.locator("#sidebarProfileOpen").click();await page.locator(".profile-edit-button").click();await page.locator("#profileDialog").waitFor({state:"visible"});
   await page.locator("#profilePhotoInput").setInputFiles({name:"portrait.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGP4z8DA8J8BAAf/Af8Bf4mnAAAAAElFTkSuQmCC","base64")});
   await page.locator("#profileCropDialog").waitFor({state:"visible"});
