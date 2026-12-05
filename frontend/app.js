@@ -1137,7 +1137,7 @@ document.addEventListener("keydown", event => {
     pendingGoogle=false;showEmailStep();emailInput.focus();
   }
   function captchaPayload(){return captchaToken;}
-  function captchaLabel(){return registerMode?"Create account":"Sign in";}
+  function captchaLabel(){return emailStep?"Continue with email":registerMode?"Create account":"Sign in";}
   function renderTurnstileWidget(){
     if(!config?.captchaEnabled||!config.turnstileSiteKey||!turnstileAvailable||!captchaContainer||!window.turnstile)return;
     captchaMount.hidden=false;

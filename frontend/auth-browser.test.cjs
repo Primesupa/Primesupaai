@@ -36,7 +36,8 @@ test("sign-in page loads without uncaught browser errors", async () => {
         csrfToken: "ci-csrf-token",
         googleEnabled: true,
         googleClientId: "ci-client-id",
-        captchaEnabled: false
+        captchaEnabled: true,
+        turnstileSiteKey: "ci-site-key"
       })
     }));
     await page.route("**/api/auth/me", route => route.fulfill({
@@ -48,6 +49,11 @@ test("sign-in page loads without uncaught browser errors", async () => {
       status: 200,
       contentType: "text/javascript",
       body: "window.google={accounts:{oauth2:{initCodeClient:function(){return {requestCode:function(){}};}}}};"
+    }));
+    await page.route("https://challenges.cloudflare.com/turnstile/v0/api.js**", route => route.fulfill({
+      status: 200,
+      contentType: "text/javascript",
+      body: "window.turnstile={render:function(_element,options){window.__turnstileOptions=options;return 'ci-widget';},reset:function(){}};"
     }));
     await page.route("https://cdn.jsdelivr.net/**", route => route.fulfill({
       status: 200, contentType: "text/javascript", body: ""
@@ -67,6 +73,19 @@ test("sign-in page loads without uncaught browser errors", async () => {
       const button = document.querySelector("#googleSignIn button");
       return button && !button.disabled;
     }, { timeout: 15000 });
+    await page.locator("#authEmail").fill("autofill@example.com");
+    await page.locator("#authSubmit").click();
+    await page.waitForFunction(() => Boolean(window.__turnstileOptions));
+    await page.evaluate(() => window.__turnstileOptions.callback("ci-turnstile-token"));
+    assert.equal(await page.locator("#authSubmit").textContent(), "Sign in",
+      "the password step must say Sign in");
+    await page.locator("#editAuthEmail").click();
+    await page.waitForTimeout(350);
+    assert.equal(await page.locator("#authSubmit").textContent(), "Continue with email",
+      "returning to step 1 must restore Continue with email");
+    await page.evaluate(() => window.__turnstileOptions.callback("late-turnstile-token"));
+    assert.equal(await page.locator("#authSubmit").textContent(), "Continue with email",
+      "a late Turnstile callback must never replace the step-1 label");
     await page.locator("#authSwitch").click();
     assert.equal(await page.locator("#authNameWrap").evaluate(node => !node.hidden), true);
     await page.evaluate(() => { document.querySelector("#authSwitch").click(); });
