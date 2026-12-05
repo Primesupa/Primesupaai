@@ -269,6 +269,102 @@ test("capture and verify the requested responsive sign-in and home screens", asy
 });
 
 
+test("desktop welcome logo clears the header at compact viewport heights", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  const address = server.address();
+  const pages = [];
+  try {
+    for (const viewport of [
+      { width: 1600, height: 790 },
+      { width: 1440, height: 760 },
+      { width: 1366, height: 650 }
+    ]) {
+      const page = await preparePage(browser, address, viewport, "dark");
+      pages.push(page);
+      await revealHomeFixture(page);
+      const layout = await page.evaluate(() => {
+        const header = document.querySelector(".topbar").getBoundingClientRect();
+        const logo = document.querySelector(".welcome-mark").getBoundingClientRect();
+        const grid = document.querySelector(".starter-grid");
+        const cards = Array.from(grid.querySelectorAll(".starter-card"));
+        const cardHeights = cards.map(card => card.getBoundingClientRect().height);
+        const description = cards[0].querySelector(".starter-copy small").getBoundingClientRect();
+        const action = cards[0].querySelector(".starter-action").getBoundingClientRect();
+        return {
+          headerBottom: header.bottom,
+          logoTop: logo.top,
+          logoBottom: logo.bottom,
+          logoIntersectsHeader: logo.left < header.right && logo.right > header.left &&
+            logo.top < header.bottom && logo.bottom > header.top,
+          cardHeights,
+          descriptionToButtonGap: action.top - description.bottom,
+          viewportHeight: window.innerHeight
+        };
+      });
+      assert.equal(layout.logoIntersectsHeader, false,
+        `welcome logo must not intersect the header at ${viewport.width}x${viewport.height}`);
+      assert.ok(layout.logoTop >= layout.headerBottom + 32,
+        `welcome logo must have at least 32px clearance below the header at ${viewport.width}x${viewport.height}`);
+      assert.ok(layout.cardHeights.every(height => height > 140 && height < 360),
+        `shortcut cards must size to content, not a fixed 360px height at ${viewport.width}x${viewport.height}`);
+      assert.ok(layout.cardHeights.every(height => height === layout.cardHeights[0]),
+        `shortcut cards must stretch to equal heights at ${viewport.width}x${viewport.height}`);
+      assert.ok(Math.abs(layout.descriptionToButtonGap - 16) < 1,
+        `shortcut buttons must have a 16px gap after the description at ${viewport.width}x${viewport.height}`);
+    }
+  } finally {
+    await Promise.all(pages.map(page => page.close()));
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("sidebar account shows an avatar, truncates identity and centers its menu", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  const address = server.address();
+  let page;
+  try {
+    page = await preparePage(browser, address, { width: 1600, height: 790 }, "dark", true);
+    await page.locator("#appLoading").waitFor({ state: "hidden" });
+    await page.locator("#sidebarProfileName").waitFor({ state: "visible" });
+    const identity = await page.evaluate(() => {
+      const name = document.querySelector("#sidebarProfileName");
+      const email = document.querySelector("#sidebarProfileEmail");
+      const menu = document.querySelector("#accountMenuButton");
+      const profile = document.querySelector("#sidebarAccount");
+      const avatar = document.querySelector("#sidebarAvatar");
+      name.firstChild.textContent = "A very long display name that must be truncated ";
+      email.textContent = "a.very.long.email.address.for.sidebar.truncation@example.test";
+      const nameStyle = getComputedStyle(name);
+      const emailStyle = getComputedStyle(email);
+      const menuBox = menu.getBoundingClientRect();
+      const profileBox = profile.getBoundingClientRect();
+      return {
+        avatarInitial: avatar.textContent.trim(),
+        avatarFallback: avatar.classList.contains("has-initials"),
+        avatarBackground: getComputedStyle(avatar).backgroundColor,
+        nameTruncates: nameStyle.overflow === "hidden" && nameStyle.textOverflow === "ellipsis",
+        emailTruncates: emailStyle.overflow === "hidden" && emailStyle.textOverflow === "ellipsis",
+        menuCenterOffset: Math.abs((menuBox.top + menuBox.height / 2) - (profileBox.top + profileBox.height / 2))
+      };
+    });
+    assert.equal(identity.avatarInitial, "C");
+    assert.equal(identity.avatarFallback, true);
+    assert.match(identity.avatarBackground, /246, 130, 31/);
+    assert.equal(identity.nameTruncates, true);
+    assert.equal(identity.emailTruncates, true);
+    assert.ok(identity.menuCenterOffset < 1, "the account menu must be vertically centered with the profile block");
+    assert.equal(page.__pageErrors.filter(error => /ReferenceError|TypeError|Uncaught/i.test(error)).length, 0,
+      "uncaught browser errors: " + page.__pageErrors.join("; "));
+  } finally {
+    if (page) await page.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
 test("account and editor overlays keep keyboard focus contained and close with Escape", async () => {
   const server = await startStaticServer();
   const browser = await chromium.launch({ headless: true });
