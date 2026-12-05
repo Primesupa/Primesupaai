@@ -880,6 +880,7 @@ document.addEventListener("keydown", event => {
   function showEmailStep(){
     animateAuthCard(()=>{
       emailStep=true;
+      resetCaptcha();
       emailField.hidden=false;emailSummary.hidden=true;passwordField.hidden=true;
       passwordInput.required=false;forgotButton.hidden=true;captchaMount.hidden=true;captchaRetry.hidden=true;
       submitButton.textContent="Continue with email";submitButton.disabled=false;
@@ -904,6 +905,8 @@ document.addEventListener("keydown", event => {
   }
   function setMode(register){
     registerMode=register;pendingGoogle=false;
+    captchaToken="";captchaRetry.hidden=true;captchaStatus.textContent="";
+    if(turnstileWidgetId!==null&&window.turnstile){try{window.turnstile.reset(turnstileWidgetId);}catch(_){}}
     heading.textContent=register?"Create your account":"Sign in to Primesupa";
     intro.textContent=register?"Create a secure account for your Primesupa workspace.":"Continue to your workspace.";
     nameWrap.hidden=!register;document.querySelector("#authName").required=register;
