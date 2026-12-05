@@ -98,6 +98,13 @@ public final class Main {
                     System.err.println("Gemini generateContent smoke test failed ("
                         + error.getClass().getSimpleName() + ", " + diagnostic + ").");
                 }
+                try {
+                    gemini.verifyFunctionCalling();
+                } catch (Exception error) {
+                    String diagnostic = error.getMessage() == null ? "no diagnostic" : error.getMessage();
+                    System.err.println("Gemini function-calling smoke test failed ("
+                        + error.getClass().getSimpleName() + ", " + diagnostic + ").");
+                }
             }, "gemini-generate-content-smoke-check");
             geminiSmokeCheck.setDaemon(true);
             geminiSmokeCheck.start();
