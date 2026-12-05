@@ -213,13 +213,39 @@ public final class AuthService {
         enforceRateLimit("account:" + sha256(email));
         requireEmailDelivery();
         Document account = database.findUserByEmail(email);
-        if (account == null || !Boolean.TRUE.equals(account.getBoolean("emailVerified", false))
-            || !account.containsKey("passwordHash")) return;
+        if (account == null || !Boolean.TRUE.equals(account.getBoolean("emailVerified", false))) return;
+        if (isGoogleOnlyAccount(account)) {
+            try {
+                emailService.sendGoogleOnlyAccountNotice(email, account.getString("displayName"));
+            } catch (Exception error) {
+                logRecoveryEmailFailure("google_only_notice", email, error);
+            }
+            return;
+        }
+        if (!account.containsKey("passwordHash")) return;
         try {
             sendCode(email, "reset", account.getString("displayName"));
-        } catch (Exception ignored) {
-            // Password-reset requests always return the same public response to prevent enumeration.
+        } catch (Exception error) {
+            logRecoveryEmailFailure("password_reset_code", email, error);
         }
+    }
+
+    static boolean isGoogleOnlyAccount(Document account) {
+        if (account == null || !Boolean.TRUE.equals(account.getBoolean("emailVerified", false))
+            || account.containsKey("passwordHash")) return false;
+        Object providers = account.get("authProviders");
+        return providers instanceof List<?> list && list.contains("google");
+    }
+
+    private static void logRecoveryEmailFailure(String stage, String email, Exception error) {
+        Throwable root = error;
+        while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+        String diagnostic = safe(root.getMessage());
+        String providerError = diagnostic.matches("[A-Z0-9_:-]{1,100}")
+            ? diagnostic : root.getClass().getSimpleName();
+        System.err.println("Recovery email failed: stage=" + stage + " type="
+            + error.getClass().getSimpleName() + " provider_error=" + providerError
+            + " email_hash=" + sha256(email).substring(0, 12) + ".");
     }
 
     public void resetPassword(String emailInput, String code, String newPassword, String ip) {
