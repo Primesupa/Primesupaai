@@ -959,6 +959,34 @@ function commandDate(value){
   const date=new Date(value);
   return Number.isNaN(date.getTime())?"":new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric"}).format(date);
 }
+function appendCommandResult(item,index){
+  const button=document.createElement("button");
+  button.type="button";
+  button.className="command-result"+(index===commandActiveIndex?" active":"");
+  button.setAttribute("role","option");
+  button.setAttribute("aria-selected",String(index===commandActiveIndex));
+  const icon=document.createElement("span");
+  icon.className="command-result-icon";
+  icon.append(commandIcon(item.icon));
+  const title=document.createElement("span");
+  title.className="command-result-title";
+  title.textContent=item.label;
+  button.append(icon,title);
+  if(item.date){
+    const date=document.createElement("time");
+    date.className="command-result-date";
+    date.textContent=item.date;
+    button.append(date);
+  }
+  if(index===commandActiveIndex){
+    const enter=document.createElement("kbd");
+    enter.className="command-result-enter";
+    enter.textContent="↵";
+    button.append(enter);
+  }
+  button.addEventListener("click",()=>runCommand(item.action));
+  commandResults.append(button);
+}
 function renderCommandResults(){
   if(!commandResults)return;
   const query=(commandInput.value||"").trim();
@@ -973,36 +1001,34 @@ function renderCommandResults(){
     {label:"Class diagram",icon:"class",action:"prompt:Analyse a library management system and create a detailed UML class diagram with attributes, operations, relationships and multiplicities.",keywords:"class uml diagram"},
     {label:"Sequence diagram",icon:"sequence",action:"prompt:Create a UML sequence diagram for a student logging into a university portal. Show the main participants and messages.",keywords:"sequence uml diagram"}
   ];
-  const matches=(item)=>(item.label+" "+(item.keywords||"")).toLowerCase().includes(normalized);
+  const matches=item=>(item.label+" "+(item.keywords||"")).toLowerCase().includes(normalized);
   const recent=savedChats.filter(chat=>(chat.title||"New chat").toLowerCase().includes(normalized))
     .sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,5);
-  commandResults.replaceChildren();commandActiveIndex=0;
-  const rows=[];
+  commandResults.replaceChildren();
+  commandActiveIndex=0;
+  let index=0;
   const appendSection=(heading,items)=>{
     if(!items.length)return;
-    const label=document.createElement("div");label.className="command-section-heading";label.textContent=heading;commandResults.append(label);
-    items.forEach(item=>rows.push(item));
+    const label=document.createElement("div");
+    label.className="command-section-heading";
+    label.textContent=heading;
+    commandResults.append(label);
+    items.forEach(item=>appendCommandResult(item,index++));
   };
   appendSection("Actions",commands.filter(matches));
   appendSection("UML templates",templates.filter(matches));
-  appendSection("Recent chats",recent.map(chat=>({label:chat.title||"New chat",icon:"chat",action:"chat:"+chat.id,date:commandDate(chat.updatedAt)})));
-  if(!rows.length&& !query){
-    const empty=document.createElement("p");empty.className="command-empty";empty.textContent="No matches";commandResults.append(empty);
-  }else if(!rows.length){
-    const empty=document.createElement("p");empty.className="command-empty";empty.textContent="No matches";commandResults.append(empty);
+  appendSection("Recent chats",recent.map(chat=>({
+    label:chat.title||"New chat",icon:"chat",action:"chat:"+chat.id,date:commandDate(chat.updatedAt)
+  })));
+  if(!index){
+    const empty=document.createElement("p");
+    empty.className="command-empty";
+    empty.textContent="No matches";
+    commandResults.append(empty);
   }
-  if(query)rows.push({label:"Ask Primesupa: '"+query+"'",icon:"ask",action:"ask:"+query});
-  rows.forEach((item,index)=>{
-    const button=document.createElement("button");button.type="button";button.className="command-result"+(index===0?" active":"");
-    button.setAttribute("role","option");button.setAttribute("aria-selected",index===0?"true":"false");
-    const icon=document.createElement("span");icon.className="command-result-icon";icon.append(commandIcon(item.icon));
-    const title=document.createElement("span");title.className="command-result-title";title.textContent=item.label;
-    button.append(icon,title);
-    if(item.date){const date=document.createElement("time");date.className="command-result-date";date.textContent=item.date;button.append(date);}
-    const enter=document.createElement("kbd");enter.className="command-result-enter";enter.textContent="↵";button.append(enter);
-    button.addEventListener("click",()=>runCommand(item.action));commandResults.append(button);
-  });
+  if(query)appendCommandResult({label:"Ask Primesupa: "+String.fromCharCode(39)+query+String.fromCharCode(39),icon:"ask",action:"ask:"+query},index);
 }
+
 function openCommandPalette(){
   if(!commandPalette||!activeUser)return;
   commandPalette.hidden=false;document.body.classList.add("command-open");
@@ -1017,9 +1043,20 @@ commandInput?.addEventListener("keydown",event=>{
     event.preventDefault();if(!buttons.length)return;
     commandActiveIndex=(commandActiveIndex+(event.key==="ArrowDown"?1:-1)+buttons.length)%buttons.length;
     buttons.forEach((button,index)=>{
-      button.classList.toggle("active",index===commandActiveIndex);
-      button.setAttribute("aria-selected",index===commandActiveIndex?"true":"false");
+      const selected=index===commandActiveIndex;
+      button.classList.toggle("active",selected);
+      button.setAttribute("aria-selected",String(selected));
+      const hint=button.querySelector(".command-result-enter");
+      if(selected&&!hint){
+        const enter=document.createElement("kbd");
+        enter.className="command-result-enter";
+        enter.textContent="↵";
+        button.append(enter);
+      }else if(!selected&&hint){
+        hint.remove();
+      }
     });
+    buttons[commandActiveIndex].scrollIntoView({block:"nearest"});
   }else if(event.key==="Enter"){event.preventDefault();buttons[commandActiveIndex]?.click();}
   else if(event.key==="Escape"){event.preventDefault();closeCommandPalette();}
 });

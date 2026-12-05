@@ -387,12 +387,8 @@ test("command palette groups, filters, selected hint and mobile layout", async (
     }));
     await page.reload({waitUntil:"domcontentloaded"});
     await page.locator("#appLoading").waitFor({state:"hidden"});
-    await page.waitForFunction(() => document.querySelector("#sidebarHistory")?.children.length >= 1);
-    await page.evaluate(() => {
-      const palette = document.querySelector("#commandPalette");
-      palette.hidden = false;
-      document.body.classList.add("command-open");
-    });
+    await page.waitForFunction(() => document.querySelector(".sidebar-history")?.children.length >= 1);
+    await page.evaluate(() => openCommandPalette());
     await page.locator("#commandInput").fill("");
     const initial = await page.evaluate(() => ({
       headings:Array.from(document.querySelectorAll(".command-section-heading"),node=>node.textContent),
@@ -407,8 +403,14 @@ test("command palette groups, filters, selected hint and mobile layout", async (
     }));
     assert.deepEqual(initial.headings,["Actions","UML templates","Recent chats"]);
     assert.equal(initial.rows.length,11);
-    assert.match(initial.rows[5],/Recent Alpha/);
-    assert.match(initial.rows[9],/Recent Epsilon/);
+    const paletteOrder=await page.locator("#commandResults").evaluate(node=>Array.from(node.children,child=>
+      child.classList.contains("command-section-heading")?child.textContent:
+      child.classList.contains("command-result")?child.querySelector(".command-result-title")?.textContent:"other"));
+    assert.deepEqual(paletteOrder.slice(0,5),["Actions","Start a new chat","Open Image Studio","Open saved memories","UML templates"]);
+    assert.deepEqual(paletteOrder.slice(5,9),["Use-case diagram","Class diagram","Sequence diagram","Recent chats"]);
+    assert.equal(await page.locator(".command-result-enter").count(),1);
+    assert.match(initial.rows[6],/Recent Alpha/);
+    assert.match(initial.rows[10],/Recent Epsilon/);
     assert.ok(!initial.rows.some(row=>row.includes("Recent Zeta")));
     assert.equal(initial.selectedHints,1);
     assert.equal(initial.visibleHints,1);
@@ -429,6 +431,9 @@ test("command palette groups, filters, selected hint and mobile layout", async (
     assert.ok((await page.locator(".command-result-title").last().textContent()).startsWith("Ask Primesupa: 'class'"));
     await page.locator("#commandInput").press("ArrowDown");
     assert.equal(await page.locator(".command-result.active .command-result-title").textContent(),"Ask Primesupa: 'class'");
+    assert.equal(await page.locator(".command-result-enter").count(),1);
+    assert.equal(await page.locator(".command-result.active .command-result-enter").count(),1);
+    assert.equal(await page.locator(".command-result:not(.active) .command-result-enter").count(),0);
     assert.equal(page.__pageErrors.length,0,"uncaught browser errors: "+page.__pageErrors.join("; "));
   } finally {
     if(page)await page.close();

@@ -2430,8 +2430,7 @@ img[src="/brand-mark.svg"]{object-fit:contain}
 .command-result.active .command-result-icon{color:var(--color-accent)}
 .command-result-title{flex:1;min-width:0;font-size:12px;font-weight:500;line-height:1.35}
 .command-result-date{flex:0 0 auto;color:var(--color-text-muted);font-size:10px}
-.command-result-enter{
-  visibility:hidden;
+ .command-result-enter{
   min-width:19px;
   padding:2px 4px;
   border:1px solid var(--color-border);
@@ -2440,7 +2439,6 @@ img[src="/brand-mark.svg"]{object-fit:contain}
   font:10px var(--font-ui);
   text-align:center;
 }
-.command-result.active .command-result-enter{visibility:visible}
 .command-empty{margin:0;padding:14px 12px 8px;text-align:left;color:var(--color-text-muted);font-size:11px}
 .command-footer{gap:8px;justify-content:flex-start}
 @media(max-width:680px){
