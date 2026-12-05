@@ -39,6 +39,24 @@
     }
   }
 
+  async function fetchWithRetry(fetchImpl, url, options, timeoutMs, maxAttempts, baseDelayMs) {
+    const attempts = maxAttempts || 5;
+    const delayBase = baseDelayMs || 1000;
+    let lastError;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      try {
+        const response = await fetchWithTimeout(fetchImpl, url, options, timeoutMs || 10000);
+        if (![502, 503, 504].includes(response.status) || attempt === attempts - 1) return response;
+        lastError = new Error("Server is still starting (HTTP " + response.status + ").");
+      } catch (error) {
+        lastError = error;
+        if (attempt === attempts - 1) throw error;
+      }
+      await new Promise(resolve => setTimeout(resolve, delayBase * (attempt + 1)));
+    }
+    throw lastError || new Error("Startup request failed.");
+  }
+
   function withTimeout(promise, timeoutMs, message) {
     let timer;
     return Promise.race([
@@ -82,7 +100,7 @@
     }
   }
 
-  const api = { normalizeLegacyChats, fetchWithTimeout, withTimeout, runStartup };
+  const api = { normalizeLegacyChats, fetchWithTimeout, fetchWithRetry, withTimeout, runStartup };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PrimesupaStartup = api;
 })(typeof window !== "undefined" ? window : globalThis);
