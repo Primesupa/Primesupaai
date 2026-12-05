@@ -929,10 +929,33 @@ document.addEventListener("keydown", event => {
   async function googleCredential(response){
     errorBox.textContent="";const token=captchaPayload();
     if(config.captchaEnabled&&!token){errorBox.textContent="Please complete the security check before using Google sign-in.";captchaMount.scrollIntoView({behavior:"smooth",block:"center"});return;}
+    if(!response?.credential){errorBox.textContent="Google did not return a verified identity. Please try again.";return;}
     showAuthLoading("Connecting your Google account","Verifying your Google identity and securely loading your account data.");
     try{const result=await authRequest("/api/auth/google",{credential:response.credential,captchaToken:token});resetCaptcha();activateAccount(result.user,true);}
     catch(error){errorBox.textContent=error.message;resetCaptcha();}
     finally{hideAuthLoading();}
+  }
+  function startGoogleSignIn(){
+    errorBox.textContent="";
+    if(config?.captchaEnabled&&!captchaPayload()){
+      errorBox.textContent="Please complete the security check before using Google sign-in.";
+      captchaMount.scrollIntoView({behavior:"smooth",block:"center"});return;
+    }
+    if(!window.google?.accounts?.id){errorBox.textContent="Google sign-in is unavailable right now. Please use email instead.";return;}
+    const button=googleHost.querySelector("button");
+    if(button)button.disabled=true;
+    try{
+      window.google.accounts.id.prompt(notification=>{
+        if(notification.isNotDisplayed?.()||notification.isSkippedMoment?.()){
+          if(button)button.disabled=false;
+          errorBox.textContent="Google sign-in could not open in this browser. Check popup or sign-in settings, or continue with email.";
+        }
+        if(notification.isDismissedMoment?.()&&button)button.disabled=false;
+      });
+    }catch(error){
+      if(button)button.disabled=false;
+      errorBox.textContent="Google sign-in could not start. Please try again or use email.";
+    }
   }
   function showAppLoading(title="Restoring your workspace",message="Checking your secure session and preparing Primesupa.") {
     const loader=document.querySelector("#appLoading");
@@ -992,14 +1015,15 @@ document.addEventListener("keydown", event => {
         try{
           await loadExternalScript("https://accounts.google.com/gsi/client?hl=en","google-identity-api");
           if(!window.google?.accounts?.id)throw new Error("Google sign-in did not initialise.");
-          window.google.accounts.id.initialize({client_id:config.googleClientId,callback:googleCredential});
+          window.google.accounts.id.initialize({client_id:config.googleClientId,callback:googleCredential,auto_select:false,cancel_on_tap_outside:true});
           googleHost.replaceChildren();
+          const googleButton=document.createElement("button");
+          googleButton.type="button";googleButton.className="google-custom-button";
+          googleButton.setAttribute("aria-label","Continue with Google");
+          googleButton.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.74 7.18l7.65 5.94c4.47-4.13 7.13-10.2 7.13-17.59Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.86l-7.65-5.94c-2.13 1.43-4.88 2.27-8.25 2.27-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg><span>Continue with Google</span>';
+          googleButton.addEventListener("click",startGoogleSignIn);
+          googleHost.append(googleButton);
           googleHost.hidden=false;divider.hidden=false;googleUnavailable.hidden=true;
-          window.google.accounts.id.renderButton(googleHost,{
-            theme:root.dataset.theme==="light"?"outline":"outline_dark",size:"large",shape:"rectangular",
-            text:"continue_with",logo_alignment:"left",locale:"en",
-            width:Math.max(180,Math.floor(Math.min(440,window.innerWidth-32)-(window.innerWidth<=600?34:(window.innerHeight<=820?42:50))))
-          });
           googleAvailable=true;
         }catch(error){
           googleAvailable=false;googleHost.hidden=true;divider.hidden=true;googleUnavailable.hidden=false;
