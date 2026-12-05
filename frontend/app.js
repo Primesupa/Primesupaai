@@ -314,11 +314,26 @@ form.addEventListener("submit", event => {
 input.addEventListener("input", () => { resizeInput(); updateSendButtonState(); });
 updateSendButtonState();
 input.addEventListener("keydown", event => {
-  if (event.key === "Enter" && !event.shiftKey) {
-    event.preventDefault();
-    form.requestSubmit();
+  if (event.key === "Enter" && !event.shiftKey && window.matchMedia("(min-width:681px)").matches) {
+    event.preventDefault(); form.requestSubmit();
   }
 });
+const mobileDrawerButton=document.querySelector("#sidebarToggle");
+const mobileSidebar=document.querySelector(".sidebar");
+const mobileBackdrop=document.createElement("button");
+mobileBackdrop.type="button";mobileBackdrop.className="mobile-drawer-backdrop";mobileBackdrop.setAttribute("aria-label","Close navigation menu");document.body.append(mobileBackdrop);
+let drawerTouchStartX=0;
+function closeMobileDrawer(){document.body.classList.remove("mobile-drawer-open");mobileDrawerButton?.setAttribute("aria-expanded","false");document.body.style.overflow="";}
+function openMobileDrawer(){if(!matchMedia("(max-width:680px)").matches)return;document.body.classList.add("mobile-drawer-open");mobileDrawerButton?.setAttribute("aria-expanded","true");document.body.style.overflow="hidden";}
+mobileDrawerButton?.setAttribute("aria-expanded","false");
+mobileDrawerButton?.addEventListener("click",()=>document.body.classList.contains("mobile-drawer-open")?closeMobileDrawer():openMobileDrawer());
+mobileBackdrop.addEventListener("click",closeMobileDrawer);
+mobileSidebar?.addEventListener("click",event=>{if(event.target.closest("a,.history-open,.side-prompt,.new-chat"))closeMobileDrawer();});
+mobileSidebar?.addEventListener("touchstart",event=>{drawerTouchStartX=event.changedTouches[0].clientX;},{passive:true});
+mobileSidebar?.addEventListener("touchend",event=>{if(drawerTouchStartX-event.changedTouches[0].clientX>55)closeMobileDrawer();},{passive:true});
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&document.body.classList.contains("mobile-drawer-open"))closeMobileDrawer();});
+function syncMobileViewport(){const vv=window.visualViewport;if(!vv||!matchMedia("(max-width:680px)").matches){document.documentElement.style.setProperty("--mobile-keyboard-offset","0px");return;}const keyboard=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);document.documentElement.style.setProperty("--mobile-keyboard-offset",keyboard+"px");}
+window.visualViewport?.addEventListener("resize",syncMobileViewport);window.visualViewport?.addEventListener("scroll",syncMobileViewport);window.addEventListener("resize",syncMobileViewport);syncMobileViewport();
 document.querySelectorAll("[data-prompt]").forEach(button => {
   button.addEventListener("click", () => submit(button.dataset.prompt));
 });
