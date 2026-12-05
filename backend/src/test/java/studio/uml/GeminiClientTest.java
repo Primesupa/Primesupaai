@@ -107,6 +107,61 @@ class GeminiClientTest {
     }
 
     @Test
+    void verifiesTheExactConfiguredModelThroughGoogleListModels() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        AtomicInteger calls = new AtomicInteger();
+        server.createContext("/v1beta/models", exchange -> {
+            calls.incrementAndGet();
+            assertEquals("test-key", exchange.getRequestHeaders().getFirst("x-goog-api-key"));
+            byte[] body = """
+                {"models":[{"name":"models/gemini-3.5-flash-lite","supportedGenerationMethods":["generateContent"]}]}
+                """.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/models/";
+            GeminiClient client = new GeminiClient("test-key", "gemini-3.5-flash-lite",
+                HttpClient.newHttpClient(), endpoint);
+            assertEquals("available", client.verifyModelAvailability());
+            assertEquals(1, calls.get());
+            assertEquals("gemini-3.5-flash-lite", client.modelName());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void switchesToAListedGenerateContentModelWhenConfiguredModelIsMissing() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1beta/models", exchange -> {
+            byte[] body = """
+                {"models":[
+                  {"name":"models/gemini-3.5-flash-lite","supportedGenerationMethods":["embedContent"]},
+                  {"name":"models/gemini-2.5-flash-lite","supportedGenerationMethods":["generateContent"]}
+                ]}
+                """.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/models/";
+            GeminiClient client = new GeminiClient("test-key", "gemini-3.5-flash-lite",
+                HttpClient.newHttpClient(), endpoint);
+            assertEquals("fallback-selected", client.verifyModelAvailability());
+            assertEquals("gemini-2.5-flash-lite", client.modelName());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void usesTheExplicitGeminiDefaultAndFailsClosedWithoutAnApiKey() {
         GeminiClient unconfigured = new GeminiClient("", "");
         assertFalse(unconfigured.isConfigured());
