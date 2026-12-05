@@ -410,6 +410,10 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
     chip.addEventListener("click", () => document.querySelector('[data-account-action="memory"]')?.click());
     article.append(chip);
   }
+  if (role === "assistant") {
+    addResearchSources(article, researchSources);
+    addUmlWorkspace(article, text);
+  }
   messages.append(article);
   if (followLatest) scrollMessagesToBottom();
   return article;
