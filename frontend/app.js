@@ -1233,12 +1233,13 @@ document.addEventListener("keydown", event => {
       headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken,"X-Requested-With":"XmlHttpRequest"},body:JSON.stringify(payload),signal:AbortSignal.timeout(18000)});}
     catch(error){if(error.name==="TimeoutError"||error.name==="AbortError")throw new Error("The sign-in request timed out. Your account service may be busy. Please try again.");throw new Error("Could not reach the account service. Check your connection and try again.");}
     const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Authentication failed. Please try again.");return data;}
-  function activateAccount(user,showGreeting=false){
+  function activateAccount(user,showGreeting=false,deferChatLoad=false){
     activeUser=user;
     activeStoreKey=CHAT_STORE_KEY+":"+user.id;savedChats=[];activeChatId=null;activeChatTitle="New chat";
     const firstName=(user.displayName||"there").trim().split(/\s+/)[0];
     document.querySelector("#greeting").textContent="Welcome back, "+firstName+".";
     conversationHistory=[];messages.replaceChildren();showWelcome();chatBootstrapPromise=Promise.resolve();screen.hidden=true;
+    if(!deferChatLoad){chatBootstrapPromise=loadSavedChats().catch(error=>{savedChats=[];serverChatReady=false;renderChatHistory();showChatHistoryError();console.warn("Chat history unavailable:",error.message);});}
     if(showGreeting){
       const firstName=(user.displayName||"there").trim().split(/\s+/)[0];
       document.querySelector("#greeting").textContent="Welcome back, "+firstName+".";
@@ -1399,7 +1400,7 @@ document.addEventListener("keydown", event => {
           const session=await response.json().catch(()=>({}));
           return response.ok&&session.authenticated&&session.user?session.user:null;
         },
-        showApp:user=>activateAccount(user),
+        showApp:user=>activateAccount(user,false,true),
         loadChats:async()=>{
           await loadSavedChats();
         },
