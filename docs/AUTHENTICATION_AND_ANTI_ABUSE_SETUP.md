@@ -1,6 +1,6 @@
 # Authentication and anti-abuse setup
 
-Primesupa supports email/password accounts and Google sign-in through the official Google Identity Services (GIS) JavaScript library. Google ID tokens are verified on the backend against the configured Web OAuth client ID. The stable Google subject identifies the account; a browser-supplied email is never trusted.
+Primesupa supports email/password accounts and Google sign-in through the official Google Identity Services (GIS) JavaScript library. The custom Google button uses the OAuth 2.0 authorization-code popup flow (`google.accounts.oauth2.initCodeClient`), not One Tap. The backend exchanges the one-time authorization code using the Web OAuth client secret, then verifies Google's ID token (signature, audience, issuer, expiry and verified email). The stable Google subject identifies the account; a browser-supplied email is never trusted.
 
 ## Google OAuth 2.0 setup
 
@@ -11,21 +11,20 @@ Google sign-in is integrated, but it cannot complete until a real OAuth client I
 3. Create an OAuth client with application type **Web application**.
 4. Add this exact Authorized JavaScript origin: `https://uml-studio-6lko.onrender.com`.
 5. For local development, also add the origin you use, such as `http://localhost:8080`.
-6. Copy the generated **Client ID** and add it to Render as `GOOGLE_CLIENT_ID`.
-7. Redeploy after saving the variable.
+6. Copy the **Client ID** and add it to Render as `GOOGLE_CLIENT_ID`.
+7. Under the same OAuth client, reveal/copy the **Client secret** and add it to Render as `GOOGLE_CLIENT_SECRET`. Keep this secret only on the backend; never put it in frontend code, HTML, JavaScript, or a committed file.
+8. Save both variables and wait for Render to redeploy.
 
-This GIS ID-token flow does not request Gmail, Drive, Calendar or other API access. A client secret is not required and must never be placed in frontend code.
-
-When `GOOGLE_CLIENT_ID` is absent, the sign-in screen still displays the Google option and explains the missing setup. Once configured, it is replaced with Google's official rendered **Sign in with Google** button. The backend verifies the returned credential before creating a session.
+For this popup authorization-code flow, the origin is `https://uml-studio-6lko.onrender.com` and it must be in **Authorized JavaScript origins**. No **Authorized redirect URI** is needed for GIS popup mode. The backend sends the exact page origin as the `redirect_uri` during the token exchange, as required by the popup code flow. The browser only receives the public client ID; `GOOGLE_CLIENT_SECRET` is read by the Java backend.
 
 ## Cloudflare Turnstile
 
 Primesupa uses Cloudflare Turnstile as a hosted verification service. It is not a bundled open-source CAPTCHA library.
 
 - Set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` in Render. The site key is public and is returned by `GET /api/auth/config`; the secret is read only by the Java backend.
-- The frontend loads Cloudflare's official `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` script asynchronously and explicitly renders the widget in step 2 of the email sign-in/sign-up flow.
-- The widget uses the current page theme, flexible sizing, English, and `interaction-only` appearance. Success, error, expiration and interactive-timeout callbacks update the form state. The authentication card is rendered from static HTML before configuration or third-party scripts are requested, so blocked Turnstile cannot hide the form.
-- Registration and email/password login send the callback token to the backend. Google login intentionally does not require Turnstile: its Google ID token is independently verified server-side against the configured OAuth client ID and Google's signature/audience/issuer claims.
+- The frontend loads Cloudflare's official `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` script asynchronously and explicitly renders the widget in step 2 of the email sign-in/sign-up flow, after the step transition completes.
+- The widget uses the dark theme, flexible sizing, English, full card width, and `always` appearance so the visible widget box is present before submission. Returning to step 1 resets the widget token; returning to step 2 resets and reuses the widget. Success, error, expiration and timeout callbacks update the form state. The authentication card is rendered from static HTML before configuration or third-party scripts are requested, so blocked Turnstile cannot hide the form.
+- Registration and email/password login send the callback token to the backend. Google login intentionally does not require Turnstile: its authorization code is exchanged server-side and the resulting ID token is independently verified against Google's signature, audience, issuer, expiry and verified-email claims.
 - The backend checks both `success` and the returned hostname for email/password flows. The only hostname exception is Cloudflare's exact documented test-key pairs, which always report `example.com`.
 - Tokens are limited to 2,048 characters, expire after five minutes and are single-use. The widget is reset after every failed authentication attempt.
 
