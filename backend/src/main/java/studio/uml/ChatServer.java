@@ -253,6 +253,7 @@ public final class ChatServer {
         server.createContext("/api/auth/password-reset/confirm", x -> authEmailAction(x, "password-reset-confirm"));
         server.createContext("/api/auth/login", x -> authAction(x, "login"));
         server.createContext("/api/auth/google", x -> authAction(x, "google"));
+        server.createContext("/api/auth/google/code", x -> authAction(x, "google-code"));
         server.createContext("/api/auth/logout", x -> authAction(x, "logout"));
         server.createContext("/api/chat", this::chat);
         server.createContext("/", this::staticFiles);
@@ -389,6 +390,8 @@ public final class ChatServer {
                 case "login" -> login = authService.login(input.path("email").asText(""),
                     input.path("password").asText(""), captcha, ip, hostname);
                 case "google" -> login = authService.googleLogin(input.path("credential").asText(""), ip, hostname);
+                case "google-code" -> login = authService.googleCodeLogin(input.path("code").asText(""),
+                    x.getRequestHeaders().getFirst("Origin"), ip);
                 default -> throw new AuthService.AuthException("Unsupported authentication action.");
             }
             x.getResponseHeaders().add("Set-Cookie", sessionCookie(login.sessionToken(), x, false));
