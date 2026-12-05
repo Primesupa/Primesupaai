@@ -119,11 +119,14 @@ test("capture and verify the requested responsive sign-in and home screens", asy
         inputHeight: document.querySelector("#authEmail").getBoundingClientRect().height,
         buttonHeight: document.querySelector("#authSubmit").getBoundingClientRect().height,
         legalFontSize: parseFloat(getComputedStyle(document.querySelector(".auth-legal")).fontSize),
-        cardBottom: card.bottom
+        cardBottom: card.bottom,
+        submitBottom: document.querySelector("#authSubmit").getBoundingClientRect().bottom
       };
     });
     assert.ok(signInFit.createAccountBottom <= signInFit.viewportHeight,
       "the complete sign-in card and Create an account link must fit at 390x844");
+    assert.ok(signInFit.cardBottom >= signInFit.submitBottom,
+      "the primary button must remain fully inside the sign-in card");
     assert.ok(signInFit.headlineFontSize <= 40, "mobile sign-in headline must not exceed 40px");
     assert.ok(signInFit.brandTop >= 23 && signInFit.brandTop <= 25, "mobile logo row should start around 24px from the top");
     assert.ok(signInFit.headlineGap >= 28 && signInFit.headlineGap <= 36,
