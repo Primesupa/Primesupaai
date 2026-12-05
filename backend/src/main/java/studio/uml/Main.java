@@ -71,6 +71,7 @@ public final class Main {
         AuthService auth = new AuthService(database, env.getOrDefault("GOOGLE_CLIENT_ID", ""), email,
             otpSecret, turnstileSiteKey, turnstileSecretKey, env.getOrDefault("GOOGLE_CLIENT_SECRET", ""));
         System.out.println("Cloudflare Turnstile configured: " + auth.captchaEnabled() + ".");
+        System.out.println("Google OAuth popup configured: " + auth.googleConfigured() + ".");
         GeminiClient gemini = new GeminiClient(key, model);
         System.out.println("Gemini configured: " + gemini.isConfigured() + " (model: " + gemini.modelName() + ").");
         System.out.println("Email provider configured: " + email.isConfigured() + " (" + email.providerName() + ").");
