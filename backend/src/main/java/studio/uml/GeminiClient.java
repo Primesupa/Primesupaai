@@ -146,7 +146,7 @@ public final class GeminiClient {
             .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw providerError(response.statusCode());
+            throw providerError(response.statusCode(), response.body());
         }
         JsonNode candidate = JSON.readTree(response.body()).path("candidates").path(0).path("content");
         String text = extractText(candidate);
@@ -295,7 +295,7 @@ public final class GeminiClient {
         return answer.toString();
     }
 
-    private static IllegalStateException providerError(int status) {
+    private static IllegalStateException providerError(int status, String responseBody) {
         String detail = switch (status) {
             case 400 -> "GEMINI_400";
             case 401, 403 -> "GEMINI_AUTH";
@@ -303,7 +303,15 @@ public final class GeminiClient {
             case 429 -> "GEMINI_FREE_LIMIT";
             default -> status >= 500 ? "GEMINI_UNAVAILABLE" : "GEMINI_REQUEST_REJECTED";
         };
-        // Never expose or log the raw provider response body.
-        return new IllegalStateException(detail);
+        // Keep only Google's short diagnostic message; never log the raw response or request body.
+        String message = "";
+        try {
+            message = JSON.readTree(responseBody).path("error").path("message").asText("");
+        } catch (Exception ignored) { }
+        message = message.replaceAll("[\\r\\n\\t]+", " ")
+            .replaceAll("AIza[0-9A-Za-z_-]{20,}", "[redacted-key]")
+            .replaceAll("(?i)(api[_ -]?key|authorization|bearer)\\s*[:=]\\s*[^ ,;]+", "$1=[redacted]");
+        if (message.length() > 400) message = message.substring(0, 400);
+        return new IllegalStateException(detail + (message.isBlank() ? "" : ": " + message));
     }
 }
