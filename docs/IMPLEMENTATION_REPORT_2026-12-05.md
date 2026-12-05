@@ -133,3 +133,30 @@ Verification boundary:
 - The full CI build and automated suite passed.
 - No production MongoDB destructive integration test was run against the live account database; deletion and retention were verified by code review and compilation, not by deleting real user chats.
 - A real interactive browser session and visual screenshot regression could not be run in this execution environment. The responsive and command-palette logic was reviewed in source, and the frontend passed node --check. This is not represented as a browser end-to-end pass.
+
+
+## 8. Production chat and mobile workspace hotfix (5 December 2026)
+
+### Chat availability and diagnostics
+- Reviewed Render application logs for the user's reported failures. The historical entries at 11:16–11:20 UTC only contained `Chat request failed (IllegalStateException)`; the previous catch block logged the exception class alone and discarded the message and stack frame. Therefore the exact historical provider/backend error cannot be reconstructed from those logs.
+- The previous log-suppression point was `ChatServer.java` in the chat exception handler (line 780 in the deployed revision). The handler now logs a bounded stage, safe diagnostic code, exception type and first source frame; it never logs prompts, message bodies, API keys or raw provider response bodies. The client still receives the friendly error and a retryable flag.
+- Gemini request generation no longer sets a custom sampling temperature. If a tool-enabled Gemini request is rejected with HTTP 400, the client retries that turn once without optional tools so a function declaration issue cannot take down ordinary chat.
+- Profile-name persistence is best-effort. Memory reads are already isolated; memory tool execution returns a structured tool error on database failure so Gemini can continue to produce its answer. Chat-history persistence remains a separate post-response operation.
+- Added an injectable Gemini HTTP transport for deterministic tests.
+
+### Full-turn tests
+- Added a mocked Gemini function-call round trip for `save_memory`, including a simulated MongoDB persistence failure. The test verifies that Gemini receives a `functionResponse` and still returns its final assistant text.
+- Added a test for HTTP 400 from optional function declarations and successful retry without tools.
+- Final CI result: 45 tests passed, 0 failures, 0 errors, 0 skipped; Java compilation and frontend syntax checks passed; Maven build succeeded.
+
+### Mobile sidebar and workspace polish
+- Consolidated mobile navigation onto the single `app-shell.mobile-sidebar-open` state. The backdrop is a sibling behind the drawer; the old blurred pseudo-element overlay is disabled. The drawer itself has the highest layer, independent vertical scrolling, safe-area padding and an internal close button. Body scrolling is locked while it is open.
+- Removed nested scrolling from the chat history; all recent chats and the account footer are in the sidebar's own scroll surface. Kept one static RECENT heading, removed the sidebar search input, and retained per-chat Rename/Delete menus.
+- Ctrl+K/Cmd+K is reserved for the command palette. Ctrl+Shift+O/Cmd+Shift+O starts a new chat. Keyboard hints are hidden on mobile.
+- Added theme-aware logo rendering and a high-contrast orange favicon. Added the restrained orange accent to active navigation, focus, send, badges, memory chips, command selection and suggestion-card icon tiles.
+- Replaced the oversized suggestion preview blocks and Open affordances with compact icon tiles; made the cards themselves the action. Added mobile welcome spacing, a two-column compact card grid and message-column width constraints.
+
+### Verification boundary
+- CI exercised the full Gemini tool-call protocol against a local mocked HTTP server and passed. Render deployment status is checked separately.
+- A live authenticated chat request could not be replayed from this execution session because it does not have the user's browser session cookie. The historical Render logs do not include the underlying exception detail. The new server-side diagnostics will preserve a safe error code and source location on the next authenticated failure; no claim is made that an unperformed authenticated live-chat smoke test passed.
+- Interactive visual browser testing was unavailable in this environment; the drawer and responsive behavior were reviewed in source and the frontend syntax checks passed.
