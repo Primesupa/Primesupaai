@@ -109,7 +109,7 @@ public final class AgentToolRegistry {
                     requireMemoryOwner();
                     String key = requiredText(args, "key", 80).toLowerCase(Locale.ROOT);
                     String content = requiredText(args, "content", 300);
-                    if (containsSecret(content)) throw new IllegalArgumentException("I can't save passwords, credentials, payment details, or other secrets.");
+                    if (containsSecret(key + " " + content)) throw new IllegalArgumentException("I can't save passwords, credentials, payment details, or other secrets.");
                     database.saveMemory(ownerId, key, content);
                     memoryUpdated = true;
                     result.put("saved", true).put("content", content);
