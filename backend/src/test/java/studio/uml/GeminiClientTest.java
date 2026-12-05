@@ -77,12 +77,14 @@ class GeminiClientTest {
             requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             byte[] body;
             if (calls.getAndIncrement() == 0) {
-                body = "{\\"error\\":{\\"message\\":\\"Invalid function declaration\\"}}"
-                    .getBytes(StandardCharsets.UTF_8);
+                body = """
+                    {"error":{"message":"Invalid function declaration"}}
+                    """.getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(400, body.length);
             } else {
-                body = "{\\"candidates\\":[{\\"content\\":{\\"role\\":\\"model\\",\\"parts\\":[{\\"text\\":\\"Hello again.\\"}]}}]}"
-                    .getBytes(StandardCharsets.UTF_8);
+                body = """
+                    {"candidates":[{"content":{"role":"model","parts":[{"text":"Hello again."}]}}]}
+                    """.getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(200, body.length);
             }
             exchange.getResponseBody().write(body);
