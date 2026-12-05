@@ -438,7 +438,7 @@ function addResearchSources(article, sources) {
   });details.append(list);article.append(details);
 }
 function extractPlantUml(text){const match=String(text||"").match(/```plantuml\s*\r?\n([\s\S]*?)\r?\n```/i);return match?match[1].trim():"";}
-async function renderPlantUmlPreview(card,source,image,status){
+async function renderPlantUmlPreview(card,source,status){
   status.textContent="Rendering diagram preview…";
   try{
     const response=await fetch("/api/uml/render",{method:"POST",credentials:"same-origin",
@@ -449,10 +449,12 @@ async function renderPlantUmlPreview(card,source,image,status){
     const raw=atob(result.imageData.split(",")[1]);
     card._diagramPngBlob=new Blob([Uint8Array.from(raw,char=>char.charCodeAt(0))],{type:"image/png"});
     card._diagramSource=source;card._diagramImageData=result.imageData;
-    if(!image.isConnected)card.querySelector(".uml-preview-viewport")?.append(image);
+    const preview=card.querySelector(".uml-preview-viewport");
+    const image=document.createElement("img");image.className="uml-preview-image";image.alt="Rendered UML diagram";
+    preview.replaceChildren(image);
     image.onload=()=>{status.hidden=true;card.querySelectorAll(".uml-preview-actions button").forEach(control=>{control.disabled=false;});};
     image.onerror=()=>{status.textContent="The diagram image could not be decoded by this browser.";status.dataset.state="error";};
-    image.src=result.imageData;image.removeAttribute("hidden");
+    image.src=result.imageData;
   }catch(error){status.textContent=error.message||"Diagram preview unavailable. The PlantUML source is still available above.";status.dataset.state="error";}
 }
 function addUmlWorkspace(article,text){
@@ -467,7 +469,7 @@ function addUmlWorkspace(article,text){
   const exportSvg=button("SVG","export-svg","Download vector SVG"),exportPng=button("PNG","export-png","Download PNG image");
   const exportSource=button("PUML","export-source","Download PlantUML source");
   const preview=document.createElement("div");preview.className="uml-preview-viewport";preview.tabIndex=0;preview.setAttribute("role","region");preview.setAttribute("aria-label","Scrollable UML diagram preview");
-  const image=document.createElement("img");image.className="uml-preview-image";image.alt="Rendered UML diagram";image.hidden=true;preview.append(image);
+  
   const status=document.createElement("p");status.className="uml-preview-status";status.setAttribute("role","status");status.textContent="Preparing a visual preview…";
   const privacy=document.createElement("p");privacy.className="uml-preview-privacy";privacy.textContent="Rendering uses the public Kroki service. Your PlantUML source is sent to that service. Avoid including private or confidential information.";
   header.append(heading,actions);card.append(header,preview,status,privacy);article.append(card);
@@ -478,7 +480,7 @@ function addUmlWorkspace(article,text){
   exportSvg.addEventListener("click",async()=>{if(!card._diagramSource)return;try{const response=await fetch("/api/uml/render",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":window.primesupaCsrfToken||"","X-Requested-With":"XMLHttpRequest"},body:JSON.stringify({source:card._diagramSource,format:"svg"}),signal:AbortSignal.timeout(35000)});const result=await response.json().catch(()=>({}));if(!response.ok||!String(result.imageData||"").startsWith("data:image/svg+xml;base64,"))throw new Error(result.error||"SVG export is unavailable.");const raw=atob(result.imageData.split(",")[1]);download(new Blob([Uint8Array.from(raw,char=>char.charCodeAt(0))],{type:"image/svg+xml"}),"primesupa-diagram.svg");}catch(error){status.textContent=error.message||"SVG export failed.";status.dataset.state="error";}});
   exportPng.addEventListener("click",()=>{if(card._diagramPngBlob)download(card._diagramPngBlob,"primesupa-diagram.png");});
   exportSource.addEventListener("click",()=>download(new Blob([source],{type:"text/plain;charset=utf-8"}),"primesupa-diagram.puml"));
-  renderPlantUmlPreview(card,source,image,status);
+  renderPlantUmlPreview(card,source,status);
 }
 function updateSendButtonState() {
   sendButton.disabled = sending || (!input.value.trim() && !pendingImageAttachment);
