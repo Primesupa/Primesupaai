@@ -24,9 +24,9 @@ Primesupa uses Cloudflare Turnstile as a hosted verification service. It is not 
 
 - Set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` in Render. The site key is public and is returned by `GET /api/auth/config`; the secret is read only by the Java backend.
 - The frontend loads Cloudflare's official `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` script asynchronously and explicitly renders the widget in step 2 of the email sign-in/sign-up flow.
-- The widget uses the current page theme, flexible sizing, English, and `interaction-only` appearance. Success, error, expiration and interactive-timeout callbacks update the form state.
-- Registration, email/password login and Google login send the callback token to the backend. The backend posts the token, secret and client IP to `https://challenges.cloudflare.com/turnstile/v0/siteverify`, with a short timeout and fail-closed behavior.
-- The backend checks both `success` and the returned hostname. The only hostname exception is Cloudflare's exact documented test-key pairs, which always report `example.com`.
+- The widget uses the current page theme, flexible sizing, English, and `interaction-only` appearance. Success, error, expiration and interactive-timeout callbacks update the form state. The authentication card is rendered from static HTML before configuration or third-party scripts are requested, so blocked Turnstile cannot hide the form.
+- Registration and email/password login send the callback token to the backend. Google login intentionally does not require Turnstile: its Google ID token is independently verified server-side against the configured OAuth client ID and Google's signature/audience/issuer claims.
+- The backend checks both `success` and the returned hostname for email/password flows. The only hostname exception is Cloudflare's exact documented test-key pairs, which always report `example.com`.
 - Tokens are limited to 2,048 characters, expire after five minutes and are single-use. The widget is reset after every failed authentication attempt.
 
 ### Local development and tests
