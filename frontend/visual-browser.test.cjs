@@ -484,7 +484,7 @@ test("UML answers render previews with zoom controls and SVG and PNG export acti
   const renderResponsePromise=page.waitForResponse(response=>response.url().includes("/api/uml/render"),{timeout:10000});
   const umlReply=["Diagram:","","```plantuml","@startuml","Alice -> Bob: Hello","@enduml","```"].join(String.fromCharCode(10));
   const messageInfo=await page.evaluate(reply=>{const extracted=window.extractPlantUml(reply),message=window.addMessage("assistant",reply,null,false,null,false,true),card=message.querySelector(".uml-preview-card"),rect=card?.getBoundingClientRect();return {extracted,hasCard:Boolean(card),display:card?getComputedStyle(card).display:"missing",parentHidden:message.closest("#conversation")?.hidden,width:rect?.width,height:rect?.height};},umlReply);
-  assert.match(messageInfo.extracted||"",/@startuml[\\s\\S]*@enduml/,JSON.stringify(messageInfo));
+  assert.ok((messageInfo.extracted||"").includes("@startuml")&&(messageInfo.extracted||"").includes("@enduml"),JSON.stringify(messageInfo));
   assert.equal(messageInfo.hasCard,true,JSON.stringify(messageInfo));
   assert.ok(messageInfo.width>0&&messageInfo.height>0,JSON.stringify(messageInfo));
   const renderResponse=await renderResponsePromise;
