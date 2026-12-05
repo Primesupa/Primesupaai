@@ -1805,19 +1805,54 @@ document.addEventListener("keydown", event => {
   profileRemovePhoto.addEventListener("click",()=>{pendingPicture=null;photoPreview.src="/brand-mark.svg";profileRemovePhoto.hidden=true;photoInput.value="";profileError.textContent="";});
   function closeProfileEditor(){profileDialog.hidden=true;document.body.classList.remove("profile-dialog-open");}
   document.querySelector("#profileEditorClose").addEventListener("click",closeProfileEditor);
-  profileForm.addEventListener("submit",async event=>{event.preventDefault();profileError.textContent="";const name=profileNameInput.value.trim();
-    if(!name){profileError.textContent="Enter a display name.";return;}const save=document.querySelector("#profileSave");save.disabled=true;save.textContent="Saving…";
-    try{const result=await authRequest("/api/auth/profile",{displayName:name,picture:pendingPicture});activeUser=result.user;
-      document.querySelector(".auth-profile-button").textContent=activeUser.displayName||"Account";
-      document.querySelector(".account-top-avatar").src=activeUser.picture||"/brand-mark.svg";
-      document.querySelector("#sidebarProfileName").childNodes[0].textContent=(activeUser.displayName||"Your account")+" ";
-      document.querySelector("#sidebarAvatar img").src=activeUser.picture||"/brand-mark.svg";
-      document.querySelector("#accountMenuName").textContent=activeUser.displayName||"Your account";
-      document.querySelector("#accountMenuEmail").textContent=activeUser.email||"";
-      document.querySelector("#accountMenuAvatar").innerHTML=activeUser.picture?'<img alt="" src="'+activeUser.picture.replace(/"/g,"&quot;")+'">':(activeUser.displayName||"P").slice(0,1).toUpperCase();
+  profileForm.addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(profileError)profileError.textContent="";
+    const name=profileNameInput?.value.trim()||"";
+    if(!name){if(profileError)profileError.textContent="Enter a display name.";profileNameInput?.focus();return;}
+    const save=document.querySelector("#profileSave");
+    const saveLabel=save?.querySelector("span");
+    if(save){save.disabled=true;if(saveLabel)saveLabel.textContent="Saving…";else save.setAttribute("aria-label","Saving…");}
+    try{
+      const result=await authRequest("/api/auth/profile",{displayName:name,picture:pendingPicture});
+      if(!result?.user)throw new Error("Your profile could not be updated. Please try again.");
+      activeUser=result.user;
+      const displayName=activeUser.displayName||"Your account";
+      const picture=activeUser.picture||"/brand-mark.svg";
+      const sidebarName=document.querySelector("#sidebarProfileName");
+      const sidebarAvatar=document.querySelector("#sidebarAvatar img");
+      const sidebarEmail=document.querySelector("#sidebarProfileEmail");
+      const menuName=document.querySelector("#accountMenuName");
+      const menuEmail=document.querySelector("#accountMenuEmail");
+      const menuAvatar=document.querySelector("#accountMenuAvatar");
+      if(sidebarName){
+        const small=sidebarName.querySelector("small");
+        sidebarName.replaceChildren(document.createTextNode(displayName+" "));
+        if(small)sidebarName.append(small);
+      }
+      if(sidebarAvatar)sidebarAvatar.src=picture;
+      if(sidebarEmail)sidebarEmail.textContent=activeUser.email||"";
+      if(menuName)menuName.textContent=displayName;
+      if(menuEmail)menuEmail.textContent=activeUser.email||"";
+      if(menuAvatar){
+        menuAvatar.replaceChildren();
+        if(activeUser.picture){
+          const image=document.createElement("img");
+          image.alt="";
+          image.src=activeUser.picture;
+          menuAvatar.append(image);
+        }else{
+          menuAvatar.textContent=displayName.trim().charAt(0).toUpperCase()||"P";
+        }
+      }
+      pendingPicture=activeUser.picture||null;
       closeProfileEditor();
       openAccountPanel("profile");
-    }catch(error){profileError.textContent=error.message;}finally{save.disabled=false;save.textContent="Save changes";}
+    }catch(error){
+      if(profileError)profileError.textContent=error.message||"Your profile could not be updated. Please try again.";
+    }finally{
+      if(save){save.disabled=false;if(saveLabel)saveLabel.textContent="Save changes";else save.removeAttribute("aria-label");}
+    }
   });
   document.querySelector("#profileCancel").addEventListener("click",closeProfileEditor);
   document.querySelector("#profileDialogBackdrop").addEventListener("click",closeProfileEditor);

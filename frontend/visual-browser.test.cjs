@@ -358,6 +358,52 @@ test("sidebar profile opens a social-style profile view and the header search ne
 });
 
 
+test("saving a display name updates the profile and every existing account surface", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  const address = server.address();
+  let page;
+  try {
+    page = await preparePage(browser, address, { width: 1280, height: 850 }, "dark", true);
+    await page.locator("#appLoading").waitFor({ state: "hidden" });
+    await page.locator("#sidebarProfileOpen").waitFor({ state: "visible" });
+    let updatePayload = null;
+    await page.route("**/api/auth/profile", async route => {
+      updatePayload = route.request().postDataJSON();
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          user: {
+            id: "ci-user-1",
+            email: "ci@example.test",
+            displayName: updatePayload.displayName,
+            picture: null
+          }
+        })
+      });
+    });
+    await page.locator("#sidebarProfileOpen").click();
+    await page.locator(".profile-edit-button").click();
+    await page.locator("#profileDialog").waitFor({ state: "visible" });
+    await page.locator("#profileDisplayName").fill("Ayoub Updated");
+    await page.locator("#profileSave").click();
+    await page.locator("#profileDialog").waitFor({ state: "hidden" });
+    assert.deepEqual(updatePayload, { displayName: "Ayoub Updated", picture: null });
+    assert.match(await page.locator("#sidebarProfileName").textContent(), /Ayoub Updated/);
+    assert.equal(await page.locator("#accountMenuName").textContent(), "Ayoub Updated");
+    assert.equal(await page.locator("#accountPanelTitle").textContent(), "Your profile");
+    assert.match(await page.locator(".profile-view-identity h3").textContent(), /Ayoub Updated/);
+    assert.equal(page.__pageErrors.filter(error => /ReferenceError|TypeError|Uncaught/i.test(error)).length, 0,
+      "uncaught JavaScript exceptions: " + page.__pageErrors.join("; "));
+  } finally {
+    if (page) await page.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+
 test("profile editor presents a polished responsive layout and validates oversized photos", async () => {
   const server = await startStaticServer();
   const browser = await chromium.launch({ headless: true });
