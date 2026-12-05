@@ -154,8 +154,13 @@ public final class EmailService {
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() < 200 || response.statusCode() >= 300)
             throw new IllegalStateException("GMAIL_RELAY_HTTP_" + response.statusCode());
-        if (!JSON.readTree(response.body()).path("ok").asBoolean())
-            throw new IllegalStateException("GMAIL_RELAY_DELIVERY_FAILED");
+        var result = JSON.readTree(response.body());
+        if (!result.path("ok").asBoolean()) {
+            String providerError = result.path("error").asText("delivery_failed")
+                .toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9_:-]", "_");
+            if (!providerError.matches("[A-Z0-9_:-]{1,60}")) providerError = "UNKNOWN";
+            throw new IllegalStateException("GMAIL_RELAY_" + providerError);
+        }
     }
 
     private void sendWithSmtp(String recipient, String subject, String body) throws Exception {
