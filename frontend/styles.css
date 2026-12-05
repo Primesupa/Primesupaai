@@ -1573,3 +1573,72 @@ body{font-family:var(--font-ui);font-size:var(--type-14);background:var(--color-
 @media(prefers-reduced-motion:reduce){
   .auth-card{transition:none}
 }
+
+:root{--mobile-header-height:52px;--mobile-keyboard-offset:0px}
+@supports(height:100dvh){body,.app-shell,.main-panel{min-height:100dvh;height:100dvh}}
+html,body{max-width:100%;overflow-x:hidden;overscroll-behavior-x:none}
+@media(max-width:680px){
+ body{height:100dvh;min-height:100dvh;padding:0;overflow:hidden}
+ .app-shell,.main-panel{height:100dvh;min-height:0;width:100%;overflow:hidden}
+ .topbar{position:sticky;top:0;z-index:40;height:52px;flex:0 0 52px;padding:0 12px;padding-top:env(safe-area-inset-top);border-bottom:1px solid var(--border)}
+ .topbar-left{min-width:0;flex:1;gap:8px}.top-actions{flex:0 0 auto;gap:6px}
+ .sidebar-toggle{display:grid!important;width:44px;height:44px;flex:0 0 44px}
+ .mobile-brand{display:flex;align-items:center;gap:8px;min-width:0;max-width:calc(100vw - 150px);height:44px;padding:0;border:0;background:transparent;color:var(--text);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .mobile-brand img{width:23px;height:23px}.model-pill{display:none}.mobile-new{display:grid;width:44px;height:44px}
+ .workspace{width:100%;max-width:none;min-height:0;flex:1;padding:0 16px;overflow:hidden}
+ .welcome{width:100%;min-height:0;margin:auto;padding:16px 0 calc(16px + var(--composer-reserve,140px));justify-content:center}
+ .welcome-mark{width:36px;height:36px;margin-bottom:16px}.welcome h1{font-size:28px;line-height:1.18}
+ .welcome-subtitle{max-width:340px;margin:8px 0 20px;font-size:14px}
+ .starter-grid{grid-template-columns:1fr;gap:8px}.starter-card{min-height:60px;padding:10px 12px}
+ .starter-icon{width:34px;height:34px;flex-basis:34px}.starter-card b{font-size:13px}.starter-card small{font-size:12px}
+ .conversation{width:100%;max-width:none;min-height:0;flex:1;overflow:hidden}
+ .messages{padding:16px 0 calc(22px + var(--composer-reserve,140px));gap:18px;scroll-behavior:smooth;overscroll-behavior:contain}
+ .message{min-width:0;max-width:100%}.message.user{max-width:92%;padding:10px 13px}
+ .message-copy{font-size:15px;line-height:1.65;overflow-wrap:anywhere}
+ .message img,.message svg,.message canvas,.message video{max-width:100%;height:auto}
+ .code-block{max-width:100%;min-width:0;overflow:hidden}.code-block pre{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;white-space:pre}
+ .composer-area{position:fixed;z-index:35;left:0;right:0;bottom:var(--mobile-keyboard-offset);width:100%;max-width:none;margin:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 82%,transparent)}
+ .composer{width:100%;max-width:none;padding:9px 10px 8px;border-radius:20px;background:var(--surface)}
+ .composer textarea{min-height:40px;max-height:120px;padding:5px 4px 7px;font-size:16px;line-height:1.45;overflow-y:auto}
+ .composer-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap;min-width:0}
+ .composer-tools{display:flex;align-items:center;gap:9px;min-width:0;flex:1;overflow:hidden}
+ .attach-menu-wrap{flex:0 0 40px}.attach-button{width:40px;height:40px;flex:0 0 40px}
+ .composer-context{min-width:0;max-width:calc(100% - 48px);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .composer-actions{gap:4px;flex:0 0 auto}.send-button{width:44px;height:44px;flex:0 0 44px;border-radius:14px}
+ .enter-hint,.disclaimer{display:none}.attach-menu{left:0;bottom:calc(100% + 10px);width:min(330px,calc(100vw - 24px))}
+ .sidebar{display:flex!important;position:fixed;z-index:1001;left:0;top:0;bottom:0;width:min(85vw,340px);height:100dvh;max-height:100dvh;flex:0 0 auto;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));border-right:1px solid var(--border);background:var(--sidebar);transform:translateX(-105%);visibility:hidden;transition:transform .22s ease,visibility .22s;box-shadow:18px 0 48px rgba(0,0,0,.32);overflow:hidden}
+ body.mobile-drawer-open .sidebar{transform:translateX(0);visibility:visible}
+ .mobile-drawer-backdrop{position:fixed;z-index:1000;inset:0;border:0;background:rgba(0,0,0,.58);opacity:0;visibility:hidden;transition:opacity .22s,visibility .22s}
+ body.mobile-drawer-open .mobile-drawer-backdrop{opacity:1;visibility:visible}
+ .sidebar .new-chat,.sidebar .side-link,.sidebar .side-prompt{min-height:44px}
+ .sidebar-history{min-height:0;flex:1;overflow:hidden}.chat-history{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ .sidebar-bottom{flex:0 0 auto}.profile{min-height:52px}
+ .chat-dialog,.profile-dialog,.account-panel,.file-editor{align-items:end;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+ .chat-dialog-panel,.profile-dialog-panel,.account-panel-card,.file-editor-dialog{width:100%;max-width:100%;max-height:calc(100dvh - env(safe-area-inset-top) - 16px);overflow-y:auto;overscroll-behavior:contain;border-radius:20px 20px 14px 14px}
+ .account-panel-card{padding:22px 18px}.account-panel-close{width:44px;height:44px}
+ .file-editor-dialog{max-height:calc(100dvh - 16px)}.text-file-editor{min-height:180px;max-height:42dvh}
+ .image-canvas-wrap{min-height:150px;max-height:40dvh}.file-editor-footer{flex-direction:column;align-items:stretch}
+ .file-editor-footer div{display:grid;grid-template-columns:1fr 1fr}.image-studio-frame{min-height:48dvh}
+ input,textarea,select{font-size:16px!important}
+ button,a,[role=button]{-webkit-tap-highlight-color:transparent}
+ .auth-screen{min-height:100dvh;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+ .auth-layout{min-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding-top:92px;padding-bottom:24px}
+ .auth-left{gap:16px}.auth-card{padding:20px 16px}
+ .auth-form input,.auth-field input,.auth-submit,.google-custom-button{font-size:16px;min-height:44px;height:44px}
+}
+@media(max-width:390px){
+ .workspace{padding-left:12px;padding-right:12px}.welcome{padding-top:12px}
+ .welcome h1{font-size:26px}.welcome-subtitle{font-size:13px;margin-bottom:14px}
+ .starter-card{min-height:56px}.composer-area{padding-left:10px;padding-right:10px}
+ .composer-context{font-size:11px}
+}
+@media(min-width:681px) and (max-width:900px){
+ .sidebar{width:240px;flex-basis:240px}.workspace{padding-left:18px;padding-right:18px}
+ .welcome{padding-bottom:36px}.starter-grid{gap:8px}.starter-card{padding:10px}
+ .auth-screen{overflow-y:auto}
+}
+@media(hover:none){
+ .starter-card:hover,.side-link:hover,.new-chat:hover{background:transparent}
+ .starter-card:active,.side-link:active,.new-chat:active{background:var(--surface-hover)}
+}
+@media(prefers-reduced-motion:reduce){.sidebar,.mobile-drawer-backdrop{transition:none}}
