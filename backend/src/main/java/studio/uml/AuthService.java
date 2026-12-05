@@ -40,6 +40,8 @@ public final class AuthService {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final HttpClient TURNSTILE_HTTP = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(3)).build();
+    private static final HttpClient GOOGLE_HTTP = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(5)).build();
     private static final String TURNSTILE_SITEVERIFY =
         "https://challenges.cloudflare.com/turnstile/v0/siteverify";
     private static final String TEST_PASS_SITEKEY = "1x00000000000000000000AA";
@@ -56,6 +58,7 @@ public final class AuthService {
     private final EmailService emailService;
     private final String otpSecret;
     private final String googleClientId;
+    private final String googleClientSecret;
     private final String turnstileSiteKey;
     private final String turnstileSecret;
     private final Map<String, AttemptWindow> attempts = new ConcurrentHashMap<>();
@@ -76,15 +79,23 @@ public final class AuthService {
     public AuthService(MongoDatabaseService database, String googleClientId,
                        EmailService emailService, String otpSecret,
                        String turnstileSiteKey, String turnstileSecret) {
+        this(database, googleClientId, emailService, otpSecret, turnstileSiteKey, turnstileSecret,
+            System.getenv().getOrDefault("GOOGLE_CLIENT_SECRET", ""));
+    }
+
+    public AuthService(MongoDatabaseService database, String googleClientId,
+                       EmailService emailService, String otpSecret,
+                       String turnstileSiteKey, String turnstileSecret, String googleClientSecret) {
         this.database = database;
         this.googleClientId = safe(googleClientId);
+        this.googleClientSecret = safe(googleClientSecret);
         this.emailService = emailService == null ? EmailService.disabled() : emailService;
         this.otpSecret = safe(otpSecret);
         this.turnstileSiteKey = safe(turnstileSiteKey);
         this.turnstileSecret = safe(turnstileSecret);
     }
 
-    public boolean googleConfigured() { return !googleClientId.isBlank(); }
+    public boolean googleConfigured() { return !googleClientId.isBlank() && !googleClientSecret.isBlank(); }
     public String googleClientId() { return googleClientId; }
     public String turnstileSiteKey() { return turnstileSiteKey; }
     public boolean captchaEnabled() { return !turnstileSiteKey.isBlank() && !turnstileSecret.isBlank(); }
@@ -317,6 +328,52 @@ public final class AuthService {
 
     public Login googleLogin(String idToken, String ip, String hostname) throws Exception {
         enforceRateLimit(ip);
+        return completeGoogleLogin(idToken);
+    }
+
+    public Login googleCodeLogin(String authorizationCode, String redirectUri, String ip) throws Exception {
+        enforceRateLimit(ip);
+        if (!googleConfigured()) throw new AuthException("Google sign-in is not configured yet. Add GOOGLE_CLIENT_SECRET in Render.");
+        if (authorizationCode == null || authorizationCode.isBlank() || authorizationCode.length() > 4096)
+            throw new AuthException("Google authorization code is invalid. Please try again.");
+        try {
+            java.net.URI origin = java.net.URI.create(redirectUri == null ? "" : redirectUri);
+            String scheme = origin.getScheme();
+            String host = origin.getHost();
+            boolean secureOrigin = "https".equalsIgnoreCase(scheme);
+            boolean localOrigin = "http".equalsIgnoreCase(scheme) && host != null
+                && (host.equalsIgnoreCase("localhost") || host.equals("127.0.0.1"));
+            String exactOrigin = scheme + "://" + origin.getRawAuthority();
+            if ((!secureOrigin && !localOrigin) || host == null || origin.getRawUserInfo() != null
+                || (origin.getRawPath() != null && !origin.getRawPath().isEmpty())
+                || origin.getRawQuery() != null || origin.getRawFragment() != null
+                || !exactOrigin.equals(redirectUri))
+                throw new AuthException("Google sign-in origin is invalid. Refresh the page and try again.");
+
+            String form = "code=" + URLEncoder.encode(authorizationCode, StandardCharsets.UTF_8)
+                + "&client_id=" + URLEncoder.encode(googleClientId, StandardCharsets.UTF_8)
+                + "&client_secret=" + URLEncoder.encode(googleClientSecret, StandardCharsets.UTF_8)
+                + "&redirect_uri=" + URLEncoder.encode(redirectUri, StandardCharsets.UTF_8)
+                + "&grant_type=authorization_code";
+            HttpRequest request = HttpRequest.newBuilder(URI.create("https://oauth2.googleapis.com/token"))
+                .timeout(Duration.ofSeconds(12))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(form, StandardCharsets.UTF_8)).build();
+            HttpResponse<String> response = GOOGLE_HTTP.send(request,
+                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (response.statusCode() != 200)
+                throw new AuthException("Google could not exchange the authorization code. Check the OAuth client configuration and try again.");
+            String idToken = JSON.readTree(response.body()).path("id_token").asText("");
+            if (idToken.isBlank()) throw new AuthException("Google did not return a verifiable identity. Please try again.");
+            return completeGoogleLogin(idToken);
+        } catch (AuthException error) {
+            throw error;
+        } catch (Exception error) {
+            throw new AuthException("Google sign-in could not be completed. Please try again.");
+        }
+    }
+
+    private Login completeGoogleLogin(String idToken) throws Exception {
         if (!googleConfigured()) throw new AuthException("Google sign-in is not configured yet.");
         if (idToken == null || idToken.length() > 12000) throw new AuthException("Google sign-in could not be verified.");
         GoogleIdTokenVerifier verifier = GOOGLE_VERIFIERS.computeIfAbsent(googleClientId, id ->
