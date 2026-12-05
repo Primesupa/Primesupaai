@@ -365,6 +365,87 @@ test("sidebar account shows an avatar, truncates identity and centers its menu",
   }
 });
 
+test("command palette groups, filters, selected hint and mobile layout", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  const address = server.address();
+  let page;
+  try {
+    page = await preparePage(browser, address, { width: 390, height: 844 }, "dark", true);
+    await page.locator("#appLoading").waitFor({ state: "hidden" });
+    const now = Date.now();
+    await page.route("**/api/chats", route => route.fulfill({
+      status:200,contentType:"application/json",
+      body:JSON.stringify({chats:[
+        {id:"chat-a",title:"Recent Alpha",updatedAt:now-86400000},
+        {id:"chat-b",title:"Recent Beta",updatedAt:now-172800000},
+        {id:"chat-c",title:"Recent Gamma",updatedAt:now-259200000},
+        {id:"chat-d",title:"Recent Delta",updatedAt:now-345600000},
+        {id:"chat-e",title:"Recent Epsilon",updatedAt:now-432000000},
+        {id:"chat-f",title:"Recent Zeta",updatedAt:now-518400000}
+      ]})
+    }));
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.locator("#appLoading").waitFor({state:"hidden"});
+    await page.waitForFunction(() => document.querySelector("#chatHistory")?.querySelectorAll(".history-row").length >= 5);
+    await page.evaluate(() => openCommandPalette());
+    await page.locator("#commandPalette").waitFor({state:"visible"});
+    await page.locator("#commandResults .command-result").first().waitFor({state:"visible"});
+    await page.locator("#commandInput").fill("");
+    const initial = await page.evaluate(() => ({
+      headings:Array.from(document.querySelectorAll(".command-section-heading"),node=>node.textContent),
+      rows:Array.from(document.querySelectorAll(".command-result"),node=>node.innerText),
+      selectedHints:document.querySelectorAll(".command-result.active .command-result-enter").length,
+      visibleHints:Array.from(document.querySelectorAll(".command-result-enter")).filter(node=>getComputedStyle(node).visibility!=="hidden").length,
+      imageIcon:document.querySelector(".command-result-icon svg")?.outerHTML,
+      mobileWidth:document.querySelector(".command-dialog").getBoundingClientRect().width,
+      mobileLeft:document.querySelector(".command-dialog").getBoundingClientRect().left,
+      mobileMaxHeight:parseFloat(getComputedStyle(document.querySelector(".command-dialog")).maxHeight),
+      viewportHeight:window.innerHeight,
+      footerDisplay:getComputedStyle(document.querySelector(".command-footer")).display
+    }));
+    assert.deepEqual(initial.headings,["Actions","UML templates","Recent chats"]);
+    assert.equal(initial.rows.length,11);
+    const paletteOrder=await page.locator("#commandResults").evaluate(node=>Array.from(node.children,child=>
+      child.classList.contains("command-section-heading")?child.textContent:
+      child.classList.contains("command-result")?child.querySelector(".command-result-title")?.textContent:"other"));
+    assert.deepEqual(paletteOrder.slice(0,5),["Actions","Start a new chat","Open Image Studio","Open saved memories","UML templates"]);
+    assert.deepEqual(paletteOrder.slice(5,9),["Use-case diagram","Class diagram","Sequence diagram","Recent chats"]);
+    assert.equal(await page.locator(".command-result-enter").count(),1);
+    assert.match(initial.rows[6],/Recent Alpha/);
+    assert.match(initial.rows[10],/Recent Epsilon/);
+    assert.ok(!initial.rows.some(row=>row.includes("Recent Zeta")));
+    assert.equal(initial.selectedHints,1);
+    assert.equal(initial.visibleHints,1);
+    assert.ok(initial.mobileLeft>=11&&initial.mobileLeft<=13);
+    assert.ok(Math.abs(initial.mobileWidth-366)<1);
+    assert.ok(Math.abs(initial.mobileMaxHeight-initial.viewportHeight*0.70)<=2,
+      `mobile max-height ${initial.mobileMaxHeight}px should be 70% of ${initial.viewportHeight}px`);
+    assert.equal(initial.footerDisplay,"none");
+    await page.locator("#commandInput").fill("recent");
+    const filtered=await page.locator(".command-result-title").allTextContents();
+    assert.equal(filtered.length,6);
+    assert.ok(filtered.at(-1).startsWith("Ask Primesupa: 'recent'"));
+    await page.locator("#commandInput").fill("nothing matches");
+    const empty=await page.locator("#commandResults").innerText();
+    assert.match(empty,/No matches/);
+    assert.match(empty,/Ask Primesupa: 'nothing matches'/);
+    await page.locator("#commandInput").fill("class");
+    assert.equal(await page.locator(".command-result-title").first().textContent(),"Class diagram");
+    assert.ok((await page.locator(".command-result-title").last().textContent()).startsWith("Ask Primesupa: 'class'"));
+    await page.locator("#commandInput").press("ArrowDown");
+    assert.equal(await page.locator(".command-result.active .command-result-title").textContent(),"Ask Primesupa: 'class'");
+    assert.equal(await page.locator(".command-result-enter").count(),1);
+    assert.equal(await page.locator(".command-result.active .command-result-enter").count(),1);
+    assert.equal(await page.locator(".command-result:not(.active) .command-result-enter").count(),0);
+    assert.equal(page.__pageErrors.length,0,"uncaught browser errors: "+page.__pageErrors.join("; "));
+  } finally {
+    if(page)await page.close();
+    await browser.close();
+    await new Promise(resolve=>server.close(resolve));
+  }
+});
+
 test("account and editor overlays keep keyboard focus contained and close with Escape", async () => {
   const server = await startStaticServer();
   const browser = await chromium.launch({ headless: true });
