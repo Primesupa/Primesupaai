@@ -1892,3 +1892,12 @@ a:not(.brand){color:var(--accent-text)}
   .starter-card{min-height:82px;padding:9px}
   .starter-card small{font-size:9px}
 }
+
+/* Sidebar history is part of the sidebar's scroll surface, not a nested scroll pane. */
+.sidebar{height:100dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.sidebar-history{min-height:0;flex:0 0 auto;overflow:visible;display:flex;flex-direction:column}
+.chat-history{min-height:0;overflow:visible;display:flex;flex-direction:column;gap:2px}
+.sidebar-bottom{margin-top:auto;flex:0 0 auto}
+img[src="/brand-mark.svg"]{object-fit:contain}
+:root:not([data-theme="light"]) img[src="/brand-mark.svg"]{filter:brightness(0) invert(1)}
+:root[data-theme="light"] img[src="/brand-mark.svg"]{filter:none}
