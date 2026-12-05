@@ -364,7 +364,6 @@ let savedChats = [];
 let activeChatId = null;
 let activeChatTitle = "New chat";
 let showArchivedChats = false;
-const historySearch = document.querySelector("#historySearch");
 const historyClear = document.querySelector("#clearChatHistory");
 const chatDialog = document.querySelector("#chatDialog");
 const chatDialogTitle = document.querySelector("#chatDialogTitle");
@@ -575,11 +574,9 @@ function renderChatHistory() {
   closeHistoryMenus();
   document.querySelectorAll(".history-menu").forEach(menu => menu.remove());
   historyHost.replaceChildren();
-  const query = "";
-  const matches = chat => (chat.title || "New chat").toLocaleLowerCase().includes(query);
-  const pinned = savedChats.filter(chat => chat.pinned && !chat.archived && matches(chat)).sort((a,b) => b.updatedAt - a.updatedAt);
-  const recent = savedChats.filter(chat => !chat.pinned && !chat.archived && matches(chat)).sort((a,b) => b.updatedAt - a.updatedAt);
-  const archived = savedChats.filter(chat => chat.archived && matches(chat)).sort((a,b) => b.updatedAt - a.updatedAt);
+  const pinned = savedChats.filter(chat => chat.pinned && !chat.archived).sort((a,b) => b.updatedAt - a.updatedAt);
+  const recent = savedChats.filter(chat => !chat.pinned && !chat.archived).sort((a,b) => b.updatedAt - a.updatedAt);
+  const archived = savedChats.filter(chat => chat.archived).sort((a,b) => b.updatedAt - a.updatedAt);
   const section = (title, chats) => {
     if (!chats.length) return;
     const heading = document.createElement("div"); heading.className = "history-group-label"; heading.textContent = title;
