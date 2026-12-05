@@ -429,7 +429,7 @@ async function loadSavedChats() {
       savedChats.push({ ...legacy, id: created.id, serverCreated: true });
     }
     savedChats.sort((a,b) => b.updatedAt - a.updatedAt); savedChats = savedChats.slice(0,13);
-    saveChatCollection(); renderChatHistory();
+    renderChatHistory();
   } catch (_) {
     serverChatReady = false; savedChats = legacyChats.slice(0,13); renderChatHistory();
   }
