@@ -2208,3 +2208,38 @@ img[src="/brand-mark.svg"]{object-fit:contain}
 }
 @media(max-width:390px){.profile-photo-preview-wrap{width:64px;height:64px;flex-basis:64px}.profile-photo-main{align-items:flex-start}.profile-photo-copy p{max-width:190px}}
 @media(prefers-reduced-motion:reduce){.profile-dialog-backdrop,.profile-dialog-panel{animation:none;opacity:1;transform:none}.profile-editor-close,.profile-photo-button,.profile-save-button,.profile-cancel-button{transition:none}}
+
+
+/* Conversation content: keep wide tables and large code samples inside the message scroller. */
+.message-body,.message-copy{min-width:0;max-width:100%}
+.message-table-wrap{
+  width:100%;max-width:100%;margin:14px 0 18px;overflow-x:auto;overscroll-behavior-x:contain;
+  border:1px solid var(--color-border);border-radius:var(--radius-control);
+  scrollbar-width:thin;scrollbar-color:var(--color-border-strong) transparent;
+  -webkit-overflow-scrolling:touch;
+}
+.message-table-wrap:focus-visible{outline:2px solid var(--color-accent);outline-offset:3px}
+.message-table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;color:var(--color-text-primary);font-size:13px;line-height:1.55}
+.message-table th,.message-table td{
+  min-width:132px;max-width:280px;padding:10px 12px;text-align:left;vertical-align:top;
+  border-right:1px solid var(--color-border);border-bottom:1px solid var(--color-border);
+  overflow-wrap:anywhere;white-space:normal;
+}
+.message-table th{background:var(--color-surface-hover);font-weight:650;color:var(--color-text-primary)}
+.message-table td{color:var(--color-text-secondary)}
+.message-table tr:last-child td{border-bottom:0}
+.message-table th:last-child,.message-table td:last-child{border-right:0}
+.code-block{min-width:0;max-width:100%}
+.code-block pre{max-height:min(60vh,520px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;white-space:pre}
+.draft-status{display:block;width:100%;padding:5px 8px 0;color:var(--color-text-muted);font-size:11px;line-height:1.35;text-align:left}
+.draft-status[hidden]{display:none!important}
+.memory-status[data-state="error"]{color:var(--color-danger)}
+.memory-status[data-state="loading"]{opacity:.8}
+.memory-retry{min-height:34px;margin:0 0 10px;padding:0 10px;border:1px solid var(--color-border);border-radius:8px;background:transparent;color:var(--color-text-secondary);font-size:11px;cursor:pointer}
+.memory-retry:hover{background:var(--color-surface-hover);color:var(--color-text-primary)}
+@media(max-width:680px){
+  .message-table{font-size:12px}
+  .message-table th,.message-table td{min-width:116px;padding:9px 10px}
+  .code-block pre{max-height:52dvh;font-size:12px}
+  .draft-status{padding:4px 8px 0;font-size:10px}
+}

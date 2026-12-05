@@ -49,3 +49,28 @@ This is a source-level audit of the current production frontend, not a claim tha
 - Conversation search is currently title-based in the command palette; searching message contents requires a separate product/data decision.
 - The settings panel currently offers appearance only; language, notification, and density controls are not implemented and are not presented as existing features.
 - No new persistence semantics, account settings APIs, or server-side behavior are introduced by this audit.
+
+
+## Follow-up UI pass — 5 December 2026
+
+The second grouped pass addresses the highest-impact remaining client-side gaps while keeping the existing Java 17 backend and static frontend unchanged.
+
+1. **Conversation reading:** Markdown pipe tables now render as semantic tables inside their own horizontal scroll region. Table cells wrap safely, the wrapper is keyboard-focusable, and wide tables no longer force the conversation or page wider.
+2. **Large code samples:** code panes now have a viewport-relative maximum height and their own scroll area. Copy controls have an explicit accessible label.
+3. **Scroll stability:** new messages follow the latest response only when the reader is already near the bottom. Restoring a saved conversation no longer calls `scrollIntoView` for every historical message; it renders the history and moves the message scroller to the end once.
+4. **Draft recovery:** unsent text is saved in `sessionStorage`, scoped to the authenticated account, and restored after a reload in the same tab. It is never sent to the server as a draft. Sending or clearing the text removes the stored draft. Attachments are intentionally not persisted.
+5. **Mobile composer clearance:** a `ResizeObserver` measures the actual composer height and updates the mobile content reserve, including when the textarea or pending-image preview grows. This reduces the chance that the last response is hidden behind the fixed composer.
+6. **Memory feedback:** memory loading now has explicit loading, empty, ready and error states plus a retry action. Memory deletion now asks for confirmation, and failure messages remain actionable without exposing raw server errors.
+
+## Follow-up regression coverage
+
+- Playwright verifies a wide Markdown table stays in its own horizontal scroller, a code pane is height-bounded, and the page does not gain horizontal overflow at 390×844.
+- Playwright verifies an account-scoped unsent draft survives a reload in the same tab.
+- Existing auth, profile, dialog, sidebar and desktop/mobile screenshot tests remain in place.
+
+## Remaining product decisions
+
+- Full-text search across message bodies still requires a deliberate data/indexing decision; the current command palette searches chat titles and commands.
+- Conversation virtualization is not introduced: the app intentionally retains its existing 13-chat sidebar and per-chat history model. If very large single-chat histories become common, measure real performance before adding windowing.
+- Attachments are not included in draft recovery; they remain in the existing in-memory attachment flow.
+- Settings remain appearance-only; no unsupported language, notification, or density controls are implied.

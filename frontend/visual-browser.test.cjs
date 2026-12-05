@@ -38,7 +38,7 @@ async function revealHomeFixture(page) {
   await page.waitForTimeout(100);
 }
 
-async function preparePage(browser, address, viewport, theme) {
+async function preparePage(browser, address, viewport, theme, authenticated = false) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.stack || error.message));
@@ -57,9 +57,11 @@ async function preparePage(browser, address, viewport, theme) {
     })
   }));
   await page.route("**/api/auth/me", route => route.fulfill({
-    status: 401,
+    status: authenticated ? 200 : 401,
     contentType: "application/json",
-    body: JSON.stringify({ authenticated: false })
+    body: JSON.stringify(authenticated
+      ? { authenticated: true, user: { id: "ci-user-1", email: "ci@example.test", displayName: "CI User", picture: null } }
+      : { authenticated: false })
   }));
   await page.route("**/api/chats", route => route.fulfill({
     status: 200,
@@ -401,6 +403,82 @@ test("profile editor presents a polished responsive layout and validates oversiz
 
     assert.equal(page.__pageErrors.filter(error => /ReferenceError|TypeError|Uncaught/i.test(error)).length, 0,
       "uncaught JavaScript exceptions: " + page.__pageErrors.join("; "));
+  } finally {
+    if (page) await page.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+
+test("conversation tables and long code blocks stay readable inside the message viewport", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  const address = server.address();
+  let page;
+  try {
+    page = await preparePage(browser, address, { width: 390, height: 844 }, "dark");
+    await revealHomeFixture(page);
+    await page.route("**/api/chat", route => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        reply: [
+          "| Feature | Description | Owner | Status |",
+          "|---|---|---|---|",
+          "| Responsive layout | Handles phones, tablets and desktop widths | Frontend | Complete |",
+          "| Conversation history | Keeps older messages available without moving the page | Workspace | In progress |",
+          "",
+          "\`\`\`javascript",
+          "const response = await fetch('/api/chat');",
+          "const data = await response.json();",
+          "console.log(data);",
+          "\`\`\`"
+        ].join("\n")
+      })
+    }));
+    await page.locator("#message").fill("Show me a table and code sample");
+    await page.locator("#chatForm").evaluate(form => form.requestSubmit());
+    await page.locator(".message.assistant .message-table").waitFor({ state: "visible" });
+    const layout = await page.evaluate(() => {
+      const wrap = document.querySelector(".message-table-wrap");
+      const pre = document.querySelector(".code-block pre");
+      return {
+        tableWidth: wrap.clientWidth,
+        tableScrollWidth: wrap.scrollWidth,
+        preMaxHeight: getComputedStyle(pre).maxHeight,
+        bodyScrollWidth: document.querySelector(".messages").scrollWidth,
+        viewportWidth: window.innerWidth
+      };
+    });
+    assert.ok(layout.tableScrollWidth > layout.tableWidth, "wide response tables should scroll horizontally inside their own wrapper");
+    assert.ok(parseFloat(layout.preMaxHeight) > 0, "large code blocks should have a bounded scroll area");
+    assert.ok(layout.bodyScrollWidth <= layout.viewportWidth, "wide response content must not widen the page");
+    assert.equal(page.__pageErrors.filter(error => /ReferenceError|TypeError|Uncaught/i.test(error)).length, 0,
+      "uncaught browser errors: " + page.__pageErrors.join("; "));
+  } finally {
+    if (page) await page.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("unsent composer drafts are restored after a reload within the same signed-in tab", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  const address = server.address();
+  let page;
+  try {
+    page = await preparePage(browser, address, { width: 1280, height: 800 }, "dark", true);
+    await page.locator("#appLoading").waitFor({ state: "hidden" });
+    await page.locator("#message").waitFor({ state: "visible" });
+    await page.locator("#message").fill("Continue my architecture review from this draft.");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator("#appLoading").waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.querySelector("#message")?.value === "Continue my architecture review from this draft.");
+    assert.match(await page.locator(".draft-status").textContent(), /Recovered an unsent draft/);
+    assert.equal(page.__pageErrors.filter(error => /ReferenceError|TypeError|Uncaught/i.test(error)).length, 0,
+      "uncaught browser errors: " + page.__pageErrors.join("; "));
   } finally {
     if (page) await page.close();
     await browser.close();

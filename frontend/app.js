@@ -4,6 +4,12 @@ const messages = document.querySelector("#messages");
 const welcome = document.querySelector("#welcome");
 const conversation = document.querySelector("#conversation");
 const composerArea = document.querySelector(".composer-area");
+const draftStatus = document.createElement("span");
+draftStatus.className = "draft-status";
+draftStatus.setAttribute("role", "status");
+draftStatus.setAttribute("aria-live", "polite");
+draftStatus.hidden = true;
+composerArea.insertBefore(draftStatus, composerArea.querySelector(".disclaimer"));
 const workspace = document.querySelector(".workspace");
 const sendButton = document.querySelector(".send-button");
 const themeToggle = document.querySelector("#themeToggle");
@@ -109,21 +115,82 @@ function normalizeAssistantText(text) {
     .join("\n")
     .trim();
 }
+function appendMarkdownTable(container, rows) {
+  const cellsFor = line => {
+    let value = line.trim();
+    if (value.startsWith("|")) value = value.slice(1);
+    if (value.endsWith("|")) value = value.slice(0, -1);
+    return value.split("|").map(cell => cell.trim());
+  };
+  const wrap = document.createElement("div");
+  wrap.className = "message-table-wrap";
+  wrap.setAttribute("role", "region");
+  wrap.setAttribute("aria-label", "Scrollable response table");
+  wrap.tabIndex = 0;
+  const table = document.createElement("table");
+  table.className = "message-table";
+  const head = document.createElement("thead");
+  const headRow = document.createElement("tr");
+  cellsFor(rows[0]).forEach(value => {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    appendInline(cell, value);
+    headRow.append(cell);
+  });
+  head.append(headRow);
+  const body = document.createElement("tbody");
+  rows.slice(2).forEach(line => {
+    const values = cellsFor(line);
+    if (!values.some(Boolean)) return;
+    const row = document.createElement("tr");
+    const count = Math.max(values.length, headRow.children.length);
+    for (let index = 0; index < count; index += 1) {
+      const cell = document.createElement("td");
+      appendInline(cell, values[index] || "");
+      row.append(cell);
+    }
+    body.append(row);
+  });
+  table.append(head, body);
+  wrap.append(table);
+  container.append(wrap);
+}
+function appendPlainText(container, value) {
+  const lines = String(value).trim().split(/\n/);
+  let paragraph = document.createElement("div");
+  paragraph.className = "message-copy";
+  const flush = () => {
+    if (paragraph.textContent.trim()) container.append(paragraph);
+    paragraph = document.createElement("div");
+    paragraph.className = "message-copy";
+  };
+  const isTableLine = line => line.includes("|") && line.split("|").length >= 3;
+  const isDivider = line => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
+  for (let index = 0; index < lines.length; index += 1) {
+    if (isTableLine(lines[index]) && index + 1 < lines.length && isDivider(lines[index + 1])) {
+      flush();
+      const tableRows = [lines[index], lines[index + 1]];
+      index += 2;
+      while (index < lines.length && isTableLine(lines[index]) && !isDivider(lines[index])) {
+        tableRows.push(lines[index]);
+        index += 1;
+      }
+      index -= 1;
+      appendMarkdownTable(container, tableRows);
+      continue;
+    }
+    if (index) paragraph.append(document.createElement("br"));
+    appendInline(paragraph, lines[index].replace(/\\([*_])/g, "$1"));
+  }
+  flush();
+}
 function appendTextWithCode(container, text) {
   text = normalizeAssistantText(text);
   const marker = String.fromCharCode(96).repeat(3);
   const codePattern = new RegExp(marker + "([\\w-]*)\\n([\\s\\S]*?)" + marker, "g");
   const parts = String(text || "").split(codePattern);
   for (let i = 0; i < parts.length; i += 3) {
-    if (parts[i]) {
-      const block = document.createElement("div");
-      block.className = "message-copy";
-      parts[i].trim().split(/\n/).forEach((line, index) => {
-        if (index) block.append(document.createElement("br"));
-        appendInline(block, line.replace(/\\([*_])/g, "$1"));
-      });
-      if (block.textContent.trim()) container.append(block);
-    }
+    if (parts[i]) appendPlainText(container, parts[i]);
     if (i + 2 < parts.length) {
       const codeWrap = document.createElement("div");
       codeWrap.className = "code-block";
@@ -132,16 +199,26 @@ function appendTextWithCode(container, text) {
       const language = document.createElement("span");
       language.textContent = parts[i + 1] || "CODE";
       const copy = document.createElement("button");
-      copy.type = "button"; copy.className = "copy-code"; copy.textContent = "Copy code";
+      copy.type = "button";
+      copy.className = "copy-code";
+      copy.textContent = "Copy code";
+      copy.setAttribute("aria-label", "Copy code block");
       const pre = document.createElement("pre");
       const code = document.createElement("code");
       code.textContent = parts[i + 2].trim();
       copy.addEventListener("click", async () => {
-        try { await navigator.clipboard.writeText(code.textContent); copy.textContent = "Copied";
-          setTimeout(() => { copy.textContent = "Copy code"; }, 1400);
-        } catch (_) { copy.textContent = "Select code to copy"; }
+        try {
+          await navigator.clipboard.writeText(code.textContent);
+          copy.textContent = "Copied";
+          window.setTimeout(() => { copy.textContent = "Copy code"; }, 1400);
+        } catch (_) {
+          copy.textContent = "Select code to copy";
+        }
       });
-      codeHead.append(language, copy); pre.append(code); codeWrap.append(codeHead, pre); container.append(codeWrap);
+      codeHead.append(language, copy);
+      pre.append(code);
+      codeWrap.append(codeHead, pre);
+      container.append(codeWrap);
     }
   }
 }
@@ -179,7 +256,14 @@ function downloadTextBlob(blob, fileName) {
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-function addMessage(role, text, savedFile, saveRequested = false, imageAttachment = null, memoryUpdated = false) {
+function isNearMessageBottom() {
+  return messages.scrollHeight - messages.clientHeight - messages.scrollTop < 180;
+}
+function scrollMessagesToBottom(behavior = "smooth") {
+  requestAnimationFrame(() => messages.scrollTo({ top: messages.scrollHeight, behavior }));
+}
+function addMessage(role, text, savedFile, saveRequested = false, imageAttachment = null, memoryUpdated = false, autoScroll = true) {
+  const followLatest = autoScroll && isNearMessageBottom();
   showConversation();
   const article = document.createElement("article");
   article.className = "message " + role;
@@ -253,7 +337,7 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
     article.append(chip);
   }
   messages.append(article);
-  article.scrollIntoView({ behavior: "smooth", block: "end" });
+  if (followLatest) scrollMessagesToBottom();
   return article;
 }
 function updateSendButtonState() {
@@ -286,12 +370,13 @@ async function submit(text, imageAttachment = null) {
   pendingImageAttachment = null;
   updatePendingAttachment();
   input.value = "";
+  clearDraft();
   resizeInput();
   const pending = document.createElement("article");
   pending.className = "message assistant pending";
   pending.innerHTML = '<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark.svg" alt=""><span>Primesupa</span><span class="thinking-label">Thinking</span></div><div class="thinking"><i></i><i></i><i></i><span>Thinking through your question…</span></div>';
   messages.append(pending);
-  pending.scrollIntoView({ behavior: "smooth", block: "end" });
+  scrollMessagesToBottom();
   setBusy(true);
   try {
     const response = await fetch("/api/chat", {
@@ -334,15 +419,57 @@ async function submit(text, imageAttachment = null) {
     input.focus();
   }
 }
+function persistDraft() {
+  if (!draftStorageKey) return;
+  try {
+    if (input.value.trim()) {
+      sessionStorage.setItem(draftStorageKey, input.value.slice(0, 12000));
+      draftStatus.textContent = "Draft saved in this tab · not sent yet";
+      draftStatus.hidden = false;
+    } else {
+      sessionStorage.removeItem(draftStorageKey);
+      draftStatus.hidden = true;
+    }
+  } catch (_) { draftStatus.hidden = true; }
+}
+function restoreDraft() {
+  if (!draftStorageKey) return;
+  try {
+    const draft = sessionStorage.getItem(draftStorageKey) || "";
+    if (!draft) return;
+    input.value = draft.slice(0, 12000);
+    resizeInput();
+    updateSendButtonState();
+    draftStatus.textContent = "Recovered an unsent draft from this tab";
+    draftStatus.hidden = false;
+  } catch (_) { draftStatus.hidden = true; }
+}
+function clearDraft() {
+  if (draftStorageKey) {
+    try { sessionStorage.removeItem(draftStorageKey); } catch (_) {}
+  }
+  draftStatus.hidden = true;
+}
+function syncComposerReserve() {
+  if (!window.matchMedia("(max-width:680px)").matches) { root.style.removeProperty("--composer-reserve"); return; }
+  const height = Math.ceil(composerArea.getBoundingClientRect().height + 24);
+  root.style.setProperty("--composer-reserve", height + "px");
+}
+if (typeof ResizeObserver === "function") {
+  const composerObserver = new ResizeObserver(syncComposerReserve);
+  composerObserver.observe(composerArea);
+}
+window.addEventListener("resize", syncComposerReserve);
 function resizeInput() {
   input.style.height = "auto";
   input.style.height = Math.min(input.scrollHeight, 192) + "px";
+  syncComposerReserve();
 }
 form.addEventListener("submit", event => {
   event.preventDefault();
   submit(input.value);
 });
-input.addEventListener("input", () => { resizeInput(); updateSendButtonState(); });
+input.addEventListener("input", () => { resizeInput(); updateSendButtonState(); persistDraft(); });
 updateSendButtonState();
 input.addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey && window.matchMedia("(min-width:681px)").matches) {
@@ -360,6 +487,8 @@ document.querySelectorAll("[data-prompt]").forEach(button => {
 });
 const historyHost = document.querySelector("#chatHistory");
 const CHAT_STORE_KEY = "primesupa-chat-history-v1";
+const DRAFT_STORE_KEY = "primesupa-chat-draft-v1";
+let draftStorageKey = null;
 let activeStoreKey = CHAT_STORE_KEY;
 let savedChats = [];
 let activeChatId = null;
@@ -641,8 +770,8 @@ async function openSavedChat(id) {
   catch (error) { console.warn("Could not load chat:", error.message); return; }
   activeChatId = chat.id; activeChatTitle = chat.title || "New chat";
   conversationHistory = Array.isArray(chat.history) ? chat.history.slice(-100) : [];
-  messages.replaceChildren(); conversationHistory.forEach(item => addMessage(item.role, item.content, null, false, item.attachment || null));
-  if (conversationHistory.length) showConversation(); else showWelcome();
+  messages.replaceChildren(); conversationHistory.forEach(item => addMessage(item.role, item.content, null, false, item.attachment || null, false, false));
+  if (conversationHistory.length) { showConversation(); messages.scrollTop = messages.scrollHeight; } else showWelcome();
   renderChatHistory();
 }
 
@@ -731,7 +860,7 @@ document.addEventListener("keydown", event => { if (event.key === "Escape") clos
 document.querySelector("#newChat").addEventListener("click", () => {
   if (sending) return;
   messages.replaceChildren(); conversationHistory = []; activeChatId = null; activeChatTitle = "New chat";
-  showWelcome(); input.value = ""; resizeInput(); updateSendButtonState(); renderChatHistory(); input.focus();
+  showWelcome(); input.value = ""; clearDraft(); resizeInput(); updateSendButtonState(); renderChatHistory(); input.focus();
 });
 
 function returnToWorkspaceHome(event) {
@@ -1310,6 +1439,8 @@ document.addEventListener("keydown", event => {
     const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Authentication failed. Please try again.");return data;}
   function activateAccount(user,showGreeting=false,deferChatLoad=false){
     activeUser=user;
+    draftStorageKey=DRAFT_STORE_KEY+":"+user.id;
+    restoreDraft();
     activeStoreKey=CHAT_STORE_KEY+":"+user.id;savedChats=[];activeChatId=null;activeChatTitle="New chat";
     const firstName=(user.displayName||"there").trim().split(/\s+/)[0];
     document.querySelector("#greeting").textContent="Welcome back, "+firstName+".";
@@ -1601,21 +1732,43 @@ document.addEventListener("keydown", event => {
     }
     const data=sections[section]||sections.settings;add("h3","",data[0]);add("p","account-panel-description",data[1]);
     if(section==="memory"){
-      const list=add("div","memory-list");const status=add("p","account-panel-description","Loading saved memories…");
+      const list=add("div","memory-list");
+      const status=add("p","account-panel-description memory-status","Loading saved memories…");
+      status.setAttribute("role","status");status.setAttribute("aria-live","polite");
+      const retry=add("button","memory-retry","Retry loading memories");retry.type="button";retry.hidden=true;
       const refresh=async()=>{
+        status.dataset.state="loading";status.textContent="Loading saved memories…";retry.hidden=true;
         try{
-          const result=await chatApi("/api/memories");list.replaceChildren();status.textContent=result.memories.length?result.memories.length+" of 50 saved memories":"No saved memories yet.";
-          result.memories.forEach(memory=>{
+          const result=await chatApi("/api/memories");
+          const memories=Array.isArray(result.memories)?result.memories:[];
+          list.replaceChildren();
+          status.textContent=memories.length?memories.length+" of 50 saved memories":"No saved memories yet.";
+          status.dataset.state=memories.length?"ready":"empty";
+          memories.forEach(memory=>{
             const item=document.createElement("div");item.className="memory-item";
             const content=document.createElement("p");content.textContent=memory.content;
             const remove=document.createElement("button");remove.type="button";remove.className="memory-delete";remove.textContent="Delete";
-            remove.addEventListener("click",async()=>{remove.disabled=true;try{await chatApi("/api/memories/"+encodeURIComponent(memory.id),"DELETE");await refresh();}catch(error){status.textContent=error.message;remove.disabled=false;}});
+            remove.addEventListener("click",()=>openChatDialog({
+              title:"Delete this saved memory?",
+              description:"This saved memory will be permanently deleted. Your conversations will remain unchanged.",
+              confirmLabel:"Delete memory",danger:true,
+              onConfirm:async()=>{
+                remove.disabled=true;
+                try{await chatApi("/api/memories/"+encodeURIComponent(memory.id),"DELETE");await refresh();}
+                catch(_){status.dataset.state="error";status.textContent="That memory could not be deleted. Please try again.";retry.hidden=false;remove.disabled=false;}
+              }
+            }));
             item.append(content,remove);list.append(item);
           });
-        }catch(error){status.textContent=error.message;}
+        }catch(_){
+          list.replaceChildren();status.dataset.state="error";
+          status.textContent="Saved memories couldn't be loaded. Check your connection and try again.";
+          retry.hidden=false;
+        }
       };
+      retry.addEventListener("click",refresh);
       const clear=add("button","memory-clear-button","Delete all memories");clear.type="button";clear.addEventListener("click",()=>{
-        openChatDialog({title:"Delete all saved memories?",description:"All saved memories will be permanently deleted. Your chats will remain unchanged.",confirmLabel:"Delete all memories",danger:true,onConfirm:async()=>{try{await chatApi("/api/memories/all","DELETE");await refresh();}catch(error){status.textContent=error.message;}}});
+        openChatDialog({title:"Delete all saved memories?",description:"All saved memories will be permanently deleted. Your chats will remain unchanged.",confirmLabel:"Delete all memories",danger:true,onConfirm:async()=>{try{await chatApi("/api/memories/all","DELETE");await refresh();}catch(_){status.dataset.state="error";status.textContent="Saved memories couldn't be deleted. Please try again.";retry.hidden=false;}}});
       });
       refresh();
     }else if(section==="settings"){
