@@ -1450,8 +1450,10 @@ document.addEventListener("keydown", event => {
           const response=await Startup.fetchWithRetry(fetch,"/api/auth/me",{
             credentials:"same-origin",cache:"no-store"
           },10000,5,1000);
+          if(response.status===401)return null;
+          if(!response.ok)throw new Error("Session verification failed (HTTP "+response.status+").");
           const session=await response.json().catch(()=>({}));
-          return response.ok&&session.authenticated&&session.user?session.user:null;
+          return session.authenticated&&session.user?session.user:null;
         },
         showApp:user=>activateAccount(user,false,true),
         loadChats:async()=>{
@@ -1462,7 +1464,15 @@ document.addEventListener("keydown", event => {
         },
         showSignIn:error=>{
           screen.hidden=false;
-          if(error)errorBox.textContent="We couldn't verify your session. Please sign in again.";
+          errorBox.textContent="";
+          errorBox.dataset.state="";
+          errorBox.setAttribute("role","alert");
+          const hadSessionCookie=document.cookie.split(";").some(part=>part.trim()==="primesupa_session_hint=1");
+          if(error&&hadSessionCookie){
+            errorBox.textContent="We couldn't verify your session. Please sign in again.";
+            errorBox.dataset.state="info";
+            errorBox.setAttribute("role","status");
+          }
         },
         hideLoader:hideAppLoading
       });

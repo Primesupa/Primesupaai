@@ -373,6 +373,7 @@ public final class ChatServer {
             if ("logout".equals(action)) {
                 authService.logout(cookie(x, "primesupa_session"));
                 x.getResponseHeaders().add("Set-Cookie", sessionCookie("", x, true));
+                x.getResponseHeaders().add("Set-Cookie", sessionHintCookie(x, true));
                 send(x, 200, "{\"ok\":true}", "application/json");
                 return;
             }
@@ -402,6 +403,7 @@ public final class ChatServer {
                 default -> throw new AuthService.AuthException("Unsupported authentication action.");
             }
             x.getResponseHeaders().add("Set-Cookie", sessionCookie(login.sessionToken(), x, false));
+            x.getResponseHeaders().add("Set-Cookie", sessionHintCookie(x, false));
             send(x, 200, JSON.writeValueAsString(JSON.createObjectNode()
                 .put("ok", true).set("user", userJson(login.user()))), "application/json");
         } catch (AuthService.RateLimitException e) {
@@ -437,6 +439,7 @@ public final class ChatServer {
                 case "verify-email" -> {
                     AuthService.Login login = authService.verifyEmail(email, code, ip);
                     x.getResponseHeaders().add("Set-Cookie", sessionCookie(login.sessionToken(), x, false));
+                    x.getResponseHeaders().add("Set-Cookie", sessionHintCookie(x, false));
                     send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().put("ok", true)
                         .set("user", userJson(login.user()))), "application/json");
                 }
@@ -504,6 +507,11 @@ public final class ChatServer {
 
     private static String sessionCookie(String value, HttpExchange x, boolean clear) {
         return "primesupa_session=" + value + "; Path=/; HttpOnly; SameSite=Lax"
+            + (isHttps(x) ? "; Secure" : "") + (clear ? "; Max-Age=0" : "; Max-Age=2592000");
+    }
+
+    private static String sessionHintCookie(HttpExchange x, boolean clear) {
+        return "primesupa_session_hint=1; Path=/; SameSite=Lax"
             + (isHttps(x) ? "; Secure" : "") + (clear ? "; Max-Age=0" : "; Max-Age=2592000");
     }
 

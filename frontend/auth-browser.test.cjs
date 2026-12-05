@@ -58,6 +58,12 @@ test("sign-in page loads without uncaught browser errors", async () => {
     await page.goto(`http://127.0.0.1:${address.port}/index.html`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector("#authSwitch");
     await page.waitForFunction(() => {
+      const message = document.querySelector("#authError");
+      return message && message.textContent.trim() === "";
+    });
+    assert.equal((await page.locator("#authError").textContent()).trim(), "",
+      "an ordinary signed-out 401 response must not display a session verification message");
+    await page.waitForFunction(() => {
       const button = document.querySelector("#googleSignIn button");
       return button && !button.disabled;
     }, { timeout: 15000 });
