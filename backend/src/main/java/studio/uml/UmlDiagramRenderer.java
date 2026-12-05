@@ -19,10 +19,8 @@ public final class UmlDiagramRenderer {
         if (source == null || source.isBlank()) throw new IllegalArgumentException("Diagram source is empty.");
         String clean = source.strip();
         if (clean.length() > MAX_SOURCE) throw new IllegalArgumentException("Diagram source is too large.");
-        if (!clean.startsWith("@startuml") || !clean.endsWith("@enduml"))
-            throw new IllegalArgumentException("A diagram must start with @startuml and end with @enduml.");
-        if (java.util.regex.Pattern.compile("(?im)^\\s*!(?:include(?:url)?|import)\\b").matcher(clean).find())
-            throw new IllegalArgumentException("External and local PlantUML imports are disabled for safe rendering.");
+        UmlSourceValidator.Result validation = new UmlSourceValidator().validate(clean);
+        if (!validation.valid()) throw new IllegalArgumentException(String.join(" ", validation.errors()));
         return clean;
     }
 

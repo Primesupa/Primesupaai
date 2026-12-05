@@ -73,6 +73,9 @@ public final class AgentToolRegistry {
         declarations.add(declaration("forget_memory",
             "Remove a saved memory when the user explicitly asks you to forget it. Use the exact memory key or remembered fact.",
             "query", "The exact memory key or fact to remove."));
+        declarations.add(declaration("validate_uml",
+            "Run conservative static checks on PlantUML source before saving or rendering it. Checks wrapper markers, forbidden imports, duplicate aliases and use-case include/extend endpoints. This is not a full PlantUML parser or proof of semantic correctness.",
+            "plantuml", "Complete PlantUML source, maximum 50000 characters."));
 
         return tools;
     }
@@ -126,6 +129,16 @@ public final class AgentToolRegistry {
                     boolean deleted = database.deleteMemoryMatching(ownerId, query);
                     memoryUpdated |= deleted;
                     result.put("deleted", deleted);
+                }
+                case "validate_uml" -> {
+                    String source = requiredText(args, "plantuml", 50_000);
+                    UmlSourceValidator.Result validation = new UmlSourceValidator().validate(source);
+                    result.put("valid", validation.valid());
+                    result.put("validationLevel", "static structural checks only; not a full PlantUML parser or semantic proof");
+                    var errors = result.putArray("errors");
+                    validation.errors().forEach(errors::add);
+                    var warnings = result.putArray("warnings");
+                    validation.warnings().forEach(warnings::add);
                 }
                 default -> result.put("error", "This tool is not available. Choose only a declared tool.");
             }

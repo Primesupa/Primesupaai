@@ -11,9 +11,9 @@ public final class GenerateUmlTool {
     public Path execute(String fileName, String plantUml) throws IOException {
         if (plantUml == null || plantUml.isBlank()) throw new IllegalArgumentException("PlantUML source is empty.");
         String source = plantUml.strip();
-        if (!source.startsWith("@startuml") || !source.endsWith("@enduml"))
-            throw new IllegalArgumentException("A diagram must start with @startuml and end with @enduml.");
-        if (source.length() > 100_000) throw new IllegalArgumentException("Diagram is too large.");
+        if (source.length() > 50_000) throw new IllegalArgumentException("Diagram is too large.");
+        UmlSourceValidator.Result validation = new UmlSourceValidator().validate(source);
+        if (!validation.valid()) throw new IllegalArgumentException(String.join(" ", validation.errors()));
         return workspace.writePlantUml(fileName, source + System.lineSeparator());
     }
 }

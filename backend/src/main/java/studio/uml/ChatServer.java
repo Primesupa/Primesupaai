@@ -125,7 +125,8 @@ public final class ChatServer {
           Warn users not to send confidential diagram content to public Kroki.
 
         AGENT TOOL USE
-        - You have access to model-selected tools: search_web, calculate, convert_units and get_current_time.
+        - You have access to model-selected tools: search_web, calculate, convert_units, get_current_time, save_memory, forget_memory and validate_uml.
+        - Before presenting a substantial PlantUML diagram as ready, call validate_uml with the complete source. Fix reported errors and retry. Explain that this is static validation, not full parser or semantic proof.
         - You decide dynamically whether a tool is needed. Do not wait for the user to say "search the web".
         - For current, recent, location-specific or otherwise changeable facts, use search_web before answering.
           This includes exchange rates, weather, prices, news, current versions, opening hours and live status.

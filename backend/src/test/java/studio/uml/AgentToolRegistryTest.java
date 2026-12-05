@@ -11,11 +11,25 @@ class AgentToolRegistryTest {
 
     @Test void exposesOnlyTheApprovedGeminiFunctions() {
         var declarations = registry.declarations().get(0).path("functionDeclarations");
-        assertEquals(6, declarations.size());
+        assertEquals(7, declarations.size());
         assertEquals("search_web", declarations.get(0).path("name").asText());
         assertEquals("calculate", declarations.get(1).path("name").asText());
         assertEquals("convert_units", declarations.get(2).path("name").asText());
         assertEquals("get_current_time", declarations.get(3).path("name").asText());
+    }
+
+    @Test void declaresStaticUmlValidationTool() {
+        var declarations = registry.declarations().get(0).path("functionDeclarations");
+        var validate = declarations.get(6);
+        assertEquals("validate_uml", validate.path("name").asText());
+        assertTrue(validate.path("parameters").path("properties").has("plantuml"));
+    }
+
+    @Test void validatesPlantUmlThroughTheCallableTool() throws Exception {
+        var args = json.createObjectNode().put("plantuml", "@startuml\\nactor User\\nusecase \\"Open book\\" as Open\\nusecase \\"Save changes\\" as Save\\nSave ..> Open : <<extend>>\\n@enduml");
+        var result = registry.execute("validate_uml", args);
+        assertTrue(result.path("valid").asBoolean(), result.toString());
+        assertTrue(result.path("errors").isArray());
     }
 
     @Test void declaresMemoryToolsForModelDecidedPersistence() {
