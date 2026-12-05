@@ -51,6 +51,7 @@
         <div class="history-heading"><span class="sidebar-label">YOUR CHATS</span><button id="clearChatHistory" class="history-clear" type="button" title="Delete all saved chats" aria-label="Delete all saved chats">Clear all</button></div>
         <label class="history-search-wrap"><span aria-hidden="true">⌕</span><input id="historySearch" type="search" placeholder="Search chats" autocomplete="off" aria-label="Search recent chats"></label>
         <div id="chatHistory" class="chat-history" aria-label="Recent chats"></div>
+        <p class="history-retention-note">Your 13 most recent chats are kept.</p>
       </div>
       <div class="sidebar-bottom">
         <div class="guard-card"><span class="guard-icon">✓</span><span><b>AI assistant online</b><small>General help · UML specialist</small></span><span class="online-dot"></span></div>
@@ -59,6 +60,7 @@
           <div class="account-menu-heading"><span class="account-menu-avatar" id="accountMenuAvatar">P</span><span><b id="accountMenuName">Your account</b><small id="accountMenuEmail"></small></span></div>
           <button type="button" role="menuitem" data-account-action="profile"> <span>◉</span> Profile</button>
           <button type="button" role="menuitem" data-account-action="personalization"><span>✧</span> Personalization</button>
+          <button type="button" role="menuitem" data-account-action="memory"><span>✦</span> Memory</button>
           <button type="button" role="menuitem" data-account-action="settings"><span>⚙</span> Settings</button>
           <div class="account-menu-separator"></div>
           <button type="button" role="menuitem" data-account-action="help"><span>?</span> Help</button>
@@ -76,6 +78,7 @@
           <button class="model-pill" id="homeButton" type="button" aria-label="Return to Primesupa home">Primesupa <span class="model-caption">· AI assistant</span><span class="chevron">⌄</span></button>
         </div>
         <div class="top-actions">
+          <button class="command-trigger" id="commandTrigger" type="button" aria-haspopup="dialog" aria-controls="commandPalette"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><span>Search or jump to…</span><kbd>Ctrl K</kbd></button>
           <button class="mobile-new" id="newChatMobile" type="button" aria-label="New chat" title="New chat">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           </button>
@@ -144,6 +147,17 @@
     </main>
   </div>
 
+
+  <section class="command-palette" id="commandPalette" hidden>
+    <button class="command-backdrop" id="commandBackdrop" type="button" aria-label="Close command palette"></button>
+    <div class="command-dialog" role="dialog" aria-modal="true" aria-labelledby="commandTitle">
+      <h2 id="commandTitle" class="sr-only">Search and commands</h2>
+      <label class="command-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="commandInput" type="search" placeholder="Search chats or run a command…" autocomplete="off"></label>
+      <div class="command-group-label">Suggestions</div>
+      <div id="commandResults" class="command-results"></div>
+      <div class="command-footer"><span>Navigate with your keyboard</span><span><kbd>Esc</kbd> Close</span></div>
+    </div>
+  </section>
 
   <section class="auth-screen" id="authScreen" aria-label="Sign in to Primesupa">
     <header class="auth-brand"><img src="/brand-mark.svg" alt=""><span>Primesupa</span></header>
