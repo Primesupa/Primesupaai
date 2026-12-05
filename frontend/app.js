@@ -1368,9 +1368,9 @@ document.addEventListener("keydown", event => {
       emailInput.addEventListener("invalid",()=>{emailError.textContent="Enter a valid email address.";});
       passwordInput.addEventListener("invalid",()=>{passwordError.textContent=registerMode?"Use at least 12 characters.":"Enter your password.";});
 
-      const configResponse=await Startup.fetchWithTimeout(fetch,"/api/auth/config",{
+      const configResponse=await Startup.fetchWithRetry(fetch,"/api/auth/config",{
         credentials:"same-origin",cache:"no-store"
-      },10000);
+      },10000,5,1000);
       const payload=await configResponse.json().catch(()=>({}));
       if(!configResponse.ok)throw new Error(payload.error||"Account service is temporarily unavailable.");
       config=payload;
@@ -1393,11 +1393,11 @@ document.addEventListener("keydown", event => {
       }
 
       const startupResult=await Startup.runStartup({
-        timeoutMs:10000,
+        timeoutMs:65000,
         checkSession:async()=>{
-          const response=await Startup.fetchWithTimeout(fetch,"/api/auth/me",{
+          const response=await Startup.fetchWithRetry(fetch,"/api/auth/me",{
             credentials:"same-origin",cache:"no-store"
-          },10000);
+          },10000,5,1000);
           const session=await response.json().catch(()=>({}));
           return response.ok&&session.authenticated&&session.user?session.user:null;
         },
