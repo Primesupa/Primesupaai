@@ -997,3 +997,98 @@ test("Enter sends inline dictation while recording",async()=>{
 test("dictation removes language settings and retains no stray newline or viewport overflow",async()=>{
  const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page;try{page=await preparePage(browser,server.address(),{width:1440,height:900},"dark",true);await revealHomeFixture(page);assert.equal(await page.locator("#dictationSettingsLanguage").count(),0);assert.equal(await page.evaluate(()=>localStorage.getItem("primesupa-dictation-language")),null);const inspect=()=>page.evaluate(()=>{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),stray=[];while(w.nextNode())if(w.currentNode.nodeValue.includes("\\n"))stray.push(w.currentNode.nodeValue);return {stray,height:document.documentElement.scrollHeight,viewport:window.innerHeight};});let state=await inspect();assert.deepEqual(state.stray,[]);assert.equal(state.height,state.viewport);await installDictationRecorderMocks(page);await page.locator("#dictationButton").click();await page.locator("#dictationInline").waitFor({state:"visible"});state=await inspect();assert.deepEqual(state.stray,[]);assert.equal(state.height,state.viewport);await page.locator("#dictationCancel").click();assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));}finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
 });
+
+
+test("mobile home keeps the composer at the safe-area bottom, 2x2 shortcuts and assistant chip visible",async()=>{
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page;
+ try{
+  page=await preparePage(browser,server.address(),{width:390,height:844},"dark",true);await revealHomeFixture(page);
+  const layout=await page.evaluate(()=>{
+   const box=s=>document.querySelector(s).getBoundingClientRect(),grid=document.querySelector(".starter-grid"),composer=box(".welcome>.composer-area"),welcome=box(".welcome");
+   return {composerBottom:composer.bottom,composerLeft:composer.left,composerRight:composer.right,viewport:innerHeight,columns:getComputedStyle(grid).gridTemplateColumns.split(" ").length,cardCount:grid.children.length,descriptions:Array.from(grid.querySelectorAll(".starter-copy small")).map(n=>({clamp:getComputedStyle(n).webkitLineClamp,lines:n.getBoundingClientRect().height/parseFloat(getComputedStyle(n).lineHeight)})),context:getComputedStyle(document.querySelector(".composer-context")).display,gridBottom:box(".starter-grid").bottom,welcomeTop:welcome.top,welcomeBottom:welcome.bottom,scrollHeight:document.documentElement.scrollHeight};
+  });
+  assert.ok(layout.composerBottom<=layout.viewport,"mobile composer must sit inside the bottom safe area");
+  assert.ok(Math.abs(layout.composerLeft-12)<1&&Math.abs(layout.composerRight-(390-12))<1,"composer must have 12px side margins");
+  assert.equal(layout.columns,2);assert.equal(layout.cardCount,4);
+  assert.ok(layout.descriptions.every(d=>d.clamp==="2"||d.clamp==="2"&&d.lines<=2.1),"shortcut descriptions must clamp to two lines");
+  assert.notEqual(layout.context,"none","General assistant chip must remain visible");
+  assert.ok(layout.gridBottom<layout.composerBottom,"shortcut cards must remain above the fixed composer");
+  assert.equal(layout.scrollHeight,layout.viewport,"mobile home must not overflow vertically");
+  await page.screenshot({path:path.join(screenshotDir,"mobile-home-390x844.png")});
+  assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
+ }finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
+});
+
+test("idle composer waveform is hidden and consumes no layout space",async()=>{
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page;
+ try{
+  page=await preparePage(browser,server.address(),{width:390,height:844},"dark",true);await revealHomeFixture(page);
+  const pill=page.locator("#dictationInline");
+  assert.equal(await pill.isVisible(),false);
+  const rect=await pill.evaluate(n=>({width:n.getBoundingClientRect().width,height:n.getBoundingClientRect().height,display:getComputedStyle(n).display,hidden:n.hidden}));
+  assert.equal(rect.hidden,true);assert.equal(rect.width,0);assert.equal(rect.height,0);assert.equal(rect.display,"none");
+ }finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
+});
+
+test("mobile drawer close control stays in header and drawer reopens at scroll top",async()=>{
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page;
+ try{
+  page=await preparePage(browser,server.address(),{width:390,height:844},"dark",true);await revealHomeFixture(page);
+  await page.locator("#sidebarToggle").click();await page.locator("#mainSidebar").waitFor({state:"visible"});
+  const inspect=()=>page.evaluate(()=>{
+   const drawer=document.querySelector("#mainSidebar"),close=document.querySelector("#sidebarClose"),header=document.querySelector(".sidebar-header"),nav=document.querySelector(".side-link"),newChat=document.querySelector("#newChat");
+   const r=n=>n.getBoundingClientRect(),a=r(close),b=r(nav),h=r(header);
+   return {scrollTop:drawer.scrollTop,headerTop:h.top,closeRight:a.right,closeLeft:a.left,headerRight:h.right,navTop:b.top,navBottom:b.bottom,closeBottom:a.bottom,navHeight:b.height,navFont:getComputedStyle(nav).fontSize,newChatTop:r(newChat).top};
+  });
+  let state=await inspect();assert.equal(state.scrollTop,0);assert.ok(state.closeLeft>=0&&state.closeRight<=state.headerRight+1);assert.ok(state.closeBottom<=state.navTop,"drawer X must not intersect nav items");assert.equal(state.navHeight,44);assert.equal(state.navFont,"16px");
+  await page.evaluate(()=>{document.querySelector("#mainSidebar").scrollTop=180;});
+  await page.locator("#sidebarClose").click();await page.locator("#sidebarToggle").click();state=await inspect();assert.equal(state.scrollTop,0);assert.ok(state.newChatTop>=state.headerTop);
+  await page.screenshot({path:path.join(screenshotDir,"mobile-drawer-390x844.png")});
+  assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
+ }finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
+});
+
+test("failed avatar images fall back to orange initials on desktop and mobile account surfaces",async()=>{
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true});
+ try{
+  for(const viewport of [{width:1440,height:900},{width:390,height:844}]){
+   const page=await preparePage(browser,server.address(),viewport,"dark",true);
+   try{
+    await page.route("**/api/auth/me",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({authenticated:true,user:{id:"ci-user-1",email:"ayoub@example.test",displayName:"Ayoub",picture:"/broken-avatar.png"}})}));
+    await page.route("**/broken-avatar.png",route=>route.fulfill({status:404,contentType:"text/plain",body:"missing"}));
+    await page.reload({waitUntil:"domcontentloaded"});await page.locator("#appLoading").waitFor({state:"hidden"});
+    await page.locator("#sidebarAvatar .profile-initials").waitFor({state:"visible"});
+    await page.locator("#accountMenuButton").click();await page.locator("#accountMenuAvatar .profile-initials").waitFor({state:"visible"});
+    await page.locator("#sidebarProfileOpen").click();await page.locator(".profile-view-avatar .profile-initials").waitFor({state:"visible"});
+    const state=await page.evaluate(()=>({sidebar:getComputedStyle(document.querySelector("#sidebarAvatar")).backgroundColor,menu:getComputedStyle(document.querySelector("#accountMenuAvatar")).backgroundColor,profile:getComputedStyle(document.querySelector(".profile-view-avatar")).backgroundColor,sidebarText:document.querySelector("#sidebarAvatar").textContent.trim(),menuText:document.querySelector("#accountMenuAvatar").textContent.trim(),profileText:document.querySelector(".profile-view-avatar").textContent.trim()}));
+    assert.match(state.sidebar,/rgba?\\(/);assert.match(state.menu,/rgba?\\(/);assert.match(state.profile,/rgba?\\(/);
+    assert.equal(state.sidebarText,"A");assert.equal(state.menuText,"A");assert.equal(state.profileText,"A");
+    assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
+   }finally{await page.close();}
+  }
+ }finally{await browser.close();await new Promise(r=>server.close(r));}
+});
+
+test("profile photo selection opens keyboard and touch cropper and uploads a 512 square WebP everywhere",async()=>{
+ fs.mkdirSync(screenshotDir,{recursive:true});const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page,uploaded=null;
+ try{
+  page=await preparePage(browser,server.address(),{width:390,height:844},"dark",true);await revealHomeFixture(page);
+  await page.locator("#sidebarProfileOpen").click();await page.locator(".profile-edit-button").click();await page.locator("#profileDialog").waitFor({state:"visible"});
+  await page.locator("#profilePhotoInput").setInputFiles({name:"portrait.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGP4z8DA8J8BAAf/Af8Bf4mnAAAAAElFTkSuQmCC","base64")});
+  await page.locator("#profileCropDialog").waitFor({state:"visible"});
+  await page.screenshot({path:path.join(screenshotDir,"mobile-profile-crop-390x844.png")});
+  await page.locator("#profileCropCanvas").focus();await page.locator("#profileCropCanvas").press("ArrowRight");await page.locator("#profileCropCanvas").press("+");
+  assert.ok(Number(await page.locator("#profileCropZoom").inputValue())>1,"keyboard plus should zoom the crop");
+  await page.locator("#profileCropReset").click();assert.equal(await page.locator("#profileCropZoom").inputValue(),"1");
+  await page.locator("#profileCropSave").click();await page.locator("#profileCropDialog").waitFor({state:"hidden"});
+  const preview=await page.locator("#profilePhotoPreview").evaluate(async img=>{await img.decode();return {width:img.naturalWidth,height:img.naturalHeight,src:img.src.slice(0,30)}});
+  assert.equal(preview.width,512);assert.equal(preview.height,512);assert.match(preview.src,/^data:image\\/webp/);
+  await page.route("**/api/auth/profile",async route=>{uploaded=route.request().postDataJSON();await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({user:{id:"ci-user-1",email:"ci@example.test",displayName:"CI User",picture:uploaded.picture}})});});
+  await page.locator("#profileSave").click();await page.locator("#profileDialog").waitFor({state:"hidden"});
+  assert.ok(uploaded?.picture?.startsWith("data:image/webp;base64,"));assert.ok(uploaded.picture.length<=220000);
+  await page.locator("#sidebarAvatar img").waitFor({state:"visible"});await page.locator("#accountMenuButton").click();await page.locator("#accountMenuAvatar img").waitFor({state:"visible"});
+  await page.locator("#sidebarProfileOpen").click();await page.locator(".profile-view-avatar img").waitFor({state:"visible"});
+  const dims=await page.locator(".profile-view-avatar img").evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]});
+  assert.deepEqual(dims,[512,512]);assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
+ }finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
+});
