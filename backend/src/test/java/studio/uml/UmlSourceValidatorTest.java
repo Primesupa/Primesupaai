@@ -38,17 +38,27 @@ class UmlSourceValidatorTest {
     }
 
     @Test void rejectsIncludeAndExtendLabelsWithoutARecognisedDashedRelationship() {
-        var result = validator.validate("@startuml\\nusecase Open\\nusecase Save\\nOpen : <<include>>\\n@enduml");
+        String source = """
+            @startuml
+            usecase Open
+            usecase Save
+            Open : <<include>>
+            @enduml
+            """;
+        var result = validator.validate(source);
         assertFalse(result.valid());
         assertTrue(result.errors().stream().anyMatch(e -> e.contains("dashed PlantUML relationship")));
     }
-
     @Test void reportsStaticValidationLimitEvenWhenChecksPass() {
-        var result = validator.validate("@startuml\\nAlice -> Bob\\n@enduml");
+        String source = """
+            @startuml
+            Alice -> Bob
+            @enduml
+            """;
+        var result = validator.validate(source);
         assertTrue(result.valid());
         assertTrue(result.warnings().stream().anyMatch(w -> w.contains("does not prove")));
     }
-
     @Test void rejectsImportsAndBoundsSourceSize() {
         assertFalse(validator.validate("@startuml\n!include local.puml\n@enduml").valid());
         assertFalse(validator.validate("@startuml\n" + "x".repeat(50_001) + "\n@enduml").valid());
