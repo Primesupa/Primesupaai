@@ -74,6 +74,17 @@ public final class Main {
         System.out.println("Google OAuth popup configured: " + auth.googleConfigured() + ".");
         GeminiClient gemini = new GeminiClient(key, model);
         System.out.println("Gemini configured: " + gemini.isConfigured() + " (model: " + gemini.modelName() + ").");
+        if (gemini.isConfigured()) {
+            try {
+                String availability = gemini.verifyModelAvailability();
+                System.out.println("Gemini model availability check: " + availability
+                    + " (active model: " + gemini.modelName() + ").");
+            } catch (Exception error) {
+                System.err.println("Gemini model availability check failed ("
+                    + error.getClass().getSimpleName() + ", "
+                    + (error.getMessage() == null ? "no diagnostic" : error.getMessage()) + ").");
+            }
+        }
         System.out.println("Email provider configured: " + email.isConfigured() + " (" + email.providerName() + ").");
         System.out.println("Email verification enabled: " + auth.emailVerificationConfigured() + ".");
         new ChatServer(gemini, new WorkspaceService(root), frontend,
