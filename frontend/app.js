@@ -1285,6 +1285,8 @@ input.addEventListener("paste",async event=>{
   }
 });
 const dropOverlay=document.querySelector("#dropOverlay");
+// Keep the drag surface outside the app shell so it can never participate in its flex/grid layout.
+if(dropOverlay&&dropOverlay.parentElement!==document.body)document.body.appendChild(dropOverlay);
 let fileDragDepth=0,dropOverlayHideTimer=null;
 function dragContainsFiles(event){return Array.from(event.dataTransfer?.types||[]).includes("Files");}
 function touchDevice(){return window.matchMedia("(pointer: coarse)").matches;}

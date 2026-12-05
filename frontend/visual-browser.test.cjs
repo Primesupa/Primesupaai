@@ -855,8 +855,20 @@ test("chat composer accepts dropped and pasted files with a full-window overlay"
  try{
   page=await preparePage(browser,address,{width:1440,height:900},"dark",true);
   await revealHomeFixture(page);
+  const layoutBefore=await page.evaluate(()=>{
+   const rect=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return [r.x,r.y,r.width,r.height];};
+   return {sidebar:rect(".sidebar"),workspace:rect(".workspace"),scrollHeight:document.documentElement.scrollHeight,innerHeight:window.innerHeight};
+  });
   await page.evaluate(()=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array([1])],"preview.png",{type:"image/png"}));window.__dropPreviewTransfer=dt;window.dispatchEvent(new DragEvent("dragenter",{bubbles:true,cancelable:true,dataTransfer:dt}));});
   await page.locator("#dropOverlay.is-visible").waitFor({state:"visible"});
+  const layoutDuring=await page.evaluate(()=>{
+   const rect=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return [r.x,r.y,r.width,r.height];};
+   return {sidebar:rect(".sidebar"),workspace:rect(".workspace"),scrollHeight:document.documentElement.scrollHeight,innerHeight:window.innerHeight};
+  });
+  assert.deepEqual(layoutDuring.sidebar,layoutBefore.sidebar,"sidebar geometry must not change while the overlay is visible");
+  assert.deepEqual(layoutDuring.workspace,layoutBefore.workspace,"workspace geometry must not change while the overlay is visible");
+  assert.equal(layoutDuring.scrollHeight,layoutDuring.innerHeight,"the fixed overlay must not create document overflow");
+  assert.equal(layoutDuring.scrollHeight,layoutBefore.scrollHeight,"the overlay must not change document scroll height");
   await page.waitForTimeout(380);
   fs.mkdirSync(screenshotDir,{recursive:true});
   await page.screenshot({path:path.join(screenshotDir,"drop-overlay-dark.png"),fullPage:true});
@@ -865,6 +877,13 @@ test("chat composer accepts dropped and pasted files with a full-window overlay"
   await page.screenshot({path:path.join(screenshotDir,"drop-overlay-light.png"),fullPage:true});
   await page.evaluate(()=>window.dispatchEvent(new DragEvent("dragleave",{bubbles:true,cancelable:true,dataTransfer:window.__dropPreviewTransfer,relatedTarget:null})));
   await page.locator("#dropOverlay").waitFor({state:"hidden"});
+  const layoutAfter=await page.evaluate(()=>{
+   const rect=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return [r.x,r.y,r.width,r.height];};
+   return {sidebar:rect(".sidebar"),workspace:rect(".workspace"),scrollHeight:document.documentElement.scrollHeight};
+  });
+  assert.deepEqual(layoutAfter.sidebar,layoutBefore.sidebar,"sidebar geometry must be restored after drop");
+  assert.deepEqual(layoutAfter.workspace,layoutBefore.workspace,"workspace geometry must be restored after drop");
+  assert.equal(layoutAfter.scrollHeight,layoutBefore.scrollHeight,"document height must be restored after drop");
   await dispatch(".workspace",[
    {name:"diagram.png",type:"image/png",base64:png},
    {name:"Hello.java",type:"text/x-java-source",base64:btoa("public class Hello { public static void main(String[] args) {} }")},
