@@ -137,8 +137,10 @@ public final class AgentToolRegistry {
     }
 
     private static boolean containsSecret(String value) {
-        return java.util.regex.Pattern.compile("(?i)\\b(password|passcode|api[ _-]?key|secret|access token|refresh token|private key|cvv|cvc|card number)\\b")
+        return java.util.regex.Pattern.compile("(?i)\\b(password|passcode|credential|api[ _-]?key|secret(?:[ _-]?key)?|token|private[ _-]?key|cvv|cvc|card(?: number| details)?|pin|passphrase|login details|authentication code)\\b")
             .matcher(value).find()
+            || java.util.regex.Pattern.compile("(?i)\\b(?:sk-[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AIza[A-Za-z0-9_-]{20,}|AKIA[A-Z0-9]{16})\\b")
+                .matcher(value).find()
             || value.matches(".*\\b(?:\\d[ -]*?){13,19}\\b.*");
     }
 
