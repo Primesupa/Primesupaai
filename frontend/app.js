@@ -820,6 +820,7 @@ document.addEventListener("keydown", event => {
   const passwordInput=document.querySelector("#authPassword"),submitButton=document.querySelector("#authSubmit");
   let emailStep=true,pendingGoogle=false;
   const errorBox=document.querySelector("#authError"),switchButton=document.querySelector("#authSwitch");
+  const switchRow=switchButton.closest(".auth-switch");
   const emailError=document.querySelector("#authEmailError"),passwordError=document.querySelector("#authPasswordError");
   const passwordToggle=document.querySelector("#togglePassword"),captchaStatus=document.querySelector("#captchaStatus");
   const switchText=document.querySelector("#authSwitchText"),googleHost=document.querySelector("#googleSignIn");
@@ -895,7 +896,7 @@ document.addEventListener("keydown", event => {
     emailError.textContent="";passwordError.textContent="";
     form.hidden=false;verifyPanel.hidden=true;resetPanel.hidden=true;
     passwordToggle.setAttribute("aria-label","Show password");passwordToggle.setAttribute("aria-pressed","false");
-    passwordInput.type="password";switchButton.hidden=false;resendExistingButton.hidden=true;
+    passwordInput.type="password";switchButton.hidden=false;if(switchRow)switchRow.hidden=false;resendExistingButton.hidden=true;
     if(register){
       emailStep=false;emailField.hidden=false;emailSummary.hidden=true;passwordField.hidden=false;
       passwordInput.required=true;forgotButton.hidden=true;captchaMount.hidden=!config?.captchaEnabled;
@@ -1006,7 +1007,7 @@ document.addEventListener("keydown", event => {
       const result=await authRequest(registerMode?"/api/auth/register":"/api/auth/login",payload);
       passwordInput.value="";resetCaptcha();
       if(registerMode&&result.verificationRequired){
-        pendingEmail=emailInput.value.trim();form.hidden=true;googleHost.hidden=true;divider.hidden=true;switchButton.hidden=true;
+        pendingEmail=emailInput.value.trim();form.hidden=true;googleHost.hidden=true;divider.hidden=true;switchButton.hidden=true;if(switchRow)switchRow.hidden=true;
         verifyPanel.hidden=false;captchaMount.hidden=true;heading.textContent="Check your email";intro.textContent="Enter the six-digit code we sent to "+pendingEmail+".";
         verifyMessage.textContent="The code expires in 10 minutes.";verifyCode.focus();return;
       }
@@ -1227,7 +1228,7 @@ document.addEventListener("keydown", event => {
   });
   document.querySelector("#editAuthEmail").addEventListener("click",editAuthEmail);
   forgotButton.addEventListener("click",()=>{
-    pendingEmail=emailInput.value.trim();resetEmailInput.value=pendingEmail;form.hidden=true;googleHost.hidden=true;divider.hidden=true;captchaMount.hidden=true;switchButton.hidden=true;
+    pendingEmail=emailInput.value.trim();resetEmailInput.value=pendingEmail;form.hidden=true;googleHost.hidden=true;divider.hidden=true;captchaMount.hidden=true;switchButton.hidden=true;if(switchRow)switchRow.hidden=true;
     resetPanel.hidden=false;resetRequestForm.hidden=false;resetConfirmForm.hidden=true;resetMessage.textContent="Enter your account email, then request a recovery code.";
     heading.textContent="Reset your password";intro.textContent="We'll send a code if a verified account exists for that address.";
   });
