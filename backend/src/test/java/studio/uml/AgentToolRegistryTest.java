@@ -11,11 +11,32 @@ class AgentToolRegistryTest {
 
     @Test void exposesOnlyTheApprovedGeminiFunctions() {
         var declarations = registry.declarations().get(0).path("functionDeclarations");
-        assertEquals(4, declarations.size());
+        assertEquals(6, declarations.size());
         assertEquals("search_web", declarations.get(0).path("name").asText());
         assertEquals("calculate", declarations.get(1).path("name").asText());
         assertEquals("convert_units", declarations.get(2).path("name").asText());
         assertEquals("get_current_time", declarations.get(3).path("name").asText());
+    }
+
+    @Test void declaresMemoryToolsForModelDecidedPersistence() {
+        var declarations = registry.declarations().get(0).path("functionDeclarations");
+        assertEquals("save_memory", declarations.get(4).path("name").asText());
+        assertEquals("forget_memory", declarations.get(5).path("name").asText());
+    }
+
+    @Test void memoryToolsRejectUnsignedUsers() throws Exception {
+        var result = registry.execute("save_memory", json.readTree(
+            "{\\"key\\":\\"language\\",\\"content\\":\\"Prefers Java\\"}"));
+        assertTrue(result.path("error").asText().contains("signed-in accounts"));
+    }
+
+    @Test void memoryToolsRefusePasswordsAndPaymentSecrets() throws Exception {
+        AgentToolRegistry signedInWithoutDatabase = new AgentToolRegistry(
+            new CalculatorTool(), new UnitConversionTool(), new WebResearchTool(""),
+            MongoDatabaseService.disabled(), "test-owner");
+        var result = signedInWithoutDatabase.execute("save_memory", json.readTree(
+            "{\\"key\\":\\"credential\\",\\"content\\":\\"My password is hunter2\\"}"));
+        assertTrue(result.path("error").asText().contains("can't save"));
     }
 
     @Test void executesStructuredCalculatorCalls() throws Exception {
