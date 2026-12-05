@@ -722,6 +722,7 @@ function setSidebarState(collapsed, mobileOpen = false, persist = true) {
     sidebarToggle.setAttribute("aria-expanded", String(mobileOpen));
     sidebarToggle.title = mobileOpen ? "Close sidebar" : "Open sidebar";
   } else {
+    document.body.style.overflow = "";
     appShell.classList.remove("mobile-sidebar-open");
     appShell.classList.toggle("sidebar-collapsed", collapsed);
     sidebarToggle.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
