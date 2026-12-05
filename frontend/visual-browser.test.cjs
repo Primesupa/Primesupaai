@@ -165,11 +165,38 @@ test("capture and verify the requested responsive sign-in and home screens", asy
         viewportHeight: window.innerHeight,
         preview: getComputedStyle(document.querySelector(".starter-preview")).display,
         action: getComputedStyle(document.querySelector(".starter-action")).display,
-        cardCount: grid.querySelectorAll(".starter-card").length
+        cardCount: grid.querySelectorAll(".starter-card").length,
+        cardBounds: Array.from(grid.querySelectorAll(".starter-card")).map(card => {
+          const box = card.getBoundingClientRect();
+          const contained = selector => {
+            const child = card.querySelector(selector).getBoundingClientRect();
+            return child.left >= box.left && child.top >= box.top &&
+              child.right <= box.right && child.bottom <= box.bottom;
+          };
+          return {
+            height: box.height,
+            previewContained: contained(".starter-preview"),
+            titleContained: contained(".starter-copy b"),
+            descriptionContained: contained(".starter-copy small"),
+            buttonContained: contained(".starter-action"),
+            buttonBottom: card.querySelector(".starter-action").getBoundingClientRect().bottom,
+            radius: getComputedStyle(card).borderRadius
+          };
+        })
       };
     });
     assert.equal(desktopLight.theme, "light");
     assert.equal(desktopLight.cardCount, 4);
+    assert.equal(desktopLight.cardBounds.length, 4);
+    assert.ok(desktopLight.cardBounds.every(card =>
+      card.previewContained && card.titleContained && card.descriptionContained && card.buttonContained),
+      "each desktop shortcut card must fully contain its preview, title, description and action button");
+    assert.ok(desktopLight.cardBounds.every(card => card.height === desktopLight.cardBounds[0].height),
+      "all desktop shortcut cards must have equal height");
+    assert.ok(desktopLight.cardBounds.every(card => card.radius === "12px"),
+      "desktop shortcut cards must have a 12px radius");
+    assert.ok(desktopLight.cardBounds.every(card => Math.abs(card.buttonBottom - desktopLight.cardBounds[0].buttonBottom) < 1),
+      "desktop shortcut buttons must align along the bottom edge");
     assert.equal(desktopLight.columns, 4, "desktop shortcut cards should occupy one row");
     assert.ok(desktopLight.greetingTop >= desktopLight.topbarBottom,
       "the top bar must not cover the greeting");

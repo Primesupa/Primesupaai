@@ -2023,9 +2023,69 @@ img[src="/brand-mark.svg"]{object-fit:contain}
 }
 
 
-/* Keep the complete desktop shortcut cards visible and contain compact mobile copy. */
-@media(min-width:641px){
-  .welcome{padding:0;transform:translateY(-42px)}
+/* Desktop welcome layout: centered content and fully-contained shortcut cards. */
+@media(min-width:1101px){
+  .welcome{
+    align-items:center;
+    text-align:center;
+    padding:0;
+    transform:translateY(-42px);
+  }
+  .welcome-mark{display:block;margin:0 auto 16px}
+  .welcome h1{width:100%;text-align:center}
+  .welcome-subtitle{margin-left:auto;margin-right:auto;text-align:center}
+  .welcome>.composer-area{width:100%;max-width:100%;align-self:stretch}
+  .starter-grid{
+    width:100%;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    align-items:stretch;
+  }
+  .starter-card{
+    box-sizing:border-box;
+    width:100%;
+    height:360px;
+    min-height:360px;
+    padding:8px;
+    display:flex;
+    flex-direction:column;
+    align-items:stretch;
+    gap:0;
+    overflow:hidden;
+    border:1px solid var(--color-border);
+    border-radius:12px;
+    background:var(--color-surface);
+  }
+  .starter-preview{
+    box-sizing:border-box;
+    width:100%;
+    height:140px;
+    min-height:140px;
+    flex:0 0 140px;
+    display:grid;
+    place-items:center;
+    padding:8px;
+    overflow:hidden;
+    border-radius:8px;
+  }
+  .starter-preview svg{width:100%;height:100%;max-width:100%;max-height:100%}
+  .starter-icon{display:none!important}
+  .starter-copy{
+    min-width:0;
+    flex:1 1 auto;
+    display:grid;
+    align-content:start;
+    gap:5px;
+    padding:16px 16px 8px;
+    overflow:hidden;
+    text-align:left;
+  }
+  .starter-copy b{font-size:15px;line-height:1.35}
+  .starter-copy small{min-height:36px;font-size:13px;line-height:1.4}
+  .starter-action{
+    flex:0 0 auto;
+    align-self:flex-start;
+    margin:0 16px 16px;
+  }
 }
 @media(max-width:640px){
   .starter-card{overflow:hidden;grid-template-columns:32px minmax(0,1fr);grid-template-rows:1fr}
