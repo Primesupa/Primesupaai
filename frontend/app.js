@@ -449,6 +449,7 @@ async function renderPlantUmlPreview(card,source,image,status){
     const raw=atob(result.imageData.split(",")[1]);
     card._diagramPngBlob=new Blob([Uint8Array.from(raw,char=>char.charCodeAt(0))],{type:"image/png"});
     card._diagramSource=source;card._diagramImageData=result.imageData;
+    if(!image.isConnected)card.querySelector(".uml-preview-viewport")?.append(image);
     image.onload=()=>{status.hidden=true;card.querySelectorAll(".uml-preview-actions button").forEach(control=>{control.disabled=false;});};
     image.onerror=()=>{status.textContent="The diagram image could not be decoded by this browser.";status.dataset.state="error";};
     image.src=result.imageData;image.removeAttribute("hidden");
