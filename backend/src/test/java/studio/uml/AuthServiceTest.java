@@ -59,6 +59,23 @@ class AuthServiceTest {
         }
     }
 
+
+    @Test
+    void googleOnlyAccountsUseGoogleRecoveryNoticeInsteadOfPasswordReset() {
+        org.bson.Document googleOnly = new org.bson.Document("emailVerified", true)
+            .append("authProviders", java.util.List.of("google"));
+        org.bson.Document passwordAccount = new org.bson.Document("emailVerified", true)
+            .append("authProviders", java.util.List.of("google", "password"))
+            .append("passwordHash", "stored-hash");
+        org.bson.Document unverified = new org.bson.Document("emailVerified", false)
+            .append("authProviders", java.util.List.of("google"));
+
+        assertTrue(AuthService.isGoogleOnlyAccount(googleOnly));
+        assertFalse(AuthService.isGoogleOnlyAccount(passwordAccount));
+        assertFalse(AuthService.isGoogleOnlyAccount(unverified));
+        assertFalse(AuthService.isGoogleOnlyAccount(null));
+    }
+
     @Test
     void turnstileRejectsMissingTokensBeforeCallingCloudflare() {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
