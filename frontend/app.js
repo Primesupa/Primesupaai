@@ -630,7 +630,7 @@ function renderChatHistory() {
   }
   if (!pinned.length && !recent.length && (!archived.length || !showArchivedChats)) {
     const empty = document.createElement("div"); empty.className = "history-empty";
-    empty.textContent = query ? "No chats match your search" : "Your recent chats will appear here"; historyHost.append(empty);
+    empty.textContent = "Your recent chats will appear here"; historyHost.append(empty);
   }
 }
 async function openSavedChat(id) {
@@ -1480,6 +1480,18 @@ document.addEventListener("keydown", event => {
 
 
     }catch(error){
+      // Account configuration and third-party sign-in scripts are not required to
+      // restore an existing first-party session. Re-check it before showing sign-in.
+      try{
+        const sessionResponse=await Startup.fetchWithRetry(fetch,"/api/auth/me",{
+          credentials:"same-origin",cache:"no-store"
+        },7000,2,500);
+        const session=await sessionResponse.json().catch(()=>({}));
+        if(sessionResponse.ok&&session.authenticated&&session.user){
+          activateAccount(session.user,false,false);
+          return;
+        }
+      }catch(_){}
       config=null;csrfToken="";googleAvailable=false;googleCodeClient=null;
       screen.hidden=false;
       errorBox.textContent=error.message||"Account setup is temporarily unavailable. Please refresh and try again.";

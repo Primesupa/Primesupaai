@@ -81,3 +81,12 @@ test("transient server startup responses are retried without exceeding per-reque
   assert.equal(response.status, 200);
   assert.equal(calls, 3);
 });
+
+
+test("chat history empty state does not reference an undeclared search query", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+  assert.match(app, /empty\.textContent = "Your recent chats will appear here"/);
+  assert.doesNotMatch(app, /empty\.textContent = query \?/);
+});
