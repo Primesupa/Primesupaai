@@ -22,10 +22,10 @@
   --loading-width:390px;--loading-orbit-size:76px;--loading-orbit-icon-size:36px;
   --auth-width:440px;--auth-top-space:64px;--auth-compact-top-space:40px;--auth-card-viewport-offset:112px;
   --auth-page:#1f1e1d;--auth-card:#262624;--auth-card-border:#3b3a38;
-  --auth-input:#30302e;--auth-input-border:var(--auth-input-border);--auth-google:var(--auth-control-hover);--auth-google-hover:var(--auth-google-hover);--auth-google-active:var(--auth-google-active);
-  --auth-foreground:#f5f5f4;--auth-secondary:#c7c5c1;--auth-muted:#a5a29d;--auth-field-error:var(--auth-field-error);
-  --auth-success:var(--auth-success);--auth-neutral:var(--auth-neutral);--auth-focus:var(--auth-focus);--auth-control-hover:var(--auth-control-hover);
-  --auth-submit-hover:var(--auth-submit-hover);--auth-image-fallback:var(--auth-image-fallback);--auth-radius:18px;
+  --auth-input:#30302e;--auth-input-border:#4a4946;--auth-google:#3a3937;--auth-google-hover:#454441;--auth-google-active:#333230;
+  --auth-foreground:#f5f5f4;--auth-secondary:#c7c5c1;--auth-muted:#a5a29d;--auth-field-error:#ffaaa3;
+  --auth-success:#9bc9a8;--auth-neutral:#77736d;--auth-focus:#d6d3ce;--auth-control-hover:#3a3937;
+  --auth-submit-hover:#e8e7e4;--auth-image-fallback:#302f2c;--auth-radius:18px;
   --auth-control-radius:9px;--auth-control-height:40px;
   --workspace-width:980px;--welcome-width:720px;--welcome-copy-width:560px;--composer-width:768px;
   --starter-height:72px;--starter-mobile-height:64px;--composer-min-height:112px;--composer-mobile-min-height:104px;
