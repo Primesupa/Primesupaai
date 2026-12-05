@@ -16,7 +16,9 @@ jobs:
           cache: maven
       - name: Check frontend JavaScript syntax
         run: |
+          node --check frontend/startup-core.js
           node --check frontend/app.js
+          node --test frontend/startup.test.cjs
           node --check frontend/theme-init.js
       - name: Check Gmail relay script syntax
         run: node --check < scripts/gmail-relay/Code.gs
