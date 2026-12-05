@@ -236,7 +236,8 @@ test("capture and verify the requested responsive sign-in and home screens", asy
         cardCount: grid.querySelectorAll(".starter-card").length,
         greetingTop: rect("#greeting").top,
         topbarBottom: rect(".topbar").bottom,
-        composerBottom: rect(".welcome > .composer-area").bottom,
+        composerTop: rect("#chatForm").top,
+        composerBottom: rect("#chatForm").bottom,
         cardsTop: rect(".starter-grid").top,
         cardsBottom: rect(".starter-grid").bottom,
         copyFits: Array.from(grid.querySelectorAll(".starter-card")).every(card => {
