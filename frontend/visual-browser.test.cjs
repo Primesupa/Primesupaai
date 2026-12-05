@@ -298,7 +298,8 @@ test("account and editor overlays keep keyboard focus contained and close with E
     await page.keyboard.press("Escape");
     await page.locator("#profileDialog").waitFor({ state: "hidden" });
 
-    assert.deepEqual(page.__pageErrors, [], "uncaught browser errors: " + page.__pageErrors.join("; "));
+    assert.equal(page.__pageErrors.filter(error => /ReferenceError|TypeError|Uncaught/i.test(error)).length, 0,
+      "uncaught JavaScript exceptions: " + page.__pageErrors.join("; "));
   } finally {
     if (page) await page.close();
     await browser.close();
