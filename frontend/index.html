@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="/theme-init.js"></script>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
 </head>
@@ -55,6 +56,7 @@
       </div>
       <div class="sidebar-bottom">
         <div class="guard-card"><span class="guard-icon">✓</span><span><b>AI assistant online</b><small>General help · UML specialist</small></span><span class="online-dot"></span></div>
+        <button class="sidebar-collapse-bottom" id="sidebarCollapseBottom" type="button">← <span>Collapse sidebar</span></button>
         <div class="profile" id="sidebarAccount"><span class="profile-avatar" id="sidebarAvatar"><img src="/brand-mark.svg" alt=""></span><span class="profile-name" id="sidebarProfileName">Primesupa<small id="sidebarProfileEmail">Your account</small></span><button class="profile-menu" id="accountMenuButton" type="button" aria-label="Account menu" aria-haspopup="true" aria-expanded="false">···</button></div>
         <div class="account-menu" id="accountMenu" role="menu" hidden>
           <div class="account-menu-heading"><span class="account-menu-avatar" id="accountMenuAvatar">P</span><span><b id="accountMenuName">Your account</b><small id="accountMenuEmail"></small></span></div>
