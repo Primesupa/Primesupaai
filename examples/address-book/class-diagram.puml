@@ -17,8 +17,7 @@ class Contact {
   -street: String
   -postalCode: String
   -city: String
-  -email: String
-  -phone: String
+  +mailingLabel(): String
 }
 class AddressBookApplication {
   -currentBook: AddressBook
