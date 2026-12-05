@@ -89,6 +89,19 @@ public final class Main {
         System.out.println("Email verification enabled: " + auth.emailVerificationConfigured() + ".");
         new ChatServer(gemini, new WorkspaceService(root), frontend,
             env.getOrDefault("TAVILY_API_KEY", ""), database, auth).start(port);
+        if (gemini.isConfigured()) {
+            Thread geminiSmokeCheck = new Thread(() -> {
+                try {
+                    gemini.verifyGenerateContent();
+                } catch (Exception error) {
+                    String diagnostic = error.getMessage() == null ? "no diagnostic" : error.getMessage();
+                    System.err.println("Gemini generateContent smoke test failed ("
+                        + error.getClass().getSimpleName() + ", " + diagnostic + ").");
+                }
+            }, "gemini-generate-content-smoke-check");
+            geminiSmokeCheck.setDaemon(true);
+            geminiSmokeCheck.start();
+        }
         Thread emailCheck = new Thread(() ->
             System.out.println("Email provider readiness check: " + email.verifyConnectionStatus() + "."),
             "email-provider-readiness-check");
