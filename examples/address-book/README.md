@@ -50,5 +50,7 @@ The brief does not require user accounts, cloud synchronisation, a database, or 
 - State machine: the lifecycle of an address book.
 - Component/deployment: omitted until implementation architecture is specified.
 
-## Modelling assumption
+## Modelling assumptions
 The class example uses composition because contacts are owned by one address book. If contacts can be shared or survive independently, replace composition with an appropriate association.
+
+The sequence examples use illustrative UI, controller and file-system participants to show one possible design. Those implementation participants are not additional functional requirements.
