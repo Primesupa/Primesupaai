@@ -241,7 +241,8 @@ public final class AuthService {
         Throwable root = error;
         while (root.getCause() != null && root.getCause() != root) root = root.getCause();
         String diagnostic = safe(root.getMessage());
-        String providerError = diagnostic.matches("[A-Z0-9_:-]{1,100}")
+        String providerError = diagnostic.matches("GMAIL_RELAY_(?:HTTP_[0-9]{3}|UNAUTHORIZED|INVALID_MESSAGE|DELIVERY_FAILED|MESSAGE_TOO_LARGE|MAIL_AUTHORIZATION_REQUIRED|UNKNOWN)")
+            || diagnostic.equals("EMAIL_PROVIDER_NOT_CONFIGURED")
             ? diagnostic : root.getClass().getSimpleName();
         System.err.println("Recovery email failed: stage=" + stage + " type="
             + error.getClass().getSimpleName() + " provider_error=" + providerError
