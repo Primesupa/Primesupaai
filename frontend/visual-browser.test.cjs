@@ -1061,7 +1061,7 @@ test("failed avatar images fall back to orange initials on desktop and mobile ac
     await page.locator("#accountMenuButton").click();await page.locator("#accountMenuAvatar .profile-initials").waitFor({state:"visible"});
     await page.locator("#sidebarProfileOpen").click();await page.locator(".profile-view-avatar .profile-initials").waitFor({state:"visible"});
     const state=await page.evaluate(()=>({sidebar:getComputedStyle(document.querySelector("#sidebarAvatar")).backgroundColor,menu:getComputedStyle(document.querySelector("#accountMenuAvatar")).backgroundColor,profile:getComputedStyle(document.querySelector(".profile-view-avatar")).backgroundColor,sidebarText:document.querySelector("#sidebarAvatar").textContent.trim(),menuText:document.querySelector("#accountMenuAvatar").textContent.trim(),profileText:document.querySelector(".profile-view-avatar").textContent.trim()}));
-    assert.match(state.sidebar,/rgba?\\(/);assert.match(state.menu,/rgba?\\(/);assert.match(state.profile,/rgba?\\(/);
+    assert.match(state.sidebar,/rgba?\(/);assert.match(state.menu,/rgba?\(/);assert.match(state.profile,/rgba?\(/);
     assert.equal(state.sidebarText,"A");assert.equal(state.menuText,"A");assert.equal(state.profileText,"A");
     assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
    }finally{await page.close();}
@@ -1082,7 +1082,7 @@ test("profile photo selection opens keyboard and touch cropper and uploads a 512
   await page.locator("#profileCropReset").click();assert.equal(await page.locator("#profileCropZoom").inputValue(),"1");
   await page.locator("#profileCropSave").click();await page.locator("#profileCropDialog").waitFor({state:"hidden"});
   const preview=await page.locator("#profilePhotoPreview").evaluate(async img=>{await img.decode();return {width:img.naturalWidth,height:img.naturalHeight,src:img.src.slice(0,30)}});
-  assert.equal(preview.width,512);assert.equal(preview.height,512);assert.match(preview.src,/^data:image\\/webp/);
+  assert.equal(preview.width,512);assert.equal(preview.height,512);assert.match(preview.src,/^data:image\/webp/);
   await page.route("**/api/auth/profile",async route=>{uploaded=route.request().postDataJSON();await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({user:{id:"ci-user-1",email:"ci@example.test",displayName:"CI User",picture:uploaded.picture}})});});
   await page.locator("#profileSave").click();await page.locator("#profileDialog").waitFor({state:"hidden"});
   assert.ok(uploaded?.picture?.startsWith("data:image/webp;base64,"));assert.ok(uploaded.picture.length<=220000);

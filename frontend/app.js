@@ -1165,12 +1165,6 @@ function setSidebarState(collapsed, mobileOpen = false, persist = true) {
     appShell.classList.remove("sidebar-collapsed");
     appShell.classList.toggle("mobile-sidebar-open", mobileOpen);
     document.body.style.overflow = mobileOpen ? "hidden" : "";
-    if (mobileOpen) {
-      const drawer = document.querySelector("#mainSidebar");
-      if (drawer) drawer.scrollTop = 0;
-      const recentChats = document.querySelector("#chatHistory");
-      if (recentChats) recentChats.scrollTop = 0;
-    }
     sidebarToggle.setAttribute("aria-label", mobileOpen ? "Close sidebar" : "Open sidebar");
     sidebarToggle.setAttribute("aria-expanded", String(mobileOpen));
     sidebarToggle.title = mobileOpen ? "Close sidebar" : "Open sidebar";
@@ -1506,9 +1500,6 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   const accountPanel=document.querySelector("#accountPanel"),accountPanelContent=document.querySelector("#accountPanelContent");
   const accountPanelTitle=document.querySelector("#accountPanelTitle"),accountPanelKicker=document.querySelector("#accountPanelKicker");
   const photoInput=document.querySelector("#profilePhotoInput"),photoPreview=document.querySelector("#profilePhotoPreview");
-  const cropDialog=document.querySelector("#profileCropDialog"),cropCanvas=document.querySelector("#profileCropCanvas");
-  const cropContext=cropCanvas.getContext("2d"),cropZoomInput=document.querySelector("#profileCropZoom");
-  let cropSourceImage=null,cropObjectUrl="",cropZoom=1,cropOffsetX=0,cropOffsetY=0,cropPointers=new Map(),cropPinchDistance=0,cropPinchZoom=1,cropDragPoint=null;
   let config=null,csrfToken="",registerMode=false,captchaToken="",pendingPicture=null,googleAvailable=false,googleConfigured=false,googleCodeClient=null,googleBusy=false,turnstileAvailable=false,turnstileLoadPromise=null;
   function showAuthLoading(title,message){
     if(authLoadingTitle)authLoadingTitle.textContent=title;
@@ -1718,34 +1709,24 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken,"X-Requested-With":"XmlHttpRequest"},body:JSON.stringify(payload),signal:AbortSignal.timeout(18000)});}
     catch(error){if(error.name==="TimeoutError"||error.name==="AbortError")throw new Error("The sign-in request timed out. Your account service may be busy. Please try again.");throw new Error("Could not reach the account service. Check your connection and try again.");}
     const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Authentication failed. Please try again.");return data;}
-  function renderAvatar(container,picture,initials){
-    if(!container)return;
-    const fallback=()=>{
-      container.replaceChildren();
-      container.classList.add("has-initials");
-      const label=document.createElement("span");
-      label.className="profile-initials";
-      label.textContent=(initials||"P").trim().charAt(0).toUpperCase()||"P";
-      container.append(label);
-    };
-    container.replaceChildren();
-    if(!picture){fallback();return;}
-    container.classList.remove("has-initials");
-    const image=document.createElement("img");
-    image.alt="";
-    image.decoding="async";
-    image.loading="eager";
-    image.addEventListener("error",fallback,{once:true});
-    image.src=picture;
-    container.append(image);
-  }
   function renderSidebarAvatar(user){
+    const avatar=document.querySelector("#sidebarAvatar");
+    if(!avatar)return;
+    avatar.replaceChildren();
+    if(user?.picture){
+      const image=document.createElement("img");
+      image.alt="";
+      image.src=user.picture;
+      avatar.classList.remove("has-initials");
+      avatar.append(image);
+      return;
+    }
     const initials=(user?.displayName||user?.email||"P").trim().charAt(0).toUpperCase()||"P";
-    renderAvatar(document.querySelector("#sidebarAvatar"),user?.picture,initials);
-  }
-  function renderAccountMenuAvatar(user){
-    const initials=(user?.displayName||user?.email||"P").trim().charAt(0).toUpperCase()||"P";
-    renderAvatar(document.querySelector("#accountMenuAvatar"),user?.picture,initials);
+    const fallback=document.createElement("span");
+    fallback.className="profile-initials";
+    fallback.textContent=initials;
+    avatar.classList.add("has-initials");
+    avatar.append(fallback);
   }
   function activateAccount(user,showGreeting=false,deferChatLoad=false){
     activeUser=user;
@@ -1766,7 +1747,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     renderSidebarAvatar(user);
     document.querySelector("#accountMenuName").textContent=user.displayName||"Your account";
     document.querySelector("#accountMenuEmail").textContent=user.email;
-    renderAccountMenuAvatar(user);
+    document.querySelector("#accountMenuAvatar").innerHTML=user.picture?'<img alt="" src="'+user.picture.replace(/"/g,"&quot;")+'">':(user.displayName||"P").slice(0,1).toUpperCase();
   }
   async function submitAuth(event){
     event.preventDefault();errorBox.textContent="";emailError.textContent="";passwordError.textContent="";resendExistingButton.hidden=true;
@@ -2001,7 +1982,6 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     pendingPicture=activeUser?.picture||null;
     profileNameInput.value=activeUser?.displayName||"";
     profileEmailValue.value=activeUser?.email||"";
-    photoPreview.onerror=()=>{photoPreview.onerror=null;photoPreview.src="/brand-mark.svg";};
     photoPreview.src=pendingPicture||"/brand-mark.svg";
     profileRemovePhoto.hidden=!pendingPicture;
     profileError.textContent="";
@@ -2025,8 +2005,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(section==="profile"){
       const user=activeUser||{};
       const hero=add("div","profile-view-hero");
-      const avatar=document.createElement("div");avatar.className="profile-view-avatar";
-      renderAvatar(avatar,user.picture,(user.displayName||user.email||"P").trim().charAt(0).toUpperCase());
+      const avatar=document.createElement("img");avatar.className="profile-view-avatar";avatar.src=user.picture||"/brand-mark.svg";avatar.alt="Profile picture";
       const identity=document.createElement("div");identity.className="profile-view-identity";
       const name=document.createElement("h3");name.textContent=user.displayName||"Your account";
       const email=document.createElement("p");email.textContent=user.email||"No email address available";
@@ -2112,123 +2091,10 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   document.addEventListener("click",event=>{if(!event.target.closest("#accountMenu")&&!event.target.closest("#accountMenuButton"))closeAccountMenu();});
   document.querySelector("#accountPanelClose").addEventListener("click",()=>accountPanel.hidden=true);
   document.querySelector("#accountPanelBackdrop").addEventListener("click",()=>accountPanel.hidden=true);
-  function clampCropOffset(){
-    if(!cropSourceImage)return;
-    const size=cropCanvas.width,scale=Math.max(size/cropSourceImage.width,size/cropSourceImage.height)*cropZoom;
-    const width=cropSourceImage.width*scale,height=cropSourceImage.height*scale;
-    cropOffsetX=Math.max(-(width-size)/2,Math.min((width-size)/2,cropOffsetX));
-    cropOffsetY=Math.max(-(height-size)/2,Math.min((height-size)/2,cropOffsetY));
-  }
-  function drawProfileCrop(){
-    cropContext.clearRect(0,0,cropCanvas.width,cropCanvas.height);
-    if(!cropSourceImage)return;
-    clampCropOffset();
-    const size=cropCanvas.width,scale=Math.max(size/cropSourceImage.width,size/cropSourceImage.height)*cropZoom;
-    const width=cropSourceImage.width*scale,height=cropSourceImage.height*scale;
-    cropContext.drawImage(cropSourceImage,(size-width)/2+cropOffsetX,(size-height)/2+cropOffsetY,width,height);
-    cropZoomInput.value=String(cropZoom);
-  }
-  function setProfileCropZoom(value){
-    cropZoom=Math.max(1,Math.min(3,Number(value)||1));
-    drawProfileCrop();
-  }
-  function closeProfileCrop(){
-    cropDialog.hidden=true;
-    document.body.classList.remove("profile-crop-open");
-    if(cropObjectUrl){URL.revokeObjectURL(cropObjectUrl);cropObjectUrl="";}
-    cropSourceImage=null;cropPointers.clear();cropDragPoint=null;
-    photoInput.value="";
-  }
-  function openProfileCrop(file){
-    if(cropObjectUrl)URL.revokeObjectURL(cropObjectUrl);
-    cropObjectUrl=URL.createObjectURL(file);
-    const image=new Image();
-    image.onload=()=>{
-      cropSourceImage=image;cropZoom=1;cropOffsetX=0;cropOffsetY=0;
-      cropDialog.hidden=false;document.body.classList.add("profile-crop-open");
-      drawProfileCrop();
-      requestAnimationFrame(()=>cropCanvas.focus());
-    };
-    image.onerror=()=>{profileError.textContent="This image could not be opened.";URL.revokeObjectURL(cropObjectUrl);cropObjectUrl="";photoInput.value="";};
-    image.src=cropObjectUrl;
-  }
-  function saveProfileCrop(){
-    if(!cropSourceImage)return;
-    const output=document.createElement("canvas");output.width=512;output.height=512;
-    const context=output.getContext("2d");
-    const scale=Math.max(512/cropSourceImage.width,512/cropSourceImage.height)*cropZoom;
-    const width=cropSourceImage.width*scale,height=cropSourceImage.height*scale;
-    const factor=512/cropCanvas.width;
-    context.drawImage(cropSourceImage,(512-width)/2+cropOffsetX*factor,(512-height)/2+cropOffsetY*factor,width,height);
-    let picture=output.toDataURL("image/webp",.85);
-    for(const quality of [.8,.75,.7,.65,.6,.55]){
-      if(picture.length<=210000)break;
-      picture=output.toDataURL("image/webp",quality);
-    }
-    if(picture.length>220000){profileError.textContent="This photo is too detailed to fit the profile photo size limit. Choose another image.";return;}
-    pendingPicture=picture;
-    photoPreview.onerror=null;photoPreview.src=picture;
-    profileRemovePhoto.hidden=false;
-    closeProfileCrop();
-  }
-  cropZoomInput.addEventListener("input",()=>setProfileCropZoom(cropZoomInput.value));
-  document.querySelector("#profileCropReset").addEventListener("click",()=>{cropZoom=1;cropOffsetX=0;cropOffsetY=0;drawProfileCrop();});
-  document.querySelector("#profileCropSave").addEventListener("click",saveProfileCrop);
-  document.querySelector("#profileCropCancel").addEventListener("click",closeProfileCrop);
-  document.querySelector("#profileCropClose").addEventListener("click",closeProfileCrop);
-  document.querySelector("#profileCropBackdrop").addEventListener("click",closeProfileCrop);
-  cropCanvas.addEventListener("pointerdown",event=>{
-    event.preventDefault();cropCanvas.setPointerCapture(event.pointerId);
-    cropPointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
-    if(cropPointers.size===1)cropDragPoint={x:event.clientX,y:event.clientY};
-    if(cropPointers.size===2){
-      const points=Array.from(cropPointers.values());
-      cropPinchDistance=Math.hypot(points[1].x-points[0].x,points[1].y-points[0].y);
-      cropPinchZoom=cropZoom;
-    }
+  photoInput.addEventListener("change",()=>{const file=photoInput.files?.[0];if(!file)return;profileError.textContent="";if(!["image/png","image/jpeg","image/webp"].includes(file.type)){profileError.textContent="Choose a PNG, JPG or WebP image.";photoInput.value="";return;}if(file.size>3*1024*1024){profileError.textContent="Choose an image smaller than 3 MB.";photoInput.value="";return;}
+    const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{const canvas=document.createElement("canvas");const scale=Math.min(1,512/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);pendingPicture=canvas.toDataURL("image/webp",.82);photoPreview.src=pendingPicture;profileRemovePhoto.hidden=false;URL.revokeObjectURL(url);};img.onerror=()=>{profileError.textContent="This image could not be opened.";URL.revokeObjectURL(url);};img.src=url;
   });
-  cropCanvas.addEventListener("pointermove",event=>{
-    if(!cropPointers.has(event.pointerId))return;
-    const previous=cropPointers.get(event.pointerId),next={x:event.clientX,y:event.clientY};
-    cropPointers.set(event.pointerId,next);
-    if(cropPointers.size===1&&cropDragPoint){
-      cropOffsetX+=next.x-previous.x;cropOffsetY+=next.y-previous.y;cropDragPoint=next;drawProfileCrop();
-    }else if(cropPointers.size===2){
-      const points=Array.from(cropPointers.values());
-      const distance=Math.hypot(points[1].x-points[0].x,points[1].y-points[0].y);
-      if(cropPinchDistance>0)setProfileCropZoom(cropPinchZoom*distance/cropPinchDistance);
-    }
-  });
-  const finishCropPointer=event=>{
-    cropPointers.delete(event.pointerId);
-    if(cropPointers.size===1){const point=Array.from(cropPointers.values())[0];cropDragPoint={x:point.x,y:point.y};}
-    else cropDragPoint=null;
-  };
-  cropCanvas.addEventListener("pointerup",finishCropPointer);
-  cropCanvas.addEventListener("pointercancel",finishCropPointer);
-  cropCanvas.addEventListener("lostpointercapture",finishCropPointer);
-  cropCanvas.addEventListener("wheel",event=>{event.preventDefault();setProfileCropZoom(cropZoom*(event.deltaY<0?1.08:.92));},{passive:false});
-  cropDialog.addEventListener("keydown",event=>{
-    if(cropDialog.hidden)return;
-    const step=event.shiftKey?20:8;
-    if(event.key==="ArrowLeft")cropOffsetX-=step;
-    else if(event.key==="ArrowRight")cropOffsetX+=step;
-    else if(event.key==="ArrowUp")cropOffsetY-=step;
-    else if(event.key==="ArrowDown")cropOffsetY+=step;
-    else if(event.key==="+"||event.key==="="){setProfileCropZoom(cropZoom+.1);event.preventDefault();return;}
-    else if(event.key==="-"){setProfileCropZoom(cropZoom-.1);event.preventDefault();return;}
-    else return;
-    event.preventDefault();drawProfileCrop();
-  });
-  photoInput.addEventListener("change",()=>{
-    const file=photoInput.files?.[0];if(!file)return;
-    profileError.textContent="";
-    if(!["image/png","image/jpeg","image/webp"].includes(file.type)){profileError.textContent="Choose a PNG, JPG or WebP image.";photoInput.value="";return;}
-    if(file.size>3*1024*1024){profileError.textContent="Choose an image smaller than 3 MB.";photoInput.value="";return;}
-    openProfileCrop(file);
-  });
-
-  profileRemovePhoto.addEventListener("click",()=>{pendingPicture=null;photoPreview.onerror=null;photoPreview.src="/brand-mark.svg";profileRemovePhoto.hidden=true;photoInput.value="";profileError.textContent="";});
+  profileRemovePhoto.addEventListener("click",()=>{pendingPicture=null;photoPreview.src="/brand-mark.svg";profileRemovePhoto.hidden=true;photoInput.value="";profileError.textContent="";});
   function closeProfileEditor(){profileDialog.hidden=true;document.body.classList.remove("profile-dialog-open");}
   document.querySelector("#profileEditorClose").addEventListener("click",closeProfileEditor);
   profileForm.addEventListener("submit",async event=>{
@@ -2260,7 +2126,17 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       if(sidebarEmail)sidebarEmail.textContent=activeUser.email||"";
       if(menuName)menuName.textContent=displayName;
       if(menuEmail)menuEmail.textContent=activeUser.email||"";
-      if(menuAvatar)renderAccountMenuAvatar(activeUser);
+      if(menuAvatar){
+        menuAvatar.replaceChildren();
+        if(activeUser.picture){
+          const image=document.createElement("img");
+          image.alt="";
+          image.src=activeUser.picture;
+          menuAvatar.append(image);
+        }else{
+          menuAvatar.textContent=displayName.trim().charAt(0).toUpperCase()||"P";
+        }
+      }
       pendingPicture=activeUser.picture||null;
       closeProfileEditor();
       openAccountPanel("profile");
@@ -2272,10 +2148,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   });
   document.querySelector("#profileCancel").addEventListener("click",closeProfileEditor);
   document.querySelector("#profileDialogBackdrop").addEventListener("click",closeProfileEditor);
-  document.addEventListener("keydown",event=>{
-    if(event.key==="Escape"&&!cropDialog.hidden){closeProfileCrop();return;}
-    if(event.key==="Escape"&&!profileDialog.hidden)closeProfileEditor();
-  });
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!profileDialog.hidden)closeProfileEditor();});
   verifyForm.addEventListener("submit",async event=>{
     event.preventDefault();setAuthMessage(verifyMessage,"Verifying…","info");
     try{const result=await authRequest("/api/auth/verify-email",{email:pendingEmail||emailInput.value.trim(),code:verifyCode.value.trim()});

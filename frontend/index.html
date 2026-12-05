@@ -27,12 +27,10 @@
   </section>
   <div class="app-shell">
     <aside class="sidebar" id="mainSidebar" aria-label="Main navigation">
-      <div class="sidebar-header">
-        <a class="brand" href="/" aria-label="Primesupa home">
-          <img class="brand-symbol" src="/brand-mark.svg" alt=""><span class="brand-name">Primesupa</span>
-        </a>
-        <button class="sidebar-mobile-close" id="sidebarClose" type="button" aria-label="Close navigation"><span aria-hidden="true">×</span></button>
-      </div>
+      <button class="sidebar-mobile-close" id="sidebarClose" type="button" aria-label="Close navigation"><span aria-hidden="true">×</span></button>
+      <a class="brand" href="/" aria-label="Primesupa home">
+        <img class="brand-symbol" src="/brand-mark.svg" alt=""><span class="brand-name">Primesupa</span>
+      </a>
       <button class="new-chat" id="newChat" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         <span>New chat</span><kbd>Ctrl ⇧ O</kbd>
@@ -342,30 +340,6 @@
     </div>
   </section>
 
-
-  <section class="profile-crop-dialog" id="profileCropDialog" hidden aria-label="Adjust profile photo">
-    <button class="profile-crop-backdrop" id="profileCropBackdrop" type="button" aria-label="Cancel photo crop"></button>
-    <div class="profile-crop-panel" role="dialog" aria-modal="true" aria-labelledby="profileCropTitle" aria-describedby="profileCropHelp">
-      <header class="profile-crop-header">
-        <div><span class="profile-editor-eyebrow">PROFILE PHOTO</span><h2 id="profileCropTitle">Adjust your photo</h2></div>
-        <button class="profile-editor-close" id="profileCropClose" type="button" aria-label="Cancel crop">×</button>
-      </header>
-      <div class="profile-crop-body">
-        <canvas id="profileCropCanvas" width="320" height="320" tabindex="0" role="img" aria-label="Circular photo crop preview"></canvas>
-        <p id="profileCropHelp">Drag to move · Pinch or scroll to zoom · Use arrow keys and + / −</p>
-        <div class="profile-crop-zoom">
-          <span aria-hidden="true">−</span>
-          <input id="profileCropZoom" type="range" min="1" max="3" step="0.01" value="1" aria-label="Photo zoom">
-          <span aria-hidden="true">+</span>
-        </div>
-        <button class="profile-crop-reset" id="profileCropReset" type="button">Reset</button>
-      </div>
-      <footer class="profile-crop-actions">
-        <button class="profile-cancel-button" id="profileCropCancel" type="button">Cancel</button>
-        <button class="profile-save-button" id="profileCropSave" type="button">Save photo</button>
-      </footer>
-    </div>
-  </section>
   <section class="account-panel" id="accountPanel" hidden aria-label="Account settings">
     <button class="account-panel-backdrop" id="accountPanelBackdrop" type="button" aria-label="Close panel"></button>
     <div class="account-panel-card" role="dialog" aria-modal="true" aria-labelledby="accountPanelTitle">
