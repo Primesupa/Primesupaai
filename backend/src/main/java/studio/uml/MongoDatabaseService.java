@@ -103,6 +103,7 @@ public final class MongoDatabaseService implements AutoCloseable {
         db.getCollection("memories").createIndex(
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.descending("updatedAt")),
             new IndexOptions().name("memories_owner_updated"));
+        deduplicateMemoryKeys(db.getCollection("memories"));
         db.getCollection("memories").createIndex(
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.ascending("key")),
             new IndexOptions().unique(true).partialFilterExpression(Filters.type("key", BsonType.STRING))
@@ -118,6 +119,19 @@ public final class MongoDatabaseService implements AutoCloseable {
         schemaReady = true;
     }
 
+
+    private static void deduplicateMemoryKeys(MongoCollection<Document> memories) {
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (Document memory : memories.find(Filters.type("key", BsonType.STRING))
+            .sort(Sorts.descending("updatedAt"))) {
+            String owner = memory.getString("ownerId");
+            String key = memory.getString("key");
+            if (owner == null || key == null) continue;
+            if (!seen.add(owner + "\\u0000" + key)) {
+                memories.deleteOne(Filters.eq("_id", memory.get("_id")));
+            }
+        }
+    }
 
     public void createUser(Document user) {
         collection("users").insertOne(user);
