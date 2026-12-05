@@ -876,7 +876,7 @@ document.addEventListener("keydown", event => {
       emailStep=false;
       emailField.hidden=true;emailSummary.hidden=false;emailSummaryText.textContent=emailInput.value.trim();
       passwordField.hidden=false;passwordInput.required=true;forgotButton.hidden=registerMode;
-      captchaMount.hidden=!config?.captchaEnabled;
+      captchaMount.hidden=true;
       submitButton.textContent=registerMode?"Create account":"Sign in";submitButton.disabled=false;
       googleHost.hidden=registerMode||!googleAvailable||!pendingGoogle;
       divider.hidden=true;googleUnavailable.hidden=true;
@@ -908,6 +908,49 @@ document.addEventListener("keydown", event => {
     pendingGoogle=false;showEmailStep();emailInput.focus();
   }
   function captchaPayload(){return captchaToken||captchaWidget?.value||"";}
+  function verifyCaptchaBeforeSubmit(){
+    if(!config?.captchaEnabled)return Promise.resolve("");
+    const existing=captchaPayload();if(existing)return Promise.resolve(existing);
+    if(!captchaWidget||typeof captchaWidget.verify!=="function")return Promise.reject(new Error("Security verification could not start. Refresh and try again."));
+    captchaStatus.textContent="Verifying your browser…";
+    captchaWidget.style.display="none";captchaMount.hidden=true;
+    return new Promise((resolve,reject)=>{
+      let timeoutId,settled=false;
+      const cleanup=()=>{
+        if(timeoutId)window.clearTimeout(timeoutId);
+        captchaWidget.removeEventListener("statechange",onState);
+        captchaWidget.removeEventListener("verified",onVerified);
+        captchaWidget.removeEventListener("codechallenge",onCodeChallenge);
+      };
+      const finish=(state,event)=>{
+        syncCaptchaToken(event);
+        if(state==="verified"||event?.type==="verified"){
+          const token=captchaPayload();if(!token)return;
+          settled=true;cleanup();captchaWidget.style.display="none";captchaMount.hidden=true;
+          captchaStatus.textContent="Browser verification complete.";resolve(token);return;
+        }
+        if(state==="error"||state==="expired"){
+          settled=true;cleanup();captchaWidget.style.display="none";captchaMount.hidden=true;
+          reject(new Error(state==="expired"?"Security verification expired. Please try again.":"Security verification failed. Please try again."));
+        }
+      };
+      const onState=event=>finish(event.detail?.state||captchaWidget.getState?.(),event);
+      const onVerified=event=>finish("verified",event);
+      const onCodeChallenge=()=>{
+        captchaMount.hidden=false;captchaWidget.style.display="block";
+        captchaStatus.textContent="Additional verification is required.";
+      };
+      captchaWidget.addEventListener("statechange",onState);
+      captchaWidget.addEventListener("verified",onVerified);
+      captchaWidget.addEventListener("codechallenge",onCodeChallenge);
+      timeoutId=window.setTimeout(()=>{
+        if(settled)return;settled=true;cleanup();
+        reject(new Error("Browser verification took too long. Please try again."));
+      },90000);
+      try{captchaWidget.verify();}
+      catch(error){settled=true;cleanup();reject(new Error("Security verification could not start. Please try again."));}
+    });
+  }
   function syncCaptchaToken(event){
     const detail=event?.detail||{};
     const state=detail.state||captchaWidget?.getState?.()||"unverified";
@@ -920,7 +963,7 @@ document.addEventListener("keydown", event => {
       captchaStatus.textContent=messages[state]||"";
     }
   }
-  function resetCaptcha(){captchaToken="";try{captchaWidget?.reset();}catch(_){}}
+  function resetCaptcha(){captchaToken="";captchaMount.hidden=true;if(captchaWidget){captchaWidget.style.display="none";try{captchaWidget.reset();}catch(_){}}}
   function loadExternalScript(src,id,module=false){return new Promise((resolve,reject)=>{
     if(document.getElementById(id)){resolve();return;}const script=document.createElement("script");
     script.id=id;script.src=src;script.async=true;if(module)script.type="module";else script.defer=true;
@@ -956,10 +999,10 @@ document.addEventListener("keydown", event => {
     if(!emailInput.validity.valid){emailError.textContent="Enter a valid email address.";emailInput.focus();return;}
     if(!passwordInput.value){passwordError.textContent="Enter your password.";passwordInput.focus();return;}
     if(registerMode&&passwordInput.value.length<12){passwordError.textContent="Use at least 12 characters.";passwordInput.focus();return;}
-    const token=captchaPayload();
-    if(config.captchaEnabled&&!token){errorBox.textContent="Please complete the security check before continuing.";captchaMount.scrollIntoView({behavior:"smooth",block:"center"});return;}
     submitButton.disabled=true;submitButton.textContent=registerMode?"Creating account…":"Signing in…";form.setAttribute("aria-busy","true");
-    try{const payload={email:emailInput.value.trim(),password:passwordInput.value,name:document.querySelector("#authName").value.trim(),captchaToken:token};
+    try{
+      const token=config.captchaEnabled?await verifyCaptchaBeforeSubmit():"";
+      const payload={email:emailInput.value.trim(),password:passwordInput.value,name:document.querySelector("#authName").value.trim(),captchaToken:token};
       const result=await authRequest(registerMode?"/api/auth/register":"/api/auth/login",payload);
       passwordInput.value="";resetCaptcha();
       if(registerMode&&result.verificationRequired){
@@ -988,17 +1031,10 @@ document.addEventListener("keydown", event => {
     catch(error){errorBox.textContent=error.message;resetCaptcha();googleHost.hidden=false;}
     finally{hideAuthLoading();}
   }
-  function startGoogleSignIn(){
-    errorBox.textContent="";
-    if(config?.captchaEnabled&&!captchaPayload()){
-      pendingGoogle=true;showPasswordStep();
-      errorBox.textContent="Complete the security check, then select Continue with Google again.";
-      captchaMount.scrollIntoView({behavior:"smooth",block:"center"});return;
-    }
-    pendingGoogle=false;googleHost.hidden=true;
-    if(!window.google?.accounts?.id){errorBox.textContent="Google sign-in is unavailable right now. Please use email instead.";return;}
+  function launchGooglePrompt(){
+    if(!window.google?.accounts?.id){googleHost.hidden=false;errorBox.textContent="Google sign-in is unavailable right now. Please use email instead.";return;}
     const button=googleHost.querySelector("button");
-    if(button)button.disabled=true;
+    if(button)button.disabled=true;googleHost.hidden=true;
     try{
       window.google.accounts.id.prompt(notification=>{
         if(notification.isNotDisplayed?.()||notification.isSkippedMoment?.()){
@@ -1011,6 +1047,18 @@ document.addEventListener("keydown", event => {
       if(button)button.disabled=false;googleHost.hidden=false;
       errorBox.textContent="Google sign-in could not start. Please try again or use email.";
     }
+  }
+  async function startGoogleSignIn(){
+    errorBox.textContent="";
+    if(config?.captchaEnabled&&!captchaPayload()){
+      pendingGoogle=true;showPasswordStep();
+      const button=googleHost.querySelector("button");if(button)button.disabled=true;
+      errorBox.textContent="Verifying your browser before Google sign-in…";
+      try{await verifyCaptchaBeforeSubmit();pendingGoogle=false;launchGooglePrompt();}
+      catch(error){if(button)button.disabled=false;googleHost.hidden=false;errorBox.textContent=error.message;}
+      return;
+    }
+    pendingGoogle=false;launchGooglePrompt();
   }
   function showAppLoading(title="Restoring your workspace",message="Checking your secure session and preparing Primesupa.") {
     const loader=document.querySelector("#appLoading");
