@@ -1412,12 +1412,12 @@ document.addEventListener("keydown", event => {
           googleAvailable=false;googleCodeClient=null;googleHost.hidden=false;divider.hidden=registerMode;
           const button=googleHost.querySelector("button");
           if(button){button.disabled=true;button.querySelector("span")?.replaceChildren(document.createTextNode("Google sign-in unavailable"));}
-          googleUnavailable.hidden=false;
+          googleUnavailable.hidden=true;googleError.textContent="Google sign-in could not load. Check your browser settings or continue with email.";
         }
       }else{
         googleAvailable=false;googleHost.hidden=false;divider.hidden=registerMode;
         if(fallbackGoogle){fallbackGoogle.disabled=true;fallbackGoogle.querySelector("span")?.replaceChildren(document.createTextNode("Google sign-in unavailable"));}
-        googleUnavailable.hidden=false;
+        googleUnavailable.hidden=true;googleError.textContent="Google sign-in is not configured. Please continue with email.";
       }
 
       const startupResult=await Startup.runStartup({
@@ -1453,7 +1453,7 @@ document.addEventListener("keydown", event => {
       captchaRetry.hidden=true;googleHost.hidden=false;divider.hidden=!emailStep;googleError.textContent="";
       const button=googleHost.querySelector("button");
       if(button){button.disabled=true;button.querySelector("span")?.replaceChildren(document.createTextNode("Google sign-in unavailable"));}
-      googleUnavailable.hidden=false;submitButton.disabled=!emailStep;
+      googleUnavailable.hidden=true;googleError.textContent="Google sign-in could not initialise. Please try again or continue with email.";submitButton.disabled=!emailStep;
     }finally{
       window.clearTimeout(wakeTimer);
       hideAppLoading();
