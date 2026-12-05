@@ -1756,3 +1756,7 @@ body,.main-panel,.workspace{background:var(--color-background)}
 .sidebar-collapse-bottom:hover{background:var(--color-surface-hover);color:var(--color-text-primary)}
 .app-shell.sidebar-collapsed .sidebar-collapse-bottom span{display:none}
 @media(max-width:680px){.sidebar-collapse-bottom{min-height:44px}}
+
+.auth-brand{font-family:var(--font-ui)!important}
+.history-item-copy{min-width:0;display:grid;gap:1px;text-align:left}
+.history-item-copy .history-title{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
