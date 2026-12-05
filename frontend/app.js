@@ -815,7 +815,10 @@ document.addEventListener("keydown", event => {
   const screen=document.querySelector("#authScreen"),form=document.querySelector("#authForm");
   const heading=document.querySelector("#authHeading"),intro=document.querySelector("#authIntro");
   const nameWrap=document.querySelector("#authNameWrap"),emailInput=document.querySelector("#authEmail");
+  const emailField=document.querySelector("#authEmailField"),emailSummary=document.querySelector("#authEmailSummary");
+  const emailSummaryText=document.querySelector("#authEmailSummaryText"),passwordField=document.querySelector("#authPasswordField");
   const passwordInput=document.querySelector("#authPassword"),submitButton=document.querySelector("#authSubmit");
+  let emailStep=true,pendingGoogle=false;
   const errorBox=document.querySelector("#authError"),switchButton=document.querySelector("#authSwitch");
   const emailError=document.querySelector("#authEmailError"),passwordError=document.querySelector("#authPasswordError");
   const passwordToggle=document.querySelector("#togglePassword"),captchaStatus=document.querySelector("#captchaStatus");
@@ -845,18 +848,49 @@ document.addEventListener("keydown", event => {
     if(authLoading)authLoading.hidden=false;
   }
   function hideAuthLoading(){if(authLoading)authLoading.hidden=true;}
+  function showEmailStep(){
+    emailStep=true;
+    emailField.hidden=false;emailSummary.hidden=true;passwordField.hidden=true;
+    passwordInput.required=false;forgotButton.hidden=true;captchaMount.hidden=true;
+    submitButton.textContent="Continue with email";submitButton.disabled=false;
+    googleHost.hidden=!googleAvailable||registerMode||pendingGoogle;
+    divider.hidden=!googleAvailable||registerMode||pendingGoogle;
+    googleUnavailable.hidden=registerMode||!googleConfigured||googleAvailable;
+    errorBox.textContent="";
+  }
+  function showPasswordStep(){
+    emailStep=false;
+    emailField.hidden=true;emailSummary.hidden=false;emailSummaryText.textContent=emailInput.value.trim();
+    passwordField.hidden=false;passwordInput.required=true;forgotButton.hidden=registerMode;
+    captchaMount.hidden=!config?.captchaEnabled;
+    submitButton.textContent=registerMode?"Create account":"Sign in";submitButton.disabled=false;
+    googleHost.hidden=registerMode||!googleAvailable||!pendingGoogle;
+    divider.hidden=true;googleUnavailable.hidden=true;
+    errorBox.textContent="";
+  }
   function setMode(register){
-    registerMode=register;heading.textContent=register?"Create your account":"Welcome back";
-    intro.textContent=register?"Create a secure account for your Primesupa workspace.":"Sign in to continue to Primesupa.";
-    nameWrap.hidden=!register;document.querySelector("#authName").required=register;passwordInput.autocomplete=register?"new-password":"current-password";
-    passwordInput.minLength=register?12:1;submitButton.textContent=register?"Create account":"Sign in";
+    registerMode=register;pendingGoogle=false;
+    heading.textContent=register?"Create your account":"Sign in to Primesupa";
+    intro.textContent=register?"Create a secure account for your Primesupa workspace.":"Continue to your workspace.";
+    nameWrap.hidden=!register;document.querySelector("#authName").required=register;
+    passwordInput.autocomplete=register?"new-password":"current-password";
+    passwordInput.minLength=register?12:1;
     switchText.textContent=register?"Already have an account?":"New to Primesupa?";
     switchButton.textContent=register?"Sign in":"Create an account";errorBox.textContent="";
     emailError.textContent="";passwordError.textContent="";
-    form.hidden=false;verifyPanel.hidden=true;resetPanel.hidden=true;googleHost.hidden=registerMode||!googleAvailable;divider.hidden=registerMode||!googleAvailable;googleUnavailable.hidden=registerMode||!googleConfigured||googleAvailable;captchaMount.hidden=false;
+    form.hidden=false;verifyPanel.hidden=true;resetPanel.hidden=true;
     passwordToggle.setAttribute("aria-label","Show password");passwordToggle.setAttribute("aria-pressed","false");
-    passwordInput.type="password";
-    switchButton.hidden=false;forgotButton.hidden=register;resendExistingButton.hidden=true;
+    passwordInput.type="password";switchButton.hidden=false;resendExistingButton.hidden=true;
+    if(register){
+      emailStep=false;emailField.hidden=false;emailSummary.hidden=true;passwordField.hidden=false;
+      passwordInput.required=true;forgotButton.hidden=true;captchaMount.hidden=!config?.captchaEnabled;
+      googleHost.hidden=true;divider.hidden=true;googleUnavailable.hidden=true;submitButton.textContent="Create account";
+    }else{
+      showEmailStep();
+    }
+  }
+  function editAuthEmail(){
+    pendingGoogle=false;showEmailStep();emailInput.focus();
   }
   function captchaPayload(){return captchaToken||captchaWidget?.value||"";}
   function syncCaptchaToken(event){
@@ -900,6 +934,10 @@ document.addEventListener("keydown", event => {
   }
   async function submitAuth(event){
     event.preventDefault();errorBox.textContent="";emailError.textContent="";passwordError.textContent="";resendExistingButton.hidden=true;
+    if(!registerMode&&emailStep){
+      if(!emailInput.validity.valid){emailError.textContent="Enter a valid email address.";emailInput.focus();return;}
+      showPasswordStep();passwordInput.focus();return;
+    }
     if(!emailInput.validity.valid){emailError.textContent="Enter a valid email address.";emailInput.focus();return;}
     if(!passwordInput.value){passwordError.textContent="Enter your password.";passwordInput.focus();return;}
     if(registerMode&&passwordInput.value.length<12){passwordError.textContent="Use at least 12 characters.";passwordInput.focus();return;}
@@ -938,9 +976,11 @@ document.addEventListener("keydown", event => {
   function startGoogleSignIn(){
     errorBox.textContent="";
     if(config?.captchaEnabled&&!captchaPayload()){
-      errorBox.textContent="Please complete the security check before using Google sign-in.";
+      pendingGoogle=true;showPasswordStep();
+      errorBox.textContent="Complete the security check, then select Continue with Google again.";
       captchaMount.scrollIntoView({behavior:"smooth",block:"center"});return;
     }
+    pendingGoogle=false;googleHost.hidden=true;
     if(!window.google?.accounts?.id){errorBox.textContent="Google sign-in is unavailable right now. Please use email instead.";return;}
     const button=googleHost.querySelector("button");
     if(button)button.disabled=true;
@@ -1123,6 +1163,7 @@ document.addEventListener("keydown", event => {
     try{const result=await authRequest("/api/auth/resend-verification",{email:emailInput.value.trim()});errorBox.textContent=result.message||"If the account is pending, a code has been sent.";resendExistingButton.hidden=true;}
     catch(error){errorBox.textContent=error.message;}
   });
+  document.querySelector("#editAuthEmail").addEventListener("click",editAuthEmail);
   forgotButton.addEventListener("click",()=>{
     pendingEmail=emailInput.value.trim();resetEmailInput.value=pendingEmail;form.hidden=true;googleHost.hidden=true;divider.hidden=true;captchaMount.hidden=true;switchButton.hidden=true;
     resetPanel.hidden=false;resetRequestForm.hidden=false;resetConfirmForm.hidden=true;resetMessage.textContent="Enter your account email, then request a recovery code.";
