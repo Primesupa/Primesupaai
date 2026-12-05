@@ -840,7 +840,9 @@ document.addEventListener("keydown", event => {
   const passwordToggle=document.querySelector("#togglePassword"),captchaStatus=document.querySelector("#captchaStatus");
   const switchText=document.querySelector("#authSwitchText"),googleHost=document.querySelector("#googleSignIn");
   const googleUnavailable=document.querySelector("#googleUnavailable"),divider=document.querySelector("#authDivider");
-  const captchaWidget=document.querySelector("#authCaptcha");
+  const captchaContainer=document.querySelector("#authTurnstile");
+  const captchaRetry=document.querySelector("#captchaRetry");
+  let turnstileWidgetId=null;
   const authLoading=document.querySelector("#authLoading");
   const authLoadingTitle=document.querySelector("#authLoadingTitle");
   const authLoadingMessage=document.querySelector("#authLoadingMessage");
@@ -879,7 +881,7 @@ document.addEventListener("keydown", event => {
     animateAuthCard(()=>{
       emailStep=true;
       emailField.hidden=false;emailSummary.hidden=true;passwordField.hidden=true;
-      passwordInput.required=false;forgotButton.hidden=true;captchaMount.hidden=true;
+      passwordInput.required=false;forgotButton.hidden=true;captchaMount.hidden=true;captchaRetry.hidden=true;
       submitButton.textContent="Continue with email";submitButton.disabled=false;
       googleHost.hidden=!googleAvailable||registerMode||pendingGoogle;
       divider.hidden=!googleAvailable||registerMode||pendingGoogle;
@@ -892,8 +894,9 @@ document.addEventListener("keydown", event => {
       emailStep=false;
       emailField.hidden=true;emailSummary.hidden=false;emailSummaryText.textContent=emailInput.value.trim();
       passwordField.hidden=false;passwordInput.required=true;forgotButton.hidden=registerMode;
-      captchaMount.hidden=true;
-      submitButton.textContent=registerMode?"Create account":"Sign in";submitButton.disabled=false;
+      captchaMount.hidden=!config?.captchaEnabled;captchaRetry.hidden=true;
+      submitButton.textContent="Verifying…";submitButton.disabled=Boolean(config?.captchaEnabled);
+      if(config?.captchaEnabled)renderTurnstileWidget();
       googleHost.hidden=registerMode||!googleAvailable||!pendingGoogle;
       divider.hidden=true;googleUnavailable.hidden=true;
       errorBox.textContent="";
@@ -915,6 +918,8 @@ document.addEventListener("keydown", event => {
     if(register){
       emailStep=false;emailField.hidden=false;emailSummary.hidden=true;passwordField.hidden=false;
       passwordInput.required=true;forgotButton.hidden=true;captchaMount.hidden=!config?.captchaEnabled;
+      submitButton.disabled=Boolean(config?.captchaEnabled);submitButton.textContent=config?.captchaEnabled?"Verifying…":"Create account";
+      if(config?.captchaEnabled)renderTurnstileWidget();
       googleHost.hidden=true;divider.hidden=true;googleUnavailable.hidden=true;submitButton.textContent="Create account";
     }else{
       showEmailStep();
@@ -923,66 +928,87 @@ document.addEventListener("keydown", event => {
   function editAuthEmail(){
     pendingGoogle=false;showEmailStep();emailInput.focus();
   }
-  function captchaPayload(){return captchaToken||captchaWidget?.value||"";}
-  function verifyCaptchaBeforeSubmit(){
-    if(!config?.captchaEnabled)return Promise.resolve("");
-    const existing=captchaPayload();if(existing)return Promise.resolve(existing);
-    if(!captchaWidget||typeof captchaWidget.verify!=="function")return Promise.reject(new Error("Security verification could not start. Refresh and try again."));
-    captchaStatus.textContent="Verifying your browser…";
-    captchaWidget.style.display="none";captchaMount.hidden=true;
-    return new Promise((resolve,reject)=>{
-      let timeoutId,settled=false;
-      const cleanup=()=>{
-        if(timeoutId)window.clearTimeout(timeoutId);
-        captchaWidget.removeEventListener("statechange",onState);
-        captchaWidget.removeEventListener("verified",onVerified);
-        captchaWidget.removeEventListener("codechallenge",onCodeChallenge);
-      };
-      const finish=(state,event)=>{
-        syncCaptchaToken(event);
-        if(state==="verified"||event?.type==="verified"){
-          const token=captchaPayload();if(!token)return;
-          settled=true;cleanup();captchaWidget.style.display="none";captchaMount.hidden=true;
-          try{captchaWidget.configure({display:"invisible"});}catch(_){}
-          captchaStatus.textContent="Browser verification complete.";resolve(token);return;
+  function captchaPayload(){return captchaToken;}
+  function captchaLabel(){return registerMode?"Create account":"Sign in";}
+  function renderTurnstileWidget(){
+    if(!config?.captchaEnabled||!captchaContainer||!window.turnstile)return;
+    captchaMount.hidden=false;
+    if(turnstileWidgetId!==null)return;
+    try{
+      turnstileWidgetId=window.turnstile.render(captchaContainer,{
+        sitekey:config.turnstileSiteKey,
+        theme:root.dataset.theme==="light"?"light":"dark",
+        size:"flexible",
+        appearance:"interaction-only",
+        language:"en",
+        retry:"never",
+        "refresh-expired":"manual",
+        "refresh-timeout":"manual",
+        "response-field":false,
+        callback:token=>{
+          captchaToken=typeof token==="string"?token:"";
+          captchaStatus.textContent="";
+          captchaRetry.hidden=true;
+          submitButton.disabled=!captchaToken;
+          submitButton.textContent=captchaToken?captchaLabel():"Verifying…";
+        },
+        "expired-callback":()=>{
+          captchaToken="";
+          submitButton.disabled=true;
+          submitButton.textContent="Verifying…";
+          captchaStatus.textContent="Your security check expired. Please verify again.";
+          captchaRetry.hidden=false;
+          try{window.turnstile.reset(turnstileWidgetId);}catch(_){}
+        },
+        "error-callback":()=>{
+          captchaToken="";
+          submitButton.disabled=true;
+          submitButton.textContent="Verifying…";
+          captchaStatus.textContent="We couldn't verify your browser. Please retry the security check.";
+          captchaRetry.hidden=false;
+        },
+        "timeout-callback":()=>{
+          captchaToken="";
+          submitButton.disabled=true;
+          submitButton.textContent="Verifying…";
+          captchaStatus.textContent="The security check timed out. Please try again.";
+          captchaRetry.hidden=false;
         }
-        if(state==="error"||state==="expired"){
-          settled=true;cleanup();captchaWidget.style.display="none";captchaMount.hidden=true;
-          try{captchaWidget.configure({display:"invisible"});}catch(_){}
-          reject(new Error(state==="expired"?"Security verification expired. Please try again.":"Security verification failed. Please try again."));
-        }
-      };
-      const onState=event=>finish(event.detail?.state||captchaWidget.getState?.(),event);
-      const onVerified=event=>finish("verified",event);
-      const onCodeChallenge=()=>{
-        try{captchaWidget.configure({display:"standard"});}catch(_){}
-        captchaMount.hidden=false;captchaWidget.style.display="block";
-        captchaStatus.textContent="Additional verification is required.";
-      };
-      captchaWidget.addEventListener("statechange",onState);
-      captchaWidget.addEventListener("verified",onVerified);
-      captchaWidget.addEventListener("codechallenge",onCodeChallenge);
-      timeoutId=window.setTimeout(()=>{
-        if(settled)return;settled=true;cleanup();
-        reject(new Error("Browser verification took too long. Please try again."));
-      },90000);
-      try{captchaWidget.verify();}
-      catch(error){settled=true;cleanup();reject(new Error("Security verification could not start. Please try again."));}
-    });
-  }
-  function syncCaptchaToken(event){
-    const detail=event?.detail||{};
-    const state=detail.state||captchaWidget?.getState?.()||"unverified";
-    if(state==="verified"||event?.type==="verified"){
-      captchaToken=(typeof detail.payload==="string"&&detail.payload)||captchaWidget?.value||"";
-      captchaStatus.textContent=captchaToken?"Security check completed.":"Security check completed. Please try again.";
-    }else{
+      });
+    }catch(_){
+      turnstileWidgetId=null;
       captchaToken="";
-      const messages={unverified:"Complete the security check to continue.",verifying:"Checking your browser…",error:"Security check failed. Please try again.",expired:"Security check expired. Please verify again."};
-      captchaStatus.textContent=messages[state]||"";
+      submitButton.disabled=true;
+      captchaStatus.textContent="Security verification couldn't load. Please retry.";
+      captchaRetry.hidden=false;
     }
   }
-  function resetCaptcha(){captchaToken="";captchaMount.hidden=true;if(captchaWidget){captchaWidget.style.display="none";try{captchaWidget.configure({display:"invisible"});captchaWidget.reset();}catch(_){}}}
+  function resetCaptcha(){
+    captchaToken="";
+    captchaRetry.hidden=true;
+    if(turnstileWidgetId!==null&&window.turnstile){
+      try{window.turnstile.reset(turnstileWidgetId);}catch(_){}
+    }
+    const activeStep=!emailStep&&config?.captchaEnabled;
+    captchaMount.hidden=!activeStep;
+    if(activeStep){
+      submitButton.disabled=true;
+      submitButton.textContent="Verifying…";
+      captchaStatus.textContent="";
+    }
+  }
+  captchaRetry.addEventListener("click",()=>{
+    captchaToken="";
+    captchaRetry.hidden=true;
+    captchaStatus.textContent="";
+    submitButton.disabled=true;
+    submitButton.textContent="Verifying…";
+    if(turnstileWidgetId!==null&&window.turnstile){
+      try{window.turnstile.reset(turnstileWidgetId);}catch(_){}
+    }else{
+      renderTurnstileWidget();
+    }
+  });
   function loadExternalScript(src,id,module=false){return new Promise((resolve,reject)=>{
     if(document.getElementById(id)){resolve();return;}const script=document.createElement("script");
     script.id=id;script.src=src;script.async=true;if(module)script.type="module";else script.defer=true;
@@ -1020,7 +1046,8 @@ document.addEventListener("keydown", event => {
     if(registerMode&&passwordInput.value.length<12){passwordError.textContent="Use at least 12 characters.";passwordInput.focus();return;}
     submitButton.disabled=true;submitButton.textContent=registerMode?"Creating account…":"Signing in…";form.setAttribute("aria-busy","true");
     try{
-      const token=config.captchaEnabled?await verifyCaptchaBeforeSubmit():"";
+      const token=config.captchaEnabled?captchaPayload():"";
+      if(config.captchaEnabled&&!token)throw new Error("Please complete the security check before continuing.");
       const payload={email:emailInput.value.trim(),password:passwordInput.value,name:document.querySelector("#authName").value.trim(),captchaToken:token};
       const result=await authRequest(registerMode?"/api/auth/register":"/api/auth/login",payload);
       passwordInput.value="";resetCaptcha();
@@ -1039,7 +1066,7 @@ document.addEventListener("keydown", event => {
       }
       resetCaptcha();
     }
-    finally{hideAuthLoading();form.setAttribute("aria-busy","false");submitButton.disabled=false;submitButton.textContent=registerMode?"Create account":"Sign in";}
+    finally{hideAuthLoading();form.setAttribute("aria-busy","false");submitButton.disabled=Boolean(config?.captchaEnabled&&!captchaToken);submitButton.textContent=captchaToken?captchaLabel():"Verifying…";}
   }
   async function googleCredential(response){
     errorBox.textContent="";const token=captchaPayload();
@@ -1071,10 +1098,7 @@ document.addEventListener("keydown", event => {
     errorBox.textContent="";
     if(config?.captchaEnabled&&!captchaPayload()){
       pendingGoogle=true;showPasswordStep();
-      const button=googleHost.querySelector("button");if(button)button.disabled=true;
-      errorBox.textContent="Verifying your browser before Google sign-in…";
-      try{await verifyCaptchaBeforeSubmit();pendingGoogle=false;launchGooglePrompt();}
-      catch(error){if(button)button.disabled=false;googleHost.hidden=false;errorBox.textContent=error.message;}
+      errorBox.textContent="Complete the security check, then choose Continue with Google.";
       return;
     }
     pendingGoogle=false;launchGooglePrompt();
@@ -1126,11 +1150,9 @@ document.addEventListener("keydown", event => {
 
       const meReady=fetch("/api/auth/me",{credentials:"same-origin",cache:"no-store"});
       const captchaReady=(async()=>{
-        await loadExternalScript("/vendor/altcha.min.js","altcha-widget-api",true);
-        await customElements.whenDefined("altcha-widget");
-        if(!captchaWidget)throw new Error("Security verification could not be loaded. Refresh the page.");
-        captchaWidget.addEventListener("statechange",syncCaptchaToken);
-        captchaWidget.addEventListener("verified",syncCaptchaToken);
+        await loadExternalScript("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit","cloudflare-turnstile-api");
+        if(!window.turnstile||typeof window.turnstile.render!=="function")
+          throw new Error("Cloudflare security verification could not be loaded. Please refresh the page.");
       })();
       const googleReady=(async()=>{
         if(!googleConfigured){googleHost.hidden=true;divider.hidden=true;googleUnavailable.hidden=true;return;}
