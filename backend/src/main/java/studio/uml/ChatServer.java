@@ -388,7 +388,7 @@ public final class ChatServer {
             switch (action) {
                 case "login" -> login = authService.login(input.path("email").asText(""),
                     input.path("password").asText(""), captcha, ip, hostname);
-                case "google" -> login = authService.googleLogin(input.path("credential").asText(""), captcha, ip, hostname);
+                case "google" -> login = authService.googleLogin(input.path("credential").asText(""), ip, hostname);
                 default -> throw new AuthService.AuthException("Unsupported authentication action.");
             }
             x.getResponseHeaders().add("Set-Cookie", sessionCookie(login.sessionToken(), x, false));
@@ -692,10 +692,10 @@ public final class ChatServer {
         if (isHttps(x)) x.getResponseHeaders().set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
         x.getResponseHeaders().set("Content-Security-Policy",
             "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; "
-            + "script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/client; "
+            + "script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/client https://challenges.cloudflare.com; "
             + "style-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/style https://fonts.googleapis.com 'unsafe-inline'; "
             + "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; worker-src 'self' blob:; "
-            + "frame-src https://viliusle.github.io https://accounts.google.com/gsi/; "
+            + "frame-src https://viliusle.github.io https://accounts.google.com/gsi/ https://challenges.cloudflare.com; "
             + "connect-src 'self' https://accounts.google.com/gsi/ https://oauth2.googleapis.com; "
             + "img-src 'self' data: blob: https://*.googleusercontent.com https://images.unsplash.com");
         if ("HEAD".equalsIgnoreCase(x.getRequestMethod())) {
