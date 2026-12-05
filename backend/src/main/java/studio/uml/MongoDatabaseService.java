@@ -16,6 +16,7 @@ import com.mongodb.client.model.FindOneAndUpdateOptions;
 import com.mongodb.client.model.ReturnDocument;
 import com.mongodb.client.model.Sorts;
 import org.bson.types.ObjectId;
+import org.bson.BsonType;
 import org.bson.Document;
 import java.util.concurrent.TimeUnit;
 
@@ -104,7 +105,8 @@ public final class MongoDatabaseService implements AutoCloseable {
             new IndexOptions().name("memories_owner_updated"));
         db.getCollection("memories").createIndex(
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.ascending("key")),
-            new IndexOptions().name("memories_owner_key"));
+            new IndexOptions().unique(true).partialFilterExpression(Filters.type("key", BsonType.STRING))
+                .name("memories_owner_key_unique"));
         db.getCollection("pending_actions").createIndex(
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.ascending("status")),
             new IndexOptions().name("actions_owner_status"));
@@ -215,11 +217,15 @@ public final class MongoDatabaseService implements AutoCloseable {
             Document oldest = memories.find(Filters.eq("ownerId", ownerId)).sort(Sorts.ascending("updatedAt")).first();
             if (oldest != null) memories.deleteOne(Filters.eq("_id", oldest.get("_id")));
         }
-        memories.updateOne(Filters.and(Filters.eq("ownerId", ownerId), Filters.eq("key", normalizedKey)),
-            Updates.combine(Updates.setOnInsert("_id", java.util.UUID.randomUUID().toString()),
-                Updates.setOnInsert("ownerId", ownerId), Updates.setOnInsert("key", normalizedKey),
-                Updates.setOnInsert("createdAt", now), Updates.set("content", content), Updates.set("updatedAt", now)),
-            new UpdateOptions().upsert(true));
+        var filter = Filters.and(Filters.eq("ownerId", ownerId), Filters.eq("key", normalizedKey));
+        var changes = Updates.combine(Updates.setOnInsert("_id", java.util.UUID.randomUUID().toString()),
+            Updates.setOnInsert("ownerId", ownerId), Updates.setOnInsert("key", normalizedKey),
+            Updates.setOnInsert("createdAt", now), Updates.set("content", content), Updates.set("updatedAt", now));
+        try { memories.updateOne(filter, changes, new UpdateOptions().upsert(true)); }
+        catch (com.mongodb.MongoWriteException duplicate) {
+            if (duplicate.getError().getCode() != 11000) throw duplicate;
+            memories.updateOne(filter, Updates.combine(Updates.set("content", content), Updates.set("updatedAt", now)));
+        }
     }
 
     public void deleteMemory(String ownerId, String contentOrKey) {
