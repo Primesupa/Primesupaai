@@ -96,6 +96,28 @@ public final class GeminiClient {
         return "fallback-selected";
     }
 
+    /** Sends a minimal, private, tool-free request to verify actual generation access. */
+    public String verifyGenerateContent() throws Exception {
+        if (key.isBlank()) return "not-configured";
+        ObjectNode body = JSON.createObjectNode();
+        body.putObject("systemInstruction").putArray("parts").addObject()
+            .put("text", "You are performing a connectivity check. Reply with exactly OK.");
+        body.putArray("contents").addObject().put("role", "user")
+            .putArray("parts").addObject().put("text", "OK?");
+        HttpRequest request = HttpRequest.newBuilder(URI.create(endpointBase + model + ":generateContent"))
+            .timeout(Duration.ofSeconds(20)).header("x-goog-api-key", key)
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw providerError(response.statusCode());
+        }
+        JsonNode candidate = JSON.readTree(response.body()).path("candidates").path(0).path("content");
+        String text = extractText(candidate);
+        System.out.println("Gemini generateContent smoke test: passed.");
+        return text;
+    }
+
     private static boolean supportsGenerateContent(JsonNode model) {
         for (JsonNode method : model.path("supportedGenerationMethods")) {
             if ("generateContent".equals(method.asText())) return true;
