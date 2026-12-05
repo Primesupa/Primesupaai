@@ -25,13 +25,20 @@ class AgentToolRegistryTest {
         assertTrue(validate.path("parameters").path("properties").has("plantuml"));
     }
 
-    @Test void validatesPlantUmlThroughTheCallableTool() throws Exception {
-        var args = json.createObjectNode().put("plantuml", "@startuml\\nactor User\\nusecase \\"Open book\\" as Open\\nusecase \\"Save changes\\" as Save\\nSave ..> Open : <<extend>>\\n@enduml");
+    @Test void validatesPlantUmlThroughTheCallableTool() {
+        String plantuml = """
+            @startuml
+            actor User
+            usecase "Open book" as Open
+            usecase "Save changes" as Save
+            Save ..> Open : <<extend>>
+            @enduml
+            """;
+        var args = json.createObjectNode().put("plantuml", plantuml);
         var result = registry.execute("validate_uml", args);
         assertTrue(result.path("valid").asBoolean(), result.toString());
         assertTrue(result.path("errors").isArray());
     }
-
     @Test void declaresMemoryToolsForModelDecidedPersistence() {
         var declarations = registry.declarations().get(0).path("functionDeclarations");
         assertEquals("save_memory", declarations.get(4).path("name").asText());
