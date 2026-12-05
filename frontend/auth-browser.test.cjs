@@ -67,8 +67,14 @@ test("sign-in page loads without uncaught browser errors", async () => {
     await page.evaluate(() => { document.querySelector("#forgotPasswordButton").hidden = false; });
     await page.locator("#forgotPasswordButton").click();
     const resetInfo = page.locator("#authResetMessage");
+    const verifyInfo = page.locator("#authVerifyMessage");
     assert.equal(await resetInfo.getAttribute("data-state"), "info");
+    assert.equal(await verifyInfo.getAttribute("data-state"), "info");
     const infoColor = await resetInfo.evaluate(node => getComputedStyle(node).color);
+    await resetInfo.evaluate(node => { node.dataset.state = "success"; });
+    const successColor = await resetInfo.evaluate(node => getComputedStyle(node).color);
+    await resetInfo.evaluate(node => { node.dataset.state = "info"; });
+    assert.notEqual(successColor, infoColor, "success and info states must use different colors");
     await page.route("**/api/auth/password-reset/request", async route => {
       const body = await route.request().postDataJSON();
       if (body.email === "ayoub@example.com") {
