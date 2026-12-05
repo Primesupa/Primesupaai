@@ -1188,7 +1188,8 @@ test("dictation language can be changed in Settings and persists", async () => {
     await installDictationRecorderMocks(page);
     await page.locator("#dictationButton").click();
     await page.locator("#dictationBar").waitFor({ state: "visible" });
-    assert.equal(await page.locator("#dictationLanguage").inputValue(), "fr-FR");
+    assert.equal(await page.locator("#dictationBar select").count(), 0, "language selection belongs in Settings, not the recording bar");
+    assert.equal(await page.evaluate(() => localStorage.getItem("primesupa-dictation-language")), "fr-FR");
     await page.locator("#dictationCancel").click();
     assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
   } finally {
