@@ -1901,3 +1901,5 @@ a:not(.brand){color:var(--accent-text)}
 img[src="/brand-mark.svg"]{object-fit:contain}
 :root:not([data-theme="light"]) img[src="/brand-mark.svg"]{filter:brightness(0) invert(1)}
 :root[data-theme="light"] img[src="/brand-mark.svg"]{filter:none}
+
+@media(max-width:680px){.new-chat kbd{display:none!important}}
