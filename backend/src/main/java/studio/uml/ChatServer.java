@@ -849,37 +849,37 @@ public final class ChatServer {
 
     private void transcribe(HttpExchange x) throws IOException {
         if (!"POST".equalsIgnoreCase(x.getRequestMethod())) {
-            send(x, 405, "{\\"error\\":\\"POST required\\"}", "application/json"); return;
+            sendError(x, 405, "POST required"); return;
         }
         try {
             if (authService == null || !database.isSchemaReady()) {
-                send(x, 401, "{\\"error\\":\\"Please sign in to use voice input.\\"}", "application/json"); return;
+                sendError(x, 401, "Please sign in to use voice input."); return;
             }
             if (!sameOrigin(x) || !validCsrf(x)) {
-                send(x, 403, "{\\"error\\":\\"Request verification failed. Refresh and try again.\\"}", "application/json"); return;
+                sendError(x, 403, "Request verification failed. Refresh and try again."); return;
             }
             AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
             if (user == null) {
-                send(x, 401, "{\\"error\\":\\"Please sign in to use voice input.\\"}", "application/json"); return;
+                sendError(x, 401, "Please sign in to use voice input."); return;
             }
             String contentType = x.getRequestHeaders().getFirst("Content-Type");
             String mimeType = contentType == null ? "" : contentType.split(";", 2)[0].strip().toLowerCase(java.util.Locale.ROOT);
             if ("audio/mp4".equals(mimeType)) mimeType = "audio/m4a";
             if (!java.util.Set.of("audio/webm", "audio/ogg", "audio/m4a").contains(mimeType)) {
-                send(x, 415, "{\\"error\\":\\"Use a WebM, Ogg or M4A audio recording.\\"}", "application/json"); return;
+                sendError(x, 415, "Use a WebM, Ogg or M4A audio recording."); return;
             }
             long duration;
             try { duration = Long.parseLong(x.getRequestHeaders().getFirst("X-Audio-Duration-Ms")); }
             catch (Exception invalidDuration) { duration = -1; }
             if (duration <= 0 || duration > MAX_TRANSCRIPTION_DURATION_MS) {
-                send(x, 413, "{\\"error\\":\\"Recordings must be 60 seconds or shorter.\\"}", "application/json"); return;
+                sendError(x, 413, "Recordings must be 60 seconds or shorter."); return;
             }
             if (!allowTranscription(user.id(), System.currentTimeMillis())) {
-                send(x, 429, "{\\"error\\":\\"Voice transcription is limited to 20 requests per minute. Please wait and retry.\\"}", "application/json"); return;
+                sendError(x, 429, "Voice transcription is limited to 20 requests per minute. Please wait and retry."); return;
             }
             byte[] audio = x.getRequestBody().readNBytes(MAX_TRANSCRIPTION_BYTES + 1);
             if (!validTranscriptionAudio(audio, mimeType, duration)) {
-                send(x, 413, "{\\"error\\":\\"Audio must be non-empty, no larger than 2 MB, and at most 60 seconds.\\"}", "application/json"); return;
+                sendError(x, 413, "Audio must be non-empty, no larger than 2 MB, and at most 60 seconds."); return;
             }
             String language = x.getRequestHeaders().getFirst("X-Transcription-Language");
             if (!java.util.Set.of("English", "French", "Arabic").contains(language)) language = "";
@@ -887,8 +887,12 @@ public final class ChatServer {
             send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().put("text", transcript)), "application/json");
         } catch (Exception error) {
             System.err.println("Audio transcription failed (" + error.getClass().getSimpleName() + ").");
-            send(x, 502, "{\\"error\\":\\"Transcription failed. Your recording is still available to retry.\\"}", "application/json");
+            sendError(x, 502, "Transcription failed. Your recording is still available to retry.");
         }
+    }
+
+    private static void sendError(HttpExchange x, int status, String message) throws IOException {
+        send(x, status, JSON.writeValueAsString(JSON.createObjectNode().put("error", message)), "application/json");
     }
 
     static boolean validTranscriptionAudio(byte[] audio, String mimeType, long durationMs) {
