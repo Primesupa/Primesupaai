@@ -257,6 +257,7 @@ public final class ChatServer {
         server.createContext("/api/auth/logout", x -> authAction(x, "logout"));
         server.createContext("/api/chat", this::chat);
         server.createContext("/api/chats", this::chats);
+        server.createContext("/api/memories", this::memories);
         server.createContext("/", this::staticFiles);
         server.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(12));
         server.start();
@@ -621,6 +622,41 @@ public final class ChatServer {
         return value instanceof java.util.Date date ? date.getTime() : System.currentTimeMillis();
     }
 
+    private void memories(HttpExchange x) throws IOException {
+        if (authService == null || !database.isConfigured() || !database.isSchemaReady()) {
+            send(x, 503, "{\"error\":\"Memory storage is unavailable.\"}", "application/json"); return;
+        }
+        try {
+            AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
+            if (user == null) { send(x, 401, "{\"error\":\"Please sign in to continue.\"}", "application/json"); return; }
+            String method = x.getRequestMethod().toUpperCase(java.util.Locale.ROOT);
+            String path = x.getRequestURI().getPath();
+            String suffix = path.length() > "/api/memories".length()
+                ? path.substring("/api/memories".length()).replaceFirst("^/", "") : "";
+            if ("GET".equals(method)) {
+                var items = JSON.createArrayNode();
+                for (org.bson.Document memory : database.findMemories(user.id(), 50)) {
+                    items.add(JSON.createObjectNode().put("id", memory.getString("_id"))
+                        .put("content", memory.getString("content"))
+                        .put("updatedAt", dateMillis(memory.get("updatedAt"))));
+                }
+                send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().set("memories", items)), "application/json");
+                return;
+            }
+            if (!"DELETE".equals(method)) { send(x, 405, "{\"error\":\"Method not allowed.\"}", "application/json"); return; }
+            if (!sameOrigin(x) || !validCsrf(x)) {
+                send(x, 403, "{\"error\":\"Request verification failed. Refresh and try again.\"}", "application/json"); return;
+            }
+            if (suffix.equals("all")) database.deleteAllMemories(user.id());
+            else if (suffix.matches("[a-fA-F0-9-]{36}")) database.deleteMemoryById(user.id(), suffix);
+            else { send(x, 400, "{\"error\":\"Invalid memory identifier.\"}", "application/json"); return; }
+            send(x, 200, "{\"ok\":true}", "application/json");
+        } catch (Exception error) {
+            System.err.println("Memory operation failed (" + error.getClass().getSimpleName() + ").");
+            send(x, 503, "{\"error\":\"Memory could not be updated. Please retry.\"}", "application/json");
+        }
+    }
+
     private void chat(HttpExchange x) throws IOException {
         if (!"POST".equalsIgnoreCase(x.getRequestMethod())) {
             send(x, 405, "{\"error\":\"POST required\"}", "application/json");
@@ -682,10 +718,6 @@ public final class ChatServer {
             if (signedIn != null) {
                 String requestedName = requestedDisplayName(message);
                 if (requestedName != null) signedIn = authService.updateDisplayName(signedIn.id(), requestedName);
-                String memoryToSave = explicitMemory(message, true);
-                String memoryToForget = explicitMemory(message, false);
-                if (memoryToSave != null) database.saveMemory(signedIn.id(), memoryToSave);
-                if (memoryToForget != null) database.deleteMemory(signedIn.id(), memoryToForget);
             }
             String activeSystemPrompt = systemPrompt + personalContext(signedIn);
             if (isLearningPathRequest(message)) {
@@ -711,7 +743,10 @@ public final class ChatServer {
                 }
                 imageData = data;
             }
-            String answer = llm.complete(activeSystemPrompt, history, message, imageData, toolRegistry);
+            AgentToolRegistry requestTools = new AgentToolRegistry(
+                new CalculatorTool(), new UnitConversionTool(), webResearch, database,
+                signedIn == null ? null : signedIn.id());
+            String answer = llm.complete(activeSystemPrompt, history, message, imageData, requestTools);
             String saved = null;
             Matcher matcher = Pattern.compile("```plantuml\\s*\\R([\\s\\S]*?)\\R```",
                 Pattern.CASE_INSENSITIVE).matcher(answer);
@@ -726,6 +761,7 @@ public final class ChatServer {
             ObjectNode out = JSON.createObjectNode().put("reply", answer);
             if (signedIn != null) out.set("user", userJson(signedIn));
             if (saved != null) out.put("savedFile", saved);
+            if (requestTools.memoryUpdated()) out.put("memoryUpdated", true);
             send(x, 200, JSON.writeValueAsString(out), "application/json");
         } catch (Exception e) {
             String diagnostic = e.getMessage() == null ? "" : e.getMessage();
