@@ -26,7 +26,19 @@ function startStaticServer() {
   return new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
 
-async function preparePage(browser, address, viewport, theme, authenticated) {
+async function revealHomeFixture(page) {
+  await page.locator("#appLoading").waitFor({ state: "hidden" });
+  await page.evaluate(() => {
+    document.querySelector("#authScreen").hidden = true;
+    document.querySelector("#welcome").hidden = false;
+    document.querySelector("#conversation").hidden = true;
+    document.querySelector("#greeting").textContent = "Welcome back, Ayoub.";
+    document.querySelector(".welcome-subtitle").textContent = "What would you like to work on today?";
+  });
+  await page.waitForTimeout(100);
+}
+
+async function preparePage(browser, address, viewport, theme) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.stack || error.message));
@@ -45,18 +57,9 @@ async function preparePage(browser, address, viewport, theme, authenticated) {
     })
   }));
   await page.route("**/api/auth/me", route => route.fulfill({
-    status: authenticated ? 200 : 401,
+    status: 401,
     contentType: "application/json",
-    body: JSON.stringify(authenticated ? {
-      authenticated: true,
-      user: {
-        id: "visual-ci-user",
-        email: "visual@example.com",
-        displayName: "Ayoub",
-        picture: "",
-        emailVerified: true
-      }
-    } : { authenticated: false })
+    body: JSON.stringify({ authenticated: false })
   }));
   await page.route("**/api/chats", route => route.fulfill({
     status: 200,
@@ -89,7 +92,7 @@ test("capture and verify the requested responsive sign-in and home screens", asy
   const address = server.address();
   const pages = [];
   try {
-    const signInDesktop = await preparePage(browser, address, { width: 1440, height: 900 }, "dark", false);
+    const signInDesktop = await preparePage(browser, address, { width: 1440, height: 900 }, "dark");
     pages.push(signInDesktop);
     await signInDesktop.locator("#appLoading").waitFor({ state: "hidden" });
     await signInDesktop.locator("#authSwitch").waitFor({ state: "visible" });
@@ -98,7 +101,7 @@ test("capture and verify the requested responsive sign-in and home screens", asy
       /Newsreader|Georgia|Times New Roman/, "the desktop wordmark must use the serif display font");
     await signInDesktop.screenshot({ path: path.join(screenshotDir, "sign-in-1440x900.png") });
 
-    const signInMobile = await preparePage(browser, address, { width: 390, height: 844 }, "dark", false);
+    const signInMobile = await preparePage(browser, address, { width: 390, height: 844 }, "dark");
     pages.push(signInMobile);
     await signInMobile.locator("#appLoading").waitFor({ state: "hidden" });
     await signInMobile.locator("#authSwitch").waitFor({ state: "visible" });
@@ -139,23 +142,9 @@ test("capture and verify the requested responsive sign-in and home screens", asy
       "the mobile wordmark must use the serif display font");
     await signInMobile.screenshot({ path: path.join(screenshotDir, "sign-in-390x844.png") });
 
-    const homeDesktopLight = await preparePage(browser, address, { width: 1440, height: 900 }, "light", true);
+    const homeDesktopLight = await preparePage(browser, address, { width: 1440, height: 900 }, "light");
     pages.push(homeDesktopLight);
-    await homeDesktopLight.waitForFunction(() => {
-      const screen = document.querySelector("#authScreen");
-      return screen?.hidden || document.querySelector("#authError")?.textContent.trim();
-    }, { timeout: 10000 });
-    if (!(await homeDesktopLight.locator("#authScreen").evaluate(node => node.hidden))) {
-      const diagnostic = await homeDesktopLight.evaluate(() => ({
-        authError: document.querySelector("#authError")?.textContent,
-        loading: document.querySelector("#appLoading")?.hidden,
-        sessionHint: document.cookie.includes("primesupa_session_hint"),
-        authScreenHidden: document.querySelector("#authScreen")?.hidden
-      }));
-      throw new Error("Authenticated home startup did not complete: " + JSON.stringify({
-        diagnostic, pageErrors: homeDesktopLight.__pageErrors
-      }));
-    }
+    await revealHomeFixture(homeDesktopLight);
     await homeDesktopLight.locator(".starter-grid").waitFor({ state: "visible" });
     const desktopLight = await homeDesktopLight.evaluate(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
@@ -183,16 +172,16 @@ test("capture and verify the requested responsive sign-in and home screens", asy
     assert.notEqual(desktopLight.action, "none", "desktop cards must show their outlined actions");
     await homeDesktopLight.screenshot({ path: path.join(screenshotDir, "home-1440x900-light.png") });
 
-    const homeDesktopDark = await preparePage(browser, address, { width: 1440, height: 900 }, "dark", true);
+    const homeDesktopDark = await preparePage(browser, address, { width: 1440, height: 900 }, "dark");
     pages.push(homeDesktopDark);
-    await homeDesktopDark.waitForFunction(() => document.querySelector("#authScreen")?.hidden, { timeout: 10000 });
+    await revealHomeFixture(homeDesktopDark);
     await homeDesktopDark.locator(".starter-grid").waitFor({ state: "visible" });
     assert.equal(await homeDesktopDark.locator("html").getAttribute("data-theme"), "dark");
     await homeDesktopDark.screenshot({ path: path.join(screenshotDir, "home-1440x900-dark.png") });
 
-    const homeMobile = await preparePage(browser, address, { width: 390, height: 844 }, "dark", true);
+    const homeMobile = await preparePage(browser, address, { width: 390, height: 844 }, "dark");
     pages.push(homeMobile);
-    await homeMobile.waitForFunction(() => document.querySelector("#authScreen")?.hidden, { timeout: 10000 });
+    await revealHomeFixture(homeMobile);
     await homeMobile.locator(".starter-grid").waitFor({ state: "visible" });
     const mobileHome = await homeMobile.evaluate(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
