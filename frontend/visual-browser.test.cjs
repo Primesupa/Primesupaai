@@ -973,6 +973,27 @@ test("inline dictation cancel discards audio and permission denial is explained"
 test("failed inline transcription does not send and retry completes pending send",async()=>{
  const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page;try{page=await preparePage(browser,server.address(),{width:1440,height:900},"dark",true);await revealHomeFixture(page);await installDictationRecorderMocks(page);let attempts=0,sends=0;await page.route("**/api/transcribe",async route=>{attempts++;if(attempts===1)await route.fulfill({status:502,contentType:"application/json",body:'{"error":"Temporary transcription failure"}'});else await route.fulfill({status:200,contentType:"application/json",body:'{"text":"Retry transcript"}'});});await page.route("**/api/chat",async route=>{sends++;await route.fulfill({status:200,contentType:"application/json",body:'{"reply":"Sent after retry"}'});});await page.locator("#message").fill("Send this");await page.locator("#dictationButton").click();await page.locator("#dictationInline").waitFor({state:"visible"});await page.locator(".send-button").click();await page.locator("#dictationError").waitFor({state:"visible"});assert.match(await page.locator("#dictationError").textContent(),/Temporary transcription failure/);assert.equal(sends,0);assert.equal(await page.locator("#dictationRetry").isVisible(),true);await page.locator("#dictationRetry").click();await page.waitForFunction(()=>document.querySelectorAll(".message.user").length>0);assert.equal(attempts,2);assert.equal(sends,1);assert.equal(await page.locator(".message.user").last().locator(".message-body").textContent(),"Send this Retry transcript");assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));}finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
 });
+test("Enter sends inline dictation while recording",async()=>{
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page;
+ try{
+  page=await preparePage(browser,server.address(),{width:1440,height:900},"dark",true);
+  await revealHomeFixture(page);await installDictationRecorderMocks(page);
+  await page.evaluate(()=>{document.cookie="primesupa_csrf=ci-csrf-token; path=/";});
+  let transcriptions=0,sends=0;
+  await page.route("**/api/transcribe",async route=>{transcriptions++;assert.equal(route.request().headers()["x-csrf-token"],"ci-csrf-token");await route.fulfill({status:200,contentType:"application/json",body:'{"text":"Bonjour, hello khouya"}'});});
+  await page.route("**/api/chat",async route=>{sends++;await route.fulfill({status:200,contentType:"application/json",body:'{"reply":"Sent successfully"}'});});
+  await page.locator("#message").fill("Typed before voice");
+  await page.locator("#dictationButton").click();await page.locator("#dictationInline").waitFor({state:"visible"});
+  const chatResponse=page.waitForResponse("**/api/chat");
+  await page.locator("#message").press("Enter");await chatResponse;
+  await page.waitForFunction(()=>document.querySelectorAll(".message.user").length===1);
+  assert.equal(transcriptions,1);assert.equal(sends,1);
+  assert.equal(await page.locator(".message.user").last().locator(".message-body").textContent(),"Typed before voice Bonjour, hello khouya");
+  assert.equal(await page.locator("#message").inputValue(),"");
+  assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
+ }finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
+});
+
 test("dictation removes language settings and retains no stray newline or viewport overflow",async()=>{
  const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page;try{page=await preparePage(browser,server.address(),{width:1440,height:900},"dark",true);await revealHomeFixture(page);assert.equal(await page.locator("#dictationSettingsLanguage").count(),0);assert.equal(await page.evaluate(()=>localStorage.getItem("primesupa-dictation-language")),null);const inspect=()=>page.evaluate(()=>{const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),stray=[];while(w.nextNode())if(w.currentNode.nodeValue.includes("\\n"))stray.push(w.currentNode.nodeValue);return {stray,height:document.documentElement.scrollHeight,viewport:window.innerHeight};});let state=await inspect();assert.deepEqual(state.stray,[]);assert.equal(state.height,state.viewport);await installDictationRecorderMocks(page);await page.locator("#dictationButton").click();await page.locator("#dictationInline").waitFor({state:"visible"});state=await inspect();assert.deepEqual(state.stray,[]);assert.equal(state.height,state.viewport);await page.locator("#dictationCancel").click();assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));}finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
 });
