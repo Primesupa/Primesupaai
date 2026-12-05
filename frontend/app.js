@@ -834,7 +834,7 @@ document.addEventListener("keydown", event => {
   const emailSummaryText=document.querySelector("#authEmailSummaryText"),passwordField=document.querySelector("#authPasswordField");
   const passwordInput=document.querySelector("#authPassword"),submitButton=document.querySelector("#authSubmit");
   let emailStep=true,pendingGoogle=false;
-  const errorBox=document.querySelector("#authError"),switchButton=document.querySelector("#authSwitch");
+  const errorBox=document.querySelector("#authError"),googleError=document.querySelector("#googleError"),switchButton=document.querySelector("#authSwitch");
   const switchRow=switchButton.closest(".auth-switch");
   const emailError=document.querySelector("#authEmailError"),passwordError=document.querySelector("#authPasswordError");
   const passwordToggle=document.querySelector("#togglePassword"),captchaStatus=document.querySelector("#captchaStatus");
@@ -860,22 +860,37 @@ document.addEventListener("keydown", event => {
   const accountMenu=document.querySelector("#accountMenu"),accountMenuButton=document.querySelector("#accountMenuButton");
   const accountPanel=document.querySelector("#accountPanel"),accountPanelContent=document.querySelector("#accountPanelContent");
   const photoInput=document.querySelector("#profilePhotoInput"),photoPreview=document.querySelector("#profilePhotoPreview");
-  let config=null,csrfToken="",registerMode=false,captchaToken="",pendingPicture=null,googleAvailable=false,googleConfigured=false,turnstileAvailable=false,turnstileLoadPromise=null;
+  let config=null,csrfToken="",registerMode=false,captchaToken="",pendingPicture=null,googleAvailable=false,googleConfigured=false,googleCodeClient=null,googleBusy=false,turnstileAvailable=false,turnstileLoadPromise=null;
   function showAuthLoading(title,message){
     if(authLoadingTitle)authLoadingTitle.textContent=title;
     if(authLoadingMessage)authLoadingMessage.textContent=message;
     if(authLoading)authLoading.hidden=false;
   }
   function hideAuthLoading(){if(authLoading)authLoading.hidden=true;}
-  function animateAuthCard(update){
+  function animateAuthCard(update,after=()=>{}){
     const card=document.querySelector("#authCard");
-    if(!card||screen.hidden||window.matchMedia("(prefers-reduced-motion: reduce)").matches){update();return;}
+    if(!card||screen.hidden||window.matchMedia("(prefers-reduced-motion: reduce)").matches){update();after();return;}
     const start=card.getBoundingClientRect().height;
     card.style.height=start+"px";card.style.overflow="hidden";update();
     requestAnimationFrame(()=>{card.style.height=card.scrollHeight+"px";});
-    const finish=()=>{card.style.height="auto";card.style.overflow="visible";};
+    let finished=false;
+    const finish=()=>{
+      card.style.height="auto";card.style.overflow="visible";
+      if(!finished){finished=true;after();}
+    };
     card.addEventListener("transitionend",event=>{if(event.propertyName==="height")finish();},{once:true});
-    window.setTimeout(finish,260);
+    window.setTimeout(finish,290);
+  }
+  function scheduleTurnstileRender(){
+    requestAnimationFrame(()=>window.setTimeout(()=>{
+      if(emailStep||captchaMount.hidden)return;
+      if(turnstileAvailable)renderTurnstileWidget();
+      else loadTurnstile().catch(()=>{
+        turnstileLoadFailed=true;
+        captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
+        captchaRetry.hidden=false;submitButton.disabled=true;
+      });
+    },290));
   }
   function showEmailStep(){
     animateAuthCard(()=>{
@@ -887,7 +902,7 @@ document.addEventListener("keydown", event => {
       googleHost.hidden=registerMode||pendingGoogle;
       divider.hidden=registerMode||pendingGoogle;
       googleUnavailable.hidden=registerMode||!config||googleAvailable||googleConfigured;
-      errorBox.textContent="";
+      errorBox.textContent="";googleError.textContent="";
     });
   }
   function showPasswordStep(){
@@ -897,12 +912,11 @@ document.addEventListener("keydown", event => {
       passwordField.hidden=false;passwordInput.required=true;forgotButton.hidden=registerMode;
       captchaMount.hidden=false;captchaRetry.hidden=!turnstileLoadFailed;
       submitButton.textContent="Verifying…";submitButton.disabled=true;
-      if(turnstileAvailable)renderTurnstileWidget();
-      else if(!captchaStatus.textContent)captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
+      if(!captchaStatus.textContent&&!turnstileAvailable)captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
       googleHost.hidden=true;
       divider.hidden=true;googleUnavailable.hidden=true;
       errorBox.textContent="";
-    });
+    },scheduleTurnstileRender);
   }
   function setMode(register){
     registerMode=register;pendingGoogle=false;
@@ -923,9 +937,9 @@ document.addEventListener("keydown", event => {
       emailStep=false;emailField.hidden=false;emailSummary.hidden=true;passwordField.hidden=false;
       passwordInput.required=true;forgotButton.hidden=true;captchaMount.hidden=false;
       submitButton.disabled=true;submitButton.textContent="Verifying…";
-      if(turnstileAvailable)renderTurnstileWidget();
+      if(turnstileAvailable)scheduleTurnstileRender();
       else captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
-      googleHost.hidden=true;divider.hidden=true;googleUnavailable.hidden=true;
+      googleHost.hidden=true;divider.hidden=true;googleUnavailable.hidden=true;googleError.textContent="";
     }else{
       showEmailStep();
     }
@@ -938,13 +952,14 @@ document.addEventListener("keydown", event => {
   function renderTurnstileWidget(){
     if(!config?.captchaEnabled||!config.turnstileSiteKey||!turnstileAvailable||!captchaContainer||!window.turnstile)return;
     captchaMount.hidden=false;
+    if(!captchaContainer.isConnected)return;
     if(turnstileWidgetId!==null)return;
     try{
       turnstileWidgetId=window.turnstile.render(captchaContainer,{
         sitekey:config.turnstileSiteKey,
         theme:root.dataset.theme==="light"?"light":"dark",
         size:"flexible",
-        appearance:"interaction-only",
+        appearance:"always",
         language:"en",
         retry:"never",
         "refresh-expired":"manual",
@@ -1017,7 +1032,7 @@ document.addEventListener("keydown", event => {
         throw new Error("Cloudflare Turnstile did not initialise.");
       turnstileAvailable=true;turnstileLoadFailed=false;captchaStatus.textContent="";
       captchaRetry.hidden=true;
-      if(!emailStep)renderTurnstileWidget();
+      if(!emailStep)scheduleTurnstileRender();
     })();
     try{await turnstileLoadPromise;}
     catch(error){turnstileLoadFailed=true;turnstileLoadPromise=null;throw error;}
@@ -1105,35 +1120,52 @@ document.addEventListener("keydown", event => {
     }
     finally{hideAuthLoading();form.setAttribute("aria-busy","false");submitButton.disabled=!emailStep&&(!csrfToken||!config?.captchaEnabled||!turnstileAvailable||!captchaToken);submitButton.textContent=emailStep?"Continue with email":(captchaToken?captchaLabel():"Verifying…");}
   }
-  async function googleCredential(response){
-    errorBox.textContent="";
-    if(!response?.credential){errorBox.textContent="Google did not return a verified identity. Please try again.";return;}
-    showAuthLoading("Connecting your Google account","Verifying your Google identity and securely loading your account data.");
-    try{const result=await authRequest("/api/auth/google",{credential:response.credential});resetCaptcha();activateAccount(result.user,true);}
-    catch(error){errorBox.textContent=error.message;resetCaptcha();googleHost.hidden=false;}
-    finally{hideAuthLoading();}
-  }
-  function launchGooglePrompt(){
-    if(!window.google?.accounts?.id){googleHost.hidden=false;errorBox.textContent="Google sign-in is unavailable right now. Please use email instead.";return;}
+  function setGoogleButtonBusy(busy,label){
+    googleBusy=busy;
     const button=googleHost.querySelector("button");
-    if(button)button.disabled=true;googleHost.hidden=true;
-    try{
-      window.google.accounts.id.prompt(notification=>{
-        if(notification.isNotDisplayed?.()||notification.isSkippedMoment?.()){
-          if(button)button.disabled=false;googleHost.hidden=false;
-          errorBox.textContent="Google sign-in could not open in this browser. Check popup or sign-in settings, or continue with email.";
-        }
-        if(notification.isDismissedMoment?.()&&button){button.disabled=false;googleHost.hidden=false;}
-      });
-    }catch(error){
-      if(button)button.disabled=false;googleHost.hidden=false;
-      errorBox.textContent="Google sign-in could not start. Please try again or use email.";
-    }
+    if(!button)return;
+    button.disabled=busy;
+    const text=button.querySelector("span");
+    if(text)text.textContent=label||(busy?"Connecting to Google":"Continue with Google");
   }
-  async function startGoogleSignIn(){
-    errorBox.textContent="";
-    if(!googleAvailable){errorBox.textContent="Google sign-in is unavailable right now. Please use email instead.";return;}
-    pendingGoogle=false;launchGooglePrompt();
+  async function finishGoogleCode(response){
+    if(!response?.code){
+      setGoogleButtonBusy(false);
+      if(response?.error)googleError.textContent="Google sign-in failed. Please try again or continue with email.";
+      return;
+    }
+    setGoogleButtonBusy(true,"Connecting to Google…");
+    showAuthLoading("Connecting your Google account","Exchanging your secure authorization code and verifying your Google identity.");
+    try{
+      const result=await authRequest("/api/auth/google/code",{code:response.code});
+      resetCaptcha();activateAccount(result.user,true);
+    }catch(error){
+      googleError.textContent=error.message;
+      setGoogleButtonBusy(false);
+    }finally{hideAuthLoading();}
+  }
+  function googlePopupError(error){
+    const type=String(error?.type||"").toLowerCase();
+    setGoogleButtonBusy(false);
+    if(type==="popup_closed"||type==="popup_closed_by_user"||type.includes("cancel"))return;
+    googleError.textContent=type==="popup_failed_to_open"
+      ?"Google's sign-in window was blocked. Allow pop-ups for this site and try again."
+      :"Google sign-in could not start. Please try again or continue with email.";
+  }
+  function startGoogleSignIn(){
+    googleError.textContent="";
+    if(!googleAvailable||!googleCodeClient){
+      googleError.textContent="Google sign-in is unavailable right now. Please use email instead.";return;
+    }
+    if(googleBusy)return;
+    setGoogleButtonBusy(true,"Opening Google…");
+    try{
+      // requestCode() must run synchronously in this click handler to preserve popup activation.
+      googleCodeClient.requestCode();
+    }catch(error){
+      setGoogleButtonBusy(false);
+      googleError.textContent="Google's sign-in window could not open. Allow pop-ups for this site and try again.";
+    }
   }
   function showAppLoading(title="Restoring your workspace",message="Checking your secure session and preparing Primesupa.") {
     const loader=document.querySelector("#appLoading");
@@ -1191,10 +1223,13 @@ document.addEventListener("keydown", event => {
       if(googleConfigured){
         try{
           await loadExternalScript("https://accounts.google.com/gsi/client?hl=en","google-identity-api",false,8000);
-          if(!window.google?.accounts?.id)throw new Error("Google sign-in did not initialise.");
-          window.google.accounts.id.initialize({
-            client_id:config.googleClientId,callback:googleCredential,
-            auto_select:false,cancel_on_tap_outside:true
+          if(!window.google?.accounts?.oauth2?.initCodeClient)throw new Error("Google OAuth popup sign-in did not initialise.");
+          googleCodeClient=window.google.accounts.oauth2.initCodeClient({
+            client_id:config.googleClientId,
+            scope:"openid email profile",
+            ux_mode:"popup",
+            callback:finishGoogleCode,
+            error_callback:googlePopupError
           });
           googleHost.replaceChildren();
           const googleButton=document.createElement("button");
@@ -1203,9 +1238,9 @@ document.addEventListener("keydown", event => {
           googleButton.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.74 7.18l7.65 5.94c4.47-4.13 7.13-10.2 7.13-17.59Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.86l-7.65-5.94c-2.13 1.43-4.88 2.27-8.25 2.27-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg><span>Continue with Google</span>';
           googleButton.addEventListener("click",startGoogleSignIn);
           googleHost.append(googleButton);
-          googleAvailable=true;googleHost.hidden=registerMode;divider.hidden=registerMode;googleUnavailable.hidden=true;
+          googleAvailable=true;googleHost.hidden=registerMode;divider.hidden=registerMode;googleUnavailable.hidden=true;googleError.textContent="";
         }catch(error){
-          googleAvailable=false;googleHost.hidden=false;divider.hidden=registerMode;
+          googleAvailable=false;googleCodeClient=null;googleHost.hidden=false;divider.hidden=registerMode;
           const button=googleHost.querySelector("button");if(button){button.disabled=true;button.querySelector("span")?.replaceChildren(document.createTextNode("Google sign-in unavailable"));}
           googleUnavailable.hidden=false;
         }
@@ -1222,13 +1257,13 @@ document.addEventListener("keydown", event => {
         const me=await meResponse.json().catch(()=>({}));
         if(meResponse.ok&&me.authenticated&&me.user){activateAccount(me.user);return;}
       }catch(_){}
-      if(registerMode&&!emailStep&&turnstileAvailable)renderTurnstileWidget();
+      if(registerMode&&!emailStep&&turnstileAvailable)scheduleTurnstileRender();
     }catch(error){
-      config=null;csrfToken="";googleAvailable=false;
+      config=null;csrfToken="";googleAvailable=false;googleCodeClient=null;
       errorBox.textContent=error.message||"Account setup is temporarily unavailable. Please refresh and try again.";
       captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
       captchaRetry.hidden=true;
-      googleHost.hidden=false;divider.hidden=!emailStep;
+      googleHost.hidden=false;divider.hidden=!emailStep;googleError.textContent="";
       const button=googleHost.querySelector("button");
       if(button){button.disabled=true;button.querySelector("span")?.replaceChildren(document.createTextNode("Google sign-in unavailable"));}
       googleUnavailable.hidden=false;
