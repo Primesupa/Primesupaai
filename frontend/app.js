@@ -985,7 +985,7 @@ document.addEventListener("keydown", event => {
     if(!response?.credential){errorBox.textContent="Google did not return a verified identity. Please try again.";return;}
     showAuthLoading("Connecting your Google account","Verifying your Google identity and securely loading your account data.");
     try{const result=await authRequest("/api/auth/google",{credential:response.credential,captchaToken:token});resetCaptcha();activateAccount(result.user,true);}
-    catch(error){errorBox.textContent=error.message;resetCaptcha();}
+    catch(error){errorBox.textContent=error.message;resetCaptcha();googleHost.hidden=false;}
     finally{hideAuthLoading();}
   }
   function startGoogleSignIn(){
@@ -1002,13 +1002,13 @@ document.addEventListener("keydown", event => {
     try{
       window.google.accounts.id.prompt(notification=>{
         if(notification.isNotDisplayed?.()||notification.isSkippedMoment?.()){
-          if(button)button.disabled=false;
+          if(button)button.disabled=false;googleHost.hidden=false;
           errorBox.textContent="Google sign-in could not open in this browser. Check popup or sign-in settings, or continue with email.";
         }
         if(notification.isDismissedMoment?.()&&button){button.disabled=false;googleHost.hidden=false;}
       });
     }catch(error){
-      if(button)button.disabled=false;
+      if(button)button.disabled=false;googleHost.hidden=false;
       errorBox.textContent="Google sign-in could not start. Please try again or use email.";
     }
   }
