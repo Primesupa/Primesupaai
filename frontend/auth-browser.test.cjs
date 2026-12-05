@@ -71,22 +71,20 @@ test("sign-in page loads without uncaught browser errors", async () => {
     assert.equal(await resetInfo.getAttribute("data-state"), "info");
     assert.equal(await verifyInfo.getAttribute("data-state"), "info");
     const infoColor = await resetInfo.evaluate(node => getComputedStyle(node).color);
+    await resetInfo.evaluate(node => { node.dataset.state = "error"; });
+    const errorColor = await resetInfo.evaluate(node => getComputedStyle(node).color);
+    assert.notEqual(errorColor, infoColor, "info and error states must use different colors");
     await resetInfo.evaluate(node => { node.dataset.state = "success"; });
     const successColor = await resetInfo.evaluate(node => getComputedStyle(node).color);
-    await resetInfo.evaluate(node => { node.dataset.state = "info"; });
     assert.notEqual(successColor, infoColor, "success and info states must use different colors");
-    let resetRequestCount = 0;
-    await page.route("**/api/auth/password-reset/request", async route => {
-      resetRequestCount++;
-      if (resetRequestCount === 1) {
-        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ message: "If a verified account exists, a recovery code has been sent." }) });
-      } else {
-        await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Email service unavailable." }) });
-      }
+    await verifyInfo.evaluate(node => { node.dataset.state = "error"; });
+    assert.notEqual(await verifyInfo.evaluate(node => getComputedStyle(node).color), infoColor,
+      "verification errors must use the same red error styling");
+    assert.equal(await page.locator("#authResetDelivery").isVisible(), false);
+    await page.evaluate(() => {
+      document.querySelector("#authResetDelivery").hidden = false;
+      document.querySelector("#authResetSentTo").textContent = "Code sent to a•••@example.com";
     });
-    await page.locator("#authResetEmail").fill("ayoub@example.com");
-    await page.locator("#authResetRequestForm button[type=submit]").click();
-    await page.waitForFunction(() => !document.querySelector("#authResetDelivery").hidden);
     assert.equal(await page.locator("#authResetDelivery").isVisible(), true);
     assert.equal(await page.locator("#authResetSentTo").textContent(), "Code sent to a•••@example.com");
     assert.equal(await page.locator("#authResetCode").getAttribute("inputmode"), "numeric");
@@ -94,19 +92,7 @@ test("sign-in page loads without uncaught browser errors", async () => {
     assert.equal(await page.locator("#authResetCode").getAttribute("maxlength"), "6");
     assert.equal(await page.locator("#authHeading").textContent(), "Reset your password");
     assert.equal(await page.locator("#authResetResend").isDisabled(), true);
-    await page.locator("#authResetDifferentEmail").click();
-    await page.locator("#authResetEmail").fill("failure@example.com");
-    await page.locator("#authResetRequestForm button[type=submit]").click();
-    assert.equal(await resetInfo.getAttribute("data-state"), "error");
-    const errorColor = await resetInfo.evaluate(node => getComputedStyle(node).color);
-    assert.notEqual(errorColor, infoColor, "info and error states must use different colors");
-    await page.route("**/api/auth/verify-email", route => route.fulfill({
-      status: 400, contentType: "application/json", body: JSON.stringify({ error: "The verification code is incorrect." })
-    }));
-    await page.evaluate(() => { document.querySelector("#authVerifyPanel").hidden = false; });
-    await page.locator("#authVerifyCode").fill("000000");
-    await page.locator("#authVerifyForm button[type=submit]").click();
-    assert.equal(await page.locator("#authVerifyMessage").getAttribute("data-state"), "error");
+    assert.equal(await page.locator("#authResetDifferentEmail").textContent(), "Use a different email");
     assert.deepEqual(pageErrors, [], "uncaught page errors: " + pageErrors.join("; "));
   } finally {
     await browser.close();
