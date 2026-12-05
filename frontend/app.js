@@ -717,6 +717,7 @@ function setSidebarState(collapsed, mobileOpen = false, persist = true) {
   if (mobileSidebarQuery.matches) {
     appShell.classList.remove("sidebar-collapsed");
     appShell.classList.toggle("mobile-sidebar-open", mobileOpen);
+    document.body.style.overflow = mobileOpen ? "hidden" : "";
     sidebarToggle.setAttribute("aria-label", mobileOpen ? "Close sidebar" : "Open sidebar");
     sidebarToggle.setAttribute("aria-expanded", String(mobileOpen));
     sidebarToggle.title = mobileOpen ? "Close sidebar" : "Open sidebar";
@@ -744,7 +745,7 @@ sidebarToggle?.addEventListener("click", () => {
 });
 document.querySelector("#sidebarCollapseBottom")?.addEventListener("click",()=>sidebarToggle?.click());
 appShell?.addEventListener("click", event => {
-  const clickedNavigation=event.target.closest?.(".history-item, .new-chat, .side-link, .side-prompt");
+  const clickedNavigation=event.target.closest?.(".history-item, .history-menu-item, .new-chat, .side-link, .side-prompt, .tool-link, [data-account-action]");
   if(mobileSidebarQuery.matches&&appShell.classList.contains("mobile-sidebar-open")&&(event.target===appShell||clickedNavigation))setSidebarState(false,false);
 });
 mobileSidebarQuery.addEventListener?.("change", () => setSidebarState(desktopSidebarCollapsed, false, false));
@@ -752,11 +753,15 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape" && appShell?.classList.contains("mobile-sidebar-open")) setSidebarState(false, false);
 });
 document.addEventListener("keydown", event => {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+  if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "o") {
     event.preventDefault();
     document.querySelector("#newChat").click();
   }
 });
+const newChatShortcut = document.querySelector("#newChat kbd");
+if (newChatShortcut && /Mac|iPhone|iPad/i.test(navigator.userAgentData?.platform || navigator.platform || "")) {
+  newChatShortcut.textContent = "⌘ ⇧ O";
+}
 
 document.querySelector("#newChatMobile").addEventListener("click", () => document.querySelector("#newChat").click());
 
