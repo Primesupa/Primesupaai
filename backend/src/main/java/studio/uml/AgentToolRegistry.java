@@ -18,13 +18,25 @@ public final class AgentToolRegistry {
     private final CalculatorTool calculator;
     private final UnitConversionTool unitConverter;
     private final WebResearchTool webResearch;
+    private final MongoDatabaseService database;
+    private final String ownerId;
+    private boolean memoryUpdated;
 
     public AgentToolRegistry(CalculatorTool calculator, UnitConversionTool unitConverter,
                              WebResearchTool webResearch) {
+        this(calculator, unitConverter, webResearch, null, null);
+    }
+
+    public AgentToolRegistry(CalculatorTool calculator, UnitConversionTool unitConverter,
+                             WebResearchTool webResearch, MongoDatabaseService database, String ownerId) {
         this.calculator = calculator;
         this.unitConverter = unitConverter;
         this.webResearch = webResearch;
+        this.database = database;
+        this.ownerId = ownerId;
     }
+
+    public boolean memoryUpdated() { return memoryUpdated; }
 
     public ArrayNode declarations() {
         ArrayNode tools = JSON.createArrayNode();
@@ -49,6 +61,16 @@ public final class AgentToolRegistry {
         declarations.add(declaration("get_current_time",
             "Get the current local date and time for an IANA time zone, such as Africa/Algiers or Asia/Tokyo.",
             "timezone", "An IANA time-zone identifier for the requested location."));
+
+        declarations.add(declaration("save_memory",
+            "Save a concise, durable fact the user explicitly wants remembered across conversations. "
+                + "Do not save secrets, passwords, credentials, payment data, or sensitive authentication information. "
+                + "Choose a stable short key for the fact category and a clean factual sentence under 300 characters.",
+            "key", "A stable short key such as learning-language or exam-date.",
+            "content", "The concise memory to retain, maximum 300 characters."));
+        declarations.add(declaration("forget_memory",
+            "Remove a saved memory when the user explicitly asks you to forget it. Use the exact memory key or remembered fact.",
+            "query", "The exact memory key or fact to remove."));
 
         return tools;
     }
@@ -83,6 +105,22 @@ public final class AgentToolRegistry {
                         "EEEE, d MMMM yyyy 'at' HH:mm:ss z", Locale.ENGLISH)));
                     result.put("iso8601", now.toOffsetDateTime().toString());
                 }
+                case "save_memory" -> {
+                    requireMemoryOwner();
+                    String key = requiredText(args, "key", 80).toLowerCase(Locale.ROOT);
+                    String content = requiredText(args, "content", 300);
+                    if (containsSecret(content)) throw new IllegalArgumentException("I can't save passwords, credentials, payment details, or other secrets.");
+                    database.saveMemory(ownerId, key, content);
+                    memoryUpdated = true;
+                    result.put("saved", true).put("content", content);
+                }
+                case "forget_memory" -> {
+                    requireMemoryOwner();
+                    String query = requiredText(args, "query", 300);
+                    boolean deleted = database.deleteMemoryMatching(ownerId, query);
+                    memoryUpdated |= deleted;
+                    result.put("deleted", deleted);
+                }
                 default -> result.put("error", "This tool is not available. Choose only a declared tool.");
             }
         } catch (Exception error) {
@@ -91,6 +129,17 @@ public final class AgentToolRegistry {
                 ? "The tool could not complete this request." : message);
         }
         return result;
+    }
+
+    private void requireMemoryOwner() {
+        if (database == null || ownerId == null || ownerId.isBlank())
+            throw new IllegalArgumentException("Memory is available only for signed-in accounts.");
+    }
+
+    private static boolean containsSecret(String value) {
+        return java.util.regex.Pattern.compile("(?i)\\b(password|passcode|api[ _-]?key|secret|access token|refresh token|private key|cvv|cvc|card number)\\b")
+            .matcher(value).find()
+            || value.matches(".*\\b(?:\\d[ -]*?){13,19}\\b.*");
     }
 
     private static ObjectNode declaration(String name, String description,
@@ -102,6 +151,17 @@ public final class AgentToolRegistry {
         parameters.putObject("properties").putObject(argumentName)
             .put("type", "STRING").put("description", argumentDescription);
         parameters.putArray("required").add(argumentName);
+        return declaration;
+    }
+
+    private static ObjectNode declaration(String name, String description,
+                                          String firstName, String firstDescription,
+                                          String secondName, String secondDescription) {
+        ObjectNode declaration = JSON.createObjectNode().put("name", name).put("description", description);
+        ObjectNode parameters = declaration.putObject("parameters").put("type", "OBJECT");
+        parameters.putObject("properties").putObject(firstName).put("type", "STRING").put("description", firstDescription);
+        parameters.putObject("properties").putObject(secondName).put("type", "STRING").put("description", secondDescription);
+        parameters.putArray("required").add(firstName).add(secondName);
         return declaration;
     }
 
