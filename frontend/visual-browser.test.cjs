@@ -294,9 +294,57 @@ test("account and editor overlays keep keyboard focus contained and close with E
 
     await page.locator("#accountMenuButton").click();
     await page.locator('[data-account-action="profile"]').click();
+    await page.locator("#accountPanel").waitFor({ state: "visible" });
+    await page.locator(".profile-edit-button").click();
     await page.locator("#profileDialog").waitFor({ state: "visible" });
     await page.keyboard.press("Escape");
     await page.locator("#profileDialog").waitFor({ state: "hidden" });
+
+    assert.equal(page.__pageErrors.filter(error => /ReferenceError|TypeError|Uncaught/i.test(error)).length, 0,
+      "uncaught JavaScript exceptions: " + page.__pageErrors.join("; "));
+  } finally {
+    if (page) await page.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+
+test("sidebar profile opens a social-style profile view and the header search never overlaps the brand", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  const address = server.address();
+  let page;
+  try {
+    page = await preparePage(browser, address, { width: 1280, height: 800 }, "dark");
+    await revealHomeFixture(page);
+
+    const headerLayout = await page.evaluate(() => {
+      const left = document.querySelector(".topbar-left").getBoundingClientRect();
+      const search = document.querySelector("#commandTrigger").getBoundingClientRect();
+      const actions = document.querySelector(".top-actions").getBoundingClientRect();
+      return { leftRight: left.right, searchLeft: search.left, searchRight: search.right, actionsLeft: actions.left };
+    });
+    assert.ok(headerLayout.leftRight < headerLayout.searchLeft,
+      "the brand and sidebar controls must remain left of the search field");
+    assert.ok(headerLayout.searchRight <= headerLayout.actionsLeft,
+      "the search field must not overlap the account/theme action area");
+
+    await page.locator("#sidebarProfileOpen").click();
+    await page.locator("#accountPanel").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#accountPanelTitle").textContent(), "Your profile");
+    await page.locator(".profile-view-avatar").waitFor({ state: "visible" });
+    await page.locator(".profile-view-details").waitFor({ state: "visible" });
+    await page.locator(".profile-edit-button").click();
+    await page.locator("#profileDialog").waitFor({ state: "visible" });
+    await page.keyboard.press("Escape");
+    await page.locator("#profileDialog").waitFor({ state: "hidden" });
+
+    await page.locator("#accountMenuButton").click();
+    await page.locator('[data-account-action="profile"]').click();
+    await page.locator(".profile-view-hero").waitFor({ state: "visible" });
+    await page.keyboard.press("Escape");
+    await page.locator("#accountPanel").waitFor({ state: "hidden" });
 
     assert.equal(page.__pageErrors.filter(error => /ReferenceError|TypeError|Uncaught/i.test(error)).length, 0,
       "uncaught JavaScript exceptions: " + page.__pageErrors.join("; "));

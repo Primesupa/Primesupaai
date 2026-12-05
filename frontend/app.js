@@ -1096,6 +1096,7 @@ document.addEventListener("keydown", event => {
   const profileNameInput=document.querySelector("#profileDisplayName"),profileError=document.querySelector("#profileError");
   const accountMenu=document.querySelector("#accountMenu"),accountMenuButton=document.querySelector("#accountMenuButton");
   const accountPanel=document.querySelector("#accountPanel"),accountPanelContent=document.querySelector("#accountPanelContent");
+  const accountPanelTitle=document.querySelector("#accountPanelTitle"),accountPanelKicker=document.querySelector("#accountPanelKicker");
   const photoInput=document.querySelector("#profilePhotoInput"),photoPreview=document.querySelector("#profilePhotoPreview");
   let config=null,csrfToken="",registerMode=false,captchaToken="",pendingPicture=null,googleAvailable=false,googleConfigured=false,googleCodeClient=null,googleBusy=false,turnstileAvailable=false,turnstileLoadPromise=null;
   function showAuthLoading(title,message){
@@ -1554,8 +1555,19 @@ document.addEventListener("keydown", event => {
     }
   }
   function closeAccountMenu(){accountMenu.hidden=true;accountMenuButton.setAttribute("aria-expanded","false");}
+  function openProfileEditor(){
+    pendingPicture=activeUser?.picture||null;
+    profileNameInput.value=activeUser?.displayName||"";
+    photoPreview.src=pendingPicture||"/brand-mark.svg";
+    profileError.textContent="";
+    profileDialog.hidden=false;
+    profileNameInput.focus();
+  }
   function openAccountPanel(section){
-    closeAccountMenu();accountPanel.hidden=false;accountPanelContent.replaceChildren();requestAnimationFrame(()=>accountPanel.querySelector("#accountPanelClose")?.focus());
+    closeAccountMenu();accountPanel.hidden=false;accountPanelContent.replaceChildren();
+    accountPanelTitle.textContent=section==="profile"?"Your profile":({personalization:"Personalization",memory:"Memory",settings:"Settings",help:"Help",terms:"Terms & Privacy"}[section]||"Account");
+    accountPanelKicker.textContent=section==="profile"?"PRIMESUPA · PROFILE":"PRIMESUPA · "+section.toUpperCase();
+    requestAnimationFrame(()=>accountPanel.querySelector("#accountPanelClose")?.focus());
     const add=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;accountPanelContent.append(el);return el;};
     const sections={
       personalization:["Personalization","Make Primesupa feel more useful to you.","Memory","Use saved memories to personalize responses. You can ask Primesupa to remember or forget specific facts."],
@@ -1565,9 +1577,25 @@ document.addEventListener("keydown", event => {
       terms:["Terms & Privacy","Review the service terms, privacy notice, AI limitations, acceptable-use rules and Fleurbyte intellectual-property information.","Fleurbyte Engine","Primesupa is powered by Fleurbyte Engine, the AI service layer developed by the Fleurbyte team."]
     };
     if(section==="profile"){
-      accountPanel.hidden=true;pendingPicture=activeUser?.picture||null;profileNameInput.value=activeUser?.displayName||"";photoPreview.src=pendingPicture||"/brand-mark.svg";profileError.textContent="";profileDialog.hidden=false;profileNameInput.focus();return;
+      const user=activeUser||{};
+      const hero=add("div","profile-view-hero");
+      const avatar=document.createElement("img");avatar.className="profile-view-avatar";avatar.src=user.picture||"/brand-mark.svg";avatar.alt="Profile picture";
+      const identity=document.createElement("div");identity.className="profile-view-identity";
+      const name=document.createElement("h3");name.textContent=user.displayName||"Your account";
+      const email=document.createElement("p");email.textContent=user.email||"No email address available";
+      identity.append(name,email);hero.append(avatar,identity);
+      const edit=add("button","profile-edit-button","Edit profile");edit.type="button";edit.addEventListener("click",()=>{accountPanel.hidden=true;openProfileEditor();});
+      add("h4","profile-view-section-title","Profile information");
+      const details=add("div","profile-view-details");
+      for(const [label,value] of [["Display name",user.displayName||"Not set"],["Email address",user.email||"Not available"]]){
+        const row=document.createElement("div");row.className="profile-view-detail";
+        const key=document.createElement("span");key.textContent=label;
+        const val=document.createElement("strong");val.textContent=value;
+        row.append(key,val);details.append(row);
+      }
+      return;
     }
-    const data=sections[section]||sections.settings;add("div","account-panel-kicker", "PRIMESUPA · "+section.toUpperCase());add("h3","",data[0]);add("p","account-panel-description",data[1]);
+    const data=sections[section]||sections.settings;add("h3","",data[0]);add("p","account-panel-description",data[1]);
     if(section==="memory"){
       const list=add("div","memory-list");const status=add("p","account-panel-description","Loading saved memories…");
       const refresh=async()=>{
@@ -1605,6 +1633,7 @@ document.addEventListener("keydown", event => {
       }
     }
   }
+  document.querySelector("#sidebarProfileOpen").addEventListener("click",()=>openAccountPanel("profile"));
   accountMenuButton.addEventListener("click",()=>{accountMenu.hidden=!accountMenu.hidden;accountMenuButton.setAttribute("aria-expanded",String(!accountMenu.hidden));});
   accountMenu.addEventListener("click",async event=>{const action=event.target.closest("[data-account-action]")?.dataset.accountAction;if(!action)return;
     if(action==="logout"){closeAccountMenu();try{await authRequest("/api/auth/logout");activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);}catch(error){alert(error.message);}return;}
@@ -1624,8 +1653,10 @@ document.addEventListener("keydown", event => {
       document.querySelector("#sidebarProfileName").childNodes[0].textContent=(activeUser.displayName||"Your account")+" ";
       document.querySelector("#sidebarAvatar img").src=activeUser.picture||"/brand-mark.svg";
       document.querySelector("#accountMenuName").textContent=activeUser.displayName||"Your account";
+      document.querySelector("#accountMenuEmail").textContent=activeUser.email||"";
       document.querySelector("#accountMenuAvatar").innerHTML=activeUser.picture?'<img alt="" src="'+activeUser.picture.replace(/"/g,"&quot;")+'">':(activeUser.displayName||"P").slice(0,1).toUpperCase();
       profileDialog.hidden=true;
+      openAccountPanel("profile");
     }catch(error){profileError.textContent=error.message;}finally{save.disabled=false;save.textContent="Save changes";}
   });
   document.querySelector("#profileCancel").addEventListener("click",()=>profileDialog.hidden=true);
