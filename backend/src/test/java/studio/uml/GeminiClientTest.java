@@ -1,6 +1,14 @@
 package studio.uml;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -10,6 +18,90 @@ class GeminiClientTest {
         GeminiClient configured = new GeminiClient("test-key-not-used", "gemini-test-model");
         assertTrue(configured.isConfigured());
         assertEquals("gemini-test-model", configured.modelName());
+    }
+
+
+    @Test
+    void completesFullTurnWhenMemoryPersistenceFails() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        ObjectMapper json = new ObjectMapper();
+        AtomicInteger calls = new AtomicInteger();
+        List<String> requests = new CopyOnWriteArrayList<>();
+        String[] responses = {
+            """
+            {"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"save_memory","args":{"key":"language","content":"Prefers Java"}}}]}}]}
+            """,
+            """
+            {"candidates":[{"content":{"role":"model","parts":[{"text":"I can help with that. Your preference is Java."}]}}]}
+            """
+        };
+        server.createContext("/v1beta/models/gemini-test:generateContent", exchange -> {
+            requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] body = responses[Math.min(calls.getAndIncrement(), responses.length - 1)]
+                .getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/models/";
+            GeminiClient client = new GeminiClient("test-key", "gemini-test",
+                HttpClient.newHttpClient(), endpoint);
+            AgentToolRegistry registry = new AgentToolRegistry(new CalculatorTool(),
+                new UnitConversionTool(), new WebResearchTool(""), MongoDatabaseService.disabled(), "owner-1");
+
+            String answer = client.complete("system", JsonNodeFactory.instance.arrayNode(),
+                "Remember that I prefer Java", null, registry);
+
+            assertEquals("I can help with that. Your preference is Java.", answer);
+            assertEquals(2, calls.get());
+            var followUp = json.readTree(requests.get(1));
+            var functionResponse = followUp.path("contents").get(2).path("parts").get(0).path("functionResponse");
+            assertEquals("save_memory", functionResponse.path("name").asText());
+            assertTrue(functionResponse.path("response").has("error"),
+                "A failed memory write is returned as a tool result, not a failed chat turn.");
+            assertTrue(requests.get(0).contains("functionDeclarations"));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void retriesARejectedOptionalToolSchemaWithoutTools() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        AtomicInteger calls = new AtomicInteger();
+        List<String> requests = new CopyOnWriteArrayList<>();
+        server.createContext("/v1beta/models/gemini-test:generateContent", exchange -> {
+            requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] body;
+            if (calls.getAndIncrement() == 0) {
+                body = "{\\"error\\":{\\"message\\":\\"Invalid function declaration\\"}}"
+                    .getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(400, body.length);
+            } else {
+                body = "{\\"candidates\\":[{\\"content\\":{\\"role\\":\\"model\\",\\"parts\\":[{\\"text\\":\\"Hello again.\\"}]}}]}"
+                    .getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, body.length);
+            }
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/models/";
+            GeminiClient client = new GeminiClient("test-key", "gemini-test",
+                HttpClient.newHttpClient(), endpoint);
+            String answer = client.complete("system", JsonNodeFactory.instance.arrayNode(), "Hello", null,
+                new AgentToolRegistry(new CalculatorTool(), new UnitConversionTool(), new WebResearchTool("")));
+            assertEquals("Hello again.", answer);
+            assertEquals(2, calls.get());
+            assertTrue(requests.get(0).contains("functionDeclarations"));
+            assertFalse(requests.get(1).contains("\\"tools\\""));
+        } finally {
+            server.stop(0);
+        }
     }
 
     @Test
