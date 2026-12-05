@@ -631,17 +631,17 @@ const dictationError=document.querySelector("#dictationError");
 const dictationConfirm=document.querySelector("#dictationConfirm");
 const dictationCancel=document.querySelector("#dictationCancel");
 const dictationRetry=document.querySelector("#dictationRetry");
-const dictationLanguage=document.querySelector("#dictationLanguage");
+const dictationLanguage={value:"auto"};
 let dictationMode="idle",speechRecognition=null,dictationStream=null,mediaRecorder=null,audioChunks=[],recordedAudio=null;
 let dictationStartedAt=0,dictationElapsed=0,dictationClock=null,dictationAnimation=0,dictationAnalyser=null,dictationAudioContext=null,dictationBase="",dictationStart=0,dictationEnd=0,dictationLiveText="",dictationAbort=null,dictationAutoTranscribeAfterStop=false;
 try{dictationLanguage.value=localStorage.getItem("primesupa-dictation-language")||"auto";}catch(_){}
-dictationLanguage.addEventListener("change",()=>{try{localStorage.setItem("primesupa-dictation-language",dictationLanguage.value);}catch(_){}});
+function setDictationLanguage(value){dictationLanguage.value=value;try{localStorage.setItem("primesupa-dictation-language",value);}catch(_){}}
 function dictationLanguageName(){return ({ "en-US":"English","fr-FR":"French","ar-DZ":"Arabic" })[dictationLanguage.value]||"";}
 function showDictation(mode,message=""){
  dictationMode=mode;dictationBar.hidden=mode==="idle";dictationButton.classList.toggle("is-recording",["speech","recording","transcribing","review"].includes(mode));
  dictationButton.setAttribute("aria-label",mode==="idle"?"Start voice input":"Voice input in progress");
  dictationState.textContent=mode==="transcribing"?"Transcribing…":mode==="review"?"Ready to transcribe":mode==="error"?"Transcription failed":mode==="speech"?"Listening":mode==="recording"?"Recording":"Voice input";
- dictationBar.classList.toggle("is-transcribing",mode==="transcribing");
+ dictationBar.classList.toggle("is-transcribing",mode==="transcribing");dictationBar.classList.toggle("has-error",Boolean(message));
  dictationError.hidden=!message;dictationError.textContent=message;
  dictationConfirm.hidden=mode==="transcribing"||mode==="error";
  dictationRetry.hidden=mode!=="error";
@@ -2188,7 +2188,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       const languageSelect=document.createElement("select");languageSelect.id="dictationSettingsLanguage";languageSelect.className="dictation-settings-select";
       for(const [value,label] of [["auto","Auto-detect"],["en-US","English"],["fr-FR","French"],["ar-DZ","Arabic"]]){const option=document.createElement("option");option.value=value;option.textContent=label;languageSelect.append(option);}
       languageSelect.value=dictationLanguage.value;
-      languageSelect.addEventListener("change",()=>{dictationLanguage.value=languageSelect.value;dictationLanguage.dispatchEvent(new Event("change"));});
+      languageSelect.addEventListener("change",()=>setDictationLanguage(languageSelect.value));
       languageRow.append(languageSelect);
       add("p","account-panel-description","Used when browser speech recognition or server transcription needs a language hint.");
 }else if(section==="personalization"){

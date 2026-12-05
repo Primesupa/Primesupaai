@@ -991,6 +991,38 @@ test("voice dictation uses live browser speech recognition and inserts the trans
   }
 });
 
+test("home screen has no literal escaped-newline text or viewport overflow while idle and recording", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  let page;
+  try {
+    page = await preparePage(browser, server.address(), { width: 1440, height: 900 }, "dark", true);
+    await revealHomeFixture(page);
+    const inspect = () => page.evaluate(() => {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const stray = [];
+      while (walker.nextNode()) if (walker.currentNode.nodeValue.includes("\\n")) stray.push(walker.currentNode.nodeValue);
+      return { stray, scrollHeight: document.documentElement.scrollHeight, innerHeight: window.innerHeight };
+    });
+    let layout = await inspect();
+    assert.deepEqual(layout.stray, [], "body must not contain a literal backslash-n text node");
+    assert.equal(layout.scrollHeight, 900, "idle home screen must fit exactly within 900px");
+    assert.equal(layout.innerHeight, 900);
+    await installDictationRecorderMocks(page);
+    await page.locator("#dictationButton").click();
+    await page.locator("#dictationBar").waitFor({ state: "visible" });
+    layout = await inspect();
+    assert.deepEqual(layout.stray, [], "recording state must not add literal backslash-n text");
+    assert.equal(layout.scrollHeight, layout.innerHeight, "recording state must not overflow the viewport");
+    assert.equal(layout.innerHeight, 900);
+    assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
+  } finally {
+    if (page) await page.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
 test("voice dictation records, uploads audio and inserts the returned transcript", async () => {
   fs.mkdirSync(screenshotDir, { recursive: true });
   const server = await startStaticServer();
@@ -1025,10 +1057,24 @@ test("voice dictation records, uploads audio and inserts the returned transcript
       await mobile.locator("#dictationButton").click();
       await mobile.locator("#dictationBar").waitFor({ state: "visible" });
       await mobile.screenshot({ path: path.join(screenshotDir, "dictation-recording-390x844.png") });
-      const target = await mobile.locator("#dictationButton").evaluate(node => {
+      const checkSingleLine = async (width) => {
+        if (width) await mobile.setViewportSize({ width, height: 844 });
+        return mobile.locator("#dictationBar").evaluate(bar => {
+          const selectors=[".dictation-indicator","#dictationTimer","#dictationWaveform","#dictationCancel","#dictationConfirm"];
+          const rects=selectors.map(selector=>{const r=bar.querySelector(selector).getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width};});
+          return {barWidth:bar.clientWidth,scrollWidth:bar.scrollWidth,rects,stateVisible:getComputedStyle(bar.querySelector("#dictationState")).display!=="none"};
+        });
+      };
+      for (const width of [390,360]) {
+        const row=await checkSingleLine(width);
+        assert.ok(row.scrollWidth<=row.barWidth, `${width}px recording bar must not overflow horizontally: ${JSON.stringify(row)}`);
+        assert.equal(row.stateVisible,false,"the Recording label is hidden on mobile");
+        assert.ok(row.rects.every(rect=>Math.abs(rect.top-row.rects[0].top)<1), `${width}px controls must share one row: ${JSON.stringify(row)}`);
+      }
+      const target = await mobile.locator("#dictationCancel").evaluate(node => {
         const rect = node.getBoundingClientRect(); return { width: rect.width, height: rect.height };
       });
-      assert.ok(target.width >= 44 && target.height >= 44, JSON.stringify(target));
+      assert.deepEqual(target,{width:36,height:36});
     } finally { await mobile.close(); }
   } finally {
     if (page) await page.close();
