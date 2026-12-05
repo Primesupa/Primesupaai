@@ -882,7 +882,7 @@ public final class ChatServer {
                 sendError(x, 413, "Audio must be non-empty, no larger than 2 MB, and at most 60 seconds."); return;
             }
             String language = x.getRequestHeaders().getFirst("X-Transcription-Language");
-            if (!java.util.Set.of("English", "French", "Arabic").contains(language)) language = "";
+            language = supportedTranscriptionLanguage(language);
             String transcript = llm.transcribeAudio(audio, mimeType, language);
             send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().put("text", transcript)), "application/json");
         } catch (Exception error) {
@@ -893,6 +893,10 @@ public final class ChatServer {
 
     private static void sendError(HttpExchange x, int status, String message) throws IOException {
         send(x, status, JSON.writeValueAsString(JSON.createObjectNode().put("error", message)), "application/json");
+    }
+
+    static String supportedTranscriptionLanguage(String language) {
+        return language != null && java.util.Set.of("English", "French", "Arabic").contains(language) ? language : "";
     }
 
     static boolean validTranscriptionAudio(byte[] audio, String mimeType, long durationMs) {
