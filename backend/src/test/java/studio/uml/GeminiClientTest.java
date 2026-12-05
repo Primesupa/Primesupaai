@@ -100,7 +100,7 @@ class GeminiClientTest {
             assertEquals("Hello again.", answer);
             assertEquals(2, calls.get());
             assertTrue(requests.get(0).contains("functionDeclarations"));
-            assertFalse(requests.get(1).contains("\\"tools\\""));
+            assertFalse(new ObjectMapper().readTree(requests.get(1)).has("tools"));
         } finally {
             server.stop(0);
         }
