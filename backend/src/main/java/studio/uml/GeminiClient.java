@@ -233,7 +233,7 @@ public final class GeminiClient {
             .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw providerError(response.statusCode());
+            throw providerError(response.statusCode(), response.body());
         }
         JsonNode root = JSON.readTree(response.body());
         JsonNode candidate = root.path("candidates").path(0).path("content");
