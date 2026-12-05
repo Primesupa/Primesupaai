@@ -3,9 +3,9 @@
 ## Delivered
 - Always-visible **Sign in with Google** option and official GIS button integration when configured.
 - Clear fallback instructions until a real Google OAuth Web Client ID is supplied.
-- Replaced the previous self-hosted ALTCHA implementation with Cloudflare Turnstile on email registration, password login and Google login.
-- Added explicit widget rendering, responsive flexible sizing, theme-aware appearance, callback/retry handling and one-time token resets.
-- Added backend Siteverify validation with a short timeout, client IP forwarding, hostname enforcement and fail-closed behavior.
+- Replaced the previous self-hosted ALTCHA implementation with Cloudflare Turnstile on email registration and password login. Google sign-in relies on server-verified Google ID tokens and does not require a Turnstile token.
+- Added explicit widget rendering, responsive flexible sizing, theme-aware appearance, callback/retry handling and one-time token resets. The static authentication card renders before config or third-party scripts, with independent bounded script loading and inline fallbacks.
+- Added backend Siteverify validation for email/password flows with a short timeout, client IP forwarding, hostname enforcement and fail-closed behavior. Added Turnstile and Google Identity Services CSP allow-list entries.
 - Added Cloudflare's official always-pass and always-fail test-key pairs for local development.
 - Improved phone layout, safe-area spacing, touch targets, message scrolling, account actions and mobile drawer navigation.
 - Render Blueprint now waits for CI checks before auto-deploying.
