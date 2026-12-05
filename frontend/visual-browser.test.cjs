@@ -28,15 +28,20 @@ function startStaticServer() {
 
 async function preparePage(browser, address, viewport, theme, authenticated) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.stack || error.message));
+  page.on("console", message => { if (message.type() === "error") pageErrors.push(message.text()); });
+  page.__pageErrors = pageErrors;
   await page.addInitScript(selected => localStorage.setItem("primesupa-theme", selected), theme);
   await page.route("**/api/auth/config", route => route.fulfill({
     status: 200,
     contentType: "application/json",
     body: JSON.stringify({
       csrfToken: "ci-csrf-token",
-      googleEnabled: false,
-      googleClientId: "",
-      captchaEnabled: false
+      googleEnabled: true,
+      googleClientId: "ci-client-id",
+      captchaEnabled: true,
+      turnstileSiteKey: "ci-site-key"
     })
   }));
   await page.route("**/api/auth/me", route => route.fulfill({
@@ -57,6 +62,11 @@ async function preparePage(browser, address, viewport, theme, authenticated) {
     status: 200,
     contentType: "application/json",
     body: JSON.stringify({ chats: [] })
+  }));
+  await page.route("https://challenges.cloudflare.com/turnstile/v0/api.js**", route => route.fulfill({
+    status: 200,
+    contentType: "text/javascript",
+    body: "window.turnstile={render:function(){return 'ci-widget';},reset:function(){}};"
   }));
   await page.route("https://fonts.googleapis.com/**", route => route.abort());
   await page.route("https://fonts.gstatic.com/**", route => route.abort());
@@ -83,6 +93,7 @@ test("capture and verify the requested responsive sign-in and home screens", asy
     pages.push(signInDesktop);
     await signInDesktop.locator("#appLoading").waitFor({ state: "hidden" });
     await signInDesktop.locator("#authSwitch").waitFor({ state: "visible" });
+    await signInDesktop.waitForTimeout(400);
     assert.match(await signInDesktop.locator(".auth-brand span").evaluate(node => getComputedStyle(node).fontFamily),
       /Newsreader|Georgia|Times New Roman/, "the desktop wordmark must use the serif display font");
     await signInDesktop.screenshot({ path: path.join(screenshotDir, "sign-in-1440x900.png") });
@@ -91,6 +102,7 @@ test("capture and verify the requested responsive sign-in and home screens", asy
     pages.push(signInMobile);
     await signInMobile.locator("#appLoading").waitFor({ state: "hidden" });
     await signInMobile.locator("#authSwitch").waitFor({ state: "visible" });
+    await signInMobile.waitForTimeout(400);
     const signInFit = await signInMobile.evaluate(() => {
       const card = document.querySelector("#authCard").getBoundingClientRect();
       const createAccount = document.querySelector("#authSwitch").getBoundingClientRect();
@@ -126,7 +138,21 @@ test("capture and verify the requested responsive sign-in and home screens", asy
 
     const homeDesktopLight = await preparePage(browser, address, { width: 1440, height: 900 }, "light", true);
     pages.push(homeDesktopLight);
-    await homeDesktopLight.locator("#authScreen").waitFor({ state: "hidden" });
+    await homeDesktopLight.waitForFunction(() => {
+      const screen = document.querySelector("#authScreen");
+      return screen?.hidden || document.querySelector("#authError")?.textContent.trim();
+    }, { timeout: 10000 });
+    if (!(await homeDesktopLight.locator("#authScreen").evaluate(node => node.hidden))) {
+      const diagnostic = await homeDesktopLight.evaluate(() => ({
+        authError: document.querySelector("#authError")?.textContent,
+        loading: document.querySelector("#appLoading")?.hidden,
+        sessionHint: document.cookie.includes("primesupa_session_hint"),
+        authScreenHidden: document.querySelector("#authScreen")?.hidden
+      }));
+      throw new Error("Authenticated home startup did not complete: " + JSON.stringify({
+        diagnostic, pageErrors: homeDesktopLight.__pageErrors
+      }));
+    }
     await homeDesktopLight.locator(".starter-grid").waitFor({ state: "visible" });
     const desktopLight = await homeDesktopLight.evaluate(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
@@ -156,14 +182,14 @@ test("capture and verify the requested responsive sign-in and home screens", asy
 
     const homeDesktopDark = await preparePage(browser, address, { width: 1440, height: 900 }, "dark", true);
     pages.push(homeDesktopDark);
-    await homeDesktopDark.locator("#authScreen").waitFor({ state: "hidden" });
+    await homeDesktopDark.waitForFunction(() => document.querySelector("#authScreen")?.hidden, { timeout: 10000 });
     await homeDesktopDark.locator(".starter-grid").waitFor({ state: "visible" });
     assert.equal(await homeDesktopDark.locator("html").getAttribute("data-theme"), "dark");
     await homeDesktopDark.screenshot({ path: path.join(screenshotDir, "home-1440x900-dark.png") });
 
     const homeMobile = await preparePage(browser, address, { width: 390, height: 844 }, "dark", true);
     pages.push(homeMobile);
-    await homeMobile.locator("#authScreen").waitFor({ state: "hidden" });
+    await homeMobile.waitForFunction(() => document.querySelector("#authScreen")?.hidden, { timeout: 10000 });
     await homeMobile.locator(".starter-grid").waitFor({ state: "visible" });
     const mobileHome = await homeMobile.evaluate(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
