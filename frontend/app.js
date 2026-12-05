@@ -923,7 +923,7 @@ document.addEventListener("keydown", event => {
       passwordInput.required=true;forgotButton.hidden=true;captchaMount.hidden=!config?.captchaEnabled;
       submitButton.disabled=Boolean(config?.captchaEnabled);submitButton.textContent=config?.captchaEnabled?"Verifying…":"Create account";
       if(config?.captchaEnabled)renderTurnstileWidget();
-      googleHost.hidden=true;divider.hidden=true;googleUnavailable.hidden=true;submitButton.textContent="Create account";
+      googleHost.hidden=true;divider.hidden=true;googleUnavailable.hidden=true;submitButton.textContent=captchaToken?captchaLabel():"Verifying…";
     }else{
       showEmailStep();
     }
@@ -989,6 +989,7 @@ document.addEventListener("keydown", event => {
   function resetCaptcha(){
     captchaToken="";
     captchaRetry.hidden=true;
+    captchaStatus.textContent="";
     if(turnstileWidgetId!==null&&window.turnstile){
       try{window.turnstile.reset(turnstileWidgetId);}catch(_){}
     }
