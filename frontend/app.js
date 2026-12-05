@@ -728,10 +728,10 @@ function startBrowserRecognition(){
   };
   recognition.onerror=event=>{
    const code=event.error||"";
-   if(code==="network"||code==="not-allowed-by-service"){
+   if(code==="network"||code==="not-allowed-by-service"||code==="service-not-allowed"){
     try{recognition.abort();}catch(_){}speechRecognition=null;input.value=dictationBase;resizeInput();
     showDictation("recording");startDictationRecording();
-   }else if(code==="not-allowed"||code==="service-not-allowed"){
+   }else if(code==="not-allowed"){
     speechRecognition=null;showDictation("error","Microphone or speech recognition access was denied. Allow microphone access for this site and try again.");dictationRetry.hidden=true;
    }else if(code==="audio-capture"){
     speechRecognition=null;showDictation("error","No microphone was found. Connect a microphone and try again.");dictationRetry.hidden=true;
@@ -2184,7 +2184,14 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       const row=add("label","account-setting-row");row.append(document.createTextNode("Dark appearance"));
       const input=document.createElement("input");input.type="checkbox";input.checked=root.dataset.theme!=="light";
       input.addEventListener("change",()=>applyTheme(input.checked?"dark":"light",true));row.append(input);
-    }else if(section==="personalization"){
+      const languageRow=add("label","account-setting-row dictation-language-setting");languageRow.append(document.createTextNode("Dictation language"));
+      const languageSelect=document.createElement("select");languageSelect.id="dictationSettingsLanguage";languageSelect.className="dictation-settings-select";
+      for(const [value,label] of [["auto","Auto-detect"],["en-US","English"],["fr-FR","French"],["ar-DZ","Arabic"]]){const option=document.createElement("option");option.value=value;option.textContent=label;languageSelect.append(option);}
+      languageSelect.value=dictationLanguage.value;
+      languageSelect.addEventListener("change",()=>{dictationLanguage.value=languageSelect.value;dictationLanguage.dispatchEvent(new Event("change"));});
+      languageRow.append(languageSelect);
+      add("p","account-panel-description","Used when browser speech recognition or server transcription needs a language hint.");
+}else if(section==="personalization"){
       add("h4","",data[2]);add("p","account-panel-description",data[3]);
       const manage=add("button","memory-clear-button","Manage saved memories");manage.type="button";manage.addEventListener("click",()=>openAccountPanel("memory"));
     }else{

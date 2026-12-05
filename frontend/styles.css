@@ -2524,3 +2524,6 @@ img[src="/brand-mark.svg"]{object-fit:contain}
 .dictation-error{flex-basis:100%;margin:0;padding:2px 3px;color:#d65b42;font-size:10px;line-height:1.4}
 .dictation-bar.is-transcribing .dictation-indicator{background:#f6821f}
 @media(max-width:600px){.dictation-bar{gap:7px;padding:8px}.dictation-language-label{display:none}.dictation-bar select{max-width:76px}.dictation-button{width:44px;height:44px;flex-basis:44px}.dictation-control{width:32px;height:32px}.dictation-waveform{min-width:28px}}
+
+.account-setting-row.dictation-language-setting{gap:14px}
+.dictation-settings-select{margin-left:auto;max-width:145px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:12px}

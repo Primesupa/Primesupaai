@@ -1098,3 +1098,55 @@ test("failed voice transcription retains the audio and offers retry", async () =
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+
+test("browser speech service denial falls back to MediaRecorder", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  let page;
+  try {
+    page = await preparePage(browser, server.address(), { width: 1440, height: 900 }, "dark", true);
+    await revealHomeFixture(page);
+    await installDictationRecorderMocks(page);
+    await page.evaluate(() => {
+      window.SpeechRecognition = class {
+        start() { setTimeout(() => this.onerror?.({ error: "service-not-allowed" }), 0); }
+        stop() {}
+        abort() {}
+      };
+    });
+    await page.locator("#dictationButton").click();
+    await page.waitForFunction(() => document.querySelector("#dictationState")?.textContent === "Recording");
+    await page.locator("#dictationCancel").click();
+    await page.locator("#dictationBar").waitFor({ state: "hidden" });
+    assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
+  } finally {
+    if (page) await page.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("dictation language can be changed in Settings and persists", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  let page;
+  try {
+    page = await preparePage(browser, server.address(), { width: 1440, height: 900 }, "dark", true);
+    await revealHomeFixture(page);
+    await page.locator("#accountMenuButton").click();
+    await page.locator('[data-account-action="settings"]').click();
+    await page.locator("#dictationSettingsLanguage").selectOption("fr-FR");
+    assert.equal(await page.evaluate(() => localStorage.getItem("primesupa-dictation-language")), "fr-FR");
+    await page.locator("#accountPanelClose").click();
+    await page.locator("#dictationButton").click();
+    await page.locator("#dictationBar").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#dictationLanguage").inputValue(), "fr-FR");
+    await page.locator("#dictationCancel").click();
+    assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
+  } finally {
+    if (page) await page.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
