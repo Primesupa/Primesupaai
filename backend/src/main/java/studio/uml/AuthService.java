@@ -5,7 +5,14 @@ import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
 import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
 import org.bson.Document;
-import org.altcha.altcha.v2.Altcha;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 
 import javax.crypto.Mac;
 import javax.crypto.SecretKeyFactory;
@@ -30,6 +37,15 @@ public final class AuthService {
     private static final long OTP_RESEND_MILLIS = Duration.ofSeconds(60).toMillis();
     private static final int OTP_MAX_ATTEMPTS = 5;
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final HttpClient TURNSTILE_HTTP = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(3)).build();
+    private static final String TURNSTILE_SITEVERIFY =
+        "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+    private static final String TEST_PASS_SITEKEY = "1x00000000000000000000AA";
+    private static final String TEST_PASS_SECRET = "1x0000000000000000000000000000000AA";
+    private static final String TEST_FAIL_SITEKEY = "2x00000000000000000000AB";
+    private static final String TEST_FAIL_SECRET = "2x0000000000000000000000000000000AA";
     private static final Map<String, GoogleIdTokenVerifier> GOOGLE_VERIFIERS = new ConcurrentHashMap<>();
 
     public record User(String id, String email, String displayName, String picture, boolean emailVerified) {}
@@ -40,41 +56,48 @@ public final class AuthService {
     private final EmailService emailService;
     private final String otpSecret;
     private final String googleClientId;
-    private final String captchaSecret;
+    private final String turnstileSiteKey;
+    private final String turnstileSecret;
     private final Map<String, AttemptWindow> attempts = new ConcurrentHashMap<>();
 
     public AuthService(MongoDatabaseService database, String googleClientId) {
-        this(database, googleClientId, EmailService.disabled(), "");
+        this(database, googleClientId, EmailService.disabled(), "",
+            System.getenv().getOrDefault("TURNSTILE_SITE_KEY", ""),
+            System.getenv().getOrDefault("TURNSTILE_SECRET_KEY", ""));
     }
 
     public AuthService(MongoDatabaseService database, String googleClientId,
                        EmailService emailService, String otpSecret) {
+        this(database, googleClientId, emailService, otpSecret,
+            System.getenv().getOrDefault("TURNSTILE_SITE_KEY", ""),
+            System.getenv().getOrDefault("TURNSTILE_SECRET_KEY", ""));
+    }
+
+    public AuthService(MongoDatabaseService database, String googleClientId,
+                       EmailService emailService, String otpSecret,
+                       String turnstileSiteKey, String turnstileSecret) {
         this.database = database;
         this.googleClientId = safe(googleClientId);
         this.emailService = emailService == null ? EmailService.disabled() : emailService;
         this.otpSecret = safe(otpSecret);
-        this.captchaSecret = this.otpSecret.isBlank() ? "" : sha256("primesupa-altcha-v1:" + this.otpSecret);
+        this.turnstileSiteKey = safe(turnstileSiteKey);
+        this.turnstileSecret = safe(turnstileSecret);
     }
 
     public boolean googleConfigured() { return !googleClientId.isBlank(); }
     public String googleClientId() { return googleClientId; }
-    public boolean captchaEnabled() { return !captchaSecret.isBlank(); }
+    public String turnstileSiteKey() { return turnstileSiteKey; }
+    public boolean captchaEnabled() { return !turnstileSiteKey.isBlank() && !turnstileSecret.isBlank(); }
     public boolean emailVerificationConfigured() { return emailService.isConfigured() && !otpSecret.isBlank(); }
 
-    public String createCaptchaChallenge() throws Exception {
-        if (!captchaEnabled()) throw new IllegalStateException("A stable application secret is required for security verification.");
-        Altcha.Challenge challenge = Altcha.createChallenge(new Altcha.CreateChallengeOptions()
-            .algorithm("PBKDF2/SHA-256").cost(5_000).hmacSignatureSecret(captchaSecret)
-            .expiresInSeconds(300).data(Map.of("action", "auth")));
-        if (database.isConfigured() && database.isSchemaReady())
-            database.saveCaptchaChallenge(challenge.signature(),
-                new Date(System.currentTimeMillis() + Duration.ofMinutes(5).toMillis()));
-        return challenge.toJson();
+    public void register(String emailInput, String password, String name, String captcha, String ip) throws Exception {
+        register(emailInput, password, name, captcha, ip, "localhost");
     }
 
-    public void register(String emailInput, String password, String name, String captcha, String ip) throws Exception {
+    public void register(String emailInput, String password, String name, String captcha, String ip,
+                         String hostname) throws Exception {
         enforceRateLimit(ip);
-        validateCaptcha(captcha);
+        validateCaptcha(captcha, ip, hostname);
         requireEmailDelivery();
         String email = normalizeEmail(emailInput);
         enforceRateLimit("account:" + sha256(email));
@@ -272,8 +295,12 @@ public final class AuthService {
     }
 
     public Login login(String emailInput, String password, String captcha, String ip) throws Exception {
+        return login(emailInput, password, captcha, ip, "localhost");
+    }
+
+    public Login login(String emailInput, String password, String captcha, String ip, String hostname) throws Exception {
         enforceRateLimit(ip);
-        validateCaptcha(captcha);
+        validateCaptcha(captcha, ip, hostname);
         String email = normalizeEmail(emailInput);
         enforceRateLimit("account:" + sha256(email));
         Document found = database.findUserByEmail(email);
@@ -285,8 +312,12 @@ public final class AuthService {
     }
 
     public Login googleLogin(String idToken, String captcha, String ip) throws Exception {
+        return googleLogin(idToken, captcha, ip, "localhost");
+    }
+
+    public Login googleLogin(String idToken, String captcha, String ip, String hostname) throws Exception {
         enforceRateLimit(ip);
-        validateCaptcha(captcha);
+        validateCaptcha(captcha, ip, hostname);
         if (!googleConfigured()) throw new AuthException("Google sign-in is not configured yet.");
         if (idToken == null || idToken.length() > 12000) throw new AuthException("Google sign-in could not be verified.");
         GoogleIdTokenVerifier verifier = GOOGLE_VERIFIERS.computeIfAbsent(googleClientId, id ->
@@ -356,23 +387,54 @@ public final class AuthService {
         return new Login(user, raw);
     }
 
-    void validateCaptcha(String payload) {
-        if (payload == null || payload.isBlank() || payload.length() > 20_000)
+    void validateCaptcha(String token, String remoteIp, String expectedHostname) {
+        if (token == null || token.isBlank() || token.length() > 2048)
             throw new AuthException("Please complete the security check and try again.");
+        if (!captchaEnabled())
+            throw new AuthException("Security verification is unavailable. Please try again later.");
+        if (expectedHostname == null || expectedHostname.isBlank())
+            throw new AuthException("Security verification could not confirm this website. Please refresh and try again.");
+
         try {
-            Altcha.Payload parsed = Altcha.parsePayload(payload);
-            Altcha.Challenge challenge = parsed.challenge();
-            if (challenge == null || challenge.signature() == null || challenge.parameters() == null
-                || challenge.parameters().data() == null || !"auth".equals(challenge.parameters().data().get("action")))
+            String body = "secret=" + formEncode(turnstileSecret)
+                + "&response=" + formEncode(token);
+            if (remoteIp != null && !remoteIp.isBlank())
+                body += "&remoteip=" + formEncode(remoteIp);
+            HttpRequest request = HttpRequest.newBuilder(URI.create(TURNSTILE_SITEVERIFY))
+                .timeout(Duration.ofSeconds(6))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                .build();
+            HttpResponse<String> response = TURNSTILE_HTTP.send(request,
+                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (response.statusCode() != 200)
+                throw new AuthException("Security verification is temporarily unavailable. Please try again shortly.");
+            JsonNode result = JSON.readTree(response.body());
+            if (!result.path("success").asBoolean(false))
                 throw new AuthException("Security check failed. Please try again.");
-            if (!captchaEnabled()) throw new AuthException("Security verification is unavailable. Please try again later.");
-            Altcha.VerifySolutionResult result = Altcha.verifySolution(payload, captchaSecret, Altcha.kdf("PBKDF2/SHA-256"));
-            if (!result.verified()) throw new AuthException("Security check failed. Please try again.");
-            if (!database.isConfigured() || !database.isSchemaReady()
-                || !database.consumeCaptchaChallenge(challenge.signature()))
-                throw new AuthException("This security check has already been used or has expired. Please verify again.");
-        } catch (AuthException error) { throw error; }
-        catch (Exception error) { throw new AuthException("Security check failed. Please verify again."); }
+
+            String returnedHostname = result.path("hostname").asText("").toLowerCase(Locale.ROOT);
+            String expected = expectedHostname.toLowerCase(Locale.ROOT);
+            boolean officialTestPair =
+                (TEST_PASS_SITEKEY.equals(turnstileSiteKey) && TEST_PASS_SECRET.equals(turnstileSecret))
+                || (TEST_FAIL_SITEKEY.equals(turnstileSiteKey) && TEST_FAIL_SECRET.equals(turnstileSecret));
+            boolean hostnameMatches = officialTestPair
+                ? "example.com".equals(returnedHostname)
+                : expected.equals(returnedHostname);
+            if (!hostnameMatches)
+                throw new AuthException("Security check failed for this website. Please refresh and try again.");
+        } catch (AuthException error) {
+            throw error;
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            throw new AuthException("Security verification is temporarily unavailable. Please try again shortly.");
+        } catch (Exception error) {
+            throw new AuthException("Security verification is temporarily unavailable. Please try again shortly.");
+        }
+    }
+
+    private static String formEncode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
     void enforceRateLimit(String ip) {
