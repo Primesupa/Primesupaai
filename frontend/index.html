@@ -311,19 +311,25 @@
   </section>
 
   <section class="profile-dialog" id="profileDialog" hidden aria-label="Edit your profile">
-    <button class="profile-dialog-backdrop" id="profileDialogBackdrop" type="button" aria-label="Close profile"></button>
-    <div class="profile-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="profileDialogTitle">
-      <div class="profile-dialog-icon" aria-hidden="true">✦</div>
-      <div class="profile-dialog-kicker">YOUR PRIMESUPA ACCOUNT</div>
-      <h2 id="profileDialogTitle">Your profile</h2>
-      <p class="profile-dialog-copy">Your Google name is filled in automatically. You can change it anytime; Primesupa also keeps facts you explicitly ask it to remember.</p>
+    <button class="profile-dialog-backdrop" id="profileDialogBackdrop" type="button" aria-label="Close profile editor"></button>
+    <div class="profile-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="profileDialogTitle" aria-describedby="profileDialogDescription">
+      <header class="profile-editor-header">
+        <div><span class="profile-editor-eyebrow">ACCOUNT SETTINGS</span><h2 id="profileDialogTitle">Edit profile</h2><p id="profileDialogDescription">Make your Primesupa profile feel like you.</p></div>
+        <button class="profile-editor-close" id="profileEditorClose" type="button" aria-label="Close profile editor">×</button>
+      </header>
       <form id="profileForm" class="profile-form">
-        <label for="profileDisplayName">Display name</label>
-        <div class="profile-photo-row"><img id="profilePhotoPreview" src="/brand-mark.svg" alt="Profile picture preview"><div><label class="profile-photo-button" for="profilePhotoInput">Change photo</label><input id="profilePhotoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden><small>PNG, JPG or WebP · max 3 MB before resizing</small></div></div>
-        <label for="profileDisplayName">Display name</label>
-        <input id="profileDisplayName" name="displayName" maxlength="80" autocomplete="name" required>
-        <p id="profileError" class="profile-error" role="alert"></p>
-        <div class="profile-dialog-actions"><button id="profileCancel" class="chat-dialog-secondary" type="button">Cancel</button><button id="profileSave" class="chat-dialog-primary" type="submit">Save changes</button></div>
+        <section class="profile-photo-card" aria-labelledby="profilePhotoHeading">
+          <div class="profile-photo-main">
+            <div class="profile-photo-preview-wrap"><img id="profilePhotoPreview" src="/brand-mark.svg" alt="Profile picture preview"></div>
+            <div class="profile-photo-copy"><h3 id="profilePhotoHeading">Profile photo</h3><p>Choose a clear photo so people can recognise you.</p><div class="profile-photo-actions"><label class="profile-photo-button" for="profilePhotoInput">Choose photo</label><button id="profileRemovePhoto" class="profile-remove-photo" type="button" hidden>Remove</button><input id="profilePhotoInput" type="file" accept="image/png,image/jpeg,image/webp" hidden></div><small>PNG, JPG or WebP · up to 3 MB</small></div>
+          </div>
+        </section>
+        <div class="profile-form-fields">
+          <div class="profile-field"><label for="profileDisplayName">Display name</label><input id="profileDisplayName" name="displayName" maxlength="80" autocomplete="name" placeholder="Your name" required><small>This is the name shown across your Primesupa workspace.</small></div>
+          <div class="profile-field"><label for="profileEmailValue">Email address</label><input id="profileEmailValue" type="email" readonly aria-readonly="true"><small>Your sign-in email is managed by your account provider.</small></div>
+        </div>
+        <p id="profileError" class="profile-error" role="alert" aria-live="polite"></p>
+        <footer class="profile-dialog-actions"><span class="profile-save-note">Your changes apply across Primesupa.</span><div><button id="profileCancel" class="profile-cancel-button" type="button">Cancel</button><button id="profileSave" class="profile-save-button" type="submit"><span>Save changes</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg></button></div></footer>
       </form>
     </div>
   </section>

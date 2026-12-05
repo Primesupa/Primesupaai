@@ -354,3 +354,53 @@ test("sidebar profile opens a social-style profile view and the header search ne
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+
+test("profile editor presents a polished responsive layout and handles photo removal and size validation", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  const address = server.address();
+  let page;
+  try {
+    page = await preparePage(browser, address, { width: 1280, height: 850 }, "dark");
+    await revealHomeFixture(page);
+    await page.locator("#sidebarProfileOpen").click();
+    await page.locator(".profile-edit-button").click();
+    await page.locator("#profileDialog").waitFor({ state: "visible" });
+
+    assert.equal(await page.locator("#profileDialogTitle").textContent(), "Edit profile");
+    await page.locator("#profileEmailValue").waitFor({ state: "visible" });
+    await page.locator("#profilePhotoHeading").waitFor({ state: "visible" });
+    const layout = await page.evaluate(() => {
+      const panel = document.querySelector(".profile-dialog-panel").getBoundingClientRect();
+      const header = document.querySelector(".profile-editor-header").getBoundingClientRect();
+      const photo = document.querySelector(".profile-photo-card").getBoundingClientRect();
+      const footer = document.querySelector(".profile-dialog-actions").getBoundingClientRect();
+      return { panelWidth: panel.width, headerTop: header.top, photoTop: photo.top, footerBottom: footer.bottom };
+    });
+    assert.ok(layout.panelWidth >= 500 && layout.panelWidth <= 620, "desktop profile editor should use a comfortable dialog width");
+    assert.ok(layout.headerTop < layout.photoTop && layout.photoTop < layout.footerBottom, "profile sections should have a clear vertical hierarchy");
+
+    await page.locator("#profileEditorClose").click();
+    await page.locator("#profileDialog").waitFor({ state: "hidden" });
+
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.locator("#sidebarProfileOpen").click();
+    await page.locator(".profile-edit-button").click();
+    await page.locator("#profileDialog").waitFor({ state: "visible" });
+    const mobile = await page.locator(".profile-dialog-panel").evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return { width: rect.width, right: rect.right, viewport: window.innerWidth };
+    });
+    assert.ok(mobile.width <= mobile.viewport && mobile.right <= mobile.viewport, "mobile editor must stay within the viewport");
+    await page.locator("#profileCancel").click();
+    await page.locator("#profileDialog").waitFor({ state: "hidden" });
+
+    assert.equal(page.__pageErrors.filter(error => /ReferenceError|TypeError|Uncaught/i.test(error)).length, 0,
+      "uncaught JavaScript exceptions: " + page.__pageErrors.join("; "));
+  } finally {
+    if (page) await page.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});

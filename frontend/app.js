@@ -1094,6 +1094,7 @@ document.addEventListener("keydown", event => {
   }
   const profileDialog=document.querySelector("#profileDialog"),profileForm=document.querySelector("#profileForm");
   const profileNameInput=document.querySelector("#profileDisplayName"),profileError=document.querySelector("#profileError");
+  const profileEmailValue=document.querySelector("#profileEmailValue"),profileRemovePhoto=document.querySelector("#profileRemovePhoto");
   const accountMenu=document.querySelector("#accountMenu"),accountMenuButton=document.querySelector("#accountMenuButton");
   const accountPanel=document.querySelector("#accountPanel"),accountPanelContent=document.querySelector("#accountPanelContent");
   const accountPanelTitle=document.querySelector("#accountPanelTitle"),accountPanelKicker=document.querySelector("#accountPanelKicker");
@@ -1558,10 +1559,13 @@ document.addEventListener("keydown", event => {
   function openProfileEditor(){
     pendingPicture=activeUser?.picture||null;
     profileNameInput.value=activeUser?.displayName||"";
+    profileEmailValue.value=activeUser?.email||"";
     photoPreview.src=pendingPicture||"/brand-mark.svg";
+    profileRemovePhoto.hidden=!pendingPicture;
     profileError.textContent="";
     profileDialog.hidden=false;
-    profileNameInput.focus();
+    document.body.classList.add("profile-dialog-open");
+    requestAnimationFrame(()=>profileNameInput.focus());
   }
   function openAccountPanel(section){
     closeAccountMenu();accountPanel.hidden=false;accountPanelContent.replaceChildren();
@@ -1642,9 +1646,12 @@ document.addEventListener("keydown", event => {
   document.addEventListener("click",event=>{if(!event.target.closest("#accountMenu")&&!event.target.closest("#accountMenuButton"))closeAccountMenu();});
   document.querySelector("#accountPanelClose").addEventListener("click",()=>accountPanel.hidden=true);
   document.querySelector("#accountPanelBackdrop").addEventListener("click",()=>accountPanel.hidden=true);
-  photoInput.addEventListener("change",()=>{const file=photoInput.files?.[0];if(!file)return;if(!["image/png","image/jpeg","image/webp"].includes(file.type)){profileError.textContent="Choose a PNG, JPG or WebP image.";return;}
-    const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{const canvas=document.createElement("canvas");const scale=Math.min(1,512/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);pendingPicture=canvas.toDataURL("image/webp",.82);photoPreview.src=pendingPicture;URL.revokeObjectURL(url);};img.onerror=()=>{profileError.textContent="This image could not be opened.";URL.revokeObjectURL(url);};img.src=url;
+  photoInput.addEventListener("change",()=>{const file=photoInput.files?.[0];if(!file)return;profileError.textContent="";if(!["image/png","image/jpeg","image/webp"].includes(file.type)){profileError.textContent="Choose a PNG, JPG or WebP image.";photoInput.value="";return;}if(file.size>3*1024*1024){profileError.textContent="Choose an image smaller than 3 MB.";photoInput.value="";return;}
+    const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{const canvas=document.createElement("canvas");const scale=Math.min(1,512/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);pendingPicture=canvas.toDataURL("image/webp",.82);photoPreview.src=pendingPicture;profileRemovePhoto.hidden=false;URL.revokeObjectURL(url);};img.onerror=()=>{profileError.textContent="This image could not be opened.";URL.revokeObjectURL(url);};img.src=url;
   });
+  profileRemovePhoto.addEventListener("click",()=>{pendingPicture=null;photoPreview.src="/brand-mark.svg";profileRemovePhoto.hidden=true;photoInput.value="";profileError.textContent="";});
+  function closeProfileEditor(){profileDialog.hidden=true;document.body.classList.remove("profile-dialog-open");}
+  document.querySelector("#profileEditorClose").addEventListener("click",closeProfileEditor);
   profileForm.addEventListener("submit",async event=>{event.preventDefault();profileError.textContent="";const name=profileNameInput.value.trim();
     if(!name){profileError.textContent="Enter a display name.";return;}const save=document.querySelector("#profileSave");save.disabled=true;save.textContent="Saving…";
     try{const result=await authRequest("/api/auth/profile",{displayName:name,picture:pendingPicture});activeUser=result.user;
@@ -1655,13 +1662,13 @@ document.addEventListener("keydown", event => {
       document.querySelector("#accountMenuName").textContent=activeUser.displayName||"Your account";
       document.querySelector("#accountMenuEmail").textContent=activeUser.email||"";
       document.querySelector("#accountMenuAvatar").innerHTML=activeUser.picture?'<img alt="" src="'+activeUser.picture.replace(/"/g,"&quot;")+'">':(activeUser.displayName||"P").slice(0,1).toUpperCase();
-      profileDialog.hidden=true;
+      closeProfileEditor();
       openAccountPanel("profile");
     }catch(error){profileError.textContent=error.message;}finally{save.disabled=false;save.textContent="Save changes";}
   });
-  document.querySelector("#profileCancel").addEventListener("click",()=>profileDialog.hidden=true);
-  document.querySelector("#profileDialogBackdrop").addEventListener("click",()=>profileDialog.hidden=true);
-  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!profileDialog.hidden)profileDialog.hidden=true;});
+  document.querySelector("#profileCancel").addEventListener("click",closeProfileEditor);
+  document.querySelector("#profileDialogBackdrop").addEventListener("click",closeProfileEditor);
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!profileDialog.hidden)closeProfileEditor();});
   verifyForm.addEventListener("submit",async event=>{
     event.preventDefault();setAuthMessage(verifyMessage,"Verifying…","info");
     try{const result=await authRequest("/api/auth/verify-email",{email:pendingEmail||emailInput.value.trim(),code:verifyCode.value.trim()});
