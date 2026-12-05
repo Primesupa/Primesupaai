@@ -97,6 +97,42 @@ public final class GeminiClient {
     }
 
     /** Sends a minimal, private, tool-free request to verify actual generation access. */
+    /** Exercises a real Gemini functionCall -> functionResponse -> final text round trip. */
+    public String verifyFunctionCalling() throws Exception {
+        if (key.isBlank()) return "not-configured";
+        AgentToolRegistry registry = new AgentToolRegistry(new CalculatorTool(),
+            new UnitConversionTool(), new WebResearchTool(""));
+        ArrayNode contents = buildContents(JSON.createArrayNode(),
+            "You must call the calculate tool with expression 2 + 2. Do not calculate it yourself. "
+                + "After receiving the tool result, reply with only the result.", null);
+        String system = "This is a backend function-calling verification. Follow the tool instruction exactly.";
+        JsonNode functionTurn = request(system, contents, registry, true);
+        ArrayNode responses = JSON.createArrayNode();
+        int calls = 0;
+        for (JsonNode part : functionTurn.path("parts")) {
+            JsonNode call = part.path("functionCall");
+            if (!call.isObject()) continue;
+            calls++;
+            String name = call.path("name").asText("");
+            if (!"calculate".equals(name)) throw new IllegalStateException("GEMINI_SMOKE_UNEXPECTED_TOOL");
+            ObjectNode result = registry.execute(name, call.path("args"));
+            if (result.has("error")) throw new IllegalStateException("GEMINI_SMOKE_TOOL_EXECUTION_FAILED");
+            ObjectNode responsePart = responses.addObject().putObject("functionResponse");
+            responsePart.put("name", name);
+            responsePart.set("response", result);
+        }
+        if (calls == 0) throw new IllegalStateException("GEMINI_SMOKE_FUNCTION_CALL_NOT_ISSUED");
+        contents.add(functionTurn.deepCopy());
+        contents.addObject().put("role", "user").set("parts", responses);
+        JsonNode finalTurn = request(system + " Return the tool result only; do not call another tool.",
+            contents, registry, false);
+        if (containsFunctionCall(finalTurn)) throw new IllegalStateException("GEMINI_SMOKE_FUNCTION_LOOP");
+        String answer = extractText(finalTurn);
+        if (!answer.contains("4")) throw new IllegalStateException("GEMINI_SMOKE_FUNCTION_RESULT_MISMATCH");
+        System.out.println("Gemini function-calling round-trip smoke test: passed.");
+        return answer;
+    }
+
     public String verifyGenerateContent() throws Exception {
         if (key.isBlank()) return "not-configured";
         ObjectNode body = JSON.createObjectNode();
