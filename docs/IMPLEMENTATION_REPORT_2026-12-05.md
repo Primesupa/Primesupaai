@@ -61,7 +61,7 @@ Indexes:
 - conversations(ownerId, lastActivityAt DESC).
 - messages(ownerId, conversationId, createdAt).
 - memories(ownerId, updatedAt DESC).
-- memories(ownerId, key) with a partial unique constraint for keyed memory documents.
+- memories(ownerId, key) with a partial unique constraint for keyed memory documents; startup removes duplicate legacy keyed records before creating this constraint.
 - Existing schema indexes for sessions and account records remain in place.
 
 Creation and the 13-chat limit:
@@ -117,7 +117,7 @@ GitHub Actions Java build workflow:
 - Maven tests: 43 passed, 0 failures, 0 errors, 0 skipped.
 - Build result: BUILD SUCCESS.
 
-The automated tests cover the memory tool declarations, rejection for unsigned users, and refusal to store a password-like value, alongside the existing application test suite.
+The automated tests cover the memory tool declarations, rejection for unsigned users, and refusal to store password, API-key and card-number-like values, alongside the existing application test suite.
 
 ## 7. Decisions and verification boundaries
 
