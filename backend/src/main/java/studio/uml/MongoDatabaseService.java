@@ -224,6 +224,26 @@ public final class MongoDatabaseService implements AutoCloseable {
                 Filters.eq("content", contentOrKey))));
     }
 
+    public boolean deleteMemoryMatching(String ownerId, String query) {
+        String normalized = query == null ? "" : query.strip();
+        if (normalized.isBlank()) return false;
+        MongoCollection<Document> memories = collection("memories");
+        Document exact = memories.find(Filters.and(Filters.eq("ownerId", ownerId),
+            Filters.or(Filters.eq("key", normalized.toLowerCase(java.util.Locale.ROOT)),
+                Filters.eq("content", normalized)))).first();
+        if (exact == null) {
+            for (Document memory : findMemories(ownerId, 50)) {
+                String content = memory.getString("content");
+                if (content != null && (content.equalsIgnoreCase(normalized)
+                    || content.toLowerCase(java.util.Locale.ROOT).contains(normalized.toLowerCase(java.util.Locale.ROOT)))) {
+                    exact = memory; break;
+                }
+            }
+        }
+        return exact != null && memories.deleteOne(Filters.and(Filters.eq("_id", exact.get("_id")),
+            Filters.eq("ownerId", ownerId))).getDeletedCount() == 1;
+    }
+
     public void deleteMemoryById(String ownerId, String memoryId) {
         collection("memories").deleteOne(Filters.and(Filters.eq("ownerId", ownerId), Filters.eq("_id", memoryId)));
     }
