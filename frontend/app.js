@@ -70,7 +70,7 @@ function showConversation() {
 function showWelcome() {
   conversation.hidden = true;
   welcome.hidden = false;
-  welcome.append(composerArea);
+  welcome.insertBefore(composerArea, welcome.querySelector(".starter-grid"));
 }
 function appendInline(parent, value) {
   const tokenPattern = /(\[[^\]\n]+\]\(https:\/\/[^\s)]+\)|\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*)/g;
