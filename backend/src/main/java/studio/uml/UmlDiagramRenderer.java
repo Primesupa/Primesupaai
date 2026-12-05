@@ -21,8 +21,8 @@ public final class UmlDiagramRenderer {
         if (clean.length() > MAX_SOURCE) throw new IllegalArgumentException("Diagram source is too large.");
         if (!clean.startsWith("@startuml") || !clean.endsWith("@enduml"))
             throw new IllegalArgumentException("A diagram must start with @startuml and end with @enduml.");
-        if (java.util.regex.Pattern.compile("(?im)^\\s*!include(?:url)?\\b").matcher(clean).find())
-            throw new IllegalArgumentException("External and local PlantUML includes are disabled for safe rendering.");
+        if (java.util.regex.Pattern.compile("(?im)^\\s*!(?:include(?:url)?|import)\\b").matcher(clean).find())
+            throw new IllegalArgumentException("External and local PlantUML imports are disabled for safe rendering.");
         return clean;
     }
 

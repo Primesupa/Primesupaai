@@ -114,10 +114,15 @@ public final class ChatServer {
         - Generate a first useful model immediately using clearly labelled assumptions; ask questions
           only when a missing requirement fundamentally changes the model. Avoid long introductions.
         - Keep names and references consistent, use valid syntax and explicit multiplicities.
-        - The server can save PlantUML code returned in a fenced plantuml block to the workspace.
-          Do not say it was saved unless the server reports savedFile.
-        - Never claim a diagram was rendered or visually validated unless an actual rendering tool
-          has been added and returned success.
+        - The chat server can save a complete PlantUML fenced block to the signed-in user's workspace;
+          say it was saved only when the response contains savedFile.
+        - The application has an authenticated /api/uml/render workflow. The browser requests SVG or PNG
+          from the backend, which sends source to the public Kroki PlantUML service and returns image data.
+          The browser displays an inline preview with zoom, fit and download controls.
+        - Rendering is an application workflow, not a Gemini callable function. Do not claim you personally
+          invoked rendering, inspected the image, or verified visual correctness from chat alone. The UI may
+          render a PlantUML block automatically; report success only when the application confirms it.
+          Warn users not to send confidential diagram content to public Kroki.
 
         AGENT TOOL USE
         - You have access to model-selected tools: search_web, calculate, convert_units and get_current_time.
@@ -226,8 +231,9 @@ public final class ChatServer {
         StringBuilder content = new StringBuilder("CURATED UML AND SOFTWARE ENGINEERING REFERENCE:\n");
         try (var paths = Files.walk(knowledge)) {
             var priority = java.util.List.of(
-                "uml-foundations.md", "oop-and-design.md", "requirements-and-use-cases.md",
-                "behavioural-diagrams.md", "plantuml-recipes.md", "model-review-and-exercises.md",
+                "uml-foundations.md", "requirements-and-use-cases.md", "oop-and-design.md",
+                "behavioural-diagrams.md", "plantuml-recipes.md", "uml-modeling-workflow.md",
+                "model-review-and-exercises.md",
                 "programming-and-debugging.md", "general-learning-and-explanations.md",
                 "critical-thinking-and-answer-quality.md"
             );
@@ -238,9 +244,9 @@ public final class ChatServer {
                     return index < 0 ? Integer.MAX_VALUE : index;
                 })).toList();
             for (Path file : files) {
-                if (content.length() >= 14000) break;
+                if (content.length() >= 24000) break;
                 String section = Files.readString(file);
-                int remaining = 14000 - content.length();
+                int remaining = 24000 - content.length();
                 if (section.length() > remaining) section = section.substring(0, remaining);
                 content.append("\n\n--- ").append(file.getFileName()).append(" ---\n").append(section);
             }
