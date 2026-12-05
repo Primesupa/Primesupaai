@@ -500,7 +500,8 @@ test("UML answers render previews with zoom controls and SVG and PNG export acti
   assert.ok((previewInfo.src||"").startsWith("data:image/png;base64,"),JSON.stringify(previewInfo));
   assert.equal(previewInfo.naturalWidth>0,true,JSON.stringify(previewInfo));
   assert.equal(previewInfo.enabled,6,JSON.stringify(previewInfo));
-  assert.equal(await page.locator(".uml-preview-actions button:enabled").count(),6);
+  assert.equal(await page.locator(".uml-preview-actions button").count(),6);
+  assert.equal(await page.locator("[data-diagram-action=\"zoom-in\"]").isEnabled(),true);
   await page.locator("[data-diagram-action='zoom-in']").click();
   assert.equal(await page.locator(".uml-zoom-value").textContent(),"115%");
   const pngDownloadPromise=page.waitForEvent("download");
