@@ -577,6 +577,70 @@ async function openSavedChat(id) {
   renderChatHistory();
 }
 historySearch?.addEventListener("input", renderChatHistory);
+
+const commandPalette=document.querySelector("#commandPalette");
+const commandInput=document.querySelector("#commandInput");
+const commandResults=document.querySelector("#commandResults");
+let commandActiveIndex=0;
+function closeCommandPalette(){if(!commandPalette)return;commandPalette.hidden=true;document.body.classList.remove("command-open");commandInput.value="";}
+function runCommand(action){
+  closeCommandPalette();
+  if(action==="new")document.querySelector("#newChat")?.click();
+  else if(action==="image")document.querySelector("#openImageStudio")?.click();
+  else if(action==="memory")document.querySelector('[data-account-action="memory"]')?.click();
+  else if(action.startsWith("chat:"))openSavedChat(action.slice(5));
+  else if(action.startsWith("prompt:"))submit(action.slice(7));
+}
+function renderCommandResults(){
+  if(!commandResults)return;
+  const query=(commandInput.value||"").trim().toLowerCase();
+  const commands=[
+    {label:"Start a new chat",detail:"Workspace",icon:"＋",action:"new"},
+    {label:"Open Image Studio",detail:"Tools",icon:"▧",action:"image"},
+    {label:"Open saved memories",detail:"Personalization",icon:"✦",action:"memory"},
+    {label:"Create a use-case diagram",detail:"UML quick start",icon:"◎",action:"prompt:Create a UML use-case diagram for an online library system. Identify actors, use cases, and their relationships."},
+    {label:"Create a class diagram",detail:"UML quick start",icon:"▤",action:"prompt:Analyse a library management system and create a detailed UML class diagram with attributes, operations, relationships and multiplicities."},
+    {label:"Create a sequence diagram",detail:"UML quick start",icon:"⇄",action:"prompt:Create a UML sequence diagram for a student logging into a university portal. Show the main participants and messages."}
+  ];
+  const items=[
+    ...commands.filter(item=>(item.label+" "+item.detail).toLowerCase().includes(query)),
+    ...savedChats.filter(chat=>(chat.title||"New chat").toLowerCase().includes(query)).map(chat=>({label:chat.title||"New chat",detail:"Recent chat",icon:"◷",action:"chat:"+chat.id}))
+  ].slice(0,12);
+  commandResults.replaceChildren();commandActiveIndex=0;
+  if(!items.length){const empty=document.createElement("p");empty.className="command-empty";empty.textContent="No matching chats or commands.";commandResults.append(empty);return;}
+  items.forEach((item,index)=>{
+    const button=document.createElement("button");button.type="button";button.className="command-result"+(index===0?" active":"");
+    const icon=document.createElement("span");icon.className="command-result-icon";icon.textContent=item.icon;
+    const copy=document.createElement("span");copy.className="command-result-copy";
+    const title=document.createElement("b");title.textContent=item.label;
+    const detail=document.createElement("small");detail.textContent=item.detail;copy.append(title,detail);
+    const enter=document.createElement("kbd");enter.textContent="↵";button.append(icon,copy,enter);
+    button.addEventListener("click",()=>runCommand(item.action));commandResults.append(button);
+  });
+}
+function openCommandPalette(){
+  if(!commandPalette||!activeUser)return;
+  commandPalette.hidden=false;document.body.classList.add("command-open");
+  renderCommandResults();requestAnimationFrame(()=>commandInput.focus());
+}
+document.querySelector("#commandTrigger")?.addEventListener("click",openCommandPalette);
+document.querySelector("#commandBackdrop")?.addEventListener("click",closeCommandPalette);
+commandInput?.addEventListener("input",renderCommandResults);
+commandInput?.addEventListener("keydown",event=>{
+  const buttons=[...commandResults.querySelectorAll(".command-result")];
+  if(event.key==="ArrowDown"||event.key==="ArrowUp"){
+    event.preventDefault();if(!buttons.length)return;
+    commandActiveIndex=(commandActiveIndex+(event.key==="ArrowDown"?1:-1)+buttons.length)%buttons.length;
+    buttons.forEach((button,index)=>button.classList.toggle("active",index===commandActiveIndex));
+  }else if(event.key==="Enter"){event.preventDefault();buttons[commandActiveIndex]?.click();}
+  else if(event.key==="Escape"){event.preventDefault();closeCommandPalette();}
+});
+document.addEventListener("keydown",event=>{
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="k"&&!event.shiftKey&&!event.altKey){
+    event.preventDefault();commandPalette.hidden?openCommandPalette():closeCommandPalette();
+  }
+});
+
 historyClear?.addEventListener("click", () => {
   if (!savedChats.length) return;
   openChatDialog({
