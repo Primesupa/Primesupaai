@@ -414,7 +414,7 @@ async function chatApi(path, method = "GET", payload = null) {
 async function loadSavedChats() {
   try {
     const data = await chatApi("/api/chats");
-    savedChats = (data.chats || []).slice(0, 13).map(chat => ({ ...chat, history: [], pinned: false, archived: false }));
+    savedChats = (data.chats || []).slice(0, 13).map(chat => ({ ...chat, history: [], pinned: false, archived: false, serverCreated: true }));
     serverChatReady = true; renderChatHistory();
   } catch (_) {
     serverChatReady = false;
@@ -429,14 +429,15 @@ function persistCurrentChat() {
   const title = activeChatTitle === "New chat" ? (firstUser?.content || "New chat").slice(0, 42) : activeChatTitle;
   const existing = savedChats.find(item => item.id === activeChatId);
   const record = { id: activeChatId || crypto.randomUUID(), title, history: conversationHistory.slice(-100),
-    updatedAt: Date.now(), pinned: existing?.pinned || false, archived: existing?.archived || false };
+    updatedAt: Date.now(), pinned: existing?.pinned || false, archived: existing?.archived || false,
+    serverCreated: existing?.serverCreated || false };
   activeChatId = record.id; activeChatTitle = title;
   savedChats = [record, ...savedChats.filter(item => item.id !== record.id)].slice(0, 13);
   saveChatCollection(); renderChatHistory();
   chatSyncQueue = chatSyncQueue.then(async () => {
     await chatBootstrapPromise;
     if (!serverChatReady) return;
-    if (!existing) { const created = await chatApi("/api/chats", "POST", { title }); activeChatId = created.id; record.id = created.id; }
+    if (!record.serverCreated) { const created = await chatApi("/api/chats", "POST", { title }); record.id = created.id; record.serverCreated = true; }
     await chatApi("/api/chats/" + encodeURIComponent(record.id), "PUT", { title, history: record.history });
     saveChatCollection(); renderChatHistory();
   }).catch(error => console.warn("Chat sync unavailable:", error.message));
