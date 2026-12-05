@@ -185,7 +185,14 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
   const meta = document.createElement("div");
   meta.className = "message-meta";
   const author = document.createElement("span");
-  author.textContent = role === "user" ? "YOU" : "PRIMESUPA";
+  author.textContent = role === "user" ? "You" : "Primesupa";
+  if (role === "assistant") {
+    const mark = document.createElement("img");
+    mark.className = "assistant-message-mark";
+    mark.src = "/brand-mark.svg";
+    mark.alt = "";
+    meta.append(mark);
+  }
   const time = document.createElement("time");
   time.textContent = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(new Date());
   meta.append(author);
@@ -281,7 +288,7 @@ async function submit(text, imageAttachment = null) {
   resizeInput();
   const pending = document.createElement("article");
   pending.className = "message assistant pending";
-  pending.innerHTML = '<div class="message-meta"><span>PRIMESUPA</span><span>THINKING</span></div><div class="thinking"><i></i><i></i><i></i><span>Thinking through your question…</span></div>';
+  pending.innerHTML = '<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark.svg" alt=""><span>Primesupa</span><span class="thinking-label">Thinking</span></div><div class="thinking"><i></i><i></i><i></i><span>Thinking through your question…</span></div>';
   messages.append(pending);
   pending.scrollIntoView({ behavior: "smooth", block: "end" });
   setBusy(true);
@@ -304,11 +311,23 @@ async function submit(text, imageAttachment = null) {
   } catch (error) {
     pending.remove();
     const timedOut = error.name === "TimeoutError" || error.name === "AbortError";
-    addMessage("assistant", timedOut
+    const failed = addMessage("assistant", timedOut
       ? "That took longer than expected. Please try again in a moment."
       : (error.message && !/GEMINI_|WEB_RESEARCH_|API[_ ]KEY|generativelanguage/i.test(error.message)
         ? error.message
         : "I'm having trouble responding right now. Please try again in a moment."));
+    const retry = document.createElement("button");
+    retry.type = "button";
+    retry.className = "message-retry";
+    retry.textContent = "↻ Retry";
+    retry.addEventListener("click", () => {
+      retry.disabled = true;
+      const previous = failed.previousElementSibling;
+      if (previous?.classList.contains("user")) previous.remove();
+      failed.remove();
+      submit(messageText, attachment);
+    });
+    failed.append(retry);
   } finally {
     setBusy(false);
     input.focus();
@@ -329,20 +348,10 @@ input.addEventListener("keydown", event => {
     event.preventDefault(); form.requestSubmit();
   }
 });
-const mobileDrawerButton=document.querySelector("#sidebarToggle");
-const mobileSidebar=document.querySelector(".sidebar");
-const mobileBackdrop=document.createElement("button");
-mobileBackdrop.type="button";mobileBackdrop.className="mobile-drawer-backdrop";mobileBackdrop.setAttribute("aria-label","Close navigation menu");document.body.append(mobileBackdrop);
-let drawerTouchStartX=0;
-function closeMobileDrawer(){document.body.classList.remove("mobile-drawer-open");mobileDrawerButton?.setAttribute("aria-expanded","false");document.body.style.overflow="";}
-function openMobileDrawer(){if(!matchMedia("(max-width:680px)").matches)return;document.body.classList.add("mobile-drawer-open");mobileDrawerButton?.setAttribute("aria-expanded","true");document.body.style.overflow="hidden";}
-mobileDrawerButton?.setAttribute("aria-expanded","false");
-mobileDrawerButton?.addEventListener("click",()=>document.body.classList.contains("mobile-drawer-open")?closeMobileDrawer():openMobileDrawer());
-mobileBackdrop.addEventListener("click",closeMobileDrawer);
-mobileSidebar?.addEventListener("click",event=>{if(event.target.closest("a,.history-open,.history-item,.history-more,.side-prompt,.new-chat,.tool-link,[data-account-action]"))closeMobileDrawer();});
-mobileSidebar?.addEventListener("touchstart",event=>{drawerTouchStartX=event.changedTouches[0].clientX;},{passive:true});
-mobileSidebar?.addEventListener("touchend",event=>{if(drawerTouchStartX-event.changedTouches[0].clientX>55)closeMobileDrawer();},{passive:true});
-document.addEventListener("keydown",event=>{if(event.key==="Escape"&&document.body.classList.contains("mobile-drawer-open"))closeMobileDrawer();});
+const mobileCloseButton=document.querySelector("#sidebarClose");
+document.querySelector(".mobile-drawer-backdrop")?.addEventListener("click",()=>setSidebarState(false,false));
+mobileCloseButton?.addEventListener("click",()=>setSidebarState(false,false));
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&appShell?.classList.contains("mobile-sidebar-open"))setSidebarState(false,false);});
 function syncMobileViewport(){const vv=window.visualViewport;if(!vv||!matchMedia("(max-width:680px)").matches){document.documentElement.style.setProperty("--mobile-keyboard-offset","0px");return;}const keyboard=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);document.documentElement.style.setProperty("--mobile-keyboard-offset",keyboard+"px");}
 window.visualViewport?.addEventListener("resize",syncMobileViewport);window.visualViewport?.addEventListener("scroll",syncMobileViewport);window.addEventListener("resize",syncMobileViewport);syncMobileViewport();
 document.querySelectorAll("[data-prompt]").forEach(button => {
@@ -566,7 +575,7 @@ function renderChatHistory() {
   closeHistoryMenus();
   document.querySelectorAll(".history-menu").forEach(menu => menu.remove());
   historyHost.replaceChildren();
-  const query = (historySearch?.value || "").trim().toLocaleLowerCase();
+  const query = "";
   const matches = chat => (chat.title || "New chat").toLocaleLowerCase().includes(query);
   const pinned = savedChats.filter(chat => chat.pinned && !chat.archived && matches(chat)).sort((a,b) => b.updatedAt - a.updatedAt);
   const recent = savedChats.filter(chat => !chat.pinned && !chat.archived && matches(chat)).sort((a,b) => b.updatedAt - a.updatedAt);
@@ -576,7 +585,8 @@ function renderChatHistory() {
     const heading = document.createElement("div"); heading.className = "history-group-label"; heading.textContent = title;
     historyHost.append(heading); chats.forEach(chat => historyHost.append(createHistoryRow(chat)));
   };
-  section("PINNED", pinned); section("RECENT", recent);
+  section("PINNED", pinned);
+  recent.forEach(chat => historyHost.append(createHistoryRow(chat)));
   if (archived.length) {
     const toggle = document.createElement("button"); toggle.type = "button"; toggle.className = "history-archive-toggle";
     toggle.textContent = (showArchivedChats ? "▾" : "▸") + "  Archived (" + archived.length + ")";
