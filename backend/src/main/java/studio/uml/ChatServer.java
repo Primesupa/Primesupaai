@@ -256,6 +256,7 @@ public final class ChatServer {
         server.createContext("/api/auth/google/code", x -> authAction(x, "google-code"));
         server.createContext("/api/auth/logout", x -> authAction(x, "logout"));
         server.createContext("/api/chat", this::chat);
+        server.createContext("/api/chats", this::chats);
         server.createContext("/", this::staticFiles);
         server.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(12));
         server.start();
@@ -503,6 +504,121 @@ public final class ChatServer {
     private static String sessionCookie(String value, HttpExchange x, boolean clear) {
         return "primesupa_session=" + value + "; Path=/; HttpOnly; SameSite=Lax"
             + (isHttps(x) ? "; Secure" : "") + (clear ? "; Max-Age=0" : "; Max-Age=2592000");
+    }
+
+    private void chats(HttpExchange x) throws IOException {
+        if (authService == null || !database.isConfigured() || !database.isSchemaReady()) {
+            send(x, 503, "{\"error\":\"Chat storage is unavailable.\"}", "application/json"); return;
+        }
+        try {
+            AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
+            if (user == null) { send(x, 401, "{\"error\":\"Please sign in to continue.\"}", "application/json"); return; }
+            String method = x.getRequestMethod().toUpperCase(java.util.Locale.ROOT);
+            String path = x.getRequestURI().getPath();
+            String suffix = path.length() > "/api/chats".length()
+                ? path.substring("/api/chats".length()).replaceFirst("^/", "") : "";
+            if ("GET".equals(method)) {
+                if (suffix.isBlank()) {
+                    var items = JSON.createArrayNode();
+                    for (org.bson.Document chat : database.listConversations(user.id())) {
+                        items.add(JSON.createObjectNode().put("id", chat.getString("_id"))
+                            .put("title", chat.getString("title"))
+                            .put("updatedAt", dateMillis(chat.get("lastActivityAt"))));
+                    }
+                    send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().set("chats", items)), "application/json");
+                    return;
+                }
+                var messages = JSON.createArrayNode();
+                org.bson.Document chat = database.findConversation(user.id(), suffix);
+                if (chat == null) { send(x, 404, "{\"error\":\"Chat not found.\"}", "application/json"); return; }
+                for (org.bson.Document message : database.findConversationMessages(user.id(), suffix)) {
+                    ObjectNode item = JSON.createObjectNode().put("role", message.getString("role"))
+                        .put("content", message.getString("content"));
+                    Object attachment = message.get("attachment");
+                    if (attachment instanceof org.bson.Document file) {
+                        item.set("attachment", JSON.valueToTree(file));
+                    }
+                    messages.add(item);
+                }
+                send(x, 200, JSON.writeValueAsString(JSON.createObjectNode()
+                    .put("id", suffix).put("title", chat.getString("title")).set("history", messages)), "application/json");
+                return;
+            }
+            if (!"POST".equals(method) && !"PUT".equals(method) && !"DELETE".equals(method)) {
+                send(x, 405, "{\"error\":\"Method not allowed.\"}", "application/json"); return;
+            }
+            if (!sameOrigin(x) || !validCsrf(x)) {
+                send(x, 403, "{\"error\":\"Request verification failed. Refresh and try again.\"}", "application/json"); return;
+            }
+            if ("DELETE".equals(method)) {
+                if (suffix.isBlank()) {
+                    long count = database.deleteAllConversations(user.id());
+                    send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().put("deleted", count)), "application/json");
+                } else {
+                    if (!database.deleteConversation(user.id(), suffix)) {
+                        send(x, 404, "{\"error\":\"Chat not found.\"}", "application/json"); return;
+                    }
+                    send(x, 200, "{\"ok\":true}", "application/json");
+                }
+                return;
+            }
+            byte[] body = x.getRequestBody().readNBytes(5_000_001);
+            if (body.length > 5_000_000) { send(x, 413, "{\"error\":\"Chat is too large.\"}", "application/json"); return; }
+            JsonNode input = JSON.readTree(body);
+            if ("POST".equals(method)) {
+                String id = java.util.UUID.randomUUID().toString();
+                String title = input.path("title").asText("New chat").strip();
+                title = title.isBlank() ? "New chat" : title.substring(0, Math.min(80, title.length()));
+                database.createConversation(new org.bson.Document("_id", id).append("ownerId", user.id()).append("title", title));
+                send(x, 201, JSON.writeValueAsString(JSON.createObjectNode().put("id", id)), "application/json");
+                return;
+            }
+            if (!suffix.matches("[a-fA-F0-9-]{36}")) {
+                send(x, 400, "{\"error\":\"Invalid chat identifier.\"}", "application/json"); return;
+            }
+            JsonNode history = input.path("history");
+            if (!history.isArray() || history.size() > 200) {
+                send(x, 400, "{\"error\":\"Chat history is invalid.\"}", "application/json"); return;
+            }
+            java.util.List<org.bson.Document> docs = new java.util.ArrayList<>();
+            int total = 0;
+            for (JsonNode item : history) {
+                String role = item.path("role").asText("");
+                String content = item.path("content").asText("");
+                if (!(role.equals("user") || role.equals("assistant")) || content.length() > 12000) {
+                    send(x, 400, "{\"error\":\"A chat message is invalid.\"}", "application/json"); return;
+                }
+                total += content.length();
+                if (total > 1_000_000) { send(x, 413, "{\"error\":\"Chat history is too large.\"}", "application/json"); return; }
+                org.bson.Document doc = new org.bson.Document("_id", java.util.UUID.randomUUID().toString())
+                    .append("ownerId", user.id()).append("conversationId", suffix)
+                    .append("role", role).append("content", content).append("createdAt", new java.util.Date());
+                JsonNode attachment = item.path("attachment");
+                if (role.equals("user") && attachment.isObject()) {
+                    String mime = attachment.path("mimeType").asText("");
+                    String data = attachment.path("data").asText("");
+                    if (!java.util.Set.of("image/png","image/jpeg","image/webp","image/gif").contains(mime)
+                        || !data.startsWith("data:" + mime + ";base64,") || data.length() > 4_200_000) {
+                        send(x, 400, "{\"error\":\"Chat attachment is invalid or too large.\"}", "application/json"); return;
+                    }
+                    doc.append("attachment", new org.bson.Document("name", attachment.path("name").asText("image"))
+                        .append("mimeType", mime).append("data", data));
+                }
+                docs.add(doc);
+            }
+            String title = input.path("title").asText("New chat");
+            database.replaceConversationMessages(user.id(), suffix, docs, title.substring(0, Math.min(80, title.length())));
+            send(x, 200, "{\"ok\":true}", "application/json");
+        } catch (SecurityException error) {
+            send(x, 404, "{\"error\":\"Chat not found.\"}", "application/json");
+        } catch (Exception error) {
+            System.err.println("Chat history operation failed (" + error.getClass().getSimpleName() + ").");
+            send(x, 503, "{\"error\":\"Chat history could not be updated. Please retry.\"}", "application/json");
+        }
+    }
+
+    private static long dateMillis(Object value) {
+        return value instanceof java.util.Date date ? date.getTime() : System.currentTimeMillis();
     }
 
     private void chat(HttpExchange x) throws IOException {
