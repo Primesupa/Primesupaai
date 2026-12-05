@@ -161,8 +161,9 @@ public final class AgentToolRegistry {
                                           String secondName, String secondDescription) {
         ObjectNode declaration = JSON.createObjectNode().put("name", name).put("description", description);
         ObjectNode parameters = declaration.putObject("parameters").put("type", "OBJECT");
-        parameters.putObject("properties").putObject(firstName).put("type", "STRING").put("description", firstDescription);
-        parameters.putObject("properties").putObject(secondName).put("type", "STRING").put("description", secondDescription);
+        ObjectNode properties = parameters.putObject("properties");
+        properties.putObject(firstName).put("type", "STRING").put("description", firstDescription);
+        properties.putObject(secondName).put("type", "STRING").put("description", secondDescription);
         parameters.putArray("required").add(firstName).add(secondName);
         return declaration;
     }
