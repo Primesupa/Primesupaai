@@ -457,6 +457,65 @@ test("profile editor presents a polished responsive layout and validates oversiz
 });
 
 
+test("assistant Markdown renders headings, lists, quotes and emphasis as designed elements", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  const address = server.address();
+  let page;
+  try {
+    page = await preparePage(browser, address, { width: 390, height: 844 }, "dark");
+    await revealHomeFixture(page);
+    await page.route("**/api/chat", route => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        reply: [
+          "\\### How a PC works",
+          "",
+          "A computer takes input, processes it, and gives you a result.",
+          "",
+          "\\*\\*1. Input\\*\\*",
+          "• You type on a keyboard.",
+          "• You move a mouse.",
+          "",
+          "## The result",
+          "> The CPU follows instructions and processes information.",
+          "",
+          "Use `RAM` for temporary working memory.",
+          "",
+          "That is the basic idea."
+        ].join("\n")
+      })
+    }));
+    await page.locator("#message").fill("Explain how a PC works");
+    await page.locator("#chatForm").evaluate(form => form.requestSubmit());
+    await page.locator(".message.assistant .message-heading-3").waitFor({ state: "visible" });
+    const rendered = await page.locator(".message.assistant .message-body").evaluate(node => ({
+      headings: Array.from(node.querySelectorAll("h1,h2,h3,h4,h5,h6")).map(item => item.textContent),
+      listItems: Array.from(node.querySelectorAll("li")).map(item => item.textContent),
+      quote: node.querySelector("blockquote")?.textContent,
+      inlineCode: node.querySelector("code.message-inline-code")?.textContent,
+      bold: node.querySelector("strong")?.textContent,
+      rawHeadingMarkers: node.textContent.includes("###") || node.textContent.includes("##"),
+      pageOverflow: document.documentElement.scrollWidth > window.innerWidth
+    }));
+    assert.deepEqual(rendered.headings, ["How a PC works", "The result"]);
+    assert.deepEqual(rendered.listItems, ["You type on a keyboard.", "You move a mouse."]);
+    assert.match(rendered.quote, /The CPU follows instructions/);
+    assert.equal(rendered.inlineCode, "RAM");
+    assert.equal(rendered.bold, "1. Input");
+    assert.equal(rendered.rawHeadingMarkers, false, "heading syntax must never be shown literally");
+    assert.equal(rendered.pageOverflow, false, "formatted answers must fit the mobile viewport");
+    assert.equal(page.__pageErrors.filter(error => /ReferenceError|TypeError|Uncaught/i.test(error)).length, 0,
+      "uncaught browser errors: " + page.__pageErrors.join("; "));
+  } finally {
+    if (page) await page.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+
 test("conversation tables and long code blocks stay readable inside the message viewport", async () => {
   const server = await startStaticServer();
   const browser = await chromium.launch({ headless: true });

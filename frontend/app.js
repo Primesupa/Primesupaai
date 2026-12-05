@@ -79,7 +79,7 @@ function showWelcome() {
   welcome.insertBefore(composerArea, welcome.querySelector(".starter-grid"));
 }
 function appendInline(parent, value) {
-  const tokenPattern = /(\[[^\]\n]+\]\(https:\/\/[^\s)]+\)|\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*)/g;
+  const tokenPattern = /(\[[^\]\n]+\]\(https:\/\/[^\s)]+\)|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|`[^`\n]+`|\*[^*\n]+\*)/g;
   let cursor = 0;
   let match;
   while ((match = tokenPattern.exec(value)) !== null) {
@@ -93,6 +93,15 @@ function appendInline(parent, value) {
       anchor.target = "_blank";
       anchor.rel = "noopener noreferrer";
       parent.append(anchor);
+    } else if (token.startsWith("`")) {
+      const code = document.createElement("code");
+      code.className = "message-inline-code";
+      code.textContent = token.slice(1, -1);
+      parent.append(code);
+    } else if (token.startsWith("~~")) {
+      const strike = document.createElement("del");
+      strike.textContent = token.slice(2, -2);
+      parent.append(strike);
     } else {
       const strong = token.startsWith("**") || token.startsWith("__");
       const node = strong ? document.createElement("strong") : document.createElement("em");
@@ -159,17 +168,36 @@ function appendPlainText(container, value) {
   const lines = String(value).trim().split(/\n/);
   let paragraph = document.createElement("div");
   paragraph.className = "message-copy";
+  let activeList = null;
+  let activeListType = "";
   const flush = () => {
     if (paragraph.textContent.trim()) container.append(paragraph);
     paragraph = document.createElement("div");
     paragraph.className = "message-copy";
   };
+  const closeList = () => { activeList = null; activeListType = ""; };
   const isTableLine = line => line.includes("|") && line.split("|").length >= 3;
   const isDivider = line => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
+  const appendListItem = (type, content) => {
+    flush();
+    if (!activeList || activeListType !== type) {
+      closeList();
+      activeList = document.createElement(type === "ordered" ? "ol" : "ul");
+      activeList.className = "message-list";
+      activeListType = type;
+      container.append(activeList);
+    }
+    const item = document.createElement("li");
+    appendInline(item, content.replace(/^\\(?=[*_#>])/, ""));
+    activeList.append(item);
+  };
   for (let index = 0; index < lines.length; index += 1) {
-    if (isTableLine(lines[index]) && index + 1 < lines.length && isDivider(lines[index + 1])) {
-      flush();
-      const tableRows = [lines[index], lines[index + 1]];
+    const rawLine = lines[index];
+    const line = rawLine.trim();
+    if (!line) { flush(); closeList(); continue; }
+    if (isTableLine(rawLine) && index + 1 < lines.length && isDivider(lines[index + 1])) {
+      flush(); closeList();
+      const tableRows = [rawLine, lines[index + 1]];
       index += 2;
       while (index < lines.length && isTableLine(lines[index]) && !isDivider(lines[index])) {
         tableRows.push(lines[index]);
@@ -179,8 +207,45 @@ function appendPlainText(container, value) {
       appendMarkdownTable(container, tableRows);
       continue;
     }
-    if (index) paragraph.append(document.createElement("br"));
-    appendInline(paragraph, lines[index].replace(/\\([*_])/g, "$1"));
+    const heading = line.match(/^\\?(#{1,6})\s+(.+?)\s*#*\s*$/);
+    if (heading) {
+      flush(); closeList();
+      const level = heading[1].length;
+      const node = document.createElement("h" + level);
+      node.className = "message-heading message-heading-" + level;
+      appendInline(node, heading[2].replace(/\\([*_])/g, "$1"));
+      container.append(node);
+      continue;
+    }
+    if (/^(?:\*\s*){3,}$|^(?:_\s*){3,}$|^(?:-\s*){3,}$/.test(line)) {
+      flush(); closeList();
+      const divider = document.createElement("hr");
+      divider.className = "message-divider";
+      container.append(divider);
+      continue;
+    }
+    const quote = line.match(/^\\?>\s?(.*)$/);
+    if (quote) {
+      flush(); closeList();
+      let block = container.lastElementChild;
+      if (!block || !block.classList.contains("message-quote")) {
+        block = document.createElement("blockquote");
+        block.className = "message-quote";
+        container.append(block);
+      } else {
+        block.append(document.createElement("br"));
+      }
+      appendInline(block, quote[1]);
+      continue;
+    }
+    const listItem = line.match(/^(?:([-+*•])\s+|(\d+)[.)]\s+)(.*)$/);
+    if (listItem) {
+      appendListItem(listItem[2] ? "ordered" : "unordered", listItem[3]);
+      continue;
+    }
+    closeList();
+    if (paragraph.childNodes.length) paragraph.append(document.createElement("br"));
+    appendInline(paragraph, line.replace(/\\([*_])/g, "$1"));
   }
   flush();
 }
