@@ -636,7 +636,7 @@ public final class ChatServer {
             if ("GET".equals(method)) {
                 var items = JSON.createArrayNode();
                 for (org.bson.Document memory : database.findMemories(user.id(), 50)) {
-                    items.add(JSON.createObjectNode().put("id", memory.getString("_id"))
+                    items.add(JSON.createObjectNode().put("id", String.valueOf(memory.get("_id")))
                         .put("content", memory.getString("content"))
                         .put("updatedAt", dateMillis(memory.get("updatedAt"))));
                 }
