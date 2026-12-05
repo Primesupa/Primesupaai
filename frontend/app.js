@@ -1425,6 +1425,25 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken,"X-Requested-With":"XmlHttpRequest"},body:JSON.stringify(payload),signal:AbortSignal.timeout(18000)});}
     catch(error){if(error.name==="TimeoutError"||error.name==="AbortError")throw new Error("The sign-in request timed out. Your account service may be busy. Please try again.");throw new Error("Could not reach the account service. Check your connection and try again.");}
     const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Authentication failed. Please try again.");return data;}
+  function renderSidebarAvatar(user){
+    const avatar=document.querySelector("#sidebarAvatar");
+    if(!avatar)return;
+    avatar.replaceChildren();
+    if(user?.picture){
+      const image=document.createElement("img");
+      image.alt="";
+      image.src=user.picture;
+      avatar.classList.remove("has-initials");
+      avatar.append(image);
+      return;
+    }
+    const initials=(user?.displayName||user?.email||"P").trim().charAt(0).toUpperCase()||"P";
+    const fallback=document.createElement("span");
+    fallback.className="profile-initials";
+    fallback.textContent=initials;
+    avatar.classList.add("has-initials");
+    avatar.append(fallback);
+  }
   function activateAccount(user,showGreeting=false,deferChatLoad=false){
     activeUser=user;
     draftStorageKey=DRAFT_STORE_KEY+":"+user.id;
@@ -1441,7 +1460,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     }
     document.querySelector("#sidebarProfileName").childNodes[0].textContent=(user.displayName||"Your account")+" ";
     document.querySelector("#sidebarProfileEmail").textContent=user.email;
-    document.querySelector("#sidebarAvatar img").src=user.picture||"/brand-mark.svg";
+    renderSidebarAvatar(user);
     document.querySelector("#accountMenuName").textContent=user.displayName||"Your account";
     document.querySelector("#accountMenuEmail").textContent=user.email;
     document.querySelector("#accountMenuAvatar").innerHTML=user.picture?'<img alt="" src="'+user.picture.replace(/"/g,"&quot;")+'">':(user.displayName||"P").slice(0,1).toUpperCase();
@@ -1808,7 +1827,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       const displayName=activeUser.displayName||"Your account";
       const picture=activeUser.picture||"/brand-mark.svg";
       const sidebarName=document.querySelector("#sidebarProfileName");
-      const sidebarAvatar=document.querySelector("#sidebarAvatar img");
+      const sidebarAvatar=document.querySelector("#sidebarAvatar");
       const sidebarEmail=document.querySelector("#sidebarProfileEmail");
       const menuName=document.querySelector("#accountMenuName");
       const menuEmail=document.querySelector("#accountMenuEmail");
@@ -1818,7 +1837,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
         sidebarName.replaceChildren(document.createTextNode(displayName+" "));
         if(small)sidebarName.append(small);
       }
-      if(sidebarAvatar)sidebarAvatar.src=picture;
+      if(sidebarAvatar)renderSidebarAvatar(activeUser);
       if(sidebarEmail)sidebarEmail.textContent=activeUser.email||"";
       if(menuName)menuName.textContent=displayName;
       if(menuEmail)menuEmail.textContent=activeUser.email||"";
