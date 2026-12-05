@@ -1124,7 +1124,6 @@ test("assistant mode picker opens, switches, resets on new chat, and renders des
       });
       assert.ok(placement.modeRight <= placement.actionsRight + 1, "mode selector must stay inside the right composer action group");
       assert.ok(placement.modeRight > placement.attachRight, "mode selector must be placed after the attachment control");
-      const trigger = page.locator("#modePickerTrigger");
       await trigger.click();
       const picker = page.locator("#modePicker");
       await picker.waitFor({ state: "visible" });
