@@ -1634,3 +1634,16 @@ html,body{max-width:100%;overflow-x:hidden;overscroll-behavior-x:none}
 }
 :root[data-theme="light"] .auth-screen{background:#fafaf8!important}
 :root[data-theme="light"] .auth-card{background:#fff!important}
+
+
+/* OAuth popup feedback and compact, centered desktop sign-in composition. */
+.google-error{min-height:0;margin:-5px 0 10px;color:var(--auth-field-error);font-size:12px;line-height:1.4;text-align:center}
+.google-error:empty{display:none}
+.captcha-mount[hidden]{display:none!important}
+#authTurnstile{display:block;width:100%;max-width:100%;min-width:0;min-height:65px}
+@media(min-width:900px){
+  .auth-layout{padding:24px clamp(40px,6vw,96px)}
+  .auth-left{align-self:center;justify-content:center}
+  .auth-story h1{font-size:56px!important;line-height:1.04!important;letter-spacing:-.015em!important}
+  .auth-visual{align-self:center}
+}
