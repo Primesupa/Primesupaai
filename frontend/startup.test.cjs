@@ -69,3 +69,15 @@ test("fetchWithTimeout aborts a stalled startup request", async () => {
   }), "/api/chats", {}, 10), /aborted/);
   assert.equal(aborted, true);
 });
+
+
+test("transient server startup responses are retried without exceeding per-request timeout", async () => {
+  let calls = 0;
+  const response = await Startup.fetchWithRetry(async (_url, options) => {
+    assert.ok(options.signal instanceof AbortSignal);
+    calls++;
+    return { status: calls < 3 ? 503 : 200 };
+  }, "/api/auth/config", {}, 10, 4, 1);
+  assert.equal(response.status, 200);
+  assert.equal(calls, 3);
+});
