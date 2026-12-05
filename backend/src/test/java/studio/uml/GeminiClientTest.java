@@ -107,6 +107,34 @@ class GeminiClientTest {
     }
 
     @Test
+    void verifiesRealGenerateContentWithAMinimalToolFreeRequest() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        AtomicInteger calls = new AtomicInteger();
+        server.createContext("/v1beta/models/gemini-test:generateContent", exchange -> {
+            calls.incrementAndGet();
+            String request = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            assertFalse(request.contains("functionDeclarations"));
+            byte[] body = """
+                {"candidates":[{"content":{"role":"model","parts":[{"text":"OK"}]}}]}
+                """.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/models/";
+            GeminiClient client = new GeminiClient("test-key", "gemini-test",
+                HttpClient.newHttpClient(), endpoint);
+            assertEquals("OK", client.verifyGenerateContent());
+            assertEquals(1, calls.get());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void verifiesTheExactConfiguredModelThroughGoogleListModels() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         AtomicInteger calls = new AtomicInteger();
