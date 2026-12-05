@@ -1978,3 +1978,46 @@ img[src="/brand-mark.svg"]{object-fit:contain}
   .welcome .composer-area,.welcome .starter-grid{animation:none}
   .starter-card{transition:none}
 }
+
+/* Mobile sign-in: compact, balanced, and fully visible at common phone sizes. */
+@media(max-width:600px){
+  .auth-screen{
+    place-items:start center;
+    padding:24px 16px 16px;
+  }
+  .auth-brand{
+    position:relative;top:auto;left:auto;width:100%;
+    margin:0 auto 32px;
+    gap:8px;
+    font-family:var(--font-display);
+    font-size:20px;line-height:1;
+  }
+  .auth-brand img{width:32px;height:32px}
+  .auth-layout{
+    width:100%;min-height:0;padding:0;
+    gap:16px;justify-content:flex-start;
+  }
+  .auth-story h1{
+    max-width:100%;
+    font-size:clamp(36px,10.25vw,40px);
+    line-height:1.05;letter-spacing:-1.3px;
+  }
+  .auth-story p{margin-top:8px;font-size:16px;line-height:1.35}
+  .auth-card{
+    width:100%;max-height:none;
+    padding:20px;border-radius:16px;
+  }
+  .auth-card-heading{margin-bottom:16px}
+  .auth-form{gap:12px}
+  .auth-form label,.auth-field label{font-size:14px}
+  .auth-form input,.auth-field input{
+    height:48px;min-height:48px;
+    font-size:16px;
+  }
+  .google-signin,.google-custom-button{min-height:48px;height:48px}
+  .google-custom-button{font-size:16px}
+  .auth-submit{height:48px;min-height:48px;font-size:16px}
+  .auth-divider{margin:12px 0}
+  .auth-switch{margin-top:16px;font-size:14px}
+  .auth-legal{margin-top:12px;font-size:13px;line-height:1.4}
+}
