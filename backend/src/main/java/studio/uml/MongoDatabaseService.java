@@ -305,6 +305,10 @@ public final class MongoDatabaseService implements AutoCloseable {
             }
             if (!acquired) throw new IllegalStateException("Chat history is busy. Please retry.");
             java.util.Date now = new java.util.Date();
+            Document latest = collection("conversations").find(Filters.eq("ownerId", ownerId))
+                .sort(Sorts.descending("lastActivityAt")).first();
+            if (latest != null && latest.get("lastActivityAt") instanceof java.util.Date last
+                && !now.after(last)) now = new java.util.Date(last.getTime() + 1L);
             conversation.put("createdAt", now);
             conversation.put("updatedAt", now);
             conversation.put("lastActivityAt", now);
