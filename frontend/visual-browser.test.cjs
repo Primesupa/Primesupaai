@@ -493,13 +493,13 @@ test("UML answers render previews with zoom controls and SVG and PNG export acti
   const renderPayload=await renderResponse.json();
   assert.equal(renderPayload.format,"svg");
   assert.ok(String(renderPayload.imageData||"").startsWith("data:image/svg+xml;base64,"));
-  await page.waitForFunction(()=>document.querySelector(".uml-preview-status")?.dataset.state==="error"||document.querySelectorAll(".uml-preview-actions button:enabled").length===6,null,{timeout:8000});
-  const previewInfo=await page.evaluate(()=>{const card=document.querySelector(".uml-preview-card"),image=card?.querySelector("img.uml-preview-image");return {hasImage:Boolean(image),hidden:image?.hidden,src:image?.getAttribute("src")?.slice(0,40),status:card?.querySelector(".uml-preview-status")?.textContent,enabled:card?.querySelectorAll(".uml-preview-actions button:enabled").length};});
+  await page.waitForTimeout(500);
+  const previewInfo=await page.evaluate(()=>{const card=document.querySelector(".uml-preview-card"),image=card?.querySelector("img.uml-preview-image");return {hasImage:Boolean(image),hidden:image?.hidden,src:image?.getAttribute("src")?.slice(0,60),complete:image?.complete,naturalWidth:image?.naturalWidth,status:card?.querySelector(".uml-preview-status")?.textContent,statusState:card?.querySelector(".uml-preview-status")?.dataset.state,enabled:card?.querySelectorAll(".uml-preview-actions button:enabled").length};});
   assert.equal(previewInfo.hasImage,true,JSON.stringify(previewInfo));
   assert.equal(previewInfo.hidden,false,JSON.stringify(previewInfo));
   assert.ok((previewInfo.src||"").startsWith("blob:"),JSON.stringify(previewInfo));
+  assert.equal(previewInfo.naturalWidth>0,true,JSON.stringify(previewInfo));
   assert.equal(previewInfo.enabled,6,JSON.stringify(previewInfo));
-  await page.waitForFunction(()=>document.querySelector(".uml-preview-image")?.naturalWidth>0,null,{timeout:8000});
   assert.equal(await page.locator(".uml-preview-actions button:enabled").count(),6);
   await page.locator("[data-diagram-action='zoom-in']").click();
   assert.equal(await page.locator(".uml-zoom-value").textContent(),"115%");
