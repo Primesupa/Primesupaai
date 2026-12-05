@@ -98,6 +98,11 @@ public final class EmailService {
             + "\n\nThis code expires in 10 minutes and can only be used once. If you did not request a password reset, ignore this email and your password will remain unchanged.\n\n— Primesupa");
     }
 
+    public void sendGoogleOnlyAccountNotice(String recipient, String displayName) throws Exception {
+        send(recipient, greeting(displayName), "Sign in to Primesupa with Google",
+            "Hello " + greeting(displayName) + ",\n\nYour Primesupa account uses Google sign-in, so it has no password to reset. Use 'Continue with Google' to sign in.\n\n— Primesupa");
+    }
+
     /** Checks relay readiness without sending an email. */
     public String verifyConnectionStatus() {
         if (!isConfigured()) return "not_configured";
