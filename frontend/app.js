@@ -455,6 +455,7 @@ async function renderPlantUmlPreview(card,source,status){
     image.onload=()=>{status.hidden=true;card.querySelectorAll(".uml-preview-actions button").forEach(control=>{control.disabled=false;});};
     image.onerror=()=>{status.textContent="The diagram image could not be decoded by this browser.";status.dataset.state="error";};
     image.src=result.imageData;
+    card.querySelectorAll(".uml-preview-actions button").forEach(control=>{control.disabled=false;});
   }catch(error){status.textContent=error.message||"Diagram preview unavailable. The PlantUML source is still available above.";status.dataset.state="error";}
 }
 function addUmlWorkspace(article,text){

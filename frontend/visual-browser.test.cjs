@@ -493,7 +493,7 @@ test("UML answers render previews with zoom controls and SVG and PNG export acti
   const renderPayload=await renderResponse.json();
   assert.equal(renderPayload.format,"png");
   assert.ok(String(renderPayload.imageData||"").startsWith("data:image/png;base64,"));
-  await page.waitForTimeout(500);
+  await page.waitForFunction(()=>document.querySelector(".uml-preview-image")?.naturalWidth>0,null,{timeout:5000}).catch(async error=>{const info=await page.evaluate(()=>{const card=window.__umlTestMessage?.querySelector(".uml-preview-card"),image=card?.querySelector("img.uml-preview-image");return {hasImage:Boolean(image),complete:image?.complete,naturalWidth:image?.naturalWidth,src:image?.getAttribute("src")?.slice(0,60),status:card?.querySelector(".uml-preview-status")?.textContent,statusState:card?.querySelector(".uml-preview-status")?.dataset.state};});throw new Error("UML preview image did not load: "+JSON.stringify(info));});
   const previewInfo=await page.evaluate(()=>{const card=window.__umlTestMessage?.querySelector(".uml-preview-card"),image=card?.querySelector("img.uml-preview-image");return {hasImage:Boolean(image),hidden:image?.hidden,src:image?.getAttribute("src")?.slice(0,60),complete:image?.complete,naturalWidth:image?.naturalWidth,status:card?.querySelector(".uml-preview-status")?.textContent,statusState:card?.querySelector(".uml-preview-status")?.dataset.state,enabled:card?.querySelectorAll(".uml-preview-actions button:enabled").length};});
   assert.equal(previewInfo.hasImage,true,JSON.stringify(previewInfo));
   assert.equal(previewInfo.hidden,false,JSON.stringify(previewInfo));
