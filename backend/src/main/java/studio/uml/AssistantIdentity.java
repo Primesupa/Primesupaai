@@ -20,7 +20,7 @@ final class AssistantIdentity {
 
     private static final Pattern FLEURBYTE_QUESTION = Pattern.compile(
         "(?is).*\\b(?:who|what)\\s+(?:is|are)\\s+(?:the\\s+)?fleurbyte(?:\\s+team)?\\b.*"
-        + "|(?is).*\\btell\\s+me\\s+about\\s+fleurbyte\\b.*"
+        + "|(?is).*\\btell\\s+me\\s+about\\s+(?:the\\s+)?fleurbyte(?:\\s+team)?\\b.*"
     );
 
     private static final Pattern FOUNDER_QUESTION = Pattern.compile(
