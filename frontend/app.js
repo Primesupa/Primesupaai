@@ -721,6 +721,7 @@ sidebarToggle?.addEventListener("click", () => {
     setSidebarState(desktopSidebarCollapsed);
   }
 });
+document.querySelector("#sidebarCollapseBottom")?.addEventListener("click",()=>sidebarToggle?.click());
 appShell?.addEventListener("click", event => {
   const clickedNavigation=event.target.closest?.(".history-item, .new-chat, .side-link, .side-prompt");
   if(mobileSidebarQuery.matches&&appShell.classList.contains("mobile-sidebar-open")&&(event.target===appShell||clickedNavigation))setSidebarState(false,false);
