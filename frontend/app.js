@@ -1434,6 +1434,7 @@ function hideDropOverlay(){
   if(!dropOverlay)return;
   dropOverlay.classList.remove("is-visible","is-dropping");dropOverlay.setAttribute("aria-hidden","true");
   window.clearTimeout(dropOverlayHideTimer);
+  if(touchDevice()){dropOverlay.hidden=true;return;}
   dropOverlayHideTimer=window.setTimeout(()=>{if(!dropOverlay.classList.contains("is-visible"))dropOverlay.hidden=true;},160);
 }
 function animateDropOverlayAway(){
