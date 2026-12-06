@@ -17,15 +17,14 @@ class ChatServerImageTest {
         byte[] expected = new byte[] {0, 3, 9, 27, 64, (byte) 0xFE};
         String imageId = "11111111-1111-4111-8111-111111111111";
         MongoDatabaseService database = MongoDatabaseService.disabled();
-        AuthService auth = new AuthService(database, "") {
-            @Override public User authenticate(String rawToken) {
-                return "valid-test-session".equals(rawToken)
-                    ? new User("owner-a", "owner@example.test", "Owner", "", true) : null;
-            }
-        };
+        AuthService auth = new AuthService(database, "");
         ChatServer server = new ChatServer(null, null, Path.of("."), "", database, auth,
             new ChatServer.ImageRepository() {
                 @Override public boolean isReady() { return true; }
+                @Override public AuthService.User authenticate(String rawToken) {
+                    return "valid-test-session".equals(rawToken)
+                        ? new AuthService.User("owner-a", "owner@example.test", "Owner", "", true) : null;
+                }
                 @Override public Document find(String ownerId, String requestedId) {
                     return "owner-a".equals(ownerId) && imageId.equals(requestedId)
                         ? new Document("_id", imageId).append("contentType", "image/png")
