@@ -1247,10 +1247,15 @@ test("generated image skeleton, rendering, lightbox and responsive dark/light sc
         const tapTargets = await page.locator(".generated-image-actions button").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
         if (viewport.width <= 680) assert.ok(tapTargets.every(height => height >= 44), "mobile image actions need 44px tap targets");
         await page.screenshot({ path: path.join(screenshotDir, "generated-image-" + theme + "-" + viewport.width + "x" + viewport.height + ".png") });
-        await generated.click();
+        await generated.focus();
+        await generated.press("Enter");
         await page.locator("#generatedImageLightbox").waitFor({ state: "visible" });
         assert.equal(await page.locator("#generatedImageLightboxImage").getAttribute("alt"), await generated.getAttribute("alt"));
         await page.keyboard.press("Escape");
+        await page.locator("#generatedImageLightbox").waitFor({ state: "hidden" });
+        await generated.click();
+        await page.locator("#generatedImageLightbox").waitFor({ state: "visible" });
+        await page.locator("[data-image-lightbox-close]").click();
         await page.locator("#generatedImageLightbox").waitFor({ state: "hidden" });
         assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
       }
