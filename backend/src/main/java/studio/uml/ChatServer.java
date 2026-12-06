@@ -1549,7 +1549,7 @@ public final class ChatServer {
             if(window.size()>=10)return false;window.addLast(nowMillis);return true;}
     }
     private static String safePdfName(String name){
-        String safe=(name==null?"document.pdf":name).replaceAll("[^\\\\p{L}\\\\p{N} ._-]","").strip();
+        String safe=(name==null?"document.pdf":name).replaceAll("[^\\p{L}\\p{N} ._-]","").strip();
         if(safe.isBlank())safe="document.pdf";if(!safe.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf"))safe+=".pdf";
         return safe.substring(0,Math.min(120,safe.length()));
     }

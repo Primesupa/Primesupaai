@@ -39,8 +39,8 @@ class GeminiClientTest {
             var parts = request.path("contents").get(0).path("parts");
             assertEquals(3, parts.size());
             assertEquals("Describe these images.", parts.get(0).path("text").asText());
-            assertEquals("image/png", parts.get(1).path("inline_data").path("mime_type").asText());
-            assertEquals("AAAA", parts.get(1).path("inline_data").path("data").asText());
+            assertEquals("image/png", parts.get(1).path("inlineData").path("mimeType").asText());
+            assertEquals("AAAA", parts.get(1).path("inlineData").path("data").asText());
             assertEquals("image/jpeg", parts.get(2).path("inlineData").path("mimeType").asText());
             assertEquals("BBBB", parts.get(2).path("inlineData").path("data").asText());
         } finally {
@@ -72,8 +72,8 @@ class GeminiClientTest {
                 new AgentToolRegistry(new CalculatorTool(), new UnitConversionTool(), new WebResearchTool("")));
             assertEquals("I reviewed the PDF as document content.", answer);
             var parts = json.readTree(requests.get(0)).path("contents").get(0).path("parts");
-            assertEquals("application/pdf", parts.get(1).path("inlineData").path("mimeType").asText());
-            assertEquals(encoded, parts.get(1).path("inlineData").path("data").asText());
+            assertEquals("application/pdf", parts.get(1).path("inline_data").path("mime_type").asText());
+            assertEquals(encoded, parts.get(1).path("inline_data").path("data").asText());
             var promptField = ChatServer.class.getDeclaredField("SYSTEM_PROMPT");
             promptField.setAccessible(true);
             String systemPrompt = (String) promptField.get(null);
