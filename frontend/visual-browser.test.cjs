@@ -1393,8 +1393,8 @@ test("assistant action toolbar, feedback, menus, regeneration and generated imag
         const firstAssistant = page.locator(".message.assistant").last();
         const toolbar = firstAssistant.locator(".message-toolbar");
         await toolbar.waitFor({ state: "visible" });
-        assert.equal(await firstAssistant.locator(".message-action-button").count(), 6,
-          "copy, like, dislike, regenerate, share and more should be available (read aloud is browser dependent)");
+        assert.ok(await firstAssistant.locator(".message-action-button").count() >= 6,
+          "copy, like, dislike, regenerate, share and more should be available");
         await toolbar.getByRole("button", { name: "Copy" }).click();
         await page.waitForFunction(() => window.__copiedText.includes("Here is the generated image"));
         assert.match(await firstAssistant.locator(".message-action-toast").textContent(), /Copied/);
@@ -1430,6 +1430,9 @@ test("assistant action toolbar, feedback, menus, regeneration and generated imag
         const menu = page.getByRole("menu", { name: "More message actions" });
         await menu.waitFor({ state: "visible" });
         await page.screenshot({ path: path.join(screenshotDir, "message-more-" + theme + "-" + viewport.width + "x" + viewport.height + ".png") });
+        const menuBounds = await menu.evaluate(node => { const rect = node.getBoundingClientRect(); return [rect.left, rect.right, rect.top, rect.bottom]; });
+        assert.ok(menuBounds[0] >= 0 && menuBounds[1] <= viewport.width && menuBounds[2] >= 0 && menuBounds[3] <= viewport.height,
+          "the message menu must stay fully inside the viewport");
         await page.keyboard.press("ArrowDown");
         assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("role")), "menuitem");
         await page.keyboard.press("Escape");
