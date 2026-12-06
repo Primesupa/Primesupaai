@@ -738,7 +738,8 @@ public final class ChatServer {
                         .put("content", message.getString("content"))
                         .put("messageId", message.getString("_id"))
                         .put("timestamp", dateMillis(message.get("createdAt")))
-                        .put("mode", normalizeAssistantMode(message.getString("mode")));
+                        .put("mode", normalizeAssistantMode(message.getString("mode")))
+                        .put("model", message.getString("model") == null ? llm.modelName() : message.getString("model"));
                     if ("assistant".equals(message.getString("role"))) {
                         String feedback = message.getString("feedback");
                         if (feedback != null) item.put("feedback", feedback); else item.putNull("feedback");
@@ -831,6 +832,7 @@ public final class ChatServer {
                     .append("ownerId", user.id()).append("conversationId", suffix)
                     .append("role", role).append("content", content)
                     .append("mode", normalizeAssistantMode(item.path("mode").asText(input.path("mode").asText("general"))))
+                    .append("model", item.path("model").asText(llm.modelName()))
                     .append("createdAt", new java.util.Date(item.path("timestamp").asLong(System.currentTimeMillis())));
                 org.bson.Document previous = previousMessages.get(messageId);
                 if (role.equals("assistant") && previous != null && previous.containsKey("feedback")) {
@@ -1307,6 +1309,7 @@ public final class ChatServer {
             if (saved != null) out.put("savedFile", saved);
             if (!requestTools.researchSources().isEmpty()) out.set("researchSources", requestTools.researchSources());
             if (requestTools.memoryUpdated()) out.put("memoryUpdated", true);
+            out.put("model", llm.modelName());
             if (!requestTools.generatedImageIds().isEmpty()) out.set("imageIds", JSON.valueToTree(requestTools.generatedImageIds()));
             if (requestTools.imageError() != null) out.put("imageError", requestTools.imageError());
             send(x, 200, JSON.writeValueAsString(out), "application/json");
