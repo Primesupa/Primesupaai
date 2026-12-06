@@ -1576,8 +1576,8 @@ let pdfPreviewTimer=null;
 function openPdfPreview(id,title){
   if(!/^[a-f0-9-]{36}$/i.test(String(id||""))||!pdfPreviewModal||!pdfPreviewFrame)return;
   document.querySelector("#pdfPreviewTitle").textContent=String(title||"PDF preview").slice(0,160);
-  pdfPreviewFallback.hidden=true;pdfPreviewModal.hidden=false;document.body.classList.add("pdf-preview-open");
-  pdfPreviewFrame.onload=()=>{window.clearTimeout(pdfPreviewTimer);pdfPreviewFallback.hidden=true;};
+  pdfPreviewFallback.hidden=false;pdfPreviewModal.hidden=false;document.body.classList.add("pdf-preview-open");
+  const fallbackDownload=document.querySelector("#pdfPreviewDownload");if(fallbackDownload){fallbackDownload.href="/api/files/"+encodeURIComponent(id);fallbackDownload.download=String(title||"primesupa-document").replace(/[^\p{L}\p{N} ._-]/gu,"")+".pdf";}
   pdfPreviewFrame.onerror=()=>{window.clearTimeout(pdfPreviewTimer);pdfPreviewFallback.hidden=false;};
   pdfPreviewFrame.src="/api/files/"+encodeURIComponent(id)+"?preview=1";
   window.clearTimeout(pdfPreviewTimer);pdfPreviewTimer=window.setTimeout(()=>{if(!pdfPreviewFrame.contentWindow||pdfPreviewFallback.hidden===false)return;pdfPreviewFallback.hidden=false;},5000);
@@ -1585,7 +1585,7 @@ function openPdfPreview(id,title){
 }
 function closePdfPreview(){
   if(!pdfPreviewModal)return;pdfPreviewModal.hidden=true;document.body.classList.remove("pdf-preview-open");
-  window.clearTimeout(pdfPreviewTimer);pdfPreviewFrame?.removeAttribute("src");
+  window.clearTimeout(pdfPreviewTimer);pdfPreviewFrame?.removeAttribute("src");document.body.classList.remove("pdf-preview-open");
 }
 pdfPreviewModal?.addEventListener("click",event=>{if(event.target===pdfPreviewModal||event.target.closest("[data-pdf-preview-close]"))closePdfPreview();});
 document.addEventListener("keydown",event=>{if(event.key==="Escape"&&pdfPreviewModal&&!pdfPreviewModal.hidden)closePdfPreview();});
