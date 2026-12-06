@@ -68,6 +68,7 @@ class ImageGenerationServiceTest {
         MockHttpClient http = new MockHttpClient("{\"result\":{}}");
         ImageGenerationService service = new ImageGenerationService("account", "token", "100", null, http, image -> {});
         assertThrows(IllegalArgumentException.class, () -> service.generate("owner", "chat", "a nude teenager"));
+        assertThrows(IllegalArgumentException.class, () -> service.generate("owner", "chat", "a safe landscape", "a nude teenager"));
         assertNull(http.request);
     }
 
