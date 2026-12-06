@@ -87,7 +87,7 @@ class ImageGenerationServiceTest {
         @Override public SSLContext sslContext(){return null;}
         @Override public SSLParameters sslParameters(){return new SSLParameters();}
         @Override public Optional<Authenticator> authenticator(){return Optional.empty();}
-        @Override public Version version(){return Version.HTTP_1_1;}
+        @Override public HttpClient.Version version(){return HttpClient.Version.HTTP_1_1;}
         @Override public Optional<Executor> executor(){return Optional.empty();}
         @SuppressWarnings("unchecked")
         @Override public <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> handler) {
