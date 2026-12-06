@@ -222,6 +222,7 @@ public final class ChatServer {
         boolean isReady();
         AuthService.User authenticate(String rawToken);
         org.bson.Document find(String ownerId, String imageId);
+        default org.bson.Document findPdf(String ownerId, String pdfId) { return null; }
     }
     private HttpServer httpServer;
     private java.util.concurrent.ExecutorService httpExecutor;
@@ -262,6 +263,9 @@ public final class ChatServer {
             }
             @Override public org.bson.Document find(String ownerId, String imageId) {
                 return ChatServer.this.database.findImage(ownerId, imageId);
+            }
+            @Override public org.bson.Document findPdf(String ownerId, String pdfId) {
+                return ChatServer.this.database.findPdf(ownerId, pdfId);
             }
         } : imageRepository;
         this.feedbackRepository = feedbackRepository == null ? new FeedbackRepository() {
@@ -1524,10 +1528,10 @@ public final class ChatServer {
     private void getPdf(HttpExchange x) throws IOException {
         if(!"GET".equalsIgnoreCase(x.getRequestMethod())){send(x,405,"Method not allowed","text/plain");return;}
         try{
-            if(authService==null||!database.isSchemaReady()){send(x,404,"Not found","text/plain");return;}
-            AuthService.User user=authService.authenticate(cookie(x,"primesupa_session"));if(user==null){send(x,404,"Not found","text/plain");return;}
+            if(!imageRepository.isReady()){send(x,404,"Not found","text/plain");return;}
+            AuthService.User user=imageRepository.authenticate(cookie(x,"primesupa_session"));if(user==null){send(x,404,"Not found","text/plain");return;}
             String id=x.getRequestURI().getPath().substring("/api/files/".length());
-            org.bson.Document pdf=database.findPdf(user.id(),id);byte[] bytes=MongoDatabaseService.pdfData(pdf);
+            org.bson.Document pdf=imageRepository.findPdf(user.id(),id);byte[] bytes=MongoDatabaseService.pdfData(pdf);
             if(pdf==null||!validPdfBytes(bytes)){send(x,404,"Not found","text/plain");return;}
             String name=safePdfName(pdf.getString("fileName"));
             boolean inline=x.getRequestURI().getRawQuery()!=null&&x.getRequestURI().getRawQuery().contains("preview=1");

@@ -51,4 +51,47 @@ class ChatServerImageTest {
             database.close();
         }
     }
+
+    @Test
+    void pdfDownloadReturnsExactBytesOnlyToTheAuthenticatedOwner() throws Exception {
+        byte[] expected = "%PDF-1.7\nsmall test document".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        String pdfId = "22222222-2222-4222-8222-222222222222";
+        MongoDatabaseService database = MongoDatabaseService.disabled();
+        AuthService auth = new AuthService(database, "");
+        ChatServer server = new ChatServer(null, null, Path.of("."), "", database, auth,
+            new ChatServer.ImageRepository() {
+                @Override public boolean isReady() { return true; }
+                @Override public AuthService.User authenticate(String rawToken) {
+                    if ("valid-test-session".equals(rawToken))
+                        return new AuthService.User("owner-a", "owner@example.test", "Owner", "", true);
+                    if ("other-test-session".equals(rawToken))
+                        return new AuthService.User("owner-b", "other@example.test", "Other", "", true);
+                    return null;
+                }
+                @Override public Document find(String ownerId, String requestedId) { return null; }
+                @Override public Document findPdf(String ownerId, String requestedId) {
+                    return "owner-a".equals(ownerId) && pdfId.equals(requestedId)
+                        ? new Document("_id", pdfId).append("fileName", "study report.pdf").append("data", new Binary(expected))
+                        : null;
+                }
+            });
+        server.start(0);
+        try {
+            HttpClient client = HttpClient.newHttpClient();
+            URI uri = URI.create("http://127.0.0.1:" + server.boundPort() + "/api/files/" + pdfId);
+            HttpRequest ownerRequest = HttpRequest.newBuilder(uri).header("Cookie", "primesupa_session=valid-test-session").GET().build();
+            HttpResponse<byte[]> owner = client.send(ownerRequest, HttpResponse.BodyHandlers.ofByteArray());
+            assertEquals(200, owner.statusCode());
+            assertEquals("application/pdf", owner.headers().firstValue("Content-Type").orElse(""));
+            assertEquals("attachment; filename=\"study report.pdf\"", owner.headers().firstValue("Content-Disposition").orElse(""));
+            assertEquals("nosniff", owner.headers().firstValue("X-Content-Type-Options").orElse(""));
+            assertEquals("private, no-store", owner.headers().firstValue("Cache-Control").orElse(""));
+            assertArrayEquals(expected, owner.body());
+            HttpRequest otherRequest = HttpRequest.newBuilder(uri).header("Cookie", "primesupa_session=other-test-session").GET().build();
+            assertEquals(404, client.send(otherRequest, HttpResponse.BodyHandlers.ofByteArray()).statusCode());
+            HttpRequest anonymousRequest = HttpRequest.newBuilder(uri).GET().build();
+            assertEquals(404, client.send(anonymousRequest, HttpResponse.BodyHandlers.ofByteArray()).statusCode());
+        } finally { server.stop(); database.close(); }
+    }
+
 }
