@@ -996,6 +996,29 @@ public final class ChatServer {
                     }
                     copy.put("imageIds", copiedImageIds);
                 }
+                Object rawAttachments = source.get("attachments");
+                if (rawAttachments instanceof java.util.List<?> sourceAttachments) {
+                    java.util.List<org.bson.Document> copiedAttachments = new java.util.ArrayList<>();
+                    for (Object rawAttachment : sourceAttachments) {
+                        if (rawAttachment instanceof org.bson.Document attachment
+                            && "application/pdf".equals(attachment.getString("mimeType"))) {
+                            String copiedPdf = database.copyPdfToConversation(ownerId, attachment.getString("id"), newChatId);
+                            if (copiedPdf == null) throw new IllegalArgumentException("An attached PDF could not be copied.");
+                            org.bson.Document copiedAttachment = new org.bson.Document(attachment);
+                            copiedAttachment.put("id", copiedPdf);
+                            copiedAttachments.add(copiedAttachment);
+                        } else if (rawAttachment instanceof org.bson.Document attachment) copiedAttachments.add(new org.bson.Document(attachment));
+                    }
+                    copy.put("attachments", copiedAttachments);
+                }
+                Object rawPdf = source.get("pdf");
+                if (rawPdf instanceof org.bson.Document pdfMeta) {
+                    String copiedPdf = database.copyPdfToConversation(ownerId, pdfMeta.getString("id"), newChatId);
+                    if (copiedPdf == null) throw new IllegalArgumentException("A generated PDF could not be copied.");
+                    org.bson.Document copiedMeta = new org.bson.Document(pdfMeta);
+                    copiedMeta.put("id", copiedPdf);
+                    copy.put("pdf", copiedMeta);
+                }
                 copiedMessages.add(copy);
                 if (throughMessageId.equals(source.getString("_id"))) { found = true; break; }
             }

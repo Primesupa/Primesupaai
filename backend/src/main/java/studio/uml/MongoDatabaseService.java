@@ -480,6 +480,17 @@ public final class MongoDatabaseService implements AutoCloseable {
             .append("size", bytes.length).append("createdAt", new java.util.Date()));
         return id;
     }
+    public String copyPdfToConversation(String ownerId, String sourcePdfId, String targetConversationId) {
+        Document source = findPdf(ownerId, sourcePdfId);
+        if (source == null || targetConversationId == null || targetConversationId.isBlank()) return null;
+        String copiedId = java.util.UUID.randomUUID().toString();
+        Document copy = new Document(source);
+        copy.put("_id", copiedId);
+        copy.put("conversationId", targetConversationId);
+        copy.put("createdAt", new java.util.Date());
+        collection("pdf_files").insertOne(copy);
+        return copiedId;
+    }
     public Document findPdf(String ownerId, String id) {
         if (ownerId == null || id == null || !id.matches("[a-fA-F0-9-]{36}")) return null;
         return collection("pdf_files").find(Filters.and(Filters.eq("_id", id), Filters.eq("ownerId", ownerId))).first();
