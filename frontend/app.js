@@ -409,10 +409,15 @@ async function copyMessageText(article, value, button = null) {
   if (copied) {
     showMessageToast(article, "Copied");
     if (button) {
-      button.replaceChildren(messageActionIcon("check"));
+      const tooltip = button.querySelector(".message-action-tooltip");
+      button.replaceChildren(messageActionIcon("check"), ...(tooltip ? [tooltip] : []));
       button.classList.add("is-copied");
       window.setTimeout(() => {
-        if (button.isConnected) { button.replaceChildren(messageActionIcon("copy"), button.querySelector(".message-action-tooltip") || document.createElement("span")); button.classList.remove("is-copied"); }
+        if (button.isConnected) {
+          const restoredTooltip = button.querySelector(".message-action-tooltip");
+          button.replaceChildren(messageActionIcon("copy"), ...(restoredTooltip ? [restoredTooltip] : []));
+          button.classList.remove("is-copied");
+        }
       }, 1500);
     }
   } else showMessageToast(article, "Copy is unavailable in this browser");
@@ -464,6 +469,7 @@ function refreshAssistantToolbarStates() {
 }
 function closeMessageMenu(menu, focus = false) {
   if (!menu) return;
+  menu._trigger?.setAttribute("aria-expanded", "false");
   menu.remove();
   if (focus && menu._trigger?.isConnected) menu._trigger.focus();
 }
@@ -1091,7 +1097,7 @@ async function transcribeDictation(sendImmediately=dictationPendingSend){
 }
 dictationButton.addEventListener("click",()=>{if(dictationMode==="error"&&!recordedAudio)showDictation("idle");startDictation();});dictationConfirm.addEventListener("click",()=>stopDictationRecording("insert"));dictationCancel.addEventListener("click",()=>resetDictation(true));dictationRetry.addEventListener("click",()=>transcribeDictation(dictationPendingSend));
 document.addEventListener("keydown",event=>{if(event.ctrlKey&&event.shiftKey&&event.code==="Space"){event.preventDefault();if(dictationMode==="idle")startDictation();else if(dictationMode==="recording")stopDictationRecording("insert");}});
-window.addEventListener("pagehide",()=>{stopDictationClock();releaseDictationStream();});
+window.addEventListener("pagehide",()=>{stopDictationClock();releaseDictationStream();stopAssistantSpeech();});
 
 form.addEventListener("submit", event => {
   event.preventDefault();
@@ -1278,7 +1284,11 @@ function persistCurrentChat() {
   const firstUser = conversationHistory.find(item => item.role === "user");
   const title = activeChatTitle === "New chat" ? (firstUser?.content || "New chat").slice(0, 42) : activeChatTitle;
   const existing = savedChats.find(item => item.id === activeChatId);
-  const record = { id: activeChatId || crypto.randomUUID(), title, mode: activeChatMode, history: conversationHistory.slice(-100),
+  const history = conversationHistory.slice(-100).map(item => ({
+    ...item, messageId: item.messageId || crypto.randomUUID(), timestamp: item.timestamp || Date.now()
+  }));
+  conversationHistory = history;
+  const record = { id: activeChatId || crypto.randomUUID(), title, mode: activeChatMode, history,
     updatedAt: Date.now(), pinned: existing?.pinned || false, archived: existing?.archived || false,
     serverCreated: existing?.serverCreated || false };
   activeChatId = record.id; activeChatTitle = title;
@@ -1436,12 +1446,17 @@ async function openSavedChat(id) {
   catch (error) { console.warn("Could not load chat:", error.message); return; }
   activeChatId = chat.id; activeChatTitle = chat.title || "New chat";
   setChatMode(chat.mode, false);
-  conversationHistory = Array.isArray(chat.history) ? chat.history.slice(-100) : [];
+  stopAssistantSpeech();
+  conversationHistory = Array.isArray(chat.history) ? chat.history.slice(-100).map(item => ({
+    ...item, messageId: item.messageId || crypto.randomUUID(), timestamp: item.timestamp || Date.now()
+  })) : [];
   messages.replaceChildren(); conversationHistory.forEach((item, index) => {
     const previousUser = [...conversationHistory.slice(0, index)].reverse().find(entry => entry.role === "user");
-    addMessage(item.role, item.content, null, false, Array.isArray(item.attachments) ? item.attachments : (item.attachment ? [item.attachment] : null), false, false, item.sources || null, item.imageIds || [], previousUser?.content || item.content);
+    addMessage(item.role, item.content, null, false, Array.isArray(item.attachments) ? item.attachments : (item.attachment ? [item.attachment] : null), false, false, item.sources || null, item.imageIds || [], previousUser?.content || item.content,
+      { messageId: item.messageId, feedback: item.feedback, timestamp: item.timestamp });
   });
   if (conversationHistory.length) { showConversation(); messages.scrollTop = messages.scrollHeight; } else showWelcome();
+  refreshAssistantToolbarStates();
   renderChatHistory();
 }
 
@@ -1621,6 +1636,8 @@ document.addEventListener("keydown", event => { if (event.key === "Escape") clos
 // Account-scoped history is loaded after the authenticated identity is confirmed.
 document.querySelector("#newChat").addEventListener("click", () => {
   if (sending) return;
+  stopAssistantSpeech();
+  messages.classList.remove("is-generating");
   messages.replaceChildren(); conversationHistory = []; activeChatId = null; activeChatTitle = "New chat"; setChatMode("general", false);
   showWelcome(); input.value = ""; clearDraft(); resizeInput(); updateSendButtonState(); renderChatHistory(); input.focus();
 });
