@@ -463,11 +463,21 @@ function readAssistantMessage(article, button) {
 }
 function refreshAssistantToolbarStates() {
   const toolbars = [...messages.querySelectorAll(".message.assistant .message-toolbar")];
-  toolbars.forEach(toolbar => toolbar.closest(".message")?.classList.remove("is-latest-assistant"));
+  toolbars.forEach(toolbar => {
+    const message = toolbar.closest(".message");
+    message?.classList.remove("is-latest-assistant");
+    const retry = toolbar.querySelector('[data-action="retry"]');
+    if (retry) { retry.hidden = true; retry.disabled = true; }
+  });
   const lastMessage = messages.lastElementChild;
   const latest = lastMessage?.classList.contains("assistant") && lastMessage.querySelector(".message-toolbar")
     ? lastMessage : null;
   latest?.classList.add("is-latest-assistant");
+  const latestRetry = latest?.querySelector('[data-action="retry"]');
+  if (latestRetry) {
+    latestRetry.hidden = false;
+    latestRetry.disabled = messages.classList.contains("is-generating");
+  }
 }
 function closeMessageMenu(menu, focus = false) {
   if (!menu) return;
