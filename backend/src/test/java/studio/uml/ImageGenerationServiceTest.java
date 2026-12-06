@@ -126,10 +126,12 @@ class ImageGenerationServiceTest {
     }
 
     private static final class MockHttpClient extends HttpClient {
-        private final String body;\n        private final int status;
+        private final String body;
+        private final int status;
         private HttpRequest request;
         private String requestBody = "";
-        MockHttpClient(String body) { this(200, body); }\n        MockHttpClient(int status, String body) { this.status = status; this.body = body; }
+        MockHttpClient(String body) { this(200, body); }
+        MockHttpClient(int status, String body) { this.status = status; this.body = body; }
         @Override public Optional<java.net.CookieHandler> cookieHandler(){return Optional.empty();}
         @Override public Optional<Duration> connectTimeout(){return Optional.of(Duration.ofSeconds(8));}
         @Override public Redirect followRedirects(){return Redirect.NEVER;}
