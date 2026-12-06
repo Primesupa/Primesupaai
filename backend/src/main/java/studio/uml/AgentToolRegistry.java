@@ -148,6 +148,7 @@ public final class AgentToolRegistry {
                     String prompt = requiredText(args, "prompt", ImageGenerationService.MAX_PROMPT);
                     ImageGenerationService.ObjectNodeResult generated = imageGeneration.generate(ownerId, chatId, prompt);
                     generatedImageIds.add(generated.id());
+                    imageError = null;
                     result.put("imageId", generated.id()).put("prompt", generated.prompt()).put("contentType", generated.contentType());
                 }
                 case "validate_uml" -> {
