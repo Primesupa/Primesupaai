@@ -526,6 +526,7 @@ public final class MongoDatabaseService implements AutoCloseable {
     public void deleteConversationImages(String ownerId, String conversationId) {
         if (ownerId != null && conversationId != null) {
             collection("images").deleteMany(imagesForChatFilter(ownerId, conversationId));
+            deleteConversationPdfs(ownerId, conversationId);
         }
     }
     public void deleteUserImages(String ownerId) {
