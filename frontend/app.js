@@ -675,12 +675,15 @@ function isNearMessageBottom() {
 function scrollMessagesToBottom(behavior = "smooth") {
   requestAnimationFrame(() => messages.scrollTo({ top: messages.scrollHeight, behavior }));
 }
-function addMessage(role, text, savedFile, saveRequested = false, imageAttachment = null, memoryUpdated = false, autoScroll = true, researchSources = null, imageIds = [], imageAltText = "") {
+function addMessage(role, text, savedFile, saveRequested = false, imageAttachment = null, memoryUpdated = false, autoScroll = true, researchSources = null, imageIds = [], imageAltText = "", messageOptions = {}) {
   const followLatest = autoScroll && isNearMessageBottom();
   showConversation();
   const article = document.createElement("article");
   article.className = "message " + role;
   article.id = "message-" + crypto.randomUUID();
+  article.dataset.messageId = messageOptions.messageId || "";
+  article.dataset.feedback = messageOptions.feedback || "";
+  article.dataset.timestamp = String(messageOptions.timestamp || Date.now());
   const meta = document.createElement("div");
   meta.className = "message-meta";
   const author = document.createElement("span");
@@ -693,22 +696,9 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
     meta.append(mark);
   }
   const time = document.createElement("time");
-  time.textContent = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(new Date());
+  time.textContent = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(new Date(Number(messageOptions.timestamp) || Date.now()));
   meta.append(author);
-  if (role === "assistant" && saveRequested) {
-    const actions = document.createElement("div");
-    actions.className = "message-actions";
-    const save = document.createElement("button");
-    save.type = "button";
-    save.className = "save-text";
-    save.textContent = "Save response";
-    save.title = "Save this response as a text file";
-    save.addEventListener("click", () => saveAssistantText(text));
-    actions.append(time, save);
-    meta.append(actions);
-  } else {
-    meta.append(time);
-  }
+  meta.append(time);
   const body = document.createElement("div");
   body.className = "message-body";
   const renderedText = role === "assistant" && Array.isArray(researchSources) && researchSources.length
@@ -763,12 +753,55 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
       image.addEventListener("error", () => { image.hidden = true; loadError.hidden = false; });
       const open = () => openGeneratedImage(image.src, image.alt);
       image.addEventListener("click", open); image.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });
+      const promptText = String(imageAltText || text || "").slice(0, 600);
+      const overlay = document.createElement("div"); overlay.className = "generated-image-overlay"; overlay.setAttribute("aria-label", "Image actions");
+      const imageDownload = messageActionButton("download", "Download image", async () => {
+        try {
+          const response = await fetch(imageUrl, { credentials: "same-origin", signal: AbortSignal.timeout(15000) });
+          if (!response.ok) throw new Error("Download failed");
+          const blob = await response.blob();
+          downloadTextBlob(blob, "primesupa-image-" + (index + 1) + (blob.type === "image/jpeg" ? ".jpg" : ".png"));
+        } catch (_) { showMessageToast(article, "Image download failed"); }
+      });
+      const imageCopy = messageActionButton("image", "Copy image", async () => {
+        try {
+          const response = await fetch(imageUrl, { credentials: "same-origin", signal: AbortSignal.timeout(15000) });
+          if (!response.ok) throw new Error("Image unavailable");
+          const sourceBlob = await response.blob();
+          if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") throw new Error("Image clipboard unavailable");
+          const bitmap = await createImageBitmap(sourceBlob);
+          const canvas = document.createElement("canvas"); canvas.width = bitmap.width; canvas.height = bitmap.height;
+          canvas.getContext("2d").drawImage(bitmap, 0, 0); bitmap.close();
+          const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+          if (!png) throw new Error("Image conversion failed");
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+          showMessageToast(article, "Image copied");
+        } catch (_) {
+          const copied = await copyMessageText(article, promptText);
+          if (copied) showMessageToast(article, "Image unavailable to clipboard, prompt copied");
+        }
+      });
+      const imageShare = messageActionButton("share", "Share image", async () => {
+        try {
+          const response = await fetch(imageUrl, { credentials: "same-origin", signal: AbortSignal.timeout(15000) });
+          if (!response.ok) throw new Error("Image unavailable");
+          const blob = await response.blob();
+          const file = new File([blob], "primesupa-image." + (blob.type === "image/jpeg" ? "jpg" : "png"), { type: blob.type || "image/png" });
+          if (navigator.share && navigator.canShare?.({ files: [file] })) {
+            await navigator.share({ files: [file], title: "Generated image" });
+          } else if (navigator.share) {
+            await navigator.share({ title: "Generated image", text: promptText });
+          } else await copyMessageText(article, promptText);
+        } catch (error) {
+          if (error?.name !== "AbortError") await copyMessageText(article, promptText);
+        }
+      });
+      overlay.append(imageShare, imageCopy, imageDownload);
       const actions = document.createElement("div"); actions.className = "generated-image-actions";
-      const download = document.createElement("button"); download.type = "button"; download.textContent = "Download";
-      download.addEventListener("click", async () => { try { const response = await fetch(image.src, {credentials:"same-origin", signal:AbortSignal.timeout(15000)}); if (!response.ok) throw new Error("Download failed."); const blob = await response.blob(); downloadTextBlob(blob, "primesupa-image-" + (index + 1) + (blob.type === "image/jpeg" ? ".jpg" : ".png")); } catch (_) { download.textContent = "Try again"; } });
-      const copy = document.createElement("button"); copy.type = "button"; copy.textContent = "Copy prompt";
-      copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(String(imageAltText || text || "").slice(0, 600)); copy.textContent = "Copied"; } catch (_) { copy.textContent = "Copy unavailable"; } });
-      actions.append(download, copy); card.append(image, loadError, actions); gallery.append(card);
+      const copyPrompt = document.createElement("button"); copyPrompt.type = "button"; copyPrompt.textContent = "Copy prompt";
+      copyPrompt.addEventListener("click", () => copyMessageText(article, promptText));
+      actions.append(copyPrompt);
+      card.append(image, loadError, overlay, actions); gallery.append(card);
     });
     if (gallery.childElementCount) article.append(gallery);
   }
@@ -788,8 +821,13 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
   if (role === "assistant") {
     addResearchSources(article, researchSources);
     addUmlWorkspace(article, text);
+    if (!messageOptions.suppressToolbar) article.append(createMessageToolbar(article, text, {
+      feedback: messageOptions.feedback || "", timestamp: messageOptions.timestamp || Date.now(),
+      image: Array.isArray(imageIds) && imageIds.length > 0
+    }));
   }
   messages.append(article);
+  refreshAssistantToolbarStates();
   if (followLatest) scrollMessagesToBottom();
   return article;
 }
@@ -885,7 +923,8 @@ async function submit(text, attachmentOverride = null) {
   const messageText = prompt || (attachments.length ? "Please analyze the attached files." : "");
   const saveRequested = isExplicitSaveRequest(messageText);
   if ((!messageText && !attachment) || sending) return;
-  addMessage("user", messageText, null, false, attachments);
+  const userMessageId = crypto.randomUUID();
+  addMessage("user", messageText, null, false, attachments, false, true, null, [], "", { messageId: userMessageId });
   pendingAttachments = [];
   updatePendingAttachment();
   input.value = "";
@@ -896,6 +935,8 @@ async function submit(text, attachmentOverride = null) {
   const imageIntent = /\b(generate|create|make|draw|paint)\b.{0,50}\b(image|picture|illustration|artwork|photo)\b/i.test(messageText);
   pending.innerHTML = '<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark.svg" alt=""><span>Primesupa</span><span class="thinking-label">Thinking</span></div>' + (imageIntent ? '<div class="generated-image-skeleton" role="status" aria-live="polite"><div class="generated-image-skeleton-art"></div><span>Creating your image…</span></div>' : '<div class="thinking"><i></i><i></i><i></i><span>Thinking through your question…</span></div>');
   messages.append(pending);
+  messages.classList.add("is-generating");
+  refreshAssistantToolbarStates();
   scrollMessagesToBottom();
   setBusy(true);
   try {
@@ -920,7 +961,9 @@ async function submit(text, attachmentOverride = null) {
     if(data.user&&activeUser){activeUser=data.user;const accountName=document.querySelector(".auth-account-name");if(accountName){accountName.textContent=activeUser.displayName||activeUser.email;accountName.title=activeUser.email;}}
     const reply = normalizeAssistantText(data.reply || "The assistant returned an empty response.");
     pending.remove();
-    const assistantMessage = addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated), true, data.researchSources || null, data.imageIds || [], messageText);
+    const assistantMessageId = crypto.randomUUID();
+    const assistantMessage = addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated), true, data.researchSources || null, data.imageIds || [], messageText,
+      { messageId: assistantMessageId, suppressToolbar: Boolean(data.imageError) });
     if (data.imageError) {
       const errorNote = document.createElement("p"); errorNote.className = "image-generation-error";
       errorNote.textContent = "Image creation: " + String(data.imageError).slice(0, 300);
@@ -928,7 +971,10 @@ async function submit(text, attachmentOverride = null) {
       retry.addEventListener("click", () => { retry.disabled = true; const previous = assistantMessage.previousElementSibling; if (previous?.classList.contains("user")) previous.remove(); assistantMessage.remove(); submit(messageText, attachments); });
       assistantMessage.append(errorNote, retry);
     }
-    conversationHistory.push({ role: "user", content: messageText, ...(attachments.length ? { attachments } : {}) }, { role: "assistant", content: reply, ...(Array.isArray(data.researchSources) && data.researchSources.length ? { sources: data.researchSources } : {}), ...(Array.isArray(data.imageIds) && data.imageIds.length ? { imageIds: data.imageIds } : {}) });
+    conversationHistory.push({ role: "user", content: messageText, messageId: userMessageId, timestamp: Date.now(), ...(attachments.length ? { attachments } : {}) },
+      { role: "assistant", content: reply, messageId: assistantMessageId, timestamp: Date.now(),
+        ...(Array.isArray(data.researchSources) && data.researchSources.length ? { sources: data.researchSources } : {}),
+        ...(Array.isArray(data.imageIds) && data.imageIds.length ? { imageIds: data.imageIds } : {}) });
     if (conversationHistory.length > 16) conversationHistory = conversationHistory.slice(-16);
     persistCurrentChat();
   } catch (error) {
@@ -938,7 +984,8 @@ async function submit(text, attachmentOverride = null) {
       ? "That took longer than expected. Please try again in a moment."
       : (error.message && !/GEMINI_|WEB_RESEARCH_|API[_ ]KEY|generativelanguage/i.test(error.message)
         ? error.message
-        : "I'm having trouble responding right now. Please try again in a moment."));
+        : "I'm having trouble responding right now. Please try again in a moment."),
+      null, false, null, false, true, null, [], "", { suppressToolbar: true });
     const retry = document.createElement("button");
     retry.type = "button";
     retry.className = "message-retry";
@@ -952,6 +999,8 @@ async function submit(text, attachmentOverride = null) {
     });
     failed.append(retry);
   } finally {
+    messages.classList.remove("is-generating");
+    refreshAssistantToolbarStates();
     setBusy(false);
     input.focus();
   }
