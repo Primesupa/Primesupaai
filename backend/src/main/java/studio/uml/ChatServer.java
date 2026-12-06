@@ -373,6 +373,7 @@ public final class ChatServer {
         server.createContext("/api/transcribe", this::transcribe);
         server.createContext("/api/uml/render", this::renderUml);
         server.createContext("/api/chats", this::chats);
+        server.createContext("/api/chat-export-pdf", this::exportChatPdf);
         server.createContext("/api/message-feedback", this::messageFeedback);
         server.createContext("/api/memories", this::memories);
         server.createContext("/", this::staticFiles);
@@ -716,6 +717,46 @@ public final class ChatServer {
             if (window.size() >= 10) return false;
             window.addLast(nowMillis);
             return true;
+        }
+    }
+
+
+    private void exportChatPdf(HttpExchange x) throws IOException {
+        if (!"POST".equalsIgnoreCase(x.getRequestMethod())) { send(x,405,"Method not allowed","text/plain"); return; }
+        try {
+            if (authService==null||!database.isSchemaReady()||!sameOrigin(x)||!validCsrf(x)) { send(x,404,"Not found","text/plain"); return; }
+            AuthService.User user=authService.authenticate(cookie(x,"primesupa_session"));
+            if(user==null){send(x,404,"Not found","text/plain");return;}
+            byte[] request=x.getRequestBody().readNBytes(16_385);
+            if(request.length>16_384){sendError(x,413,"Chat export request is too large.");return;}
+            JsonNode input=JSON.readTree(request);String chatId=input.path("chatId").asText("");
+            org.bson.Document chat=database.findConversation(user.id(),chatId);
+            if(chat==null){send(x,404,"Not found","text/plain");return;}
+            if(!database.pdfQuotaAvailable(user.id(),new java.util.Date())){sendError(x,429,"PDF limit reached: up to 10 successful PDFs per hour and 30 per day.");return;}
+            java.util.List<org.bson.Document> messages=database.findConversationMessages(user.id(),chatId);
+            if(messages.isEmpty()||messages.size()>100){sendError(x,413,"This chat is too long to export in one PDF (maximum 100 messages).");return;}
+            ObjectNode document=JSON.createObjectNode().put("title",(chat.getString("title")==null?"Chat export":chat.getString("title"))+" — Chat export")
+                .put("template","report").put("language","en").put("direction","ltr").put("pageSize","A4");
+            var blocks=document.putArray("blocks");
+            for(org.bson.Document message:messages){
+                String content=message.getString("content");if(content==null||content.isBlank())continue;
+                ObjectNode heading=blocks.addObject().put("type","heading").put("level",3)
+                    .put("text","user".equals(message.getString("role"))?"You":"Primesupa");
+                blocks.addObject().put("type","paragraph").put("text",content.substring(0,Math.min(12000,content.length())));
+            }
+            if(blocks.isEmpty()){sendError(x,400,"There is no conversation text to export.");return;}
+            PdfDocumentService.GeneratedPdf pdf=new PdfDocumentService().generate(document);
+            String id=database.storePdf(user.id(),chatId,pdf.bytes(),pdf.title(),pdf.fileName(),pdf.pages());
+            database.recordPdfGeneration(user.id(),id);
+            ObjectNode result=JSON.createObjectNode().put("id",id).put("title",pdf.title()).put("fileName",pdf.fileName())
+                .put("pages",pdf.pages()).put("size",pdf.bytes().length);
+            send(x,200,JSON.writeValueAsString(result),"application/json");
+        }catch(Exception error){
+            String message=error.getMessage()==null?"":error.getMessage();
+            if(message.contains("PDF_FONTS_UNAVAILABLE")){System.err.println("PDF export unavailable: verified Noto fonts are missing from the runtime classpath.");sendError(x,503,"PDF creation is unavailable because its required fonts could not be loaded.");}
+            else if(message.contains("PDF_BUSY"))sendError(x,429,"A PDF is already being created. Please retry in a moment.");
+            else if(message.contains("PDF_TIMEOUT"))sendError(x,504,"PDF creation timed out. Please retry.");
+            else {System.err.println("Chat PDF export failed ("+error.getClass().getSimpleName()+").");sendError(x,502,"Chat export failed. Please retry.");}
         }
     }
 
