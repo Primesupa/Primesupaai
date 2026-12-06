@@ -27,6 +27,7 @@ public final class AgentToolRegistry {
     private boolean memoryUpdated;
     private String imageError;
     private ArrayNode researchSources = JSON.createArrayNode();
+    private ObjectNode generatedPdf;
 
     public AgentToolRegistry(CalculatorTool calculator, UnitConversionTool unitConverter,
                              WebResearchTool webResearch) {
@@ -53,6 +54,7 @@ public final class AgentToolRegistry {
     public String imageError() { return imageError; }
     public boolean memoryUpdated() { return memoryUpdated; }
     public ArrayNode researchSources() { return researchSources.deepCopy(); }
+    public ObjectNode generatedPdf() { return generatedPdf == null ? null : generatedPdf.deepCopy(); }
 
     public ArrayNode declarations() {
         ArrayNode tools = JSON.createArrayNode();
@@ -96,6 +98,31 @@ public final class AgentToolRegistry {
             "Run conservative static checks on PlantUML source before saving or rendering it. Checks wrapper markers, forbidden imports, duplicate aliases and use-case include/extend endpoints. This is not a full PlantUML parser or proof of semantic correctness.",
             "plantuml", "Complete PlantUML source, maximum 50000 characters."));
 
+
+        if (database != null && ownerId != null && !ownerId.isBlank() && chatId != null && !chatId.isBlank()) {
+            ObjectNode pdf = JSON.createObjectNode().put("name", "generate_pdf")
+                .put("description", "Create a polished PDF only when the user clearly asks for a PDF or document file. Write complete, accurate content first. Never invent personal facts, invoice amounts, sources, or credentials. Use only user-provided CV and invoice details and mark missing fields with clear placeholders such as [Client name]. Never create fake official documents, forged invoices, certificates, IDs, passports, receipts, or impersonations. Return the generated PDF file metadata.");
+            ObjectNode schema = pdf.putObject("parameters").put("type", "OBJECT");
+            ObjectNode props = schema.putObject("properties");
+            props.putObject("title").put("type", "STRING");
+            props.putObject("subtitle").put("type", "STRING");
+            props.putObject("author").put("type", "STRING");
+            props.putObject("date").put("type", "STRING");
+            props.putObject("template").put("type", "STRING").putArray("enum").add("document").add("report").add("cv").add("invoice").add("letter");
+            props.putObject("language").put("type", "STRING").putArray("enum").add("en").add("fr").add("es").add("ar");
+            props.putObject("direction").put("type", "STRING").putArray("enum").add("ltr").add("rtl");
+            props.putObject("pageSize").put("type", "STRING").putArray("enum").add("A4").add("LETTER");
+            ObjectNode blocks = props.putObject("blocks").put("type", "ARRAY").putObject("items").put("type", "OBJECT");
+            ObjectNode bp = blocks.putObject("properties");
+            bp.putObject("type").put("type", "STRING").putArray("enum").add("heading").add("paragraph").add("bullet_list").add("numbered_list").add("table").add("code").add("quote").add("divider").add("page_break");
+            bp.putObject("level").put("type", "INTEGER");
+            bp.putObject("text").put("type", "STRING");
+            bp.putObject("items").put("type", "ARRAY").putObject("items").put("type", "STRING");
+            bp.putObject("header").put("type", "ARRAY").putObject("items").put("type", "STRING");
+            bp.putObject("rows").put("type", "ARRAY").putObject("items").put("type", "ARRAY").putObject("items").put("type", "STRING");
+            schema.putArray("required").add("title").add("blocks");
+            declarations.add(pdf);
+        }
         return tools;
     }
 
@@ -157,6 +184,22 @@ public final class AgentToolRegistry {
                     generatedImageIds.add(generated.id());
                     imageError = null;
                     result.put("imageId", generated.id()).put("prompt", generated.prompt()).put("contentType", generated.contentType());
+                }
+
+                case "generate_pdf" -> {
+                    if (database == null || ownerId == null || chatId == null || chatId.isBlank())
+                        throw new IllegalArgumentException("PDF creation is available only in a signed-in saved chat.");
+                    String request = originalUserRequest == null ? "" : originalUserRequest;
+                    if (PdfDocumentService.unsafe(request) || PdfDocumentService.unsafe(args.toString()))
+                        throw new IllegalArgumentException("I can’t create forged or misleading official documents. I can make a clearly labelled sample or an honest template instead.");
+                    if (!database.pdfQuotaAvailable(ownerId, new java.util.Date()))
+                        throw new IllegalArgumentException("PDF_QUOTA_LIMIT");
+                    PdfDocumentService.GeneratedPdf pdf = new PdfDocumentService().generate(args);
+                    String id = database.storePdf(ownerId, chatId, pdf.bytes(), pdf.title(), pdf.fileName(), pdf.pages());
+                    database.recordPdfGeneration(ownerId, id);
+                    generatedPdf = JSON.createObjectNode().put("id", id).put("title", pdf.title())
+                        .put("fileName", pdf.fileName()).put("pages", pdf.pages()).put("size", pdf.bytes().length);
+                    result.set("pdf", generatedPdf.deepCopy());
                 }
                 case "validate_uml" -> {
                     String source = requiredText(args, "plantuml", 50_000);
