@@ -2,13 +2,11 @@ package studio.uml;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sun.net.httpserver.HttpServer;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
-import java.util.UUID;
 import org.bson.Document;
 import org.bson.types.Binary;
 import org.junit.jupiter.api.Test;
@@ -18,25 +16,23 @@ class ChatServerImageTest {
     void imageEndpointReturnsStoredBytesOnlyToAnAuthenticatedOwner() throws Exception {
         byte[] expected = new byte[] {0, 3, 9, 27, 64, (byte) 0xFE};
         String imageId = "11111111-1111-4111-8111-111111111111";
-        MongoDatabaseService database = new MongoDatabaseService("", "primesupa") {
-            @Override public boolean isSchemaReady() { return true; }
-            @Override public Document findActiveSession(String tokenHash) {
-                return tokenHash == null || tokenHash.isBlank() ? null : new Document("ownerId", "owner-a");
-            }
-            @Override public Document findUserById(String userId) {
-                return "owner-a".equals(userId) ? new Document("_id", "owner-a")
-                    .append("email", "owner@example.test").append("displayName", "Owner")
-                    .append("emailVerified", true) : null;
-            }
-            @Override public Document findImage(String ownerId, String requestedId) {
-                return "owner-a".equals(ownerId) && imageId.equals(requestedId)
-                    ? new Document("_id", imageId).append("contentType", "image/png")
-                        .append("data", new Binary(expected))
-                    : null;
+        MongoDatabaseService database = MongoDatabaseService.disabled();
+        AuthService auth = new AuthService(database, "") {
+            @Override public User authenticate(String rawToken) {
+                return "valid-test-session".equals(rawToken)
+                    ? new User("owner-a", "owner@example.test", "Owner", "", true) : null;
             }
         };
-        AuthService auth = new AuthService(database, "");
-        ChatServer server = new ChatServer(null, null, Path.of("."), "", database, auth);
+        ChatServer server = new ChatServer(null, null, Path.of("."), "", database, auth,
+            new ChatServer.ImageRepository() {
+                @Override public boolean isReady() { return true; }
+                @Override public Document find(String ownerId, String requestedId) {
+                    return "owner-a".equals(ownerId) && imageId.equals(requestedId)
+                        ? new Document("_id", imageId).append("contentType", "image/png")
+                            .append("data", new Binary(expected))
+                        : null;
+                }
+            });
         server.start(0);
         try {
             HttpClient client = HttpClient.newHttpClient();
