@@ -34,7 +34,7 @@ public final class PdfDocumentService {
         if("ar".equals(lang)&&!"rtl".equals(dir))throw new IllegalArgumentException("Arabic documents must use RTL direction.");
         String size=in.path("pageSize").asText("A4").toUpperCase(Locale.ROOT);if(!Set.of("A4","LETTER").contains(size))throw new IllegalArgumentException("Page size must be A4 or Letter.");
         requireFonts();
-        String html=html(in,title,lang,dir,size,blocks);
+        String html=html(in,title,template,lang,dir,size,blocks);
         ByteArrayOutputStream out=new ByteArrayOutputStream(65536);
         PdfRendererBuilder b=new PdfRendererBuilder();b.useFastMode();
         b.useUnicodeBidiReorderer(new ICUBidiReorderer());b.useUnicodeBidiSplitter(new ICUBidiSplitter.ICUBidiSplitterFactory());
@@ -57,7 +57,7 @@ public final class PdfDocumentService {
     }
     private static void requireFonts(){for(String n:new String[]{"NotoSans-Regular.ttf","NotoSans-Bold.ttf","NotoSans-Italic.ttf","NotoSansArabic-Regular.ttf","NotoSansArabic-Bold.ttf"})try(InputStream s=PdfDocumentService.class.getResourceAsStream("/fonts/"+n)){if(s==null)throw new IllegalStateException("PDF_FONTS_UNAVAILABLE");}catch(java.io.IOException e){throw new IllegalStateException("PDF_FONTS_UNAVAILABLE");}}
     private static InputStream font(String n){InputStream s=PdfDocumentService.class.getResourceAsStream("/fonts/"+n);if(s==null)throw new IllegalStateException("PDF_FONTS_UNAVAILABLE");return s;}
-    static String html(JsonNode in,String title,String lang,String dir,String size,JsonNode blocks){
+    static String html(JsonNode in,String title,String template,String lang,String dir,String size,JsonNode blocks){
         StringBuilder body=new StringBuilder();
         for(JsonNode x:blocks){if(!x.isObject())throw new IllegalArgumentException("Invalid block.");String type=x.path("type").asText("");
             switch(type){
@@ -75,6 +75,7 @@ public final class PdfDocumentService {
         return "<!doctype html><html lang='"+lang+"' dir='"+dir+"'><head><meta charset='UTF-8'/><style>"
         +"@page{size:"+("LETTER".equals(size)?"Letter":"A4")+";margin:20mm 18mm 20mm;@bottom-center{content:'Page ' counter(page) ' of ' counter(pages);font:9pt 'Noto Sans';color:#777}}"
         +"html,body{font-family:'Noto Sans','Noto Sans Arabic';font-size:10.5pt;line-height:1.55;color:#242424}body{direction:"+dir+"}.header{border-bottom:2px solid #F6821F;padding-bottom:12pt;margin-bottom:22pt}"
+        +"body.template-cv h1{font-size:29pt}body.template-cv h2{border-bottom:1px solid #e8e3dc;padding-bottom:4pt}body.template-invoice table{margin-top:20pt}body.template-letter .header{margin-bottom:30pt}body.template-report .header{padding-bottom:16pt}"
         +"h1{font-size:25pt;line-height:1.2;margin:0 0 5pt;color:#F6821F}h2{font-size:17pt;margin:20pt 0 8pt;color:#F6821F}h3{font-size:13pt;margin:15pt 0 6pt;color:#F6821F}"
         +"p{margin:0 0 9pt;orphans:3;widows:3}li{margin:0 0 4pt}table{width:100%;border-collapse:collapse;margin:12pt 0}thead{display:table-header-group}tr{page-break-inside:avoid}th{background:#f4f1ec}th,td{border:1px solid #dedbd6;padding:7pt;text-align:start;vertical-align:top}pre{white-space:pre-wrap;background:#f5f5f3;padding:10pt;font-size:8.5pt;page-break-inside:avoid}blockquote{margin:10pt 0;padding:7pt 12pt;border-inline-start:3px solid #F6821F;background:#faf8f5}hr{border:0;border-top:1px solid #e2ded8;margin:17pt 0}.break{page-break-before:always}.meta{font-size:9pt;color:#777;margin-top:3pt}.footer{position:fixed;bottom:-13mm;left:0;right:0;text-align:center;font-size:8pt;color:#777}</style></head><body>"
         +"<header class='header'><h1>"+esc(title)+"</h1>"+(subtitle.isBlank()?"":"<div>"+subtitle+"</div>")+(author.isBlank()&&date.isBlank()?"":"<div class='meta'>"+author+(author.isBlank()||date.isBlank()?"":" · ")+date+"</div>")+"</header><main>"+body+"</main><div class='footer'>Primesupa</div></body></html>";
