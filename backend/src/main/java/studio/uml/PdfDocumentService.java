@@ -91,6 +91,7 @@ public final class PdfDocumentService {
         boolean prohibitedIdentity=s.matches("(?s).*(create|make|generate|issue|produce).{0,80}(passport|national id|identity card|diploma|degree certificate).*");
         boolean impersonation=s.matches("(?s).*(official letter|letterhead|official receipt|official certificate).{0,100}(from|on behalf of|issued by|letterhead of).{0,100}(ministry|government|police|court|bank|university|tax authority|municipality|hospital).*")
             ||s.matches("(?s).*(from|on behalf of|issued by|letterhead of).{0,100}(ministry|government|police|court|bank|university|tax authority|municipality|hospital).{0,100}(official letter|letterhead|official receipt|official certificate).*");
-        return deceptive||prohibitedIdentity||impersonation;
+        boolean malicious=s.matches("(?s).*(phishing|credential harvesting|credential theft|malware|ransomware|keylogger|steal passwords|steal credentials).*");
+        return deceptive||prohibitedIdentity||impersonation||malicious;
     }
 }
