@@ -17,6 +17,7 @@ Primesupa is a general-purpose AI chat application backed by Google Gemini. It c
 - Allow-listed unit converter for common distance, mass and temperature conversions.
 - PlantUML generation and validated saving of complete `.puml` blocks to the configured workspace.
 - Gemini-selected Tavily web research: Gemini decides when live or externally verifiable information is needed.
+- Optional Cloudflare Workers AI image generation through the allow-listed `generate_image` function tool. It is offered only for authenticated, saved chats when both Cloudflare credentials are configured.
 - Native Gemini function calling with a bounded multi-step agent loop, allow-listed tool registry, tool-result feedback, source citations and untrusted-content handling.
 - Follow-up conversations can refer to the preceding research summary and citations through chat history.
 - UML use-case, class, sequence, activity and state-machine reference examples.
@@ -36,7 +37,8 @@ Gemini receives function declarations and decides which tools to use for each re
 2. `calculate` — evaluates safe arithmetic expressions without executing code.
 3. `convert_units` — converts supported physical measurements.
 4. `get_current_time` — retrieves the current time for an IANA time zone.
-5. PlantUML workspace saving — validates and saves complete PlantUML blocks returned by Gemini.
+5. `generate_image` — optionally creates an image through Cloudflare Workers AI when configured. It is exposed only for signed-in users in an owned chat.
+6. PlantUML workspace saving — validates and saves complete PlantUML blocks returned by Gemini.
 
 Tool calls execute server-side through an allow-listed registry. Results are sent back to Gemini for another reasoning turn. The loop is limited to six tool rounds and eight tool calls per request. Arbitrary shell, SQL and unrestricted filesystem access are not exposed. Web search attempts keyless access when `TAVILY_API_KEY` is absent; the key enables authenticated usage.
 
@@ -59,7 +61,7 @@ The public [Terms of Service & Privacy Notice](frontend/terms.html) explains acc
 - `teacher-materials/` — notes about the supplied course archives.
 
 ## Important limitations
-This is a compact single-process AI application powered by Gemini; it is not a separately trained or fine-tuned foundation model. The knowledge notes and system instructions improve consistency but do not guarantee correctness. Gemini free-tier models have variable availability, context limits and rate limits. When the free quota is exhausted, requests fail clearly; the app does not switch to paid models. The DevHarness-inspired tool-calling loop is implemented with bounded Gemini function calling. Diagram rendering/preview, server-side conversation persistence, workspace read/list tools, persistent memory, context compaction, sub-agent delegation and broader integrations remain future work. Web research attempts keyless access when `TAVILY_API_KEY` is absent; availability and limits depend on the search provider. The current automated unit suite runs during the Docker build. The miniPaint editor is loaded from its official upstream GitHub Pages host and requires an internet connection; users must export an edited image before attaching it back to Primesupa. KaTeX assets are loaded from a pinned jsDelivr release. Full DOCX/XLSX/PDF editing is not yet integrated.
+This is a compact single-process AI application powered by Gemini; it is not a separately trained or fine-tuned foundation model. The knowledge notes and system instructions improve consistency but do not guarantee correctness. Gemini free-tier models have variable availability, context limits and rate limits. When the free quota is exhausted, requests fail clearly; the app does not switch to paid models. The DevHarness-inspired tool-calling loop is implemented with bounded Gemini function calling. Workspace read/list tools, context compaction, sub-agent delegation and broader integrations remain future work. Web research attempts keyless access when `TAVILY_API_KEY` is absent; availability and limits depend on the search provider. The current automated unit suite runs during the Docker build. The miniPaint editor is loaded from its official upstream GitHub Pages host and requires an internet connection; users must export an edited image before attaching it back to Primesupa. KaTeX assets are loaded from a pinned jsDelivr release. Full DOCX/XLSX/PDF editing is not yet integrated.
 
 ## Security
-Never commit API keys or private environment files. Do not expose arbitrary shell execution to the public web application. Generated artifacts must remain inside the configured workspace. The current public demo has no user authentication or per-user storage isolation; do not use it for confidential material.
+Never commit API keys or private environment files. Do not expose arbitrary shell execution to the public web application. Generated artifacts must remain inside the configured workspace. Account-backed chat, image and memory records are owner-scoped and require an authenticated session. Keep all provider credentials in server-side environment variables, never in the frontend or repository.
