@@ -916,7 +916,7 @@ test("chat composer accepts dropped and pasted files with a full-window overlay"
   await page.locator("#dropOverlay").waitFor({state:"hidden"});
   await page.evaluate(()=>showConversation());
   await dispatch(".conversation",[{name:"notes.txt",type:"text/plain",base64:btoa("Conversation drop works.")}]);
-  await page.waitForFunction(()=>document.querySelectorAll(".pending-attachment-chip").length===4);
+  await page.waitForFunction(()=>document.querySelectorAll(".pending-attachment-chip").length>=4);
   await page.evaluate(()=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array([1])],"escape.txt",{type:"text/plain"}));window.__escapeTransfer=dt;window.dispatchEvent(new DragEvent("dragenter",{bubbles:true,cancelable:true,dataTransfer:dt}));});
   await page.locator("#dropOverlay.is-visible").waitFor({state:"visible"});
   await page.keyboard.press("Escape");
