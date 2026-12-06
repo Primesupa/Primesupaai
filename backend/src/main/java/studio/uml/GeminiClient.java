@@ -286,6 +286,27 @@ public final class GeminiClient {
         return buildContentsWithImages(history, userText, imageData == null ? List.of() : List.of(imageData));
     }
 
+
+    private HttpResponse<String> sendJsonStreaming(HttpRequest.Builder builder, JsonNode body) throws IOException, InterruptedException {
+        PipedInputStream input = new PipedInputStream(64 * 1024);
+        PipedOutputStream output = new PipedOutputStream(input);
+        CompletableFuture<Void> writer = CompletableFuture.runAsync(() -> {
+            try (output) { JSON.writeValue(output, body); }
+            catch (IOException error) { throw new CompletionException(error); }
+        });
+        try {
+            HttpRequest request = builder.POST(HttpRequest.BodyPublishers.ofInputStream(() -> input)).build();
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            writer.join();
+            return response;
+        } catch (CompletionException error) {
+            Throwable cause = error.getCause();
+            throw new IOException("Could not stream Gemini request JSON.", cause == null ? error : cause);
+        } finally {
+            try { input.close(); } catch (IOException ignored) { }
+        }
+    }
+
     private static ArrayNode buildContentsWithImages(JsonNode history, String userText, List<String> imageData) {
         ArrayNode contents = JSON.createArrayNode();
         if (history != null && history.isArray()) {
