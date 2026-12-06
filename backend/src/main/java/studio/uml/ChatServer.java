@@ -199,6 +199,13 @@ public final class ChatServer {
     private final AuthService authService;
     private final ImageGenerationService imageGeneration;
     private final ImageRepository imageRepository;
+    private final FeedbackRepository feedbackRepository;
+    private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Long>> FEEDBACK_WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
+    interface FeedbackRepository {
+        boolean isReady();
+        AuthService.User authenticate(String rawToken);
+        boolean update(String ownerId, String conversationId, String messageId, String feedback, String reason, String text);
+    }
     interface ImageRepository {
         boolean isReady();
         AuthService.User authenticate(String rawToken);
@@ -227,6 +234,12 @@ public final class ChatServer {
 
     ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey,
                MongoDatabaseService database, AuthService authService, ImageRepository imageRepository) {
+        this(llm, workspace, frontend, tavilyApiKey, database, authService, imageRepository, null);
+    }
+
+    ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey,
+               MongoDatabaseService database, AuthService authService, ImageRepository imageRepository,
+               FeedbackRepository feedbackRepository) {
         this.llm = llm;
         this.database = database == null ? MongoDatabaseService.disabled() : database;
         this.authService = authService;
@@ -239,6 +252,17 @@ public final class ChatServer {
                 return ChatServer.this.database.findImage(ownerId, imageId);
             }
         } : imageRepository;
+        this.feedbackRepository = feedbackRepository == null ? new FeedbackRepository() {
+            @Override public boolean isReady() { return ChatServer.this.database.isSchemaReady(); }
+            @Override public AuthService.User authenticate(String rawToken) {
+                return ChatServer.this.authService.authenticate(rawToken);
+            }
+            @Override public boolean update(String ownerId, String conversationId, String messageId,
+                                            String feedback, String reason, String text) {
+                return ChatServer.this.database.updateMessageFeedback(ownerId, conversationId, messageId,
+                    feedback, reason, text);
+            }
+        } : feedbackRepository;
         this.imageGeneration = new ImageGenerationService(System.getenv("CLOUDFLARE_ACCOUNT_ID"),
             System.getenv("CLOUDFLARE_AI_TOKEN"), System.getenv("IMAGE_DAILY_CAP"), this.database);
         this.workspace = workspace;
@@ -337,6 +361,7 @@ public final class ChatServer {
         server.createContext("/api/transcribe", this::transcribe);
         server.createContext("/api/uml/render", this::renderUml);
         server.createContext("/api/chats", this::chats);
+        server.createContext("/api/message-feedback", this::messageFeedback);
         server.createContext("/api/memories", this::memories);
         server.createContext("/", this::staticFiles);
         this.httpExecutor = java.util.concurrent.Executors.newFixedThreadPool(12);
@@ -619,6 +644,67 @@ public final class ChatServer {
     private static String sessionHintCookie(HttpExchange x, boolean clear) {
         return "primesupa_session_hint=1; Path=/; SameSite=Lax"
             + (isHttps(x) ? "; Secure" : "") + (clear ? "; Max-Age=0" : "; Max-Age=2592000");
+    }
+
+    private void messageFeedback(HttpExchange x) throws IOException {
+        if (!"POST".equalsIgnoreCase(x.getRequestMethod())) {
+            sendError(x, 405, "POST required"); return;
+        }
+        if (feedbackRepository == null || !feedbackRepository.isReady()) {
+            sendError(x, 503, "Feedback storage is unavailable."); return;
+        }
+        if (!sameOrigin(x) || !validCsrf(x)) {
+            sendError(x, 403, "Request verification failed. Refresh and try again."); return;
+        }
+        try {
+            AuthService.User user = feedbackRepository.authenticate(cookie(x, "primesupa_session"));
+            if (user == null) { sendError(x, 404, "Message not found."); return; }
+            String[] ids = x.getRequestURI().getPath().substring("/api/message-feedback/".length()).split("/", -1);
+            if (ids.length != 2 || !ids[0].matches("[a-fA-F0-9-]{36}")
+                || !ids[1].matches("[a-fA-F0-9-]{36}")) {
+                sendError(x, 404, "Message not found."); return;
+            }
+            if (!allowMessageFeedback(user.id(), System.currentTimeMillis())) {
+                sendError(x, 429, "Feedback is limited to 10 updates per minute. Please wait."); return;
+            }
+            byte[] body = x.getRequestBody().readNBytes(4097);
+            if (body.length > 4096) { sendError(x, 413, "Feedback is too large."); return; }
+            JsonNode input = JSON.readTree(body);
+            JsonNode feedbackNode = input.path("feedback");
+            String feedback = feedbackNode.isNull() || feedbackNode.isMissingNode() ? null : feedbackNode.asText("");
+            if (feedback != null && !java.util.Set.of("up", "down").contains(feedback)) {
+                sendError(x, 400, "Feedback value must be up, down or null."); return;
+            }
+            String reason = input.path("reason").asText("").strip();
+            String text = input.path("text").asText("").strip();
+            if (reason.length() > 40 || (!reason.isEmpty()
+                && !java.util.Set.of("Not accurate", "Not helpful", "Unsafe", "Too long", "Other").contains(reason))
+                || text.length() > 500 || (feedback == null || !"down".equals(feedback))
+                    && (!reason.isEmpty() || !text.isEmpty())) {
+                sendError(x, 400, "Feedback details are invalid."); return;
+            }
+            if (reason.isEmpty()) reason = null;
+            if (text.isEmpty()) text = null;
+            if (!feedbackRepository.update(user.id(), ids[0], ids[1], feedback, reason, text)) {
+                sendError(x, 404, "Message not found."); return;
+            }
+            send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().put("ok", true)
+                .put("feedback", feedback == null ? "" : feedback)), "application/json");
+        } catch (Exception error) {
+            System.err.println("Message feedback failed (" + error.getClass().getSimpleName() + ").");
+            sendError(x, 503, "Feedback could not be saved. Please retry.");
+        }
+    }
+
+    static boolean allowMessageFeedback(String userId, long nowMillis) {
+        if (userId == null || userId.isBlank()) return false;
+        java.util.ArrayDeque<Long> window = FEEDBACK_WINDOWS.computeIfAbsent(userId, ignored -> new java.util.ArrayDeque<>());
+        synchronized (window) {
+            while (!window.isEmpty() && nowMillis - window.peekFirst() >= 60_000L) window.removeFirst();
+            if (window.size() >= 10) return false;
+            window.addLast(nowMillis);
+            return true;
+        }
     }
 
     private void chats(HttpExchange x) throws IOException {
