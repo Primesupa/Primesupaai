@@ -4,6 +4,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 import com.mongodb.MongoClientSettings;
 import org.bson.BsonDocument;
+import org.bson.BsonDocumentReader;
+import org.bson.BsonDocumentWriter;
+import org.bson.codecs.Codec;
+import org.bson.codecs.DecoderContext;
+import org.bson.codecs.EncoderContext;
+import org.bson.Document;
 import org.bson.codecs.configuration.CodecRegistry;
 
 class MongoDatabaseServiceTest {
@@ -28,6 +34,20 @@ class MongoDatabaseServiceTest {
             IllegalStateException error = assertThrows(IllegalStateException.class, database::initializeSchema);
             assertEquals("MongoDB is not configured.", error.getMessage());
         }
+    }
+
+    @Test
+    void imageBytesSurviveMongoBsonBinaryRoundTrip() {
+        byte[] expected = new byte[] {0, 1, 2, 17, 64, (byte) 0xFE, (byte) 0xFF};
+        Document stored = new Document("_id", "image-id").append("data", expected);
+        CodecRegistry registry = MongoClientSettings.getDefaultCodecRegistry();
+        Codec<Document> codec = registry.get(Document.class);
+        BsonDocument bson = new BsonDocument();
+        codec.encode(new BsonDocumentWriter(bson), stored, EncoderContext.builder().build());
+
+        Document decoded = codec.decode(new BsonDocumentReader(bson), DecoderContext.builder().build());
+        assertInstanceOf(org.bson.types.Binary.class, decoded.get("data"));
+        assertArrayEquals(expected, MongoDatabaseService.imageData(decoded));
     }
 
     @Test
