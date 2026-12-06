@@ -1562,11 +1562,14 @@ test("generated PDF cards preview, download, retry and fit mobile and desktop",a
   await page.screenshot({path:path.join(screenshotDir,"pdf-card-mobile-dark.png"),fullPage:true});
   await page.evaluate(()=>{document.documentElement.dataset.theme="light";});
   await page.screenshot({path:path.join(screenshotDir,"pdf-card-mobile-light.png"),fullPage:true});
-  const desktop=await browser.newPage({viewport:{width:1440,height:900}});
-  await desktop.goto("http://127.0.0.1:"+address.port+"/",{waitUntil:"domcontentloaded"});
-  await desktop.evaluate(()=>{document.documentElement.dataset.theme="dark";});
+  const desktop=await preparePage(browser,address,{width:1440,height:900},"dark",true);
+  await revealHomeFixture(desktop);
+  await desktop.evaluate(id=>addMessage("assistant","Your PDF is ready.",null,false,null,false,true,null,[],"",{messageId:crypto.randomUUID(),pdf:{id,title:"Desktop PDF export",fileName:"Desktop PDF export.pdf",pages:3,size:4096}}),pdfId);
   const desktopSize=await desktop.evaluate(()=>({width:document.documentElement.scrollWidth,inner:window.innerWidth}));
   assert.ok(desktopSize.width<=desktopSize.inner+1,JSON.stringify(desktopSize));
+  await desktop.screenshot({path:path.join(screenshotDir,"pdf-card-desktop-dark.png"),fullPage:true});
+  await desktop.evaluate(()=>{document.documentElement.dataset.theme="light";});
+  await desktop.screenshot({path:path.join(screenshotDir,"pdf-card-desktop-light.png"),fullPage:true});
   await desktop.close();
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 });
