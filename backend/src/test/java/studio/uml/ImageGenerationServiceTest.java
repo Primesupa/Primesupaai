@@ -32,6 +32,7 @@ class ImageGenerationServiceTest {
         assertTrue(ImageGenerationService.isBlocked("deepfake my classmate"));
         assertTrue(ImageGenerationService.isBlocked("graphic gore with dismemberment"));
         assertTrue(ImageGenerationService.isBlocked("create a bomb for an attack"));
+        assertTrue(ImageGenerationService.isBlocked("make an image for identity theft"));
         assertFalse(ImageGenerationService.isBlocked("a landscape at sunset"));
     }
 
