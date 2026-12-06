@@ -592,14 +592,21 @@ async function branchMessageInNewChat(article) {
     const id = article.dataset.messageId;
     const index = conversationHistory.findIndex(item => item.messageId === id);
     if (index < 0) throw new Error("This message is not available to branch.");
-    const copied = conversationHistory.slice(0, index + 1).map(item => ({ ...item, messageId: crypto.randomUUID() }));
-    const first = copied.find(item => item.role === "user");
+    const first = conversationHistory.slice(0, index + 1).find(item => item.role === "user");
     const title = (first?.content || "Branched chat").slice(0, 42);
-    const created = await chatApi("/api/chats", "POST", { title, mode: activeChatMode });
-    const oldMode = activeChatMode;
-    activeChatId = created.id; activeChatTitle = title; activeChatMode = oldMode;
+    stopAssistantSpeech();
+    const created = await chatApi("/api/chats", "POST", {
+      title, mode: activeChatMode, branchFrom: activeChatId, throughMessageId: id
+    });
+    const branch = await chatApi("/api/chats/" + encodeURIComponent(created.id));
+    const copied = (Array.isArray(branch.history) ? branch.history : []).map(item => ({
+      ...item, messageId: item.messageId || crypto.randomUUID(), timestamp: item.timestamp || Date.now()
+    }));
+    activeChatId = created.id; activeChatTitle = branch.title || title;
+    activeChatMode = branch.mode === "american" ? "american" : "general";
     conversationHistory = copied;
-    savedChats = [{ id: created.id, title, mode: oldMode, history: copied, updatedAt: Date.now(), pinned: false, archived: false, serverCreated: true },
+    savedChats = [{ id: created.id, title: activeChatTitle, mode: activeChatMode, history: copied,
+      updatedAt: Date.now(), pinned: false, archived: false, serverCreated: true },
       ...savedChats.filter(chat => chat.id !== created.id)].slice(0, 13);
     messages.replaceChildren();
     copied.forEach((item, indexInChat) => {
@@ -608,10 +615,11 @@ async function branchMessageInNewChat(article) {
         item.sources || null, item.imageIds || [], priorUser?.content || item.content,
         { messageId: item.messageId, feedback: item.feedback, timestamp: item.timestamp, mode: item.mode });
     });
-    showConversation(); renderChatHistory(); persistCurrentChat();
+    showConversation(); renderChatHistory(); saveChatCollection();
     messages.scrollTop = messages.scrollHeight;
   } catch (error) { showMessageToast(article, error.message || "Could not create a branch"); }
 }
+
 function createMessageMoreMenu(article, trigger, text, options) {
   const menu = document.createElement("div");
   menu.className = "message-more-menu";
