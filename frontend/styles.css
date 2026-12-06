@@ -2740,3 +2740,38 @@ body.image-lightbox-open{overflow:hidden}
   .message-action-tooltip { display:none; }
   .message-more-menu,.message-feedback-popover { max-height:calc(100dvh - 24px); }
 }
+
+
+/* Private PDF attachments and generated document cards */
+.pending-attachment-pdf-icon,.message-pdf-icon{width:32px;height:36px;flex:0 0 32px;display:grid;place-items:center;border:1px solid var(--border);border-radius:7px;background:var(--surface-soft);color:#e56e45;font-size:10px;font-weight:800;letter-spacing:-.3px}
+.pending-attachment-pdf-icon svg,.message-pdf-icon svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7}
+.pending-attachment-chip .pending-attachment-size{display:block;color:var(--muted);font-size:10px;font-weight:400}
+.message-pdf-card{display:flex;align-items:center;gap:12px;width:min(100%,520px);margin:10px 0;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.message-pdf-card .message-pdf-icon{width:42px;height:46px;flex-basis:42px}
+.message-pdf-info{min-width:0;flex:1}
+.message-pdf-info strong{display:block;overflow-wrap:anywhere;font-size:12px;font-weight:650}
+.message-pdf-info small{display:block;margin-top:3px;color:var(--muted);font-size:10px}
+.message-pdf-actions{display:flex;gap:6px;flex-wrap:wrap}
+.message-pdf-actions button{min-height:34px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font-size:11px;cursor:pointer}
+.message-pdf-actions button:hover{background:var(--surface-hover)}
+.pdf-preview-modal{position:fixed;inset:0;z-index:21000;display:grid;place-items:center;padding:18px}
+.pdf-preview-modal[hidden]{display:none!important}
+.pdf-preview-backdrop{position:absolute;inset:0;border:0;background:var(--color-overlay);backdrop-filter:blur(3px)}
+.pdf-preview-panel{position:relative;display:flex;flex-direction:column;width:min(980px,100%);height:min(88vh,900px);min-height:320px;overflow:hidden;border:1px solid var(--border);border-radius:16px;background:var(--surface);box-shadow:0 24px 80px rgba(0,0,0,.32)}
+.pdf-preview-panel header{height:52px;flex:0 0 52px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--border)}
+.pdf-preview-panel h2{margin:0;font-size:14px;font-weight:650}
+.pdf-preview-close{width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:var(--text);font-size:23px;cursor:pointer}
+.pdf-preview-panel iframe{width:100%;height:100%;min-height:0;border:0;background:#777}
+.pdf-preview-fallback{padding:14px;color:var(--muted);font-size:12px}
+.pdf-creating-skeleton{display:flex;align-items:center;gap:12px;width:min(100%,420px);margin:10px 0;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.pdf-creating-skeleton-art{width:38px;height:46px;border-radius:6px;background:linear-gradient(90deg,var(--surface-hover),var(--surface-soft),var(--surface-hover));background-size:200% 100%;animation:pdf-shimmer 1.4s linear infinite}
+.pdf-creating-skeleton span{font-size:12px;color:var(--muted)}
+@keyframes pdf-shimmer{to{background-position:-200% 0}}
+.pdf-generation-error{margin:10px 0;padding:10px 12px;border:1px solid var(--border);border-radius:10px;color:var(--color-danger);font-size:12px}
+@media(max-width:680px){
+  .pdf-preview-modal{padding:0}
+  .pdf-preview-panel{width:100%;height:100%;height:100dvh;max-height:none;border:0;border-radius:0}
+  .message-pdf-card{gap:9px;padding:10px}
+  .message-pdf-actions{width:100%}
+  .message-pdf-actions button{flex:1;min-width:64px}
+}
