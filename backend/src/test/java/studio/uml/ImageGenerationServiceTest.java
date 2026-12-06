@@ -12,6 +12,8 @@ import java.util.*;
 import java.util.concurrent.*;
 import javax.net.ssl.*;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.util.concurrent.Flow;
 import org.bson.Document;
 
 class ImageGenerationServiceTest {
@@ -65,8 +67,8 @@ class ImageGenerationServiceTest {
         var result = service.generate("owner-1", "chat-1", "a red fox");
         assertTrue(http.request.uri().toString().contains("/accounts/account-123/ai/run/@cf/black-forest-labs/flux-1-schnell"));
         assertEquals("Bearer test-token", http.request.headers().firstValue("Authorization").orElseThrow());
-        assertEquals("a red fox", new ObjectMapper().readTree(http.body).path("prompt").asText());
-        assertEquals(4, new ObjectMapper().readTree(http.body).path("steps").asInt());
+        assertEquals("a red fox", new ObjectMapper().readTree(http.requestBody).path("prompt").asText());
+        assertEquals(4, new ObjectMapper().readTree(http.requestBody).path("steps").asInt());
         assertEquals(result.id(), stored.get(0).getString("_id"));
         assertEquals("owner-1", stored.get(0).getString("ownerId"));
         assertEquals("chat-1", stored.get(0).getString("conversationId"));
@@ -76,6 +78,7 @@ class ImageGenerationServiceTest {
     private static final class MockHttpClient extends HttpClient {
         private final String body;
         private HttpRequest request;
+        private String requestBody = "";
         MockHttpClient(String body) { this.body = body; }
         @Override public Optional<java.net.CookieHandler> cookieHandler(){return Optional.empty();}
         @Override public Optional<Duration> connectTimeout(){return Optional.of(Duration.ofSeconds(8));}
@@ -89,6 +92,12 @@ class ImageGenerationServiceTest {
         @SuppressWarnings("unchecked")
         @Override public <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> handler) {
             this.request = request;
+            request.bodyPublisher().ifPresent(publisher -> publisher.subscribe(new Flow.Subscriber<ByteBuffer>() {
+                public void onSubscribe(Flow.Subscription subscription) { subscription.request(Long.MAX_VALUE); }
+                public void onNext(ByteBuffer buffer) { byte[] bytes = new byte[buffer.remaining()]; buffer.get(bytes); requestBody += new String(bytes, java.nio.charset.StandardCharsets.UTF_8); }
+                public void onError(Throwable error) { throw new IllegalStateException(error); }
+                public void onComplete() {}
+            }));
             return (HttpResponse<T>) new MockResponse(body, request);
         }
         @Override public <T> CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request, HttpResponse.BodyHandler<T> handler) {
