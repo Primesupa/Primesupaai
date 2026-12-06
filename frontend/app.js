@@ -1831,9 +1831,14 @@ document.querySelector("#saveTextFile").addEventListener("click",()=>{if(!active
 const MAX_PENDING_ATTACHMENTS=5;
 const MAX_ATTACHMENT_FILE_BYTES=3*1024*1024;
 const MAX_ATTACHMENT_TOTAL_BYTES=3*1024*1024;
+const MAX_PDF_FILE_BYTES=10*1024*1024;
+const MAX_PDF_ATTACHMENTS=3;
+const MAX_PDF_TOTAL_BYTES=30*1024*1024;
 const SUPPORTED_IMAGE_MIMES=new Set(["image/png","image/jpeg","image/webp","image/gif"]);
 const SUPPORTED_TEXT_EXTENSIONS=new Set(["txt","md","json","csv","xml","html","css","js","jsx","ts","tsx","java","py","sql","yml","yaml","toml","log","properties","sh","c","h","cpp","cs","go","rs","php","rb"]);
 function attachmentExtension(name){return String(name||"").toLowerCase().split(".").pop();}
+function attachmentIsPdf(file){return String(file.name||"").toLowerCase().endsWith(".pdf")||String(file.type||"").toLowerCase()==="application/pdf";}
+function formatFileSize(bytes){const size=Math.max(0,Number(bytes)||0);return size>=1024*1024?(size/(1024*1024)).toFixed(1)+" MB":Math.max(1,Math.round(size/1024))+" KB";}
 function attachmentIsImage(file){return SUPPORTED_IMAGE_MIMES.has(String(file.type||"").toLowerCase());}
 function attachmentIsText(file){const mime=String(file.type||"").toLowerCase();return mime.startsWith("text/")||["application/json","application/xml","application/javascript"].includes(mime)||SUPPORTED_TEXT_EXTENSIONS.has(attachmentExtension(file.name));}
 function readAttachmentDataUrl(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Could not read "+file.name));reader.readAsDataURL(file);});}
@@ -1845,11 +1850,24 @@ async function addPendingFiles(files){
   const errors=[];
   for(const file of Array.from(files||[])){
     if(pendingAttachments.length>=MAX_PENDING_ATTACHMENTS){errors.push("You can attach up to 5 files per message.");continue;}
-    const image=attachmentIsImage(file),text=attachmentIsText(file);
-    if(!image&&!text){errors.push((file.name||"This file")+" isn't supported yet.");continue;}
+    const pdf=attachmentIsPdf(file),image=attachmentIsImage(file),text=attachmentIsText(file);
+    if(!pdf&&!image&&!text){errors.push((file.name||"This file")+" isn't supported yet. Choose a PDF, image or text file.");continue;}
+    if(pdf){
+      if(file.size>MAX_PDF_FILE_BYTES){errors.push((file.name||"This PDF")+" is larger than 10 MB.");continue;}
+      const pdfCount=pendingAttachments.filter(item=>item.mimeType==="application/pdf").length;
+      const pdfBytes=pendingAttachments.filter(item=>item.mimeType==="application/pdf").reduce((sum,item)=>sum+(Number(item.size)||0),0);
+      if(pdfCount>=MAX_PDF_ATTACHMENTS){errors.push("You can attach up to 3 PDFs per message.");continue;}
+      if(pdfBytes+file.size>MAX_PDF_TOTAL_BYTES){errors.push("PDF attachments must total 30 MB or less.");continue;}
+      try{
+        const header=new Uint8Array(await file.slice(0,5).arrayBuffer());
+        if(header.length!==5||String.fromCharCode(...header)!=="%PDF-"){errors.push((file.name||"This file")+" does not contain a valid PDF header.");continue;}
+        pendingAttachments.push({id:crypto.randomUUID(),name:(file.name||"document").toLowerCase().endsWith(".pdf")?file.name:(file.name||"document")+".pdf",mimeType:"application/pdf",size:file.size,file});
+      }catch(_){errors.push("Could not verify "+(file.name||"this PDF")+".");}
+      continue;
+    }
     if(file.size>MAX_ATTACHMENT_FILE_BYTES){errors.push((file.name||"This file")+" is larger than 3 MB.");continue;}
-    const currentBytes=pendingAttachments.reduce((sum,item)=>sum+(Number(item.size)||0),0);
-    if(currentBytes+file.size>MAX_ATTACHMENT_TOTAL_BYTES){errors.push("Attachments must total 3 MB or less.");continue;}
+    const currentBytes=pendingAttachments.filter(item=>item.mimeType!=="application/pdf").reduce((sum,item)=>sum+(Number(item.size)||0),0);
+    if(currentBytes+file.size>MAX_ATTACHMENT_TOTAL_BYTES){errors.push("Images and text attachments must total 3 MB or less.");continue;}
     try{
       const attachment={id:crypto.randomUUID(),name:file.name||"attachment",mimeType:image?file.type:(file.type||"text/plain"),size:file.size};
       if(image)attachment.data=await readAttachmentDataUrl(file);
@@ -1869,11 +1887,14 @@ function updatePendingAttachment(){
     const chip=document.createElement("div");chip.className="pending-attachment-chip";
     if(attachment.data&&String(attachment.mimeType||"").startsWith("image/")){
       const preview=document.createElement("img");preview.src=attachment.data;preview.alt="";if(index===0)preview.id="pendingAttachmentPreview";chip.append(preview);
+    }else if(attachment.mimeType==="application/pdf"){
+      const icon=document.createElement("span");icon.className="pending-attachment-pdf-icon";icon.textContent="PDF";chip.append(icon);
     }else{
       const icon=document.createElement("span");icon.className="pending-attachment-file-icon";
       icon.textContent=/\.(java|js|jsx|ts|tsx|py|sql|css|html|xml|json|yml|yaml|sh|c|h|cpp|cs|go|rs|php|rb)$/i.test(attachment.name)?"</>":"▤";chip.append(icon);
     }
     const name=document.createElement("b");name.textContent=attachment.name;if(index===0)name.id="pendingAttachmentName";chip.append(name);
+    if(attachment.mimeType==="application/pdf"){const size=document.createElement("small");size.className="pending-attachment-size";size.textContent=formatFileSize(attachment.size);chip.append(size);}
     const remove=document.createElement("button");remove.type="button";remove.className="pending-attachment-remove";remove.textContent="×";remove.setAttribute("aria-label","Remove "+attachment.name);remove.title="Remove file";
     if(index===0)remove.id="removePendingAttachment";
     remove.addEventListener("click",()=>{pendingAttachments=pendingAttachments.filter(item=>item.id!==attachment.id);updatePendingAttachment();input.focus();});
@@ -1883,10 +1904,11 @@ function updatePendingAttachment(){
 }
 input.addEventListener("paste",async event=>{
   const items=Array.from(event.clipboardData?.items||[]);
-  const imageItem=items.find(item=>item.kind==="file"&&String(item.type||"").startsWith("image/"));
-  if(!imageItem)return;
-  const source=imageItem.getAsFile();if(!source)return;
+  const fileItem=items.find(item=>item.kind==="file"&&(String(item.type||"").startsWith("image/")||String(item.type||"").toLowerCase()==="application/pdf"));
+  if(!fileItem)return;
+  const source=fileItem.getAsFile();if(!source)return;
   event.preventDefault();
+  if(attachmentIsPdf(source)){await addPendingFiles([source]);return;}
   try{
     const bitmap=await createImageBitmap(source),canvas=document.createElement("canvas");
     canvas.width=bitmap.width;canvas.height=bitmap.height;canvas.getContext("2d").drawImage(bitmap,0,0);bitmap.close();
