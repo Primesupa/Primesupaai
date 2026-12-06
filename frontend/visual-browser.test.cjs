@@ -414,15 +414,15 @@ test("command palette groups, filters, selected hint and mobile layout", async (
       footerDisplay:getComputedStyle(document.querySelector(".command-footer")).display
     }));
     assert.deepEqual(initial.headings,["Actions","UML templates","Recent chats"]);
-    assert.equal(initial.rows.length,11);
+    assert.equal(initial.rows.length,12);
     const paletteOrder=await page.locator("#commandResults").evaluate(node=>Array.from(node.children,child=>
       child.classList.contains("command-section-heading")?child.textContent:
       child.classList.contains("command-result")?child.querySelector(".command-result-title")?.textContent:"other"));
-    assert.deepEqual(paletteOrder.slice(0,5),["Actions","Start a new chat","Open Image Studio","Open saved memories","UML templates"]);
-    assert.deepEqual(paletteOrder.slice(5,9),["Use-case diagram","Class diagram","Sequence diagram","Recent chats"]);
+    assert.deepEqual(paletteOrder.slice(0,6),["Actions","Start a new chat","Open Image Studio","Create image","Open saved memories","UML templates"]);
+    assert.deepEqual(paletteOrder.slice(6,10),["Use-case diagram","Class diagram","Sequence diagram","Recent chats"]);
     assert.equal(await page.locator(".command-result-enter").count(),1);
-    assert.match(initial.rows[6],/Recent Alpha/);
-    assert.match(initial.rows[10],/Recent Epsilon/);
+    assert.match(initial.rows[7],/Recent Alpha/);
+    assert.match(initial.rows[11],/Recent Epsilon/);
     assert.ok(!initial.rows.some(row=>row.includes("Recent Zeta")));
     assert.equal(initial.selectedHints,1);
     assert.equal(initial.visibleHints,1);
