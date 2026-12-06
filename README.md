@@ -25,7 +25,7 @@ Primesupa is a general-purpose AI chat application backed by Google Gemini. It c
 
 ## Image generation
 - Optional Cloudflare Workers AI image generation using `@cf/black-forest-labs/flux-1-schnell`.
-- Configure `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` on the server to enable it. `IMAGE_DAILY_CAP` is an application safety cap (default 100), not a provider allowance. The feature remains disabled when either Cloudflare variable is missing.
+- Configure `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` on the server to enable it. Create a Workers AI API token in the Cloudflare dashboard, or grant a custom token both `Workers AI - Read` and `Workers AI - Edit` permissions. `IMAGE_DAILY_CAP` is an application safety cap (default 100), not a provider allowance. The feature remains disabled when either Cloudflare variable is missing.
 - Generated images are stored in owner and chat scoped MongoDB documents and served only to the authenticated owner. No image bytes or provider credentials are stored in chat messages or sent to the browser as base64.
 - Image generation has per-user hourly and daily limits and request safety checks.
 - Cloudflare Workers AI currently documents a free allowance of 10,000 Neurons per day, not a published fixed image count. `IMAGE_DAILY_CAP` is Primesupa's independent application safety cap.
