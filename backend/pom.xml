@@ -21,6 +21,8 @@
           <mkdir dir="\${project.build.outputDirectory}/fonts"/>
           <get src="https://github.com/notofonts/latin-greek-cyrillic/releases/download/NotoSans-v2.015/NotoSans-v2.015.zip" dest="\${project.build.directory}/noto-download/noto-sans.zip" skipexisting="true"/>
           <checksum file="\${project.build.directory}/noto-download/noto-sans.zip" algorithm="SHA-256" property="noto.sans.sha256"/>
+          <length file="\${project.build.directory}/noto-download/noto-sans.zip" property="noto.sans.length"/>
+          <echo message="Noto Sans archive SHA-256=\${noto.sans.sha256}; bytes=\${noto.sans.length}"/>
           <condition property="noto.sans.verified"><equals arg1="\${noto.sans.sha256}" arg2="0c34df072a3fa7efbb7cbf34950e1f971a4447cffe365d3a359e2d4089b958f5"/></condition>
           <fail unless="noto.sans.verified" message="Noto Sans v2.015 SHA-256 verification failed."/>
           <get src="https://github.com/notofonts/arabic/releases/download/NotoSansArabic-v2.013/NotoSansArabic-v2.013.zip" dest="\${project.build.directory}/noto-download/noto-sans-arabic.zip" skipexisting="true"/>
