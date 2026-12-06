@@ -1243,7 +1243,7 @@ test("generated image skeleton, rendering, lightbox and responsive dark/light sc
         await generated.waitFor({ state: "visible" });
         await generated.evaluate(img => img.decode());
         assert.equal(await generated.getAttribute("loading"), "lazy");
-        assert.match(await generated.getAttribute("alt"), /generated image/i);
+        assert.match(await generated.getAttribute("alt"), /red fox/i);
         const tapTargets = await page.locator(".generated-image-actions button").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
         if (viewport.width <= 680) assert.ok(tapTargets.every(height => height >= 44), "mobile image actions need 44px tap targets");
         await page.screenshot({ path: path.join(screenshotDir, "generated-image-" + theme + "-" + viewport.width + "x" + viewport.height + ".png") });
