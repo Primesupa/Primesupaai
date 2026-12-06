@@ -805,10 +805,13 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
           if (!response.ok) throw new Error("Image unavailable");
           const sourceBlob = await response.blob();
           if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") throw new Error("Image clipboard unavailable");
-          const bitmap = await createImageBitmap(sourceBlob);
-          const canvas = document.createElement("canvas"); canvas.width = bitmap.width; canvas.height = bitmap.height;
-          canvas.getContext("2d").drawImage(bitmap, 0, 0); bitmap.close();
-          const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+          let png = sourceBlob;
+          if (sourceBlob.type !== "image/png") {
+            const bitmap = await createImageBitmap(sourceBlob);
+            const canvas = document.createElement("canvas"); canvas.width = bitmap.width; canvas.height = bitmap.height;
+            canvas.getContext("2d").drawImage(bitmap, 0, 0); bitmap.close();
+            png = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+          }
           if (!png) throw new Error("Image conversion failed");
           await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
           showMessageToast(article, "Image copied");
