@@ -201,6 +201,7 @@ public final class ChatServer {
     private final ImageRepository imageRepository;
     interface ImageRepository {
         boolean isReady();
+        AuthService.User authenticate(String rawToken);
         org.bson.Document find(String ownerId, String imageId);
     }
     private HttpServer httpServer;
@@ -230,6 +231,9 @@ public final class ChatServer {
         this.authService = authService;
         this.imageRepository = imageRepository == null ? new ImageRepository() {
             @Override public boolean isReady() { return ChatServer.this.database.isSchemaReady(); }
+            @Override public AuthService.User authenticate(String rawToken) {
+                return ChatServer.this.authService.authenticate(rawToken);
+            }
             @Override public org.bson.Document find(String ownerId, String imageId) {
                 return ChatServer.this.database.findImage(ownerId, imageId);
             }
@@ -1200,7 +1204,7 @@ public final class ChatServer {
         if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "Method not allowed", "text/plain"); return; }
         if (authService == null || !imageRepository.isReady()) { send(x, 404, "Not found", "text/plain"); return; }
         try {
-            AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
+            AuthService.User user = imageRepository.authenticate(cookie(x, "primesupa_session"));
             if (user == null) { send(x, 404, "Not found", "text/plain"); return; }
             String id = x.getRequestURI().getPath().substring("/api/images/".length());
             org.bson.Document image = imageRepository.find(user.id(), id);
