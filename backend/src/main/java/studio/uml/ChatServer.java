@@ -788,11 +788,19 @@ public final class ChatServer {
             if (body.length > 5_000_000) { send(x, 413, "{\"error\":\"Chat is too large.\"}", "application/json"); return; }
             JsonNode input = JSON.readTree(body);
             if ("POST".equals(method)) {
-                String id = java.util.UUID.randomUUID().toString();
                 String title = input.path("title").asText("New chat").strip();
                 title = title.isBlank() ? "New chat" : title.substring(0, Math.min(80, title.length()));
-                database.createConversation(new org.bson.Document("_id", id).append("ownerId", user.id()).append("title", title)
-                    .append("mode", normalizeAssistantMode(input.path("mode").asText("general"))));
+                String mode = normalizeAssistantMode(input.path("mode").asText("general"));
+                String branchFrom = input.path("branchFrom").asText("").strip();
+                String id;
+                if (!branchFrom.isBlank()) {
+                    id = createBranchedConversation(user.id(), branchFrom,
+                        input.path("throughMessageId").asText(""), title, mode);
+                } else {
+                    id = java.util.UUID.randomUUID().toString();
+                    database.createConversation(new org.bson.Document("_id", id).append("ownerId", user.id())
+                        .append("title", title).append("mode", mode));
+                }
                 send(x, 201, JSON.writeValueAsString(JSON.createObjectNode().put("id", id)), "application/json");
                 return;
             }
@@ -880,6 +888,50 @@ public final class ChatServer {
         } catch (Exception error) {
             System.err.println("Chat history operation failed (" + error.getClass().getSimpleName() + ").");
             send(x, 503, "{\"error\":\"Chat history could not be updated. Please retry.\"}", "application/json");
+        }
+    }
+
+    private String createBranchedConversation(String ownerId, String sourceChatId, String throughMessageId,
+                                              String title, String mode) {
+        if (!sourceChatId.matches("[a-fA-F0-9-]{36}") || !throughMessageId.matches("[a-fA-F0-9-]{36}")) {
+            throw new IllegalArgumentException("Invalid branch source.");
+        }
+        if (database.findConversation(ownerId, sourceChatId) == null) {
+            throw new SecurityException("Source chat not found.");
+        }
+        java.util.List<org.bson.Document> sourceMessages = database.findConversationMessages(ownerId, sourceChatId);
+        java.util.List<org.bson.Document> copiedMessages = new java.util.ArrayList<>();
+        boolean found = false;
+        String newChatId = java.util.UUID.randomUUID().toString();
+        try {
+            for (org.bson.Document source : sourceMessages) {
+                org.bson.Document copy = new org.bson.Document(source);
+                String newMessageId = java.util.UUID.randomUUID().toString();
+                copy.put("_id", newMessageId);
+                copy.put("ownerId", ownerId);
+                copy.put("conversationId", newChatId);
+                Object sourceImages = source.get("imageIds");
+                if (sourceImages instanceof java.util.List<?> imageIds && !imageIds.isEmpty()) {
+                    java.util.List<String> copiedImageIds = new java.util.ArrayList<>();
+                    for (Object imageId : imageIds) {
+                        String copiedImage = database.copyImageToConversation(ownerId, String.valueOf(imageId), newChatId);
+                        if (copiedImage == null) throw new IllegalArgumentException("A generated image could not be copied.");
+                        copiedImageIds.add(copiedImage);
+                    }
+                    copy.put("imageIds", copiedImageIds);
+                }
+                copiedMessages.add(copy);
+                if (throughMessageId.equals(source.getString("_id"))) { found = true; break; }
+            }
+            if (!found) throw new SecurityException("Source message not found.");
+            database.createConversation(new org.bson.Document("_id", newChatId).append("ownerId", ownerId)
+                .append("title", title).append("mode", mode));
+            database.replaceConversationMessages(ownerId, newChatId, copiedMessages, title);
+            return newChatId;
+        } catch (RuntimeException failure) {
+            database.deleteConversationImages(ownerId, newChatId);
+            database.deleteConversation(ownerId, newChatId);
+            throw failure;
         }
     }
 
