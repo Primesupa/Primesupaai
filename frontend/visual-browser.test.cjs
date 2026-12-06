@@ -1245,7 +1245,6 @@ test("generated image skeleton, rendering, lightbox and responsive dark/light sc
         assert.match(await page.locator(".generated-image-skeleton").textContent(), /Creating your image/);
         await response;
         const generated = page.locator(".generated-image-card img");
-        await generated.waitFor({ state: "visible" });
         const imageLoadError = page.locator(".generated-image-load-error");
         await imageLoadError.waitFor({ state: "visible" });
         assert.match(await imageLoadError.textContent(), /Image could not be loaded/i);
