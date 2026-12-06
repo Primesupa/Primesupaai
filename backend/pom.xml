@@ -48,6 +48,16 @@
           <echo message="NotoSans-Italic.ttf SHA-256=${font.noto.italic.sha256}"/>
           <echo message="NotoSansArabic-Regular.ttf SHA-256=${font.noto.arabic.regular.sha256}"/>
           <echo message="NotoSansArabic-Bold.ttf SHA-256=${font.noto.arabic.bold.sha256}"/>
+          <condition property="font.regular.verified"><equals arg1="${font.noto.regular.sha256}" arg2="f5f552c8c5edb61fe6efb824baf4d4de47b1a8689ab4925ff43f7bd6a4ebece5"/></condition>
+          <condition property="font.bold.verified"><equals arg1="${font.noto.bold.sha256}" arg2="3a08a47daa00cade516425c15c57615aef2fd418ec9811a7b9f465088f92cc05"/></condition>
+          <condition property="font.italic.verified"><equals arg1="${font.noto.italic.sha256}" arg2="126522ae1bb9cd92120287fc47dfc74ef981e73931d93e52c565fb7e09b2d74a"/></condition>
+          <condition property="font.arabic.regular.verified"><equals arg1="${font.noto.arabic.regular.sha256}" arg2="7ed3fe069312aceac454f17cf613a30f95271d6ed7ce58005ed4d016bd3823d7"/></condition>
+          <condition property="font.arabic.bold.verified"><equals arg1="${font.noto.arabic.bold.sha256}" arg2="5ccd1a8914f7c7e8aa8050f2c7c37b10fc5e855f06583c2a2248a436aad3fc0f"/></condition>
+          <fail unless="font.regular.verified" message="Noto Sans Regular font SHA-256 verification failed."/>
+          <fail unless="font.bold.verified" message="Noto Sans Bold font SHA-256 verification failed."/>
+          <fail unless="font.italic.verified" message="Noto Sans Italic font SHA-256 verification failed."/>
+          <fail unless="font.arabic.regular.verified" message="Noto Sans Arabic Regular font SHA-256 verification failed."/>
+          <fail unless="font.arabic.bold.verified" message="Noto Sans Arabic Bold font SHA-256 verification failed."/>
           <available file="\${project.build.outputDirectory}/fonts/NotoSans-Regular.ttf" property="font.regular"/>
           <available file="\${project.build.outputDirectory}/fonts/NotoSans-Bold.ttf" property="font.bold"/>
           <available file="\${project.build.outputDirectory}/fonts/NotoSans-Italic.ttf" property="font.italic"/>
