@@ -1349,7 +1349,7 @@ public final class ChatServer {
                     if ("application/pdf".equals(attachment.path("mimeType").asText(""))) {
                         pdfCount++; pdfBytes += size;
                         if (pdfCount > MAX_PDF_ATTACHMENTS || pdfBytes > 30L * 1024 * 1024 || signedIn == null || chatId == null)
-                            throw new IllegalArgumentException("Attach up to 3 PDFs, each no larger than 10 MB, in a saved chat.");
+                            throw new IllegalArgumentException("Attach up to 3 PDFs, 10 MB combined, in a saved chat.");
                         org.bson.Document storedPdf = database.findPdf(signedIn.id(), attachment.path("id").asText(""));
                         if (storedPdf == null || !chatId.equals(storedPdf.getString("conversationId")))
                             throw new IllegalArgumentException("PDF file not found.");

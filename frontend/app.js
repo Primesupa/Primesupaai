@@ -1911,7 +1911,7 @@ async function addPendingFiles(files){
       const pdfCount=pendingAttachments.filter(item=>item.mimeType==="application/pdf").length;
       const pdfBytes=pendingAttachments.filter(item=>item.mimeType==="application/pdf").reduce((sum,item)=>sum+(Number(item.size)||0),0);
       if(pdfCount>=MAX_PDF_ATTACHMENTS){errors.push("You can attach up to 3 PDFs per message.");continue;}
-      if(pdfBytes+file.size>MAX_PDF_TOTAL_BYTES){errors.push("PDF attachments must total 30 MB or less.");continue;}
+      if(pdfBytes+file.size>MAX_PDF_TOTAL_BYTES){errors.push("PDF attachments must total 10 MB or less.");continue;}
       try{
         const header=new Uint8Array(await file.slice(0,5).arrayBuffer());
         if(header.length!==5||String.fromCharCode(...header)!=="%PDF-"){errors.push((file.name||"This file")+" does not contain a valid PDF header.");continue;}
