@@ -445,6 +445,24 @@ public final class MongoDatabaseService implements AutoCloseable {
         if (ownerId == null || imageId == null || !imageId.matches("[a-fA-F0-9-]{36}")) return null;
         return collection("images").find(imageOwnerFilter(ownerId, imageId)).first();
     }
+
+    public String copyImageToConversation(String ownerId, String sourceImageId, String targetConversationId) {
+        Document source = findImage(ownerId, sourceImageId);
+        if (source == null || targetConversationId == null || targetConversationId.isBlank()) return null;
+        String copiedId = java.util.UUID.randomUUID().toString();
+        Document copy = new Document(source);
+        copy.put("_id", copiedId);
+        copy.put("conversationId", targetConversationId);
+        copy.put("createdAt", new java.util.Date());
+        collection("images").insertOne(copy);
+        return copiedId;
+    }
+
+    public void deleteConversationImages(String ownerId, String conversationId) {
+        if (ownerId != null && conversationId != null) {
+            collection("images").deleteMany(imagesForChatFilter(ownerId, conversationId));
+        }
+    }
     public void deleteUserImages(String ownerId) {
         if (ownerId != null && !ownerId.isBlank()) collection("images").deleteMany(Filters.eq("ownerId", ownerId));
     }
