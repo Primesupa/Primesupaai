@@ -405,6 +405,7 @@ public final class MongoDatabaseService implements AutoCloseable {
     public long deleteAllConversations(String ownerId) {
         collection("messages").deleteMany(Filters.eq("ownerId", ownerId));
         collection("images").deleteMany(Filters.eq("ownerId", ownerId));
+        collection("pdf_files").deleteMany(Filters.eq("ownerId", ownerId));
         return collection("conversations").deleteMany(Filters.eq("ownerId", ownerId)).getDeletedCount();
     }
 
@@ -469,7 +470,7 @@ public final class MongoDatabaseService implements AutoCloseable {
     }
     public String storePdf(String ownerId, String conversationId, byte[] bytes, String title, String fileName, int pages) {
         if (ownerId == null || ownerId.isBlank() || conversationId == null || conversationId.isBlank()
-            || bytes == null || bytes.length < 5 || bytes.length > 5 * 1024 * 1024
+            || bytes == null || bytes.length < 5 || bytes.length > 10 * 1024 * 1024
             || bytes[0] != '%' || bytes[1] != 'P' || bytes[2] != 'D' || bytes[3] != 'F'
             || pages < 1 || pages > 30) throw new IllegalArgumentException("Invalid PDF.");
         String id = java.util.UUID.randomUUID().toString();
