@@ -22,6 +22,12 @@ Primesupa is a general-purpose AI chat application backed by Google Gemini. It c
 - UML use-case, class, sequence, activity and state-machine reference examples.
 - No arbitrary shell execution exposed by the web application.
 
+## Image generation
+- Optional Cloudflare Workers AI image generation using `@cf/black-forest-labs/flux-1-schnell`.
+- Configure `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` on the server to enable it. `IMAGE_DAILY_CAP` is an application safety cap (default 100), not a provider allowance. The feature remains disabled when either Cloudflare variable is missing.
+- Generated images are stored in owner and chat scoped MongoDB documents and served only to the authenticated owner. No image bytes or provider credentials are stored in chat messages or sent to the browser as base64.
+- Image generation has per-user hourly and daily limits and request safety checks.
+
 ## Tools currently available
 
 Gemini receives function declarations and decides which tools to use for each request:

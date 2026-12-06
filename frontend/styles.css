@@ -2614,3 +2614,23 @@ img[src="/brand-mark.svg"]{object-fit:contain}
   .composer-actions .mode-picker-trigger{display:inline-flex!important;max-width:145px;font-size:11px;padding:4px 8px}
   .composer-actions .mode-picker{position:fixed;left:auto;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));width:286px;max-width:calc(100vw - 24px);margin:0;border-radius:16px}
 }
+
+/* Generated images */
+.generated-image-skeleton{width:min(100%,520px);display:grid;gap:12px;padding:12px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+.generated-image-skeleton-art{width:100%;aspect-ratio:1/1;border-radius:11px;background:linear-gradient(100deg,var(--surface-soft) 20%,var(--surface-hover) 42%,var(--surface-soft) 64%);background-size:220% 100%;animation:image-skeleton-pulse 1.4s ease-in-out infinite}
+.generated-image-skeleton span{font-size:13px;color:var(--muted)}
+@keyframes image-skeleton-pulse{to{background-position-x:-220%}}
+.generated-image-gallery{display:grid;gap:12px;width:min(100%,640px);margin-top:14px}
+.generated-image-card{min-width:0;border:1px solid var(--border);border-radius:16px;padding:8px;background:var(--surface)}
+.generated-image-card>img{display:block;width:100%;max-width:100%;aspect-ratio:1/1;object-fit:contain;border-radius:11px;background:var(--surface-soft);cursor:zoom-in}
+.generated-image-card>img:focus-visible{outline:2px solid var(--color-accent);outline-offset:3px}
+.generated-image-actions{display:flex;gap:8px;padding:8px 0 0}
+.generated-image-actions button{min-height:44px;padding:8px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface-soft);color:var(--text);cursor:pointer}
+.generated-image-actions button:hover{background:var(--surface-hover)}
+.generated-image-lightbox[hidden]{display:none!important}
+.generated-image-lightbox{position:fixed;z-index:5000;inset:0;display:grid;place-items:center;padding:56px 18px 24px;background:rgba(0,0,0,.88);backdrop-filter:blur(8px)}
+.generated-image-lightbox img{display:block;max-width:min(100%,1400px);max-height:calc(100dvh - 90px);object-fit:contain;border-radius:12px}
+.generated-image-lightbox-close{position:absolute;top:calc(12px + env(safe-area-inset-top));right:16px;width:44px;height:44px;border:1px solid rgba(255,255,255,.35);border-radius:50%;background:#222;color:#fff;font-size:28px;line-height:1;cursor:pointer}
+body.image-lightbox-open{overflow:hidden}
+@media(max-width:680px){.generated-image-actions button{flex:1}.generated-image-lightbox{padding:60px 8px 16px}.generated-image-lightbox img{max-height:calc(100dvh - 90px)}}
+@media(prefers-reduced-motion:reduce){.generated-image-skeleton-art{animation:none}}
