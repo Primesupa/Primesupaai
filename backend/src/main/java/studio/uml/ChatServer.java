@@ -737,7 +737,8 @@ public final class ChatServer {
                     ObjectNode item = JSON.createObjectNode().put("role", message.getString("role"))
                         .put("content", message.getString("content"))
                         .put("messageId", message.getString("_id"))
-                        .put("timestamp", dateMillis(message.get("createdAt")));
+                        .put("timestamp", dateMillis(message.get("createdAt")))
+                        .put("mode", normalizeAssistantMode(message.getString("mode")));
                     if ("assistant".equals(message.getString("role"))) {
                         String feedback = message.getString("feedback");
                         if (feedback != null) item.put("feedback", feedback); else item.putNull("feedback");
@@ -821,6 +822,7 @@ public final class ChatServer {
                 org.bson.Document doc = new org.bson.Document("_id", messageId)
                     .append("ownerId", user.id()).append("conversationId", suffix)
                     .append("role", role).append("content", content)
+                    .append("mode", normalizeAssistantMode(item.path("mode").asText(input.path("mode").asText("general"))))
                     .append("createdAt", new java.util.Date(item.path("timestamp").asLong(System.currentTimeMillis())));
                 org.bson.Document previous = previousMessages.get(messageId);
                 if (role.equals("assistant") && previous != null && previous.containsKey("feedback")) {
