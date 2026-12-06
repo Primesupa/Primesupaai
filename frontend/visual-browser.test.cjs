@@ -1437,8 +1437,9 @@ test("assistant action toolbar, feedback, menus, regeneration and generated imag
         await page.screenshot({ path: path.join(screenshotDir, "message-feedback-" + theme + "-" + viewport.width + "x" + viewport.height + ".png") });
         await feedbackPopover.getByRole("button", { name: "Too long" }).click();
         await feedbackPopover.locator("textarea").fill("Please make this more concise.");
+        const submittedFeedback = page.waitForResponse(item => item.url().includes("/api/message-feedback/"));
         await feedbackPopover.getByRole("button", { name: "Submit" }).click();
-        await page.waitForResponse(item => item.url().includes("/api/message-feedback/"));
+        await submittedFeedback;
         assert.equal(await toolbar.getByRole("button", { name: "Good response" }).getAttribute("aria-pressed"), "false");
         assert.equal(await toolbar.getByRole("button", { name: "Bad response" }).getAttribute("aria-pressed"), "true");
         assert.deepEqual(feedbackCalls.at(-1), { feedback: "down", reason: "Too long", text: "Please make this more concise." });
