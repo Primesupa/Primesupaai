@@ -1337,7 +1337,14 @@ test("assistant action toolbar, feedback, menus, regeneration and generated imag
             writeText: async value => { window.__copiedText = value; },
             write: async value => { window.__copiedImage = value; }
           }});
-          window.ClipboardItem = class { constructor(value) { this.value = value; } };
+          Object.defineProperty(window, "ClipboardItem", { configurable: true, value: class { constructor(value) { this.value = value; } } });
+          Object.defineProperty(window, "createImageBitmap", { configurable: true, value: async () => ({
+            width: 1, height: 1, close() {}
+          }) });
+          const originalToBlob = HTMLCanvasElement.prototype.toBlob;
+          HTMLCanvasElement.prototype.toBlob = function(callback) {
+            callback(new Blob([png], { type: "image/png" }));
+          };
         });
         let stored = null;
         let chatCalls = 0;
