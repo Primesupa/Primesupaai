@@ -73,7 +73,7 @@ public final class PdfDocumentService {
         }
         String subtitle=esc(clean(in.path("subtitle").asText(""),300)),author=esc(clean(in.path("author").asText(""),160)),date=esc(clean(in.path("date").asText(""),80));
         return "<?xml version='1.0' encoding='UTF-8'?>\n<!DOCTYPE html><html xmlns='http://www.w3.org/1999/xhtml' lang='"+lang+"' dir='"+dir+"'><head><meta http-equiv='Content-Type' content='text/html; charset=UTF-8'/><style>"
-        +"@page{size:"+("LETTER".equals(size)?"Letter":"A4")+";margin:20mm 18mm 20mm;@bottom-center{content:'Page ' counter(page) ' of ' counter(pages);font:9pt 'Noto Sans';color:#777}}"
+        +"@page{size:"+("LETTER".equals(size)?"Letter":"A4")+";margin:20mm 18mm 20mm;@bottom-center{content:'Page ' counter(page) ' of ' counter(pages);font:9pt 'Noto Sans';color:#777;direction:ltr;unicode-bidi:bidi-override}}"
         +"html,body{font-family:'Noto Sans','Noto Sans Arabic';font-size:10.5pt;line-height:1.55;color:#242424}body{direction:"+dir+"}.header{border-bottom:2px solid #F6821F;padding-bottom:12pt;margin-bottom:22pt}"
         +"body.template-cv h1{font-size:29pt}body.template-cv h2{border-bottom:1px solid #e8e3dc;padding-bottom:4pt}body.template-invoice table{margin-top:20pt}body.template-letter .header{margin-bottom:30pt}body.template-report .header{padding-bottom:16pt}"
         +"h1{font-size:25pt;line-height:1.2;margin:0 0 5pt;color:#F6821F}h2{font-size:17pt;margin:20pt 0 8pt;color:#F6821F}h3{font-size:13pt;margin:15pt 0 6pt;color:#F6821F}"
