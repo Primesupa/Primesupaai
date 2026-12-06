@@ -55,7 +55,7 @@ public final class PdfDocumentService {
             return new GeneratedPdf(bytes,title,pages,name.substring(0,Math.min(90,name.length()))+".pdf");
         }
     }
-    private static void requireFonts(){for(String n:new String[]{"NotoSans-Regular.ttf","NotoSans-Bold.ttf","NotoSans-Italic.ttf","NotoSansArabic-Regular.ttf","NotoSansArabic-Bold.ttf"})try(InputStream s=PdfDocumentService.class.getResourceAsStream("/fonts/"+n)){if(s==null)throw new IllegalStateException("PDF_FONTS_UNAVAILABLE");}catch(java.io.IOException e){throw new IllegalStateException("PDF_FONTS_UNAVAILABLE");}}
+    private static void requireFonts(){for(String n:new String[]{"NotoSans-Regular.ttf","NotoSans-Bold.ttf","NotoSans-Italic.ttf","NotoSansArabic-Regular.ttf","NotoSansArabic-Bold.ttf"})try(InputStream s=PdfDocumentService.class.getResourceAsStream("/fonts/"+n)){if(s==null){System.err.println("PDF creation unavailable: required bundled font missing: "+n);throw new IllegalStateException("PDF_FONTS_UNAVAILABLE");}}catch(java.io.IOException e){System.err.println("PDF creation unavailable: could not read bundled font: "+n);throw new IllegalStateException("PDF_FONTS_UNAVAILABLE");}}
     private static InputStream font(String n){InputStream s=PdfDocumentService.class.getResourceAsStream("/fonts/"+n);if(s==null)throw new IllegalStateException("PDF_FONTS_UNAVAILABLE");return s;}
     static String html(JsonNode in,String title,String template,String lang,String dir,String size,JsonNode blocks){
         StringBuilder body=new StringBuilder();
@@ -72,7 +72,7 @@ public final class PdfDocumentService {
             }
         }
         String subtitle=esc(clean(in.path("subtitle").asText(""),300)),author=esc(clean(in.path("author").asText(""),160)),date=esc(clean(in.path("date").asText(""),80));
-        return "<!doctype html><html lang='"+lang+"' dir='"+dir+"'><head><meta charset='UTF-8'/><style>"
+        return "<?xml version='1.0' encoding='UTF-8'?>\\n<!DOCTYPE html><html xmlns='http://www.w3.org/1999/xhtml' lang='"+lang+"' dir='"+dir+"'><head><meta http-equiv='Content-Type' content='text/html; charset=UTF-8'/><style>"
         +"@page{size:"+("LETTER".equals(size)?"Letter":"A4")+";margin:20mm 18mm 20mm;@bottom-center{content:'Page ' counter(page) ' of ' counter(pages);font:9pt 'Noto Sans';color:#777}}"
         +"html,body{font-family:'Noto Sans','Noto Sans Arabic';font-size:10.5pt;line-height:1.55;color:#242424}body{direction:"+dir+"}.header{border-bottom:2px solid #F6821F;padding-bottom:12pt;margin-bottom:22pt}"
         +"body.template-cv h1{font-size:29pt}body.template-cv h2{border-bottom:1px solid #e8e3dc;padding-bottom:4pt}body.template-invoice table{margin-top:20pt}body.template-letter .header{margin-bottom:30pt}body.template-report .header{padding-bottom:16pt}"

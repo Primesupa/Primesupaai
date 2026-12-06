@@ -65,10 +65,9 @@ class PdfDocumentServiceTest {
 
     @Test void bsonBinaryRoundTripReturnsExactPdfBytes() {
         byte[] expected = "%PDF-1.7 test".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
-        BsonDocument encoded = new BsonDocument("data", new BsonBinary(expected));
-        BsonDocument decoded = BsonDocument.parse(encoded.toJson());
-        Document stored = new Document("data", decoded.getBinary("data"));
-        assertArrayEquals(expected, MongoDatabaseService.pdfData(stored));
+        Document encoded = new Document("data", new org.bson.types.Binary(expected));
+        Document decoded = Document.parse(encoded.toJson());
+        assertArrayEquals(expected, MongoDatabaseService.pdfData(decoded));
     }
 
     @Test void signedInSavedChatRegistersGeneratePdfTool() {
