@@ -159,8 +159,8 @@ class ImageGenerationServiceTest {
             return CompletableFuture.failedFuture(new UnsupportedOperationException());
         }
     }
-    private record MockResponse(String body, HttpRequest request) implements HttpResponse<String> {
-        public int statusCode(){return 200;}
+    private record MockResponse(int status, String body, HttpRequest request) implements HttpResponse<String> {
+        public int statusCode(){return status;}
         public Optional<HttpResponse<String>> previousResponse(){return Optional.empty();}
         public HttpHeaders headers(){return HttpHeaders.of(Map.of(), (a,b)->true);}
         public String body(){return body;}
