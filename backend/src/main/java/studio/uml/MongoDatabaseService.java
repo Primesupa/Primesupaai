@@ -339,8 +339,7 @@ public final class MongoDatabaseService implements AutoCloseable {
                 String expiredId = expired.getString("_id");
                 collection("messages").deleteMany(Filters.and(Filters.eq("ownerId", ownerId),
                     Filters.eq("conversationId", expiredId)));
-                collection("images").deleteMany(Filters.and(Filters.eq("ownerId", ownerId),
-                    Filters.eq("conversationId", expiredId)));
+                collection("images").deleteMany(imagesForChatFilter(ownerId, expiredId));
                 collection("conversations").deleteOne(Filters.and(Filters.eq("_id", expiredId),
                     Filters.eq("ownerId", ownerId)));
             }
@@ -380,8 +379,7 @@ public final class MongoDatabaseService implements AutoCloseable {
         if (owned == null) return false;
         collection("messages").deleteMany(Filters.and(Filters.eq("ownerId", ownerId),
             Filters.eq("conversationId", conversationId)));
-        collection("images").deleteMany(Filters.and(Filters.eq("ownerId", ownerId),
-            Filters.eq("conversationId", conversationId)));
+        collection("images").deleteMany(imagesForChatFilter(ownerId, conversationId));
         collection("conversations").deleteOne(Filters.and(Filters.eq("_id", conversationId),
             Filters.eq("ownerId", ownerId)));
         return true;
@@ -409,9 +407,17 @@ public final class MongoDatabaseService implements AutoCloseable {
             || bytes.length > ImageGenerationService.MAX_IMAGE_BYTES) throw new IllegalArgumentException("Invalid image data.");
         collection("images").insertOne(image);
     }
+    static org.bson.conversions.Bson imageOwnerFilter(String ownerId, String imageId) {
+        return Filters.and(Filters.eq("_id", imageId), Filters.eq("ownerId", ownerId));
+    }
+
+    static org.bson.conversions.Bson imagesForChatFilter(String ownerId, String conversationId) {
+        return Filters.and(Filters.eq("ownerId", ownerId), Filters.eq("conversationId", conversationId));
+    }
+
     public Document findImage(String ownerId, String imageId) {
         if (ownerId == null || imageId == null || !imageId.matches("[a-fA-F0-9-]{36}")) return null;
-        return collection("images").find(Filters.and(Filters.eq("_id", imageId), Filters.eq("ownerId", ownerId))).first();
+        return collection("images").find(imageOwnerFilter(ownerId, imageId)).first();
     }
     public void deleteUserImages(String ownerId) {
         if (ownerId != null && !ownerId.isBlank()) collection("images").deleteMany(Filters.eq("ownerId", ownerId));
