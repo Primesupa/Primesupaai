@@ -105,7 +105,7 @@ public final class ImageGenerationService {
             || java.util.regex.Pattern.compile("\\b(build|make|create|design)\\b.{0,40}\\b(bomb|explosive|weapon for attack|poison|illegal drug)\\b").matcher(p).find();
     }
 
-    private void reserve(String ownerId, long now) {
+    void reserve(String ownerId, long now) {
         long hour = Math.floorDiv(now, 3_600_000L) * 3_600_000L;
         long day = Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).truncatedTo(ChronoUnit.DAYS).toInstant().toEpochMilli();
         synchronized (ImageGenerationService.class) {
@@ -123,6 +123,8 @@ public final class ImageGenerationService {
             GLOBAL_DAILY = new Window(day, GLOBAL_DAILY.count + 1);
         }
     }
+
+    static void resetLimitsForTests() { synchronized (ImageGenerationService.class) { USER_HOURLY.clear(); USER_DAILY.clear(); GLOBAL_DAILY = new Window(0, 0); } }
 
     private static String resetIn(long millis) {
         long minutes = Math.max(1, (millis + 59_999L) / 60_000L);
