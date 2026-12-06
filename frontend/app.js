@@ -614,7 +614,7 @@ async function branchMessageInNewChat(article) {
       const priorUser = [...copied.slice(0, indexInChat)].reverse().find(entry => entry.role === "user");
       addMessage(item.role, item.content, null, false, item.attachments || item.attachment || null, false, false,
         item.sources || null, item.imageIds || [], priorUser?.content || item.content,
-        { messageId: item.messageId, feedback: item.feedback, timestamp: item.timestamp, mode: item.mode });
+        { messageId: item.messageId, feedback: item.feedback, timestamp: item.timestamp, mode: item.mode, model: item.model });
     });
     showConversation(); renderChatHistory(); saveChatCollection();
     messages.scrollTop = messages.scrollHeight;
@@ -642,7 +642,7 @@ function createMessageMoreMenu(article, trigger, text, options) {
   const info = document.createElement("div"); info.className = "message-more-info"; info.setAttribute("role", "none");
   const date = new Date(Number(options.timestamp) || Date.now());
   const messageMode = options.mode === "american" ? "American Era" : options.mode === "general" ? "General assistant" : (activeChatMode === "american" ? "American Era" : "General assistant");
-  info.textContent = date.toLocaleString() + " · Primesupa · " + messageMode;
+  info.textContent = date.toLocaleString() + " · " + (options.model || "Google Gemini") + " · " + messageMode;
   menu.append(divider, info);
   positionMessagePopover(menu, trigger, 230);
   const items = [...menu.querySelectorAll('[role="menuitem"]')];
@@ -1008,7 +1008,7 @@ async function submit(text, attachmentOverride = null) {
       assistantMessage.append(errorNote, retry);
     }
     conversationHistory.push({ role: "user", content: messageText, messageId: userMessageId, timestamp: Date.now(), mode: activeChatMode, ...(attachments.length ? { attachments } : {}) },
-      { role: "assistant", content: reply, messageId: assistantMessageId, timestamp: Date.now(), mode: activeChatMode,
+      { role: "assistant", content: reply, messageId: assistantMessageId, timestamp: Date.now(), mode: activeChatMode, model: data.model || "Google Gemini",
         ...(Array.isArray(data.researchSources) && data.researchSources.length ? { sources: data.researchSources } : {}),
         ...(Array.isArray(data.imageIds) && data.imageIds.length ? { imageIds: data.imageIds } : {}) });
     if (conversationHistory.length > 16) conversationHistory = conversationHistory.slice(-16);
