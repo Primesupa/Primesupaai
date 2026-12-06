@@ -752,6 +752,8 @@ public final class ChatServer {
                         .put("timestamp", dateMillis(message.get("createdAt")))
                         .put("mode", normalizeAssistantMode(message.getString("mode")))
                         .put("model", message.getString("model") == null ? llm.modelName() : message.getString("model"));
+                    Object pdfMeta = message.get("pdf");
+                    if (pdfMeta instanceof org.bson.Document pdfDocument) item.set("pdf", JSON.valueToTree(pdfDocument));
                     if ("assistant".equals(message.getString("role"))) {
                         String feedback = message.getString("feedback");
                         if (feedback != null) item.put("feedback", feedback); else item.putNull("feedback");
@@ -863,6 +865,13 @@ public final class ChatServer {
                     try {
                         for (JsonNode attachment : attachments) {
                             attachmentBytes += validateChatAttachment(attachment);
+                            if ("application/pdf".equals(attachment.path("mimeType").asText(""))) {
+                                pdfCount++;
+                                org.bson.Document storedPdf = database.findPdf(user.id(), attachment.path("id").asText(""));
+                                if (pdfCount > MAX_PDF_ATTACHMENTS || storedPdf == null
+                                    || !suffix.equals(storedPdf.getString("conversationId")))
+                                    throw new IllegalArgumentException("Invalid PDF reference.");
+                            }
                             if (attachmentBytes > MAX_ATTACHMENT_TOTAL_BYTES) {
                                 send(x, 413, "{\"error\":\"Attachments must total 3 MB or less per message.\"}", "application/json"); return;
                             }
@@ -872,6 +881,15 @@ public final class ChatServer {
                         send(x, 400, "{\"error\":\"Chat attachment is invalid or unsupported.\"}", "application/json"); return;
                     }
                     if (!storedAttachments.isEmpty()) doc.append("attachments", storedAttachments);
+                }
+                if (role.equals("assistant") && item.path("pdf").isObject()) {
+                    String pdfId = item.path("pdf").path("id").asText("");
+                    org.bson.Document storedPdf = database.findPdf(user.id(), pdfId);
+                    if (storedPdf == null || !suffix.equals(storedPdf.getString("conversationId")))
+                        throw new IllegalArgumentException("Invalid PDF reference.");
+                    doc.append("pdf", new org.bson.Document("id", pdfId)
+                        .append("title", storedPdf.getString("title")).append("fileName", storedPdf.getString("fileName"))
+                        .append("pages", storedPdf.getInteger("pages", 1)).append("size", storedPdf.getInteger("size", 0)));
                 }
                 if (role.equals("assistant") && item.path("imageIds").isArray()) {
                     java.util.List<String> ids = new java.util.ArrayList<>();
