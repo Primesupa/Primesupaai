@@ -331,6 +331,344 @@ function downloadTextBlob(blob, fileName) {
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+const MESSAGE_ACTION_PATHS = {
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  up: '<path d="M7 10v11H4V10h3Zm0 0 5-7a2 2 0 0 1 2 2l-1 5h5a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H7"/>',
+  down: '<path d="M7 14V3H4v11h3Zm0 0 5 7a2 2 0 0 0 2-2l-1-5h5a2 2 0 0 0 2-2l-2-7a2 2 0 0 0-2-2H7"/>',
+  retry: '<path d="M20 7v5h-5"/><path d="M20 12a8 8 0 1 0 2 5"/>',
+  speaker: '<path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="M17 9a5 5 0 0 1 0 6M19.5 6.5a9 9 0 0 1 0 11"/>',
+  share: '<path d="M12 16V4m-4 4 4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
+  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 19h14"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>'
+};
+function messageActionIcon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.75");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = MESSAGE_ACTION_PATHS[name] || MESSAGE_ACTION_PATHS.more;
+  return svg;
+}
+function messageActionButton(name, label, action) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "message-action-button";
+  button.dataset.action = name;
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.append(messageActionIcon(name));
+  const tooltip = document.createElement("span");
+  tooltip.className = "message-action-tooltip";
+  tooltip.textContent = label;
+  button.append(tooltip);
+  button.addEventListener("click", action);
+  return button;
+}
+function showMessageToast(article, message) {
+  let toast = article.querySelector(".message-action-toast");
+  if (!toast) {
+    toast = document.createElement("span");
+    toast.className = "message-action-toast";
+    toast.setAttribute("role", "status");
+    toast.setAttribute("aria-live", "polite");
+    article.append(toast);
+  }
+  toast.textContent = message;
+  toast.hidden = false;
+  clearTimeout(toast._hideTimer);
+  toast._hideTimer = window.setTimeout(() => { toast.hidden = true; }, 1800);
+}
+async function copyMessageText(article, value, button = null) {
+  let copied = false;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(String(value || ""));
+      copied = true;
+    }
+  } catch (_) {}
+  if (!copied) {
+    const field = document.createElement("textarea");
+    field.value = String(value || "");
+    field.setAttribute("readonly", "");
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    field.style.pointerEvents = "none";
+    document.body.append(field);
+    field.select();
+    try { copied = document.execCommand("copy"); } catch (_) { copied = false; }
+    field.remove();
+  }
+  if (copied) {
+    showMessageToast(article, "Copied");
+    if (button) {
+      button.replaceChildren(messageActionIcon("check"));
+      button.classList.add("is-copied");
+      window.setTimeout(() => {
+        if (button.isConnected) { button.replaceChildren(messageActionIcon("copy"), button.querySelector(".message-action-tooltip") || document.createElement("span")); button.classList.remove("is-copied"); }
+      }, 1500);
+    }
+  } else showMessageToast(article, "Copy is unavailable in this browser");
+  return copied;
+}
+function stripMarkdownForSpeech(value) {
+  return String(value || "")
+    .replace(/```[\s\S]*?```/g, " Code block omitted. ")
+    .replace(/`[^`]*`/g, " ")
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/^\s*>\s?/gm, "")
+    .replace(/^\s*(?:[-*+] |\d+[.)] )/gm, "")
+    .replace(/[*_~]{1,3}/g, "")
+    .replace(/\|/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+let activeSpeechButton = null;
+function stopAssistantSpeech() {
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  activeSpeechButton?.classList.remove("is-active");
+  activeSpeechButton = null;
+}
+function readAssistantMessage(article, button) {
+  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
+  if (activeSpeechButton === button && window.speechSynthesis.speaking) { stopAssistantSpeech(); return; }
+  stopAssistantSpeech();
+  const text = stripMarkdownForSpeech(article.querySelector(".message-body")?.innerText || "");
+  if (!text) return;
+  const utterance = new SpeechSynthesisUtterance(text);
+  const language = /[\u0600-\u06FF]/.test(text) ? "ar" : /[àâçéèêëîïôûùüÿœæ]/i.test(text) ? "fr" : "en";
+  const voices = window.speechSynthesis.getVoices();
+  utterance.voice = voices.find(voice => voice.lang.toLowerCase().startsWith(language)) || voices.find(voice => voice.default) || null;
+  utterance.lang = utterance.voice?.lang || (language === "ar" ? "ar" : language === "fr" ? "fr-FR" : "en-US");
+  utterance.onend = utterance.onerror = () => {
+    if (activeSpeechButton === button) { button.classList.remove("is-active"); activeSpeechButton = null; }
+  };
+  activeSpeechButton = button;
+  button.classList.add("is-active");
+  window.speechSynthesis.speak(utterance);
+}
+function refreshAssistantToolbarStates() {
+  const toolbars = [...messages.querySelectorAll(".message.assistant .message-toolbar")];
+  toolbars.forEach(toolbar => toolbar.closest(".message")?.classList.remove("is-latest-assistant"));
+  const latest = toolbars.at(-1)?.closest(".message");
+  latest?.classList.add("is-latest-assistant");
+}
+function closeMessageMenu(menu, focus = false) {
+  if (!menu) return;
+  menu.remove();
+  if (focus && menu._trigger?.isConnected) menu._trigger.focus();
+}
+function positionMessagePopover(popover, trigger, width = 270) {
+  document.body.append(popover);
+  const rect = trigger.getBoundingClientRect();
+  const safeWidth = Math.min(width, window.innerWidth - 24);
+  const height = Math.min(popover.scrollHeight || 240, window.innerHeight - 24);
+  const left = Math.max(12, Math.min(rect.left, window.innerWidth - safeWidth - 12));
+  const below = window.innerHeight - rect.bottom - 12;
+  const top = below >= Math.min(height, 260) || below >= rect.top
+    ? Math.min(rect.bottom + 8, window.innerHeight - height - 12)
+    : Math.max(12, rect.top - height - 8);
+  popover.style.width = safeWidth + "px";
+  popover.style.left = left + "px";
+  popover.style.top = top + "px";
+}
+function openMessageFeedback(article, trigger, feedback = "down") {
+  document.querySelector(".message-feedback-popover")?.remove();
+  const popover = document.createElement("section");
+  popover.className = "message-feedback-popover";
+  popover.setAttribute("aria-label", "Tell us what went wrong");
+  const heading = document.createElement("strong");
+  heading.textContent = feedback === "down" ? "What could be better?" : "Report a problem";
+  const chips = document.createElement("div");
+  chips.className = "message-feedback-reasons";
+  let selected = "";
+  ["Not accurate", "Not helpful", "Unsafe", "Too long", "Other"].forEach(reason => {
+    const chip = document.createElement("button");
+    chip.type = "button"; chip.textContent = reason; chip.setAttribute("aria-pressed", "false");
+    chip.addEventListener("click", () => {
+      selected = selected === reason ? "" : reason;
+      chips.querySelectorAll("button").forEach(item => item.setAttribute("aria-pressed", String(item.textContent === selected)));
+    });
+    chips.append(chip);
+  });
+  const detail = document.createElement("textarea");
+  detail.maxLength = 500; detail.rows = 2; detail.placeholder = "Add details (optional)";
+  const footer = document.createElement("div"); footer.className = "message-feedback-footer";
+  const skip = document.createElement("button"); skip.type = "button"; skip.textContent = "Skip";
+  const submitFeedback = document.createElement("button"); submitFeedback.type = "button"; submitFeedback.textContent = "Submit";
+  const finish = async includeDetails => {
+    skip.disabled = submitFeedback.disabled = true;
+    try {
+      await sendMessageFeedback(article, feedback, includeDetails ? selected : "", includeDetails ? detail.value : "");
+      popover.remove();
+    } finally { skip.disabled = submitFeedback.disabled = false; }
+  };
+  skip.addEventListener("click", () => finish(false));
+  submitFeedback.addEventListener("click", () => finish(true));
+  footer.append(skip, submitFeedback);
+  popover.append(heading, chips, detail, footer);
+  positionMessagePopover(popover, trigger, 300);
+  popover.querySelector("button")?.focus();
+  popover._trigger = trigger;
+  popover.addEventListener("keydown", event => {
+    if (event.key === "Escape") { event.preventDefault(); popover.remove(); trigger.focus(); }
+  });
+  const outside = event => {
+    if (!popover.contains(event.target) && event.target !== trigger) { popover.remove(); document.removeEventListener("pointerdown", outside, true); }
+  };
+  document.addEventListener("pointerdown", outside, true);
+}
+async function sendMessageFeedback(article, feedback, reason = "", text = "") {
+  try {
+    await chatSyncQueue;
+    if (!activeChatId || !article.dataset.messageId) throw new Error("Save this conversation before sending feedback.");
+    await chatApi("/api/message-feedback/" + encodeURIComponent(activeChatId) + "/" + encodeURIComponent(article.dataset.messageId),
+      "POST", { feedback, reason, text });
+    article.dataset.feedback = feedback || "";
+    const like = article.querySelector('[data-action="up"]');
+    const dislike = article.querySelector('[data-action="down"]');
+    like?.classList.toggle("is-active", feedback === "up");
+    dislike?.classList.toggle("is-active", feedback === "down");
+    like?.setAttribute("aria-pressed", String(feedback === "up"));
+    dislike?.setAttribute("aria-pressed", String(feedback === "down"));
+    showMessageToast(article, feedback ? "Feedback saved" : "Feedback cleared");
+  } catch (error) { showMessageToast(article, error.message || "Feedback could not be saved"); }
+}
+async function regenerateAssistantMessage(article) {
+  if (sending || !article.classList.contains("is-latest-assistant")) return;
+  const assistantId = article.dataset.messageId;
+  const assistantIndex = conversationHistory.findIndex(item => item.messageId === assistantId);
+  if (assistantIndex < 0) { showMessageToast(article, "This reply cannot be regenerated from this chat."); return; }
+  let userIndex = assistantIndex - 1;
+  while (userIndex >= 0 && conversationHistory[userIndex].role !== "user") userIndex--;
+  if (userIndex < 0) return;
+  const previous = conversationHistory[userIndex];
+  conversationHistory = conversationHistory.slice(0, userIndex);
+  const userArticle = article.previousElementSibling;
+  userArticle?.remove();
+  article.remove();
+  stopAssistantSpeech();
+  await submit(previous.content || "", previous.attachments || (previous.attachment ? [previous.attachment] : null));
+}
+async function branchMessageInNewChat(article) {
+  try {
+    await chatSyncQueue;
+    if (!serverChatReady || !activeChatId) throw new Error("Save this conversation before creating a branch.");
+    const id = article.dataset.messageId;
+    const index = conversationHistory.findIndex(item => item.messageId === id);
+    if (index < 0) throw new Error("This message is not available to branch.");
+    const copied = conversationHistory.slice(0, index + 1).map(item => ({ ...item, messageId: crypto.randomUUID() }));
+    const first = copied.find(item => item.role === "user");
+    const title = (first?.content || "Branched chat").slice(0, 42);
+    const created = await chatApi("/api/chats", "POST", { title, mode: activeChatMode });
+    const oldMode = activeChatMode;
+    activeChatId = created.id; activeChatTitle = title; activeChatMode = oldMode;
+    conversationHistory = copied;
+    savedChats = [{ id: created.id, title, mode: oldMode, history: copied, updatedAt: Date.now(), pinned: false, archived: false, serverCreated: true },
+      ...savedChats.filter(chat => chat.id !== created.id)].slice(0, 13);
+    messages.replaceChildren();
+    copied.forEach((item, indexInChat) => {
+      const priorUser = [...copied.slice(0, indexInChat)].reverse().find(entry => entry.role === "user");
+      addMessage(item.role, item.content, null, false, item.attachments || item.attachment || null, false, false,
+        item.sources || null, item.imageIds || [], priorUser?.content || item.content,
+        { messageId: item.messageId, feedback: item.feedback, timestamp: item.timestamp });
+    });
+    showConversation(); renderChatHistory(); persistCurrentChat();
+    messages.scrollTop = messages.scrollHeight;
+  } catch (error) { showMessageToast(article, error.message || "Could not create a branch"); }
+}
+function createMessageMoreMenu(article, trigger, text, options) {
+  const menu = document.createElement("div");
+  menu.className = "message-more-menu";
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", "More message actions");
+  menu._trigger = trigger;
+  const addItem = (label, action) => {
+    const item = document.createElement("button");
+    item.type = "button"; item.className = "message-more-item";
+    item.setAttribute("role", "menuitem"); item.textContent = label;
+    item.addEventListener("click", () => { closeMessageMenu(menu); action(); });
+    menu.append(item);
+  };
+  addItem("Copy as Markdown", () => copyMessageText(article, text));
+  addItem("Save as text file", () => saveAssistantText(text));
+  addItem("Branch in new chat", () => branchMessageInNewChat(article));
+  addItem("Report a problem", () => openMessageFeedback(article, trigger, "down"));
+  const divider = document.createElement("div"); divider.className = "message-more-divider"; divider.setAttribute("role", "separator");
+  const info = document.createElement("div"); info.className = "message-more-info"; info.setAttribute("role", "none");
+  const date = new Date(Number(options.timestamp) || Date.now());
+  info.textContent = date.toLocaleString() + " · " + (activeChatMode === "american" ? "American Era" : "General assistant");
+  menu.append(divider, info);
+  positionMessagePopover(menu, trigger, 230);
+  const items = [...menu.querySelectorAll('[role="menuitem"]')];
+  items[0]?.focus();
+  menu.addEventListener("keydown", event => {
+    const current = items.indexOf(document.activeElement);
+    if (event.key === "Escape") { event.preventDefault(); closeMessageMenu(menu, true); }
+    else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const next = event.key === "ArrowDown" ? (current + 1) % items.length : (current - 1 + items.length) % items.length;
+      items[next]?.focus();
+    } else if (event.key === "Home") { event.preventDefault(); items[0]?.focus(); }
+    else if (event.key === "End") { event.preventDefault(); items.at(-1)?.focus(); }
+  });
+  const outside = event => {
+    if (!menu.contains(event.target) && event.target !== trigger) {
+      closeMessageMenu(menu);
+      document.removeEventListener("pointerdown", outside, true);
+    }
+  };
+  document.addEventListener("pointerdown", outside, true);
+}
+function createMessageToolbar(article, text, options = {}) {
+  const toolbar = document.createElement("div");
+  toolbar.className = "message-toolbar";
+  toolbar.setAttribute("aria-label", "Assistant message actions");
+  const copy = messageActionButton("copy", "Copy", () => copyMessageText(article, text, copy));
+  toolbar.append(copy);
+  const like = messageActionButton("up", "Good response", () => {
+    const next = article.dataset.feedback === "up" ? null : "up";
+    sendMessageFeedback(article, next);
+  });
+  const dislike = messageActionButton("down", "Bad response", () => {
+    if (article.dataset.feedback === "down") sendMessageFeedback(article, null);
+    else openMessageFeedback(article, dislike, "down");
+  });
+  like.setAttribute("aria-pressed", String(options.feedback === "up"));
+  dislike.setAttribute("aria-pressed", String(options.feedback === "down"));
+  like.classList.toggle("is-active", options.feedback === "up");
+  dislike.classList.toggle("is-active", options.feedback === "down");
+  toolbar.append(like, dislike);
+  const regenerate = messageActionButton("retry", options.image ? "Regenerate image" : "Regenerate", () => regenerateAssistantMessage(article));
+  toolbar.append(regenerate);
+  if ("speechSynthesis" in window) toolbar.append(messageActionButton("speaker", "Read aloud", event => readAssistantMessage(article, event.currentTarget)));
+  toolbar.append(messageActionButton("share", "Share", async () => {
+    if (navigator.share) {
+      try { await navigator.share({ title: "Primesupa response", text: String(text || "") }); return; }
+      catch (error) { if (error?.name === "AbortError") return; }
+    }
+    await copyMessageText(article, text);
+  }));
+  const more = messageActionButton("more", "More", () => {
+    const existing = document.querySelector(".message-more-menu");
+    if (existing) { closeMessageMenu(existing); more.setAttribute("aria-expanded", "false"); return; }
+    more.setAttribute("aria-haspopup", "menu"); more.setAttribute("aria-expanded", "true");
+    createMessageMoreMenu(article, more, text, options);
+  });
+  more.setAttribute("aria-haspopup", "menu"); more.setAttribute("aria-expanded", "false");
+  toolbar.append(more);
+  return toolbar;
+}
+
 function isNearMessageBottom() {
   return messages.scrollHeight - messages.clientHeight - messages.scrollTop < 180;
 }
