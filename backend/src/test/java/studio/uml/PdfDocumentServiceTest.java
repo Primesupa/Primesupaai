@@ -1,0 +1,100 @@
+package studio.uml;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.awt.image.BufferedImage;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import javax.imageio.ImageIO;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.rendering.PDFRenderer;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.bson.BsonDocument;
+import org.bson.BsonBinary;
+import org.bson.Document;
+import org.junit.jupiter.api.Test;
+
+class PdfDocumentServiceTest {
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    @Test void htmlEscapesModelTextAndNeverAcceptsRawMarkup() throws Exception {
+        JsonNode input = JSON.readTree("""
+            {"title":"Safe <script>alert(1)</script>","blocks":[
+              {"type":"paragraph","text":"<img src=x onerror=alert(1)> & text"}
+            ]}
+            """);
+        String html = PdfDocumentService.html(input, input.path("title").asText(), "en", "ltr", "A4", input.path("blocks"));
+        assertFalse(html.contains("<script>"));
+        assertFalse(html.contains("<img src=x"));
+        assertTrue(html.contains("&lt;script&gt;"));
+        assertTrue(html.contains("&lt;img"));
+        assertTrue(html.contains("&amp; text"));
+    }
+
+    @Test void pdfMagicAndConfiguredLimitsAreEnforced() {
+        assertTrue(ChatServer.validPdfBytes("%PDF-1.7".getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
+        assertFalse(ChatServer.validPdfBytes("hello".getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
+        assertFalse(ChatServer.validPdfBytes(new byte[0]));
+        assertEquals(10 * 1024 * 1024, ChatServer.MAX_PDF_FILE_BYTES);
+        assertEquals(3, ChatServer.MAX_PDF_ATTACHMENTS);
+        assertEquals(20, ChatServer.MAX_PDF_PAGES);
+        assertEquals(30, PdfDocumentService.MAX_PAGES);
+        assertEquals(200, PdfDocumentService.MAX_BLOCKS);
+        assertEquals(5 * 1024 * 1024, PdfDocumentService.MAX_BYTES);
+    }
+
+    @Test void bsonBinaryRoundTripReturnsExactPdfBytes() {
+        byte[] expected = "%PDF-1.7 test".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        BsonDocument encoded = new BsonDocument("data", new BsonBinary(expected));
+        BsonDocument decoded = BsonDocument.parse(encoded.toJson());
+        Document stored = new Document("data", decoded.getBinary("data"));
+        assertArrayEquals(expected, MongoDatabaseService.pdfData(stored));
+    }
+
+    @Test void signedInSavedChatRegistersGeneratePdfTool() {
+        try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
+            AgentToolRegistry registry = new AgentToolRegistry(new CalculatorTool(), new UnitConversionTool(),
+                new WebResearchTool(""), database, "owner-id", "chat-id", null, "Please make a PDF.");
+            JsonNode declarations = registry.declarations();
+            assertTrue(declarations.toString().contains("generate_pdf"));
+            assertTrue(declarations.toString().contains("numbered_list"));
+            assertFalse(new AgentToolRegistry(new CalculatorTool(), new UnitConversionTool(),
+                new WebResearchTool("")).declarations().toString().contains("generate_pdf"));
+        }
+    }
+
+    @Test void rendersArabicAndMixedArabicFrenchAndSavesVisibleCiPreview() throws Exception {
+        JsonNode input = JSON.readTree("""
+            {"title":"تقرير تجريبي — Rapport de démonstration","subtitle":"ملخص الدراسة · Résumé de l’étude",
+             "template":"report","language":"ar","direction":"rtl","pageSize":"A4","blocks":[
+              {"type":"heading","level":1,"text":"التقرير النهائي"},
+              {"type":"paragraph","text":"هذا نص عربي لاختبار تشكيل الحروف واتجاه الكتابة من اليمين إلى اليسار."},
+              {"type":"heading","level":2,"text":"Résumé en français"},
+              {"type":"paragraph","text":"Ce document mélange l’arabe et le français pour vérifier les polices et la mise en page."},
+              {"type":"paragraph","text":"التعليم والتكنولوجيا — Projet de fin d’études"}
+             ]}
+            """);
+        PdfDocumentService.GeneratedPdf generated = new PdfDocumentService().generate(input);
+        assertTrue(generated.bytes().length > 1000);
+        assertEquals('%', (char) generated.bytes()[0]);
+        try (var pdf = Loader.loadPDF(generated.bytes())) {
+            assertEquals(1, pdf.getNumberOfPages());
+            String extracted = new PDFTextStripper().getText(pdf);
+            assertTrue(extracted.contains("التقرير"), "Arabic text should be extractable: " + extracted);
+            assertTrue(extracted.contains("français"), "French text should be extractable: " + extracted);
+            BufferedImage image = new PDFRenderer(pdf).renderImageWithDPI(0, 120);
+            long nonWhite = 0;
+            for (int y=0; y<image.getHeight(); y+=2) for (int x=0; x<image.getWidth(); x+=2) {
+                int rgb=image.getRGB(x,y);
+                if (((rgb>>16)&255)<242 || ((rgb>>8)&255)<242 || (rgb&255)<242) nonWhite++;
+            }
+            assertTrue(nonWhite > 1000, "Arabic/French PDF page must render visible non-white content.");
+            Path artifact=Path.of("target","test-artifacts","pdf-arabic-french-render.png");
+            Files.createDirectories(artifact.getParent());
+            ImageIO.write(image,"png",artifact.toFile());
+            assertTrue(Files.size(artifact)>10_000);
+        }
+    }
+}
