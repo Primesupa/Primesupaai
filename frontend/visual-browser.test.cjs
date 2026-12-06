@@ -1255,7 +1255,11 @@ test("generated image skeleton, rendering, lightbox and responsive dark/light sc
         assert.equal(await generated.getAttribute("loading"), "lazy");
         assert.match(await generated.getAttribute("alt"), /red fox/i);
         const tapTargets = await page.locator(".generated-image-actions button").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
-        if (viewport.width <= 680) assert.ok(tapTargets.every(height => height >= 44), "mobile image actions need 44px tap targets");
+        if (viewport.width <= 680) {
+          assert.ok(tapTargets.every(height => height >= 44), "mobile image actions need 44px tap targets");
+          const overlayTargets = await page.locator(".generated-image-overlay button").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
+          assert.ok(overlayTargets.every(height => height >= 44), "mobile image overlay controls need 44px tap targets");
+        }
         await page.screenshot({ path: path.join(screenshotDir, "generated-image-" + theme + "-" + viewport.width + "x" + viewport.height + ".png") });
         await generated.focus();
         await generated.press("Enter");
@@ -1343,8 +1347,16 @@ test("assistant action toolbar, feedback, menus, regeneration and generated imag
           const request = route.request();
           const url = new URL(request.url());
           if (request.method() === "POST") {
-            stored = { id: "toolbar-chat-33333333-3333-4333-8333-333333333333",
-              title: request.postDataJSON().title, mode: request.postDataJSON().mode || "general", history: [] };
+            const payload = request.postDataJSON();
+            if (payload.branchFrom) {
+              const through = stored.history.findIndex(item => item.messageId === payload.throughMessageId);
+              stored = { id: "branched-chat-44444444-4444-4444-8444-444444444444",
+                title: payload.title, mode: payload.mode || "general",
+                history: stored.history.slice(0, through + 1).map(item => ({ ...item, messageId: crypto.randomUUID() })) };
+            } else {
+              stored = { id: "toolbar-chat-33333333-3333-4333-8333-333333333333",
+                title: payload.title, mode: payload.mode || "general", history: [] };
+            }
             return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ id: stored.id }) });
           }
           if (request.method() === "PUT") {
@@ -1398,6 +1410,8 @@ test("assistant action toolbar, feedback, menus, regeneration and generated imag
         await toolbar.getByRole("button", { name: "Copy" }).click();
         await page.waitForFunction(() => window.__copiedText.includes("Here is the generated image"));
         assert.match(await firstAssistant.locator(".message-action-toast").textContent(), /Copied/);
+        assert.equal(await toolbar.getByRole("button", { name: "Copy" }).evaluate(node => node.classList.contains("is-copied")), true,
+          "copy icon should show the temporary check state");
 
         const generated = firstAssistant.locator(".generated-image-card img");
         await generated.waitFor({ state: "visible" });
@@ -1417,6 +1431,9 @@ test("assistant action toolbar, feedback, menus, regeneration and generated imag
         await toolbar.getByRole("button", { name: "Bad response" }).click();
         const feedbackPopover = page.locator(".message-feedback-popover");
         await feedbackPopover.waitFor({ state: "visible" });
+        const feedbackBounds = await feedbackPopover.evaluate(node => { const rect = node.getBoundingClientRect(); return [rect.left, rect.right, rect.top, rect.bottom]; });
+        assert.ok(feedbackBounds[0] >= 0 && feedbackBounds[1] <= viewport.width && feedbackBounds[2] >= 0 && feedbackBounds[3] <= viewport.height,
+          "the dislike popover must stay fully inside the viewport");
         await page.screenshot({ path: path.join(screenshotDir, "message-feedback-" + theme + "-" + viewport.width + "x" + viewport.height + ".png") });
         await feedbackPopover.getByRole("button", { name: "Too long" }).click();
         await feedbackPopover.locator("textarea").fill("Please make this more concise.");
@@ -1474,6 +1491,11 @@ test("assistant action toolbar, feedback, menus, regeneration and generated imag
         assert.equal(chatCalls, 3);
         assert.equal(stored.history.length, 4, "regeneration must replace the last user/assistant pair without duplicate stored messages");
         assert.equal(stored.history.at(-1).content, "Regenerated answer.");
+        await latestToolbar.getByRole("button", { name: "More" }).click();
+        await page.getByRole("menuitem", { name: "Branch in new chat" }).click();
+        await page.waitForFunction(() => document.querySelectorAll(".message.assistant").length === 2);
+        assert.equal(stored.id, "branched-chat-44444444-4444-4444-8444-444444444444");
+        assert.equal(stored.history.length, 4, "branch should copy the conversation through the selected assistant reply");
         assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
       }
     }
