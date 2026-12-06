@@ -71,6 +71,7 @@ public final class PdfDocumentService {
             default->throw new IllegalArgumentException("Unsupported block type.");
             }
         }
+        if(body.toString().replaceAll("<[^>]+>","").isBlank())throw new IllegalArgumentException("The PDF needs actual content, not only empty blocks.");
         String subtitle=esc(clean(in.path("subtitle").asText(""),300)),author=esc(clean(in.path("author").asText(""),160)),date=esc(clean(in.path("date").asText(""),80));
         return "<?xml version='1.0' encoding='UTF-8'?>\n<!DOCTYPE html><html xmlns='http://www.w3.org/1999/xhtml' lang='"+lang+"' dir='"+dir+"'><head><meta http-equiv='Content-Type' content='text/html; charset=UTF-8'/><style>"
         +"@page{size:"+("LETTER".equals(size)?"Letter":"A4")+";margin:20mm 18mm 20mm;@bottom-center{content:'Page ' counter(page) ' of ' counter(pages);font:9pt 'Noto Sans';color:#777;direction:ltr;unicode-bidi:bidi-override}}"

@@ -217,6 +217,18 @@ public final class AgentToolRegistry {
             String message = error.getMessage();
             if ("generate_image".equals(name)) imageError = message == null || message.isBlank()
                 ? "Image creation failed. Please retry." : message;
+            if ("generate_pdf".equals(name)) {
+                if (message != null && message.contains("PDF_FONTS_UNAVAILABLE")) {
+                    System.err.println("PDF creation unavailable: required bundled fonts could not be loaded.");
+                    message = "PDF creation is unavailable because its required bundled fonts could not be loaded. Please try again later.";
+                } else if (message != null && message.contains("PDF_QUOTA_LIMIT")) {
+                    message = "PDF limit reached: up to 10 successful PDFs per hour and 30 per day.";
+                } else if (message != null && message.contains("PDF_BUSY")) {
+                    message = "A PDF is already being created. Please retry in a moment.";
+                } else if (message != null && message.contains("PDF_TIMEOUT")) {
+                    message = "PDF creation timed out after 60 seconds. Please retry.";
+                }
+            }
             result.put("error", message == null || message.isBlank()
                 ? "The tool could not complete this request." : message);
         }
