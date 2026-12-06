@@ -445,7 +445,7 @@ function stopAssistantSpeech() {
 }
 function readAssistantMessage(article, button) {
   if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
-  if (activeSpeechButton === button && window.speechSynthesis.speaking) { stopAssistantSpeech(); return; }
+  if (activeSpeechButton === button && (window.speechSynthesis.speaking || window.speechSynthesis.paused)) { stopAssistantSpeech(); return; }
   stopAssistantSpeech();
   const text = stripMarkdownForSpeech(article.querySelector(".message-body")?.innerText || "");
   if (!text) return;
@@ -464,7 +464,9 @@ function readAssistantMessage(article, button) {
 function refreshAssistantToolbarStates() {
   const toolbars = [...messages.querySelectorAll(".message.assistant .message-toolbar")];
   toolbars.forEach(toolbar => toolbar.closest(".message")?.classList.remove("is-latest-assistant"));
-  const latest = toolbars.at(-1)?.closest(".message");
+  const lastMessage = messages.lastElementChild;
+  const latest = lastMessage?.classList.contains("assistant") && lastMessage.querySelector(".message-toolbar")
+    ? lastMessage : null;
   latest?.classList.add("is-latest-assistant");
 }
 function closeMessageMenu(menu, focus = false) {
@@ -612,7 +614,7 @@ function createMessageMoreMenu(article, trigger, text, options) {
   const divider = document.createElement("div"); divider.className = "message-more-divider"; divider.setAttribute("role", "separator");
   const info = document.createElement("div"); info.className = "message-more-info"; info.setAttribute("role", "none");
   const date = new Date(Number(options.timestamp) || Date.now());
-  info.textContent = date.toLocaleString() + " · " + (activeChatMode === "american" ? "American Era" : "General assistant");
+  info.textContent = date.toLocaleString() + " · Primesupa · " + (activeChatMode === "american" ? "American Era" : "General assistant");
   menu.append(divider, info);
   positionMessagePopover(menu, trigger, 230);
   const items = [...menu.querySelectorAll('[role="menuitem"]')];
@@ -658,7 +660,7 @@ function createMessageToolbar(article, text, options = {}) {
   toolbar.append(regenerate);
   if ("speechSynthesis" in window) toolbar.append(messageActionButton("speaker", "Read aloud", event => readAssistantMessage(article, event.currentTarget)));
   toolbar.append(messageActionButton("share", "Share", async () => {
-    if (navigator.share) {
+    if (navigator.share && window.matchMedia("(max-width:680px)").matches) {
       try { await navigator.share({ title: "Primesupa response", text: String(text || "") }); return; }
       catch (error) { if (error?.name === "AbortError") return; }
     }
@@ -793,9 +795,9 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
           if (!response.ok) throw new Error("Image unavailable");
           const blob = await response.blob();
           const file = new File([blob], "primesupa-image." + (blob.type === "image/jpeg" ? "jpg" : "png"), { type: blob.type || "image/png" });
-          if (navigator.share && navigator.canShare?.({ files: [file] })) {
+          if (navigator.share && window.matchMedia("(max-width:680px)").matches && navigator.canShare?.({ files: [file] })) {
             await navigator.share({ files: [file], title: "Generated image" });
-          } else if (navigator.share) {
+          } else if (navigator.share && window.matchMedia("(max-width:680px)").matches) {
             await navigator.share({ title: "Generated image", text: promptText });
           } else await copyMessageText(article, promptText);
         } catch (error) {
