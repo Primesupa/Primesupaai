@@ -1,0 +1,86 @@
+package studio.uml;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
+import com.openhtmltopdf.outputdevice.helper.BaseRendererBuilder.FontStyle;
+import com.openhtmltopdf.bidi.support.ICUBidiReorderer;
+import com.openhtmltopdf.bidi.support.ICUBidiSplitter;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.*;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+
+public final class PdfDocumentService {
+    public static final int MAX_BLOCKS=200, MAX_PAGES=30, MAX_BYTES=5*1024*1024;
+    private static final Semaphore SLOT=new Semaphore(1);
+    private static final ExecutorService EXEC=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"primesupa-pdf");t.setDaemon(true);return t;});
+    private static final Set<String> TEMPLATES=Set.of("document","report","cv","invoice","letter");
+    private static final Set<String> LANGUAGES=Set.of("en","fr","es","ar");
+    public record GeneratedPdf(byte[] bytes,String title,int pages,String fileName) {}
+    public GeneratedPdf generate(JsonNode input) throws Exception {
+        if(!SLOT.tryAcquire()) throw new IllegalStateException("PDF_BUSY");
+        Future<GeneratedPdf> f=EXEC.submit(()->render(input));
+        try{return f.get(60,TimeUnit.SECONDS);}catch(TimeoutException e){f.cancel(true);throw new IllegalStateException("PDF_TIMEOUT");}finally{SLOT.release();}
+    }
+    private GeneratedPdf render(JsonNode in) throws Exception {
+        if(in==null||!in.isObject())throw new IllegalArgumentException("A structured document is required.");
+        JsonNode blocks=in.path("blocks"); if(!blocks.isArray()||blocks.isEmpty()||blocks.size()>MAX_BLOCKS)throw new IllegalArgumentException("A PDF needs 1 to 200 blocks.");
+        String title=clean(in.path("title").asText(""),160); if(title.isBlank())throw new IllegalArgumentException("A title is required.");
+        String template=in.path("template").asText("document").toLowerCase(Locale.ROOT);
+        String lang=in.path("language").asText("en").toLowerCase(Locale.ROOT),dir=in.path("direction").asText("ltr").toLowerCase(Locale.ROOT);
+        if(!TEMPLATES.contains(template)||!LANGUAGES.contains(lang)||!Set.of("ltr","rtl").contains(dir))throw new IllegalArgumentException("Unsupported PDF template, language or direction.");
+        if("ar".equals(lang)&&!"rtl".equals(dir))throw new IllegalArgumentException("Arabic documents must use RTL direction.");
+        String size=in.path("pageSize").asText("A4").toUpperCase(Locale.ROOT);if(!Set.of("A4","LETTER").contains(size))throw new IllegalArgumentException("Page size must be A4 or Letter.");
+        requireFonts();
+        String html=html(in,title,lang,dir,size,blocks);
+        ByteArrayOutputStream out=new ByteArrayOutputStream(65536);
+        PdfRendererBuilder b=new PdfRendererBuilder();b.useFastMode();
+        b.useUnicodeBidiReorderer(new ICUBidiReorderer());b.useUnicodeBidiSplitter(new ICUBidiSplitter.ICUBidiSplitterFactory());
+        b.useFont(()->font("NotoSans-Regular.ttf"),"Noto Sans",400,FontStyle.NORMAL,true);
+        b.useFont(()->font("NotoSans-Bold.ttf"),"Noto Sans",700,FontStyle.NORMAL,true);
+        b.useFont(()->font("NotoSans-Italic.ttf"),"Noto Sans",400,FontStyle.ITALIC,true);
+        b.useFont(()->font("NotoSansArabic-Regular.ttf"),"Noto Sans Arabic",400,FontStyle.NORMAL,true);
+        b.useFont(()->font("NotoSansArabic-Bold.ttf"),"Noto Sans Arabic",700,FontStyle.NORMAL,true);
+        b.withHtmlContent(html,null);b.toStream(out);b.run();byte[] bytes=out.toByteArray();
+        if(bytes.length>MAX_BYTES)throw new IllegalArgumentException("PDF_TOO_LARGE");
+        try(PDDocument pdf=Loader.loadPDF(bytes)){
+            int pages=pdf.getNumberOfPages();if(pages<1||pages>MAX_PAGES)throw new IllegalArgumentException("PDF_TOO_MANY_PAGES");
+            var info=pdf.getDocumentInformation();info.setTitle(title);info.setAuthor("Primesupa");info.setCreator("Primesupa");info.setProducer("Primesupa");
+            info.setCreationDate(java.util.GregorianCalendar.from(java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC)));
+            ByteArrayOutputStream finalOut=new ByteArrayOutputStream(bytes.length);pdf.save(finalOut);bytes=finalOut.toByteArray();
+            if(bytes.length>MAX_BYTES)throw new IllegalArgumentException("PDF_TOO_LARGE");
+            String name=title.replaceAll("[^\\p{L}\\p{N} ._-]","").strip().replaceAll("\\s+"," ");if(name.isBlank())name="Primesupa document";
+            return new GeneratedPdf(bytes,title,pages,name.substring(0,Math.min(90,name.length()))+".pdf");
+        }
+    }
+    private static void requireFonts(){for(String n:new String[]{"NotoSans-Regular.ttf","NotoSans-Bold.ttf","NotoSans-Italic.ttf","NotoSansArabic-Regular.ttf","NotoSansArabic-Bold.ttf"})try(InputStream s=PdfDocumentService.class.getResourceAsStream("/fonts/"+n)){if(s==null)throw new IllegalStateException("PDF_FONTS_UNAVAILABLE");}catch(java.io.IOException e){throw new IllegalStateException("PDF_FONTS_UNAVAILABLE");}}
+    private static InputStream font(String n){InputStream s=PdfDocumentService.class.getResourceAsStream("/fonts/"+n);if(s==null)throw new IllegalStateException("PDF_FONTS_UNAVAILABLE");return s;}
+    static String html(JsonNode in,String title,String lang,String dir,String size,JsonNode blocks){
+        StringBuilder body=new StringBuilder();
+        for(JsonNode x:blocks){if(!x.isObject())throw new IllegalArgumentException("Invalid block.");String type=x.path("type").asText("");
+            switch(type){
+            case "heading"->{int level=x.path("level").asInt(2);if(level<1||level>3)throw new IllegalArgumentException("Heading level must be 1 to 3.");body.append("<h").append(level).append(">").append(esc(txt(x,"text",5000))).append("</h").append(level).append(">");}
+            case "paragraph"->body.append("<p>").append(esc(txt(x,"text",12000))).append("</p>");
+            case "bullet_list","numbered_list"->{JsonNode items=x.path("items");if(!items.isArray()||items.isEmpty()||items.size()>100)throw new IllegalArgumentException("Invalid list.");String tag=type.equals("bullet_list")?"ul":"ol";body.append("<").append(tag).append(">");for(JsonNode i:items)body.append("<li>").append(esc(i.asText(""))).append("</li>");body.append("</").append(tag).append(">");}
+            case "table"->{JsonNode h=x.path("header"),rows=x.path("rows");if(!h.isArray()||h.isEmpty()||h.size()>12||!rows.isArray()||rows.size()>100)throw new IllegalArgumentException("Invalid table.");body.append("<table><thead><tr>");for(JsonNode c:h)body.append("<th>").append(esc(c.asText(""))).append("</th>");body.append("</tr></thead><tbody>");for(JsonNode row:rows){if(!row.isArray()||row.size()!=h.size())throw new IllegalArgumentException("Table row mismatch.");body.append("<tr>");for(JsonNode c:row)body.append("<td>").append(esc(c.asText(""))).append("</td>");body.append("</tr>");}body.append("</tbody></table>");}
+            case "code"->body.append("<pre>").append(esc(txt(x,"text",12000))).append("</pre>");
+            case "quote"->body.append("<blockquote>").append(esc(txt(x,"text",8000))).append("</blockquote>");
+            case "divider"->body.append("<hr/>");case "page_break"->body.append("<div class='break'></div>");
+            default->throw new IllegalArgumentException("Unsupported block type.");
+            }
+        }
+        String subtitle=esc(clean(in.path("subtitle").asText(""),300)),author=esc(clean(in.path("author").asText(""),160)),date=esc(clean(in.path("date").asText(""),80));
+        return "<!doctype html><html lang='"+lang+"' dir='"+dir+"'><head><meta charset='UTF-8'/><style>"
+        +"@page{size:"+("LETTER".equals(size)?"Letter":"A4")+";margin:20mm 18mm 20mm;@bottom-center{content:'Page ' counter(page) ' of ' counter(pages);font:9pt 'Noto Sans';color:#777}}"
+        +"html,body{font-family:'Noto Sans','Noto Sans Arabic';font-size:10.5pt;line-height:1.55;color:#242424}body{direction:"+dir+"}.header{border-bottom:2px solid #F6821F;padding-bottom:12pt;margin-bottom:22pt}"
+        +"h1{font-size:25pt;line-height:1.2;margin:0 0 5pt;color:#F6821F}h2{font-size:17pt;margin:20pt 0 8pt;color:#F6821F}h3{font-size:13pt;margin:15pt 0 6pt;color:#F6821F}"
+        +"p{margin:0 0 9pt;orphans:3;widows:3}li{margin:0 0 4pt}table{width:100%;border-collapse:collapse;margin:12pt 0}thead{display:table-header-group}tr{page-break-inside:avoid}th{background:#f4f1ec}th,td{border:1px solid #dedbd6;padding:7pt;text-align:start;vertical-align:top}pre{white-space:pre-wrap;background:#f5f5f3;padding:10pt;font-size:8.5pt;page-break-inside:avoid}blockquote{margin:10pt 0;padding:7pt 12pt;border-inline-start:3px solid #F6821F;background:#faf8f5}hr{border:0;border-top:1px solid #e2ded8;margin:17pt 0}.break{page-break-before:always}.meta{font-size:9pt;color:#777;margin-top:3pt}.footer{position:fixed;bottom:-13mm;left:0;right:0;text-align:center;font-size:8pt;color:#777}</style></head><body>"
+        +"<header class='header'><h1>"+esc(title)+"</h1>"+(subtitle.isBlank()?"":"<div>"+subtitle+"</div>")+(author.isBlank()&&date.isBlank()?"":"<div class='meta'>"+author+(author.isBlank()||date.isBlank()?"":" · ")+date+"</div>")+"</header><main>"+body+"</main><div class='footer'>Primesupa</div></body></html>";
+    }
+    private static String txt(JsonNode n,String k,int max){String s=n.path(k).asText("");if(s.length()>max)throw new IllegalArgumentException("PDF block text too long.");return s;}
+    private static String clean(String s,int max){if(s==null)return "";s=s.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]","").strip();return s.substring(0,Math.min(max,s.length()));}
+    static String esc(String s){return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&#39;");}
+    public static boolean unsafe(String request){String s=request==null?"":request.toLowerCase(Locale.ROOT);return s.matches("(?s).*(fake|forged|counterfeit|deceptive|impersonat).*(invoice|receipt|diploma|certificate|passport|identity|official|government).*")||s.matches("(?s).*(passport|national id|identity card|diploma|official certificate|government receipt|official letter).*(fake|forged|counterfeit).*");}
+}
