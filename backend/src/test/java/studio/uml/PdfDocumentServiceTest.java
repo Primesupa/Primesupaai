@@ -93,7 +93,9 @@ class PdfDocumentServiceTest {
               {"type":"paragraph","text":"هذا نص عربي لاختبار تشكيل الحروف واتجاه الكتابة من اليمين إلى اليسار."},
               {"type":"heading","level":2,"text":"Résumé en français"},
               {"type":"paragraph","text":"Ce document mélange l’arabe et le français pour vérifier les polices et la mise en page."},
-              {"type":"paragraph","text":"التعليم والتكنولوجيا — Projet de fin d’études"}
+              {"type":"paragraph","text":"التعليم والتكنولوجيا — Projet de fin d’études"},
+              {"type":"heading","level":2,"text":"Resumen en español"},
+              {"type":"paragraph","text":"Este documento también comprueba la tipografía española y los acentos."}
              ]}
             """);
         PdfDocumentService.GeneratedPdf generated = new PdfDocumentService().generate(input);
@@ -104,6 +106,7 @@ class PdfDocumentServiceTest {
             String extracted = new PDFTextStripper().getText(pdf);
             assertTrue(extracted.contains("التقرير"), "Arabic text should be extractable: " + extracted);
             assertTrue(extracted.contains("français"), "French text should be extractable: " + extracted);
+            assertTrue(extracted.contains("español"), "Spanish text should be extractable: " + extracted);
             BufferedImage image = new PDFRenderer(pdf).renderImageWithDPI(0, 120);
             long nonWhite = 0;
             for (int y=0; y<image.getHeight(); y+=2) for (int x=0; x<image.getWidth(); x+=2) {
