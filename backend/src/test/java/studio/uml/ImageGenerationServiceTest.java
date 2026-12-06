@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
+import java.net.Authenticator;
 import java.time.Duration;
 import java.net.http.*;
 import java.util.*;
