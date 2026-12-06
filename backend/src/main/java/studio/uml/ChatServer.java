@@ -24,6 +24,7 @@ public final class ChatServer {
     private static final long MAX_ATTACHMENT_TOTAL_BYTES = 3L * 1024 * 1024;
     static final long MAX_PDF_FILE_BYTES = 10L * 1024 * 1024;
     static final int MAX_PDF_ATTACHMENTS = 3;
+    static final long MAX_PDF_TOTAL_BYTES = 30L * 1024 * 1024;
     static final int MAX_PDF_PAGES = 20;
     static final int MAX_TRANSCRIPTION_BYTES = 2 * 1024 * 1024;
     static final long MAX_TRANSCRIPTION_DURATION_MS = 60_000L;
@@ -915,7 +916,7 @@ public final class ChatServer {
                             if ("application/pdf".equals(attachment.path("mimeType").asText(""))) {
                                 pdfCount++; pdfBytes += size;
                                 org.bson.Document storedPdf = database.findPdf(user.id(), attachment.path("id").asText(""));
-                                if (pdfCount > MAX_PDF_ATTACHMENTS || pdfBytes > 30L * 1024 * 1024 || storedPdf == null
+                                if (pdfCount > MAX_PDF_ATTACHMENTS || pdfBytes > MAX_PDF_TOTAL_BYTES || storedPdf == null
                                     || !suffix.equals(storedPdf.getString("conversationId")))
                                     throw new IllegalArgumentException("Invalid PDF reference.");
                             } else {

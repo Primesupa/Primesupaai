@@ -39,6 +39,8 @@ class PdfDocumentServiceTest {
         assertFalse(ChatServer.validPdfBytes(new byte[0]));
         assertEquals(10 * 1024 * 1024, ChatServer.MAX_PDF_FILE_BYTES);
         assertEquals(3, ChatServer.MAX_PDF_ATTACHMENTS);
+        assertEquals(30L * 1024 * 1024, ChatServer.MAX_PDF_TOTAL_BYTES);
+        assertFalse(ChatServer.validPdfBytes(new byte[(int)ChatServer.MAX_PDF_FILE_BYTES + 1]));
         assertEquals(20, ChatServer.MAX_PDF_PAGES);
         assertTrue(ChatServer.validPdfPageCount(20));
         assertFalse(ChatServer.validPdfPageCount(21));
