@@ -1477,6 +1477,10 @@ test("assistant action toolbar, feedback, menus, regeneration and generated imag
         await page.reload({ waitUntil: "domcontentloaded" });
         await page.locator("#appLoading").waitFor({ state: "hidden" });
         await revealHomeFixture(page);
+        if (viewport.width <= 680) {
+          await page.locator("#sidebarToggle").click();
+          await page.waitForFunction(() => document.querySelector(".app-shell").classList.contains("mobile-sidebar-open"));
+        }
         await page.locator(".history-item").first().click();
         const restored = page.locator(".message.assistant").first().locator(".message-toolbar");
         await restored.waitFor({ state: "visible" });
