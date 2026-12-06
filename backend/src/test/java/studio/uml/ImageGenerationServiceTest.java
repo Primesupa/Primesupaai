@@ -72,6 +72,39 @@ class ImageGenerationServiceTest {
         assertNull(http.request);
     }
 
+    @Test void mapsProviderErrorsRedactsSecretsAndReleasesQuotaForAllFailureStatuses() {
+        int[] statuses = {401, 403, 404, 429, 500};
+        String[] messages = {
+            "Image provider credentials are not authorised.",
+            "Image provider credentials are not authorised.",
+            "Image provider account or model was not found.",
+            "The image provider is busy or its free allowance is used up. Try again later.",
+            "Image generation is temporarily unavailable. Please retry shortly."
+        };
+        for (int i = 0; i < statuses.length; i++) {
+            final int status = statuses[i];
+            final String owner = "owner-" + status;
+            String secret = "never-log-this-token";
+            String body = "{\\"success\\":false,\\"errors\\":[{\\"code\\":10000,\\"message\\":\\"provider denied request\\"}]}";
+            MockHttpClient http = new MockHttpClient(status, body);
+            ImageGenerationService service = new ImageGenerationService("account", secret, "100", null, http, image -> {});
+            java.io.ByteArrayOutputStream captured = new java.io.ByteArrayOutputStream();
+            java.util.logging.Handler handler = new java.util.logging.StreamHandler(captured, new java.util.logging.SimpleFormatter());
+            java.util.logging.Logger logger = java.util.logging.Logger.getLogger(ImageGenerationService.class.getName());
+            logger.addHandler(handler);
+            try {
+                IllegalStateException error = assertThrows(IllegalStateException.class,
+                    () -> service.generate(owner, "chat", "a safe landscape"));
+                assertEquals(messages[i], error.getMessage());
+                handler.flush();
+                assertFalse(captured.toString(java.nio.charset.StandardCharsets.UTF_8).contains(secret));
+                assertFalse(error.getMessage().contains(secret));
+                for (int n = 0; n < 5; n++) service.reserve(owner, System.currentTimeMillis() + n);
+                assertThrows(IllegalStateException.class, () -> service.reserve(owner, System.currentTimeMillis() + 10));
+            } finally { logger.removeHandler(handler); }
+        }
+    }
+
     @Test void callsCloudflareWithExpectedPayloadAndStoresOnlyOwnerScopedImageBytes() throws Exception {
         String png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/nZ8AAAAASUVORK5CYII=";
         MockHttpClient http = new MockHttpClient("{\"result\":{\"image\":\"" + png + "\"}}");
@@ -90,10 +123,10 @@ class ImageGenerationServiceTest {
     }
 
     private static final class MockHttpClient extends HttpClient {
-        private final String body;
+        private final String body;\n        private final int status;
         private HttpRequest request;
         private String requestBody = "";
-        MockHttpClient(String body) { this.body = body; }
+        MockHttpClient(String body) { this(200, body); }\n        MockHttpClient(int status, String body) { this.status = status; this.body = body; }
         @Override public Optional<java.net.CookieHandler> cookieHandler(){return Optional.empty();}
         @Override public Optional<Duration> connectTimeout(){return Optional.of(Duration.ofSeconds(8));}
         @Override public Redirect followRedirects(){return Redirect.NEVER;}
@@ -112,7 +145,7 @@ class ImageGenerationServiceTest {
                 public void onError(Throwable error) { throw new IllegalStateException(error); }
                 public void onComplete() {}
             }));
-            return (HttpResponse<T>) new MockResponse(body, request);
+            return (HttpResponse<T>) new MockResponse(status, body, request);
         }
         @Override public <T> CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request, HttpResponse.BodyHandler<T> handler) {
             return CompletableFuture.failedFuture(new UnsupportedOperationException());
