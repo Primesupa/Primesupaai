@@ -555,12 +555,15 @@ async function submit(text, attachmentOverride = null) {
   scrollMessagesToBottom();
   setBusy(true);
   try {
-    await chatBootstrapPromise;
-    if (serverChatReady && !activeChatId) {
-      const created = await chatApi("/api/chats", "POST", { title: messageText.slice(0, 42) || "New chat", mode: activeChatMode });
-      activeChatId = created.id;
-      activeChatTitle = messageText.slice(0, 42) || "New chat";
-      savedChats = [{id:created.id,title:activeChatTitle,mode:activeChatMode,history:[],updatedAt:Date.now(),serverCreated:true}, ...savedChats].slice(0,13);
+    if (activeUser && !activeChatId) {
+      try {
+        const created = await chatApi("/api/chats", "POST", { title: messageText.slice(0, 42) || "New chat", mode: activeChatMode });
+        if (created?.id) {
+          activeChatId = created.id;
+          activeChatTitle = messageText.slice(0, 42) || "New chat";
+          savedChats = [{id:created.id,title:activeChatTitle,mode:activeChatMode,history:[],updatedAt:Date.now(),serverCreated:true}, ...savedChats].slice(0,13);
+        }
+      } catch (_) { /* Chat generation remains available when history storage is temporarily offline. */ }
     }
     const response = await fetch("/api/chat", {
       method: "POST", credentials: "same-origin",
