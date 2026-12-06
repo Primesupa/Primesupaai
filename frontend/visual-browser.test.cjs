@@ -1570,3 +1570,24 @@ test("generated PDF cards preview, download, retry and fit mobile and desktop",a
   await desktop.close();
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 });
+
+
+
+test("composer accepts a real PDF header, shows a removable file card and rejects a spoofed PDF",async()=>{
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true}),address=server.address();let page;
+ try{
+  page=await preparePage(browser,address,{width:390,height:844},"dark",true);
+  await revealHomeFixture(page);
+  await page.locator("#filePicker").setInputFiles({name:"study-notes.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.7\nminimal")});
+  await page.locator(".pending-attachment-pdf-icon").waitFor({state:"visible"});
+  assert.match(await page.locator(".pending-attachment-chip").first().textContent(),/study-notes.pdf/);
+  assert.match(await page.locator(".pending-attachment-chip").first().textContent(),/KB/);
+  await page.locator("#removePendingAttachment").click();
+  assert.equal(await page.locator(".pending-attachment-chip").count(),0);
+  await page.locator("#filePicker").setInputFiles({name:"spoof.pdf",mimeType:"application/pdf",buffer:Buffer.from("not a PDF file")});
+  await page.waitForFunction(()=>document.querySelector("#attachmentStatus")?.textContent.includes("valid PDF header"));
+  assert.equal(await page.locator(".pending-attachment-chip").count(),0);
+  const size=await page.evaluate(()=>({width:document.documentElement.scrollWidth,inner:window.innerWidth}));
+  assert.ok(size.width<=size.inner+1,JSON.stringify(size));
+ }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
+});
