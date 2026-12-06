@@ -1448,20 +1448,24 @@ function animateDropOverlayAway(){
   window.setTimeout(hideDropOverlay,200);
 }
 window.addEventListener("dragenter",event=>{
-  if(touchDevice()||!dragContainsFiles(event))return;
+  if(touchDevice()){fileDragDepth=0;hideDropOverlay();return;}
+  if(!dragContainsFiles(event))return;
   event.preventDefault();fileDragDepth++;showDropOverlay();
 });
 window.addEventListener("dragover",event=>{
-  if(touchDevice()||!dragContainsFiles(event))return;
+  if(touchDevice()){fileDragDepth=0;hideDropOverlay();return;}
+  if(!dragContainsFiles(event))return;
   event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect="copy";
 });
 window.addEventListener("dragleave",event=>{
-  if(touchDevice()||!dragContainsFiles(event))return;
+  if(touchDevice()){fileDragDepth=0;hideDropOverlay();return;}
+  if(!dragContainsFiles(event))return;
   event.preventDefault();fileDragDepth=Math.max(0,fileDragDepth-1);
   if(event.relatedTarget===null||fileDragDepth===0){fileDragDepth=0;hideDropOverlay();}
 });
 window.addEventListener("drop",event=>{
-  if(touchDevice()||!dragContainsFiles(event))return;
+  if(touchDevice()){fileDragDepth=0;hideDropOverlay();return;}
+  if(!dragContainsFiles(event))return;
   event.preventDefault();const files=Array.from(event.dataTransfer?.files||[]);
   fileDragDepth=0;animateDropOverlayAway();if(files.length)addPendingFiles(files);
 });
