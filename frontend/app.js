@@ -598,7 +598,7 @@ async function branchMessageInNewChat(article) {
       const priorUser = [...copied.slice(0, indexInChat)].reverse().find(entry => entry.role === "user");
       addMessage(item.role, item.content, null, false, item.attachments || item.attachment || null, false, false,
         item.sources || null, item.imageIds || [], priorUser?.content || item.content,
-        { messageId: item.messageId, feedback: item.feedback, timestamp: item.timestamp });
+        { messageId: item.messageId, feedback: item.feedback, timestamp: item.timestamp, mode: item.mode });
     });
     showConversation(); renderChatHistory(); persistCurrentChat();
     messages.scrollTop = messages.scrollHeight;
@@ -624,7 +624,8 @@ function createMessageMoreMenu(article, trigger, text, options) {
   const divider = document.createElement("div"); divider.className = "message-more-divider"; divider.setAttribute("role", "separator");
   const info = document.createElement("div"); info.className = "message-more-info"; info.setAttribute("role", "none");
   const date = new Date(Number(options.timestamp) || Date.now());
-  info.textContent = date.toLocaleString() + " · Primesupa · " + (activeChatMode === "american" ? "American Era" : "General assistant");
+  const messageMode = options.mode === "american" ? "American Era" : options.mode === "general" ? "General assistant" : (activeChatMode === "american" ? "American Era" : "General assistant");
+  info.textContent = date.toLocaleString() + " · Primesupa · " + messageMode;
   menu.append(divider, info);
   positionMessagePopover(menu, trigger, 230);
   const items = [...menu.querySelectorAll('[role="menuitem"]')];
