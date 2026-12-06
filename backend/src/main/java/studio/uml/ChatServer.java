@@ -205,6 +205,7 @@ public final class ChatServer {
         org.bson.Document find(String ownerId, String imageId);
     }
     private HttpServer httpServer;
+    private java.util.concurrent.ExecutorService httpExecutor;
 
     public ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend) {
         this(llm, workspace, frontend, "");
@@ -338,13 +339,17 @@ public final class ChatServer {
         server.createContext("/api/chats", this::chats);
         server.createContext("/api/memories", this::memories);
         server.createContext("/", this::staticFiles);
-        server.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(12));
+        this.httpExecutor = java.util.concurrent.Executors.newFixedThreadPool(12);
+        server.setExecutor(httpExecutor);
         server.start();
         System.out.println("Primesupa running on port " + port);
     }
 
     int boundPort() { return httpServer == null ? -1 : httpServer.getAddress().getPort(); }
-    void stop() { if (httpServer != null) httpServer.stop(0); }
+    void stop() {
+        if (httpServer != null) httpServer.stop(0);
+        if (httpExecutor != null) httpExecutor.shutdownNow();
+    }
 
 
     private void deleteAccount(HttpExchange x) throws IOException {
