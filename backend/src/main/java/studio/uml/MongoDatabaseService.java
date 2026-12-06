@@ -396,6 +396,7 @@ public final class MongoDatabaseService implements AutoCloseable {
         collection("messages").deleteMany(Filters.and(Filters.eq("ownerId", ownerId),
             Filters.eq("conversationId", conversationId)));
         collection("images").deleteMany(imagesForChatFilter(ownerId, conversationId));
+            deleteConversationPdfs(ownerId, conversationId);
         collection("conversations").deleteOne(Filters.and(Filters.eq("_id", conversationId),
             Filters.eq("ownerId", ownerId)));
         return true;
@@ -458,6 +459,52 @@ public final class MongoDatabaseService implements AutoCloseable {
         return copiedId;
     }
 
+
+    static byte[] pdfData(Document pdf) {
+        if (pdf == null) return null;
+        Object data = pdf.get("data");
+        if (data instanceof byte[] bytes) return bytes;
+        if (data instanceof Binary binary) return binary.getData();
+        return null;
+    }
+    public String storePdf(String ownerId, String conversationId, byte[] bytes, String title, String fileName, int pages) {
+        if (ownerId == null || ownerId.isBlank() || conversationId == null || conversationId.isBlank()
+            || bytes == null || bytes.length < 5 || bytes.length > 5 * 1024 * 1024
+            || bytes[0] != '%' || bytes[1] != 'P' || bytes[2] != 'D' || bytes[3] != 'F'
+            || pages < 1 || pages > 30) throw new IllegalArgumentException("Invalid PDF.");
+        String id = java.util.UUID.randomUUID().toString();
+        collection("pdf_files").insertOne(new Document("_id", id).append("ownerId", ownerId)
+            .append("conversationId", conversationId).append("data", bytes).append("contentType", "application/pdf")
+            .append("title", title).append("fileName", fileName).append("pages", pages)
+            .append("size", bytes.length).append("createdAt", new java.util.Date()));
+        return id;
+    }
+    public Document findPdf(String ownerId, String id) {
+        if (ownerId == null || id == null || !id.matches("[a-fA-F0-9-]{36}")) return null;
+        return collection("pdf_files").find(Filters.and(Filters.eq("_id", id), Filters.eq("ownerId", ownerId))).first();
+    }
+    public boolean pdfQuotaAvailable(String ownerId, java.util.Date now) {
+        if (ownerId == null || ownerId.isBlank()) return false;
+        long hour = now.getTime() - 60L * 60L * 1000L;
+        long day = now.getTime() - 24L * 60L * 60L * 1000L;
+        long hourly = collection("pdf_generation_quota").countDocuments(Filters.and(Filters.eq("ownerId", ownerId), Filters.gte("createdAt", new java.util.Date(hour))));
+        long daily = collection("pdf_generation_quota").countDocuments(Filters.and(Filters.eq("ownerId", ownerId), Filters.gte("createdAt", new java.util.Date(day))));
+        return hourly < 10 && daily < 30;
+    }
+    public void recordPdfGeneration(String ownerId, String pdfId) {
+        if (ownerId == null || ownerId.isBlank() || pdfId == null || pdfId.isBlank()) throw new IllegalArgumentException("Invalid PDF quota record.");
+        collection("pdf_generation_quota").insertOne(new Document("ownerId", ownerId).append("pdfId", pdfId).append("createdAt", new java.util.Date()));
+    }
+    public void deleteConversationPdfs(String ownerId, String conversationId) {
+        if (ownerId != null && conversationId != null) collection("pdf_files").deleteMany(Filters.and(Filters.eq("ownerId", ownerId), Filters.eq("conversationId", conversationId)));
+    }
+    public void deleteUserPdfs(String ownerId) {
+        if (ownerId != null && !ownerId.isBlank()) {
+            collection("pdf_files").deleteMany(Filters.eq("ownerId", ownerId));
+            collection("pdf_generation_quota").deleteMany(Filters.eq("ownerId", ownerId));
+        }
+    }
+
     public void deleteConversationImages(String ownerId, String conversationId) {
         if (ownerId != null && conversationId != null) {
             collection("images").deleteMany(imagesForChatFilter(ownerId, conversationId));
@@ -470,6 +517,7 @@ public final class MongoDatabaseService implements AutoCloseable {
     public void deleteAccountData(String ownerId) {
         if (ownerId == null || ownerId.isBlank()) return;
         deleteUserImages(ownerId);
+        deleteUserPdfs(ownerId);
         collection("messages").deleteMany(Filters.eq("ownerId", ownerId));
         collection("conversations").deleteMany(Filters.eq("ownerId", ownerId));
         collection("memories").deleteMany(Filters.eq("ownerId", ownerId));
