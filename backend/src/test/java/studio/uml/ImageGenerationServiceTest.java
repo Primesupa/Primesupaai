@@ -85,7 +85,7 @@ class ImageGenerationServiceTest {
             final int status = statuses[i];
             final String owner = "owner-" + status;
             String secret = "never-log-this-token";
-            String body = "{\"success\":false,\"errors\":[{\"code\":10000,\"message\":\"provider denied request\"}]}";
+            String body = "{\"success\":false,\"errors\":[{\"code\":10000,\"message\":\"provider denied request " + secret + "\"}]}";
             MockHttpClient http = new MockHttpClient(status, body);
             ImageGenerationService service = new ImageGenerationService("account", secret, "100", null, http, image -> {});
             java.io.ByteArrayOutputStream captured = new java.io.ByteArrayOutputStream();
