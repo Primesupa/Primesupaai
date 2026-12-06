@@ -765,6 +765,13 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
         const imagePreview=document.createElement("img");imagePreview.className="message-image-attachment";imagePreview.src=attachment.data;imagePreview.alt=attachment.name||"Attached image";imagePreview.loading="lazy";
         const actions=document.createElement("div");actions.className="message-image-actions";const edit=document.createElement("button");edit.type="button";edit.textContent="Edit image";edit.addEventListener("click",()=>openImageStudioFromAttachment(attachment));
         actions.append(edit);card.append(imagePreview,actions);wrap.append(card);
+      }else if(attachment.mimeType==="application/pdf"){
+        const chip=document.createElement("div");chip.className="message-attachment-file message-pdf-card";
+        const icon=document.createElement("span");icon.className="message-pdf-icon";icon.textContent="PDF";
+        const label=document.createElement("span");label.className="message-pdf-info";
+        const name=document.createElement("strong");name.textContent=attachment.name||"Attached PDF";
+        const details=document.createElement("small");details.textContent=[formatFileSize(attachment.size),attachment.pages?attachment.pages+" pages":""].filter(Boolean).join(" · ");
+        label.append(name,details);chip.append(icon,label);wrap.append(chip);
       }else{
         const chip=document.createElement("div");chip.className="message-attachment-file";
         const icon=document.createElement("span");icon.className="attachment-file-icon";icon.textContent=/\.(java|js|jsx|ts|tsx|py|sql|css|html|xml|json|yml|yaml|sh|c|h|cpp|cs|go|rs|php|rb)$/i.test(attachment.name||"")?"</>":"▤";
@@ -843,6 +850,18 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
       card.append(image, loadError, overlay, actions); gallery.append(card);
     });
     if (gallery.childElementCount) article.append(gallery);
+  }
+
+  if (role === "assistant" && messageOptions.pdf && /^[a-f0-9-]{36}$/i.test(messageOptions.pdf.id || "")) {
+    const pdf=messageOptions.pdf,card=document.createElement("section");card.className="message-pdf-card";
+    const icon=document.createElement("span");icon.className="message-pdf-icon";icon.textContent="PDF";
+    const info=document.createElement("div");info.className="message-pdf-info";
+    const title=document.createElement("strong");title.textContent=pdf.title||pdf.fileName||"PDF document";
+    const details=document.createElement("small");details.textContent=[(pdf.pages||1)+" pages",formatFileSize(pdf.size)].join(" · ");info.append(title,details);
+    const actions=document.createElement("div");actions.className="message-pdf-actions";
+    const preview=document.createElement("button");preview.type="button";preview.textContent="Preview";preview.addEventListener("click",()=>openPdfPreview(pdf.id,pdf.title||pdf.fileName||"PDF preview"));
+    const download=document.createElement("a");download.href="/api/files/"+encodeURIComponent(pdf.id);download.download=pdf.fileName||"primesupa-document.pdf";download.textContent="Download";
+    actions.append(preview,download);card.append(icon,info,actions);article.append(card);
   }
   if (savedFile) {
     const note = document.createElement("div");
@@ -957,7 +976,7 @@ function isExplicitSaveRequest(text) {
 }
 async function submit(text, attachmentOverride = null) {
   const prompt = text.trim();
-  const attachments = Array.isArray(attachmentOverride) ? attachmentOverride
+  let attachments = Array.isArray(attachmentOverride) ? attachmentOverride
     : attachmentOverride ? [attachmentOverride] : pendingAttachments.slice();
   const messageText = prompt || (attachments.length ? "Please analyze the attached files." : "");
   const saveRequested = isExplicitSaveRequest(messageText);
@@ -972,22 +991,38 @@ async function submit(text, attachmentOverride = null) {
   const pending = document.createElement("article");
   pending.className = "message assistant pending";
   const imageIntent = /\b(generate|create|make|draw|paint)\b.{0,50}\b(image|picture|illustration|artwork|photo)\b/i.test(messageText);
-  pending.innerHTML = '<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark.svg" alt=""><span>Primesupa</span><span class="thinking-label">Thinking</span></div>' + (imageIntent ? '<div class="generated-image-skeleton" role="status" aria-live="polite"><div class="generated-image-skeleton-art"></div><span>Creating your image…</span></div>' : '<div class="thinking"><i></i><i></i><i></i><span>Thinking through your question…</span></div>');
+  const pdfIntent = /\b(pdf|as a document|document file|make me a cv|create (?:a )?report|generate (?:a )?invoice|study summary as a file)\b/i.test(messageText);
+  const hasPdf = attachments.some(item=>item.mimeType==="application/pdf"||item.file instanceof File);
+  pending.innerHTML = '<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark.svg" alt=""><span>Primesupa</span><span class="thinking-label">Thinking</span></div>' + (imageIntent ? '<div class="generated-image-skeleton" role="status" aria-live="polite"><div class="generated-image-skeleton-art"></div><span>Creating your image…</span></div>' : (pdfIntent ? '<div class="pdf-creating-skeleton" role="status" aria-live="polite"><div class="pdf-creating-skeleton-art"></div><span>Creating your PDF…</span></div>' : '<div class="thinking"><i></i><i></i><i></i><span>Thinking through your question…</span></div>'));
   messages.append(pending);
   messages.classList.add("is-generating");
   refreshAssistantToolbarStates();
   scrollMessagesToBottom();
   setBusy(true);
   try {
-    if (activeUser && !activeChatId && imageIntent) {
-      try {
-        const created = await chatApi("/api/chats", "POST", { title: messageText.slice(0, 42) || "New chat", mode: activeChatMode });
-        if (created?.id) {
-          activeChatId = created.id;
-          activeChatTitle = messageText.slice(0, 42) || "New chat";
-          savedChats = [{id:created.id,title:activeChatTitle,mode:activeChatMode,history:[],updatedAt:Date.now(),serverCreated:true}, ...savedChats].slice(0,13);
-        }
-      } catch (_) { /* Chat generation remains available when history storage is temporarily offline. */ }
+    if (activeUser && !activeChatId && (imageIntent || pdfIntent || hasPdf)) {
+      const created = await chatApi("/api/chats", "POST", { title: messageText.slice(0, 42) || "New chat", mode: activeChatMode });
+      if (created?.id) {
+        activeChatId = created.id; activeChatTitle = messageText.slice(0, 42) || "New chat";
+        savedChats = [{id:created.id,title:activeChatTitle,mode:activeChatMode,history:[],updatedAt:Date.now(),serverCreated:true}, ...savedChats].slice(0,13);
+      } else throw new Error("Save this chat before attaching a PDF or creating a PDF document.");
+    }
+    if (hasPdf) {
+      if (!activeUser || !activeChatId) throw new Error("Sign in and start a saved chat before uploading a PDF.");
+      const uploaded=[];
+      for (const attachment of attachments) {
+        if (attachment.file instanceof File) {
+          const response=await fetch("/api/files/upload?chatId="+encodeURIComponent(activeChatId),{
+            method:"POST",credentials:"same-origin",
+            headers:{"Content-Type":"application/pdf","X-File-Name":encodeURIComponent(attachment.file.name||"document.pdf"),
+              "X-CSRF-Token":window.primesupaCsrfToken||"","X-Requested-With":"XMLHttpRequest"},
+            body:attachment.file,signal:AbortSignal.timeout(30000)});
+          const result=await response.json().catch(()=>({}));
+          if(!response.ok)throw new Error(result.error||"PDF upload failed.");
+          uploaded.push(result);
+        } else uploaded.push(attachment);
+      }
+      attachments=uploaded;
     }
     const response = await fetch("/api/chat", {
       method: "POST", credentials: "same-origin",
@@ -1002,7 +1037,7 @@ async function submit(text, attachmentOverride = null) {
     pending.remove();
     const assistantMessageId = crypto.randomUUID();
     const assistantMessage = addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated), true, data.researchSources || null, data.imageIds || [], messageText,
-      { messageId: assistantMessageId, suppressToolbar: Boolean(data.imageError) });
+      { messageId: assistantMessageId, suppressToolbar: Boolean(data.imageError), pdf: data.pdf || null });
     if (data.imageError) {
       const errorNote = document.createElement("p"); errorNote.className = "image-generation-error";
       errorNote.textContent = "Image creation: " + String(data.imageError).slice(0, 300);
@@ -1013,7 +1048,8 @@ async function submit(text, attachmentOverride = null) {
     conversationHistory.push({ role: "user", content: messageText, messageId: userMessageId, timestamp: Date.now(), mode: activeChatMode, ...(attachments.length ? { attachments } : {}) },
       { role: "assistant", content: reply, messageId: assistantMessageId, timestamp: Date.now(), mode: activeChatMode, model: data.model || "Google Gemini",
         ...(Array.isArray(data.researchSources) && data.researchSources.length ? { sources: data.researchSources } : {}),
-        ...(Array.isArray(data.imageIds) && data.imageIds.length ? { imageIds: data.imageIds } : {}) });
+        ...(Array.isArray(data.imageIds) && data.imageIds.length ? { imageIds: data.imageIds } : {}),
+        ...(data.pdf ? { pdf: data.pdf } : {}) });
     if (conversationHistory.length > 16) conversationHistory = conversationHistory.slice(-16);
     persistCurrentChat();
   } catch (error) {
