@@ -24,7 +24,7 @@ public final class ImageGenerationService {
     static final int MAX_PROMPT = 600;
     static final int MAX_IMAGE_BYTES = 2 * 1024 * 1024;
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final ConcurrentHashMap<String, Window> USER_HOURLY = new ConcurrentHashMap<>();
+    private static final java.util.Map<String, java.util.ArrayDeque<Long>> USER_HOURLY = new java.util.HashMap<>();
     private static final ConcurrentHashMap<String, Window> USER_DAILY = new ConcurrentHashMap<>();
     private static Window GLOBAL_DAILY = new Window(0, 0);
     private final String accountId;
@@ -120,16 +120,16 @@ public final class ImageGenerationService {
         long hour = Math.floorDiv(now, 3_600_000L) * 3_600_000L;
         long day = Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).truncatedTo(ChronoUnit.DAYS).toInstant().toEpochMilli();
         synchronized (ImageGenerationService.class) {
-            Window h = USER_HOURLY.getOrDefault(ownerId, new Window(hour, 0));
-            if (h.start != hour) h = new Window(hour, 0);
-            if (h.count >= 5) throw new IllegalStateException("You’ve reached your image limit for this hour. It resets in "
-                + resetIn(hour + 3_600_000L - now) + ".");
+            java.util.ArrayDeque<Long> hourly = USER_HOURLY.computeIfAbsent(ownerId, ignored -> new java.util.ArrayDeque<>());
+            while (!hourly.isEmpty() && hourly.peekFirst() <= now - 3_600_000L) hourly.removeFirst();
+            if (hourly.size() >= 5) throw new IllegalStateException("You’ve reached your image limit for this hour. It resets in "
+                + resetIn(hourly.peekFirst() + 3_600_000L - now) + ".");
             Window d = USER_DAILY.getOrDefault(ownerId, new Window(day, 0));
             if (d.start != day) d = new Window(day, 0);
             if (d.count >= 15) throw new IllegalStateException("You’ve reached your image limit for today. It resets at 00:00 UTC.");
             if (GLOBAL_DAILY.start != day) GLOBAL_DAILY = new Window(day, 0);
             if (GLOBAL_DAILY.count >= dailyCap) throw new IllegalStateException("Image creation is at its daily capacity. It resets at 00:00 UTC.");
-            USER_HOURLY.put(ownerId, new Window(hour, h.count + 1));
+            hourly.addLast(now);
             USER_DAILY.put(ownerId, new Window(day, d.count + 1));
             GLOBAL_DAILY = new Window(day, GLOBAL_DAILY.count + 1);
         }
