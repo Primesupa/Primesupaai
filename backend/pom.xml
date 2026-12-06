@@ -13,6 +13,39 @@
     <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.10.3</version><scope>test</scope></dependency>
   </dependencies>
   <build><plugins>
+    <plugin>
+      <groupId>org.apache.maven.plugins</groupId><artifactId>maven-antrun-plugin</artifactId><version>3.1.0</version>
+      <executions><execution><id>download-verified-noto-fonts</id><phase>generate-resources</phase><goals><goal>run</goal></goals>
+        <configuration><target>
+          <mkdir dir="\${project.build.directory}/noto-download"/>
+          <mkdir dir="\${project.build.outputDirectory}/fonts"/>
+          <get src="https://github.com/notofonts/latin-greek-cyrillic/releases/download/NotoSans-v2.015/NotoSans-v2.015.zip" dest="\${project.build.directory}/noto-download/noto-sans.zip" skipexisting="true"/>
+          <checksum file="\${project.build.directory}/noto-download/noto-sans.zip" algorithm="SHA-256" property="noto.sans.sha256"/>
+          <condition property="noto.sans.verified"><equals arg1="\${noto.sans.sha256}" arg2="0c34df072a3fa7efbb7cbf34950e1f971a4447cffe365d3a359e2d4089b958f5"/></condition>
+          <fail unless="noto.sans.verified" message="Noto Sans v2.015 SHA-256 verification failed."/>
+          <get src="https://github.com/notofonts/arabic/releases/download/NotoSansArabic-v2.013/NotoSansArabic-v2.013.zip" dest="\${project.build.directory}/noto-download/noto-sans-arabic.zip" skipexisting="true"/>
+          <checksum file="\${project.build.directory}/noto-download/noto-sans-arabic.zip" algorithm="SHA-256" property="noto.arabic.sha256"/>
+          <condition property="noto.arabic.verified"><equals arg1="\${noto.arabic.sha256}" arg2="1301aceaea84c501cf2e6dcfb3182e2328c8eae5725817fcb239672bda7154f1"/></condition>
+          <fail unless="noto.arabic.verified" message="Noto Sans Arabic v2.013 SHA-256 verification failed."/>
+          <unzip src="\${project.build.directory}/noto-download/noto-sans.zip" dest="\${project.build.directory}/noto-download/latin"/>
+          <unzip src="\${project.build.directory}/noto-download/noto-sans-arabic.zip" dest="\${project.build.directory}/noto-download/arabic"/>
+          <copy todir="\${project.build.outputDirectory}/fonts" flatten="true">
+            <fileset dir="\${project.build.directory}/noto-download/latin"><include name="**/NotoSans-Regular.ttf"/><include name="**/NotoSans-Bold.ttf"/><include name="**/NotoSans-Italic.ttf"/></fileset>
+            <fileset dir="\${project.build.directory}/noto-download/arabic"><include name="**/NotoSansArabic-Regular.ttf"/><include name="**/NotoSansArabic-Bold.ttf"/></fileset>
+          </copy>
+          <available file="\${project.build.outputDirectory}/fonts/NotoSans-Regular.ttf" property="font.regular"/>
+          <available file="\${project.build.outputDirectory}/fonts/NotoSans-Bold.ttf" property="font.bold"/>
+          <available file="\${project.build.outputDirectory}/fonts/NotoSans-Italic.ttf" property="font.italic"/>
+          <available file="\${project.build.outputDirectory}/fonts/NotoSansArabic-Regular.ttf" property="font.arabic.regular"/>
+          <available file="\${project.build.outputDirectory}/fonts/NotoSansArabic-Bold.ttf" property="font.arabic.bold"/>
+          <fail unless="font.regular" message="Pinned Noto Sans Regular font missing from release archive."/>
+          <fail unless="font.bold" message="Pinned Noto Sans Bold font missing from release archive."/>
+          <fail unless="font.italic" message="Pinned Noto Sans Italic font missing from release archive."/>
+          <fail unless="font.arabic.regular" message="Pinned Noto Sans Arabic Regular font missing from release archive."/>
+          <fail unless="font.arabic.bold" message="Pinned Noto Sans Arabic Bold font missing from release archive."/>
+        </target></configuration>
+      </execution></executions>
+    </plugin>
     <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version></plugin>
     <plugin><groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId><version>3.3.0</version><configuration><mainClass>studio.uml.Main</mainClass></configuration></plugin>
     <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.2.5</version></plugin>
