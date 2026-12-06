@@ -43,6 +43,10 @@ class PdfDocumentServiceTest {
         assertTrue(ChatServer.validPdfPageCount(20));
         assertFalse(ChatServer.validPdfPageCount(21));
         assertFalse(ChatServer.validPdfPageCount(0));
+        String rateKey="pdf-upload-test-"+java.util.UUID.randomUUID();
+        for(int i=0;i<10;i++)assertTrue(ChatServer.allowPdfUpload(rateKey,1000L+i));
+        assertFalse(ChatServer.allowPdfUpload(rateKey,1011L));
+        assertTrue(ChatServer.allowPdfUpload(rateKey,62000L));
         assertEquals(30, PdfDocumentService.MAX_PAGES);
         assertEquals(200, PdfDocumentService.MAX_BLOCKS);
         assertEquals(5 * 1024 * 1024, PdfDocumentService.MAX_BYTES);

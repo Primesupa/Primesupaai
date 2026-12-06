@@ -28,6 +28,7 @@ public final class ChatServer {
     static final int MAX_TRANSCRIPTION_BYTES = 2 * 1024 * 1024;
     static final long MAX_TRANSCRIPTION_DURATION_MS = 60_000L;
     private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Long>> TRANSCRIPTION_WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Long>> PDF_UPLOAD_WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.Set<String> CHAT_IMAGE_MIMES = java.util.Set.of("image/png", "image/jpeg", "image/webp", "image/gif");
     private static final java.util.Set<String> CHAT_TEXT_EXTENSIONS = java.util.Set.of("txt","md","json","csv","xml","html","css","js","jsx","ts","tsx","java","py","sql","yml","yaml","toml","log","properties","sh","c","h","cpp","cs","go","rs","php","rb");
     private static final String SYSTEM_PROMPT = """
@@ -1502,6 +1503,7 @@ public final class ChatServer {
             if (authService == null || !database.isSchemaReady() || !sameOrigin(x) || !validCsrf(x)) { send(x,404,"Not found","text/plain"); return; }
             AuthService.User user = authService.authenticate(cookie(x,"primesupa_session"));
             if (user == null) { send(x,404,"Not found","text/plain"); return; }
+            if (!allowPdfUpload(user.id(),System.currentTimeMillis())) { sendError(x,429,"PDF upload limit reached. Please wait a minute and try again."); return; }
             String chatId = queryParam(x.getRequestURI().getRawQuery(),"chatId");
             if (chatId == null || !chatId.matches("[a-fA-F0-9-]{36}") || database.findConversation(user.id(),chatId)==null) { send(x,404,"Not found","text/plain"); return; }
             String type=x.getRequestHeaders().getFirst("Content-Type");
@@ -1536,6 +1538,12 @@ public final class ChatServer {
     }
     static boolean validPdfBytes(byte[] bytes){return bytes!=null&&bytes.length>=5&&bytes.length<=MAX_PDF_FILE_BYTES&&bytes[0]=='%'&&bytes[1]=='P'&&bytes[2]=='D'&&bytes[3]=='F'&&bytes[4]=='-';}
     static boolean validPdfPageCount(int pages){return pages>=1&&pages<=MAX_PDF_PAGES;}
+    static boolean allowPdfUpload(String userId,long nowMillis){
+        if(userId==null||userId.isBlank())return false;
+        java.util.ArrayDeque<Long> window=PDF_UPLOAD_WINDOWS.computeIfAbsent(userId,ignored->new java.util.ArrayDeque<>());
+        synchronized(window){while(!window.isEmpty()&&nowMillis-window.peekFirst()>=60_000L)window.removeFirst();
+            if(window.size()>=10)return false;window.addLast(nowMillis);return true;}
+    }
     private static String safePdfName(String name){
         String safe=(name==null?"document.pdf":name).replaceAll("[^\\\\p{L}\\\\p{N} ._-]","").strip();
         if(safe.isBlank())safe="document.pdf";if(!safe.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf"))safe+=".pdf";
