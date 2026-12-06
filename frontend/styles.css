@@ -2736,6 +2736,7 @@ body.image-lightbox-open{overflow:hidden}
   .message:not(.is-latest-assistant) .message-toolbar { opacity:1; pointer-events:auto; }
   .generated-image-overlay { top:7px; right:7px; opacity:1; pointer-events:auto; }
   .generated-image-overlay .message-action-button { width:44px; height:44px; flex-basis:44px; }
+  .generated-image-actions button { min-height:44px; }
   .message-action-tooltip { display:none; }
   .message-more-menu,.message-feedback-popover { max-height:calc(100dvh - 24px); }
 }
