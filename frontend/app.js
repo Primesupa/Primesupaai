@@ -614,7 +614,7 @@ async function branchMessageInNewChat(article) {
       const priorUser = [...copied.slice(0, indexInChat)].reverse().find(entry => entry.role === "user");
       addMessage(item.role, item.content, null, false, item.attachments || item.attachment || null, false, false,
         item.sources || null, item.imageIds || [], priorUser?.content || item.content,
-        { messageId: item.messageId, feedback: item.feedback, timestamp: item.timestamp, mode: item.mode, model: item.model });
+        { messageId: item.messageId, feedback: item.feedback, timestamp: item.timestamp, mode: item.mode, model: item.model, pdf: item.pdf });
     });
     showConversation(); renderChatHistory(); saveChatCollection();
     messages.scrollTop = messages.scrollHeight;
@@ -1926,7 +1926,7 @@ function updatePendingAttachment(){
 }
 input.addEventListener("paste",async event=>{
   const items=Array.from(event.clipboardData?.items||[]);
-  const fileItem=items.find(item=>item.kind==="file"&&(String(item.type||"").startsWith("image/")||String(item.type||"").toLowerCase()==="application/pdf"));
+  const fileItem=items.find(item=>{if(item.kind!=="file")return false;const file=item.getAsFile();return String(item.type||"").startsWith("image/")||String(item.type||"").toLowerCase()==="application/pdf"||attachmentIsPdf(file||{});});
   if(!fileItem)return;
   const source=fileItem.getAsFile();if(!source)return;
   event.preventDefault();
