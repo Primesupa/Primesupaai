@@ -47,6 +47,10 @@ class ChatServerFeedbackTest {
                 "{\"feedback\":\"up\"}"), HttpResponse.BodyHandlers.ofString());
             assertEquals(403, missingCsrf.statusCode());
 
+            HttpResponse<String> invalidOrigin = client.send(request(uri, "owner-session", true, "https://attacker.invalid",
+                "{\"feedback\":\"up\"}"), HttpResponse.BodyHandlers.ofString());
+            assertEquals(403, invalidOrigin.statusCode());
+
             HttpResponse<String> invalid = client.send(request(uri, "owner-session", true, null,
                 "{\"feedback\":\"down\",\"reason\":\"Invented\"}"), HttpResponse.BodyHandlers.ofString());
             assertEquals(400, invalid.statusCode());
@@ -76,10 +80,26 @@ class ChatServerFeedbackTest {
                 "{\"feedback\":null}"), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, toggledOff.statusCode());
             assertNull(saved.get().getString("feedback"));
+
+            HttpResponse<String> liked = client.send(request(uri, "owner-session", true, null,
+                "{\"feedback\":\"up\"}"), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, liked.statusCode());
+            assertEquals("up", saved.get().getString("feedback"));
+            assertNull(saved.get().getString("feedbackReason"));
         } finally {
             server.stop();
             database.close();
         }
+    }
+
+    @Test
+    void feedbackRateLimitAllowsTenUpdatesPerMinute() {
+        String user = "feedback-rate-test-" + java.util.UUID.randomUUID();
+        for (int index = 0; index < 10; index++) {
+            assertTrue(ChatServer.allowMessageFeedback(user, 1_000L + index));
+        }
+        assertFalse(ChatServer.allowMessageFeedback(user, 2_000L));
+        assertTrue(ChatServer.allowMessageFeedback(user, 61_001L));
     }
 
     private static HttpRequest request(URI uri, String session, Boolean csrf, String origin, String body) {
