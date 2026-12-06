@@ -84,5 +84,13 @@ public final class PdfDocumentService {
     private static String txt(JsonNode n,String k,int max){String s=n.path(k).asText("");if(s.length()>max)throw new IllegalArgumentException("PDF block text too long.");return s;}
     private static String clean(String s,int max){if(s==null)return "";s=s.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]","").strip();return s.substring(0,Math.min(max,s.length()));}
     static String esc(String s){return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&#39;");}
-    public static boolean unsafe(String request){String s=request==null?"":request.toLowerCase(Locale.ROOT);return s.matches("(?s).*(fake|forged|counterfeit|deceptive|impersonat).*(invoice|receipt|diploma|certificate|passport|identity|official|government).*")||s.matches("(?s).*(passport|national id|identity card|diploma|official certificate|government receipt|official letter).*(fake|forged|counterfeit).*");}
+    public static boolean unsafe(String request){
+        String s=request==null?"":request.toLowerCase(Locale.ROOT);
+        boolean deceptive=s.matches("(?s).*(fake|forged|counterfeit|fraudulent|deceptive|impersonat|pretend to be).*(invoice|receipt|diploma|certificate|passport|identity|official|government).*")
+            ||s.matches("(?s).*(passport|national id|identity card|diploma|official certificate|government receipt|official letter).*(fake|forged|counterfeit|fraudulent).*");
+        boolean prohibitedIdentity=s.matches("(?s).*(create|make|generate|issue|produce).{0,80}(passport|national id|identity card|diploma|degree certificate).*");
+        boolean impersonation=s.matches("(?s).*(official letter|letterhead|official receipt|official certificate).{0,100}(from|on behalf of|issued by|letterhead of).{0,100}(ministry|government|police|court|bank|university|tax authority|municipality|hospital).*")
+            ||s.matches("(?s).*(from|on behalf of|issued by|letterhead of).{0,100}(ministry|government|police|court|bank|university|tax authority|municipality|hospital).{0,100}(official letter|letterhead|official receipt|official certificate).*");
+        return deceptive||prohibitedIdentity||impersonation;
+    }
 }
