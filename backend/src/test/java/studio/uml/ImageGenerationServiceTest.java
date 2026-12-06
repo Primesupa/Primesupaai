@@ -39,6 +39,9 @@ class ImageGenerationServiceTest {
     @Test void disabledWhenCloudflareConfigurationOrDatabaseIsMissing() {
         assertFalse(new ImageGenerationService("", "token", "100", null).isEnabled());
         assertFalse(new ImageGenerationService("account", "", "100", null).isEnabled());
+        MockHttpClient mock = new MockHttpClient("{\"result\":{}}");
+        assertFalse(new ImageGenerationService("", "token", "100", null, mock, image -> {}).isEnabled());
+        assertFalse(new ImageGenerationService("account", "", "100", null, mock, image -> {}).isEnabled());
     }
 
     @Test void enforcesFiveImagesPerUserPerHourAndFifteenPerDay() {
