@@ -16,6 +16,7 @@ import com.mongodb.client.model.FindOneAndUpdateOptions;
 import com.mongodb.client.model.ReturnDocument;
 import com.mongodb.client.model.Sorts;
 import org.bson.types.ObjectId;
+import org.bson.types.Binary;
 import org.bson.BsonType;
 import org.bson.Document;
 import java.util.concurrent.TimeUnit;
@@ -402,8 +403,18 @@ public final class MongoDatabaseService implements AutoCloseable {
             Filters.gt("expiresAt", new java.util.Date()))).first();
     }
 
+    /** Returns image bytes from either an in-memory byte[] or MongoDB's decoded BSON Binary value. */
+    static byte[] imageData(Document image) {
+        if (image == null) return null;
+        Object data = image.get("data");
+        if (data instanceof byte[] bytes) return bytes;
+        if (data instanceof Binary binary) return binary.getData();
+        return null;
+    }
+
     public void storeImage(Document image) {
-        if (image == null || !(image.get("data") instanceof byte[] bytes) || bytes.length == 0
+        byte[] bytes = imageData(image);
+        if (bytes == null || bytes.length == 0
             || bytes.length > ImageGenerationService.MAX_IMAGE_BYTES) throw new IllegalArgumentException("Invalid image data.");
         collection("images").insertOne(image);
     }
