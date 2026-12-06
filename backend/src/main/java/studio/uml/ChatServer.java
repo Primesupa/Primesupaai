@@ -735,7 +735,15 @@ public final class ChatServer {
                 if (chat == null) { send(x, 404, "{\"error\":\"Chat not found.\"}", "application/json"); return; }
                 for (org.bson.Document message : database.findConversationMessages(user.id(), suffix)) {
                     ObjectNode item = JSON.createObjectNode().put("role", message.getString("role"))
-                        .put("content", message.getString("content"));
+                        .put("content", message.getString("content"))
+                        .put("messageId", message.getString("_id"))
+                        .put("timestamp", dateMillis(message.get("createdAt")));
+                    if ("assistant".equals(message.getString("role"))) {
+                        String feedback = message.getString("feedback");
+                        if (feedback != null) item.put("feedback", feedback); else item.putNull("feedback");
+                        if (message.getString("feedbackReason") != null) item.put("feedbackReason", message.getString("feedbackReason"));
+                        if (message.getString("feedbackText") != null) item.put("feedbackText", message.getString("feedbackText"));
+                    }
                     Object attachment = message.get("attachment");
                     if (attachment instanceof org.bson.Document file) {
                         item.set("attachment", JSON.valueToTree(file));
@@ -794,6 +802,10 @@ public final class ChatServer {
             if (!history.isArray() || history.size() > 200) {
                 send(x, 400, "{\"error\":\"Chat history is invalid.\"}", "application/json"); return;
             }
+            java.util.Map<String, org.bson.Document> previousMessages = new java.util.HashMap<>();
+            for (org.bson.Document previous : database.findConversationMessages(user.id(), suffix)) {
+                previousMessages.put(previous.getString("_id"), previous);
+            }
             java.util.List<org.bson.Document> docs = new java.util.ArrayList<>();
             int total = 0;
             for (JsonNode item : history) {
@@ -804,9 +816,19 @@ public final class ChatServer {
                 }
                 total += content.length();
                 if (total > 1_000_000) { send(x, 413, "{\"error\":\"Chat history is too large.\"}", "application/json"); return; }
-                org.bson.Document doc = new org.bson.Document("_id", java.util.UUID.randomUUID().toString())
+                String messageId = item.path("messageId").asText("");
+                if (!messageId.matches("[a-fA-F0-9-]{36}")) messageId = java.util.UUID.randomUUID().toString();
+                org.bson.Document doc = new org.bson.Document("_id", messageId)
                     .append("ownerId", user.id()).append("conversationId", suffix)
-                    .append("role", role).append("content", content).append("createdAt", new java.util.Date());
+                    .append("role", role).append("content", content)
+                    .append("createdAt", new java.util.Date(item.path("timestamp").asLong(System.currentTimeMillis())));
+                org.bson.Document previous = previousMessages.get(messageId);
+                if (role.equals("assistant") && previous != null && previous.containsKey("feedback")) {
+                    doc.append("feedback", previous.getString("feedback"));
+                    if (previous.getString("feedbackReason") != null) doc.append("feedbackReason", previous.getString("feedbackReason"));
+                    if (previous.getString("feedbackText") != null) doc.append("feedbackText", previous.getString("feedbackText"));
+                    if (previous.get("feedbackUpdatedAt") != null) doc.append("feedbackUpdatedAt", previous.get("feedbackUpdatedAt"));
+                }
                 if (role.equals("user")) {
                     java.util.List<JsonNode> attachments = collectChatAttachments(item);
                     if (attachments.size() > MAX_CHAT_ATTACHMENTS) {
