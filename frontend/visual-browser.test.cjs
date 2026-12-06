@@ -891,12 +891,14 @@ test("chat composer accepts dropped and pasted files with a full-window overlay"
   await dispatch(".workspace",[
    {name:"diagram.png",type:"image/png",base64:png},
    {name:"Hello.java",type:"text/x-java-source",base64:btoa("public class Hello { public static void main(String[] args) {} }")},
-   {name:"report.pdf",type:"application/pdf",base64:btoa("%PDF-1.4")}
+   {name:"report.pdf",type:"application/pdf",base64:btoa("%PDF-1.4")},
+   {name:"virus.exe",type:"application/x-msdownload",base64:btoa("MZ")}
   ]);
-  await page.locator(".pending-attachment-chip").nth(1).waitFor({state:"visible"});
-  assert.equal(await page.locator(".pending-attachment-chip").count(),2);
-  assert.deepEqual((await page.locator(".pending-attachment-chip b").allTextContents()).sort(),["Hello.java","diagram.png"]);
-  assert.match(await page.locator("#attachmentStatus").textContent(),/report\.pdf isn't supported yet/);
+  await page.locator(".pending-attachment-chip").nth(2).waitFor({state:"visible"});
+  assert.equal(await page.locator(".pending-attachment-chip").count(),3);
+  assert.deepEqual((await page.locator(".pending-attachment-chip b").allTextContents()).sort(),["Hello.java","diagram.png","report.pdf"]);
+  assert.equal(await page.locator(".pending-attachment-pdf-icon").count(),1);
+  assert.match(await page.locator("#attachmentStatus").textContent(),/virus\.exe isn't supported yet/);
   await page.locator("#dropOverlay").waitFor({state:"hidden"});
   await page.evaluate(()=>{
    const transfer=new DataTransfer();
