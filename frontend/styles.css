@@ -2652,14 +2652,14 @@ body.image-lightbox-open{overflow:hidden}
 .message:not(.is-latest-assistant):focus-within .message-toolbar { opacity:1; pointer-events:auto; }
 .messages.is-generating .message-toolbar { opacity:0!important; pointer-events:none!important; }
 .message-action-button {
-  position:relative; width:34px; height:34px; flex:0 0 34px; padding:0;
+  position:relative; width:32px; height:32px; flex:0 0 32px; padding:0;
   display:inline-grid; place-items:center; border:1px solid transparent; border-radius:9px;
   background:transparent; color:var(--color-text-muted); cursor:pointer;
   transition:background .14s ease,color .14s ease,border-color .14s ease;
 }
 .message-action-button svg { width:17px; height:17px; }
 .message-action-button:hover { color:var(--text); background:var(--surface-hover); border-color:var(--border); }
-.message-action-button:focus-visible { outline:2px solid #F6821F; outline-offset:2px; color:var(--text); }
+.message-action-button:focus-visible { outline:2px solid var(--text); outline-offset:2px; color:var(--text); }
 .message-action-button.is-active,.message-action-button.is-copied { color:#F6821F; }
 .message-action-button.is-active { background:rgba(246,130,31,.12); }
 .message-action-tooltip {
@@ -2708,7 +2708,7 @@ body.image-lightbox-open{overflow:hidden}
   min-height:34px; padding:6px 12px; border:1px solid var(--border); border-radius:8px;
   background:transparent; color:var(--text); font-size:11px; font-weight:600; cursor:pointer;
 }
-.message-feedback-footer button:last-child { border-color:#F6821F; background:#F6821F; color:#17110c; }
+.message-feedback-footer button:last-child { border-color:var(--text); background:var(--text); color:var(--bg); }
 .message-feedback-footer button:disabled { opacity:.5; cursor:wait; }
 .generated-image-card { position:relative; }
 .generated-image-overlay {
