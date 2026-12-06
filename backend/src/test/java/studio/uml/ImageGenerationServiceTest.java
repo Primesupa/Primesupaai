@@ -3,6 +3,14 @@ package studio.uml;
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.URI;
+import java.net.http.*;
+import java.util.*;
+import java.util.concurrent.*;
+import javax.net.ssl.*;
+import java.io.IOException;
+import org.bson.Document;
 
 class ImageGenerationServiceTest {
     @BeforeEach void reset() { ImageGenerationService.resetLimitsForTests(); }
@@ -45,4 +53,58 @@ class ImageGenerationServiceTest {
         IllegalStateException error = assertThrows(IllegalStateException.class, () -> service.reserve("user-2", now));
         assertTrue(error.getMessage().contains("daily capacity"));
     }
+
+    @Test void callsCloudflareWithExpectedPayloadAndStoresOnlyOwnerScopedImageBytes() throws Exception {
+        String png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/nZ8AAAAASUVORK5CYII=";
+        MockHttpClient http = new MockHttpClient("{\"result\":{\"image\":\"" + png + "\"}}");
+        List<Document> stored = new ArrayList<>();
+        ImageGenerationService service = new ImageGenerationService("account-123", "test-token", "100",
+            null, http, stored::add);
+        var result = service.generate("owner-1", "chat-1", "a red fox");
+        assertTrue(http.request.uri().toString().contains("/accounts/account-123/ai/run/@cf/black-forest-labs/flux-1-schnell"));
+        assertEquals("Bearer test-token", http.request.headers().firstValue("Authorization").orElseThrow());
+        var payload = new ObjectMapper().readTree(http.request.bodyPublisher().orElseThrow().toString());
+        assertEquals("a red fox", new ObjectMapper().readTree(http.body).path("prompt").asText());
+        assertEquals(4, new ObjectMapper().readTree(http.body).path("steps").asInt());
+        assertEquals(result.id(), stored.get(0).getString("_id"));
+        assertEquals("owner-1", stored.get(0).getString("ownerId"));
+        assertEquals("chat-1", stored.get(0).getString("conversationId"));
+        assertTrue(stored.get(0).get("data") instanceof byte[]);
+    }
+
+    private static final class MockHttpClient extends HttpClient {
+        private final String body;
+        private HttpRequest request;
+        MockHttpClient(String body) { this.body = body; }
+        @Override public Optional<java.net.CookieHandler> cookieHandler(){return Optional.empty();}
+        @Override public Optional<Duration> connectTimeout(){return Optional.of(Duration.ofSeconds(8));}
+        @Override public Redirect followRedirects(){return Redirect.NEVER;}
+        @Override public Optional<java.net.ProxySelector> proxy(){return Optional.empty();}
+        @Override public SSLContext sslContext(){return null;}
+        @Override public SSLParameters sslParameters(){return new SSLParameters();}
+        @Override public Optional<Authenticator> authenticator(){return Optional.empty();}
+        @Override public Version version(){return Version.HTTP_1_1;}
+        @Override public Optional<Executor> executor(){return Optional.empty();}
+        @SuppressWarnings("unchecked")
+        @Override public <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> handler) {
+            this.request = request;
+            return (HttpResponse<T>) new MockResponse(body, request);
+        }
+        @Override public <T> CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request, HttpResponse.BodyHandler<T> handler) {
+            return CompletableFuture.failedFuture(new UnsupportedOperationException());
+        }
+        @Override public <T> CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request, HttpResponse.BodyHandler<T> handler, HttpResponse.PushPromiseHandler<T> push) {
+            return CompletableFuture.failedFuture(new UnsupportedOperationException());
+        }
+    }
+    private record MockResponse(String body, HttpRequest request) implements HttpResponse<String> {
+        public int statusCode(){return 200;}
+        public Optional<HttpResponse<String>> previousResponse(){return Optional.empty();}
+        public HttpHeaders headers(){return HttpHeaders.of(Map.of(), (a,b)->true);}
+        public String body(){return body;}
+        public Optional<SSLSession> sslSession(){return Optional.empty();}
+        public URI uri(){return request.uri();}
+        public Version version(){return Version.HTTP_1_1;}
+    }
+
 }

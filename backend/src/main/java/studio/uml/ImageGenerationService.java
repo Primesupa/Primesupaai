@@ -32,14 +32,23 @@ public final class ImageGenerationService {
     private final int dailyCap;
     private final MongoDatabaseService database;
     private final HttpClient http;
+    private final ImageStore imageStore;
+
+    @FunctionalInterface interface ImageStore { void store(Document image); }
 
     private record Window(long start, int count) {}
 
     public ImageGenerationService(String accountId, String token, String cap, MongoDatabaseService database) {
-        this(accountId, token, cap, database, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build());
+        this(accountId, token, cap, database, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build(),
+            database == null ? null : database::storeImage);
     }
 
     ImageGenerationService(String accountId, String token, String cap, MongoDatabaseService database, HttpClient http) {
+        this(accountId, token, cap, database, http, database == null ? null : database::storeImage);
+    }
+
+    ImageGenerationService(String accountId, String token, String cap, MongoDatabaseService database,
+                           HttpClient http, ImageStore imageStore) {
         this.accountId = accountId == null ? "" : accountId.strip();
         this.token = token == null ? "" : token.strip();
         int parsed = 100;
@@ -47,9 +56,11 @@ public final class ImageGenerationService {
         this.dailyCap = Math.max(1, Math.min(100_000, parsed));
         this.database = database;
         this.http = http;
+        this.imageStore = imageStore;
     }
 
-    public boolean isEnabled() { return !accountId.isBlank() && !token.isBlank() && database != null && database.isConfigured(); }
+    public boolean isEnabled() { return !accountId.isBlank() && !token.isBlank() && imageStore != null
+        && (database == null || database.isConfigured() || imageStore != null); }
 
     public ObjectNodeResult generate(String ownerId, String chatId, String prompt) throws Exception {
         String clean = validatePrompt(prompt);
@@ -84,7 +95,7 @@ public final class ImageGenerationService {
             mime = "image/jpeg";
         }
         String id = UUID.randomUUID().toString();
-        database.storeImage(new Document("_id", id).append("ownerId", ownerId).append("conversationId", chatId)
+        imageStore.store(new Document("_id", id).append("ownerId", ownerId).append("conversationId", chatId)
             .append("prompt", clean).append("contentType", mime).append("data", bytes).append("createdAt", new java.util.Date()));
         return new ObjectNodeResult(id, clean, mime);
     }
