@@ -60,7 +60,7 @@ public final class ImageGenerationService {
     }
 
     public boolean isEnabled() { return !accountId.isBlank() && !token.isBlank() && imageStore != null
-        && (database == null || database.isConfigured() || imageStore != null); }
+        && (database == null || database.isConfigured()); }
 
     public ObjectNodeResult generate(String ownerId, String chatId, String prompt) throws Exception {
         String clean = validatePrompt(prompt);

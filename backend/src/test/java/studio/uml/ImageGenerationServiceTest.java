@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
+import java.time.Duration;
 import java.net.http.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -63,7 +64,6 @@ class ImageGenerationServiceTest {
         var result = service.generate("owner-1", "chat-1", "a red fox");
         assertTrue(http.request.uri().toString().contains("/accounts/account-123/ai/run/@cf/black-forest-labs/flux-1-schnell"));
         assertEquals("Bearer test-token", http.request.headers().firstValue("Authorization").orElseThrow());
-        var payload = new ObjectMapper().readTree(http.request.bodyPublisher().orElseThrow().toString());
         assertEquals("a red fox", new ObjectMapper().readTree(http.body).path("prompt").asText());
         assertEquals(4, new ObjectMapper().readTree(http.body).path("steps").asInt());
         assertEquals(result.id(), stored.get(0).getString("_id"));
