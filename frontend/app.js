@@ -1083,16 +1083,18 @@ async function submit(text, attachmentOverride = null) {
   } catch (error) {
     pending.remove();
     const timedOut = error.name === "TimeoutError" || error.name === "AbortError";
-    const failed = addMessage("assistant", timedOut
-      ? "That took longer than expected. Please try again in a moment."
-      : (error.message && !/GEMINI_|WEB_RESEARCH_|API[_ ]KEY|generativelanguage/i.test(error.message)
-        ? error.message
-        : "I'm having trouble responding right now. Please try again in a moment."),
+    const failureMessage = pdfIntent && !timedOut
+      ? "PDF creation failed: " + (error.message || "Please retry.")
+      : (timedOut ? "That took longer than expected. Please try again in a moment."
+        : (error.message && !/GEMINI_|WEB_RESEARCH_|API[_ ]KEY|generativelanguage/i.test(error.message)
+          ? error.message : "I'm having trouble responding right now. Please try again in a moment."));
+    const failed = addMessage("assistant", failureMessage,
       null, false, null, false, true, null, [], "", { suppressToolbar: true });
+    if (pdfIntent) failed.classList.add("pdf-generation-error");
     const retry = document.createElement("button");
     retry.type = "button";
     retry.className = "message-retry";
-    retry.textContent = "↻ Retry";
+    retry.textContent = pdfIntent ? "↻ Retry PDF" : "↻ Retry";
     retry.addEventListener("click", () => {
       retry.disabled = true;
       const previous = failed.previousElementSibling;
