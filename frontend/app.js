@@ -621,6 +621,33 @@ async function branchMessageInNewChat(article) {
   } catch (error) { showMessageToast(article, error.message || "Could not create a branch"); }
 }
 
+
+async function exportChatAsPdf(){
+  if(!activeUser||!activeChatId||sending){showMessageToast(messages,"Open your own saved chat to export it.");return;}
+  setBusy(true);
+  const pending=document.createElement("article");pending.className="message assistant pending";
+  pending.innerHTML='<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark.svg" alt=""><span>Primesupa</span></div><div class="pdf-creating-skeleton" role="status" aria-live="polite"><div class="pdf-creating-skeleton-art"></div><span>Creating your PDF…</span></div>';
+  messages.append(pending);scrollMessagesToBottom();
+  try{
+    const response=await fetch("/api/chat-export-pdf",{method:"POST",credentials:"same-origin",
+      headers:{"Content-Type":"application/json","X-CSRF-Token":window.primesupaCsrfToken||"","X-Requested-With":"XMLHttpRequest"},
+      body:JSON.stringify({chatId:activeChatId}),signal:AbortSignal.timeout(70000)});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||"Chat export failed.");
+    pending.remove();
+    const reply="Your chat export is ready.";
+    const id=crypto.randomUUID();
+    addMessage("assistant",reply,null,false,null,false,true,null,[],"",{messageId:id,pdf:result});
+    conversationHistory.push({role:"assistant",content:reply,messageId:id,timestamp:Date.now(),mode:activeChatMode,model:"Primesupa PDF renderer",pdf:result});
+    if(conversationHistory.length>16)conversationHistory=conversationHistory.slice(-16);
+    persistCurrentChat();
+  }catch(error){
+    pending.remove();
+    const failed=addMessage("assistant",error.message||"PDF export failed. Please retry.",null,false,null,false,true,null,[],"",{suppressToolbar:true});
+    const retry=document.createElement("button");retry.type="button";retry.className="message-retry";retry.textContent="↻ Retry PDF export";retry.addEventListener("click",()=>{failed.remove();exportChatAsPdf();});failed.append(retry);
+  }finally{setBusy(false);}
+}
+
 function createMessageMoreMenu(article, trigger, text, options) {
   const menu = document.createElement("div");
   menu.className = "message-more-menu";
@@ -636,6 +663,7 @@ function createMessageMoreMenu(article, trigger, text, options) {
   };
   addItem("Copy as Markdown", () => copyMessageText(article, text));
   addItem("Save as text file", () => saveAssistantText(text));
+  if (activeUser && activeChatId) addItem("Export this chat as PDF", () => exportChatAsPdf());
   addItem("Branch in new chat", () => branchMessageInNewChat(article));
   addItem("Report a problem", () => openMessageFeedback(article, trigger, "down"));
   const divider = document.createElement("div"); divider.className = "message-more-divider"; divider.setAttribute("role", "separator");
@@ -1567,6 +1595,7 @@ function runCommand(action){
   if(action==="new")document.querySelector("#newChat")?.click();
   else if(action==="image")document.querySelector("#openImageStudio")?.click();
   else if(action==="memory")document.querySelector('[data-account-action="memory"]')?.click();
+  else if(action==="export-pdf")exportChatAsPdf();
   else if(action.startsWith("chat:"))openSavedChat(action.slice(5));
   else if(action.startsWith("prompt:"))submit(action.slice(7));
   else if(action.startsWith("ask:")){
@@ -1636,6 +1665,7 @@ function renderCommandResults(){
     {label:"Create image",icon:"image",action:"prompt:Generate an image of ",keywords:"generate image picture artwork create image"},
     {label:"Open saved memories",icon:"memory",action:"memory",keywords:"memory personalization saved"}
   ];
+  if(activeUser&&activeChatId)commands.push({label:"Export this chat as PDF",icon:"chat",action:"export-pdf",keywords:"export chat conversation PDF report download"});
   const templates=[
     {label:"Use-case diagram",icon:"usecase",action:"prompt:Create a UML use-case diagram for an online library system. Identify actors, use cases, and their relationships.",keywords:"use case uml diagram"},
     {label:"Class diagram",icon:"class",action:"prompt:Analyse a library management system and create a detailed UML class diagram with attributes, operations, relationships and multiplicities.",keywords:"class uml diagram"},
