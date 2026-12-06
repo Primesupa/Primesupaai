@@ -414,9 +414,15 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
     imageIds.forEach((id, index) => {
       if (!/^[a-f0-9-]{36}$/i.test(id)) return;
       const card = document.createElement("section"); card.className = "generated-image-card";
-      const image = document.createElement("img"); image.src = "/api/images/" + encodeURIComponent(id);
+      const image = document.createElement("img"); const imageUrl = "/api/images/" + encodeURIComponent(id); image.src = imageUrl;
       image.alt = String(imageAltText || text || "Generated image").slice(0, 600); image.loading = "lazy"; image.decoding = "async";
       image.tabIndex = 0; image.setAttribute("role", "button"); image.setAttribute("aria-label", "Open generated image");
+      const loadError = document.createElement("div"); loadError.className = "generated-image-load-error"; loadError.hidden = true;
+      const loadErrorText = document.createElement("span"); loadErrorText.textContent = "Image could not be loaded.";
+      const reload = document.createElement("button"); reload.type = "button"; reload.textContent = "Retry";
+      reload.addEventListener("click", () => { loadError.hidden = true; image.hidden = false; image.src = imageUrl + "?retry=" + Date.now(); });
+      loadError.append(loadErrorText, reload);
+      image.addEventListener("error", () => { image.hidden = true; loadError.hidden = false; });
       const open = () => openGeneratedImage(image.src, image.alt);
       image.addEventListener("click", open); image.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });
       const actions = document.createElement("div"); actions.className = "generated-image-actions";
@@ -424,7 +430,7 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
       download.addEventListener("click", async () => { try { const response = await fetch(image.src, {credentials:"same-origin", signal:AbortSignal.timeout(15000)}); if (!response.ok) throw new Error("Download failed."); const blob = await response.blob(); downloadTextBlob(blob, "primesupa-image-" + (index + 1) + (blob.type === "image/jpeg" ? ".jpg" : ".png")); } catch (_) { download.textContent = "Try again"; } });
       const copy = document.createElement("button"); copy.type = "button"; copy.textContent = "Copy prompt";
       copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(String(imageAltText || text || "").slice(0, 600)); copy.textContent = "Copied"; } catch (_) { copy.textContent = "Copy unavailable"; } });
-      actions.append(download, copy); card.append(image, actions); gallery.append(card);
+      actions.append(download, copy); card.append(image, loadError, actions); gallery.append(card);
     });
     if (gallery.childElementCount) article.append(gallery);
   }
