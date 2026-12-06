@@ -133,7 +133,7 @@
                 </div>
               </div>
             </form>
-            <input id="filePicker" type="file" multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,.txt,.md,.json,.csv,.xml,.html,.css,.js,.jsx,.ts,.tsx,.java,.py,.sql,.yml,.yaml,.toml,.log,.properties,.sh,.c,.h,.cpp,.cs,.go,.rs,.php,.rb">
+            <input id="filePicker" type="file" multiple hidden accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/gif,.txt,.md,.json,.csv,.xml,.html,.css,.js,.jsx,.ts,.tsx,.java,.py,.sql,.yml,.yaml,.toml,.log,.properties,.sh,.c,.h,.cpp,.cs,.go,.rs,.php,.rb">
             <p class="disclaimer">Primesupa can make mistakes. Review generated diagrams before using them.</p>
           </div>
           <div class="starter-grid">
@@ -208,6 +208,13 @@
   <section class="generated-image-lightbox" id="generatedImageLightbox" hidden role="dialog" aria-modal="true" aria-label="Generated image preview">
     <button class="generated-image-lightbox-close" type="button" data-image-lightbox-close aria-label="Close image preview">×</button>
     <img id="generatedImageLightboxImage" alt="">
+  </section>
+  <section class="pdf-preview-modal" id="pdfPreviewModal" hidden role="dialog" aria-modal="true" aria-labelledby="pdfPreviewTitle">
+    <button class="pdf-preview-backdrop" type="button" data-pdf-preview-close aria-label="Close PDF preview"></button>
+    <div class="pdf-preview-panel"><header><h2 id="pdfPreviewTitle">PDF preview</h2><button type="button" class="pdf-preview-close" data-pdf-preview-close aria-label="Close PDF preview">×</button></header>
+      <iframe id="pdfPreviewFrame" title="PDF document preview"></iframe>
+      <div class="pdf-preview-fallback" id="pdfPreviewFallback" hidden>This browser cannot preview PDFs here. Use Download instead.</div>
+    </div>
   </section>
   <section class="command-palette" id="commandPalette" hidden>
     <button class="command-backdrop" id="commandBackdrop" type="button" aria-label="Close command palette"></button>
