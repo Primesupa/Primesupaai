@@ -1277,7 +1277,7 @@ test("image generation errors are visible and retry succeeds without a stuck loa
     });
     await page.route("**/api/chat", async route => {
       attempts++;
-      if (attempts === 1) return route.fulfill({ status: 429, contentType: "application/json", body: '{"error":"Image creation is at its daily capacity. It resets at 00:00 UTC."}' });
+      if (attempts === 1) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ reply: "I couldn't create the image.", imageError: "Image creation is at its daily capacity. It resets at 00:00 UTC." }) });
       return route.fulfill({ status: 200, contentType: "application/json", body: '{"reply":"Your image is ready."}' });
     });
     await page.locator("#message").fill("Generate an image of a fox");

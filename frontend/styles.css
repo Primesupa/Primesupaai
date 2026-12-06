@@ -2634,3 +2634,5 @@ img[src="/brand-mark.svg"]{object-fit:contain}
 body.image-lightbox-open{overflow:hidden}
 @media(max-width:680px){.generated-image-actions button{flex:1}.generated-image-lightbox{padding:60px 8px 16px}.generated-image-lightbox img{max-height:calc(100dvh - 90px)}}
 @media(prefers-reduced-motion:reduce){.generated-image-skeleton-art{animation:none}}
+
+.image-generation-error{margin:12px 0 8px;padding:10px 12px;border:1px solid var(--color-border);border-radius:10px;background:var(--surface-soft);color:var(--color-text-secondary);font-size:13px;line-height:1.5}
