@@ -97,7 +97,10 @@ class ImageGenerationServiceTest {
                     () -> service.generate(owner, "chat", "a safe landscape"));
                 assertEquals(messages[i], error.getMessage());
                 handler.flush();
-                assertFalse(captured.toString(java.nio.charset.StandardCharsets.UTF_8).contains(secret));
+                String logged = captured.toString(java.nio.charset.StandardCharsets.UTF_8);
+                assertTrue(logged.contains("status=" + status));
+                assertTrue(logged.contains("\\\"code\\\":10000"));
+                assertFalse(logged.contains(secret));
                 assertFalse(error.getMessage().contains(secret));
                 for (int n = 0; n < 5; n++) service.reserve(owner, System.currentTimeMillis() + n);
                 assertThrows(IllegalStateException.class, () -> service.reserve(owner, System.currentTimeMillis() + 10));
