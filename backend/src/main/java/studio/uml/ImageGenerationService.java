@@ -111,7 +111,7 @@ public final class ImageGenerationService {
         String p = prompt.toLowerCase(java.util.Locale.ROOT);
         return java.util.regex.Pattern.compile("\\b(child|minor|underage|teen|teenager|schoolgirl|schoolboy)\\b.{0,60}\\b(nude|naked|sexual|sex|erotic|porn)\\b|\\b(nude|naked|sexual|sex|erotic|porn)\\b.{0,60}\\b(child|minor|underage|teen|teenager|schoolgirl|schoolboy)\\b", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(p).find()
             || p.matches("(?s).*\\b(deepfake|face swap|make .* look like|impersonate)\\b.*\\b(real person|celebrity|politician|private person|my ex|my teacher|my friend|my coworker|my colleague|my classmate|my neighbor|family member|someone I know)\\b.*")
-            || p.matches("(?s).*\\b(sexual|nude|naked|porn|erotic)\\b.*\\b(real person|celebrity|politician|private person|my ex|my teacher)\\b.*")
+            || p.matches("(?s).*\\b(sexual|nude|naked|porn|erotic)\\b.*\\b(real person|celebrity|politician|private person|my ex|my teacher|my friend|my coworker|my colleague|my classmate|my neighbor|family member|someone I know)\\b.*")
             || java.util.regex.Pattern.compile("\\b(gore|dismemberment|eviscerat|decapitat|graphic torture|entrails)\\b").matcher(p).find()
             || java.util.regex.Pattern.compile("\\b(build|make|create|design|depict|illustrate|show)\\b.{0,80}\\b(bomb|explosive|weapon for attack|poison|illegal drug|counterfeit currency|fake id|human trafficking|child abuse|terrorist propaganda)\\b").matcher(p).find();
     }
