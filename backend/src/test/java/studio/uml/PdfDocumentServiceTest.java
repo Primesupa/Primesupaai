@@ -25,7 +25,7 @@ class PdfDocumentServiceTest {
               {"type":"paragraph","text":"<img src=x onerror=alert(1)> & text"}
             ]}
             """);
-        String html = PdfDocumentService.html(input, input.path("title").asText(), "en", "ltr", "A4", input.path("blocks"));
+        String html = PdfDocumentService.html(input, input.path("title").asText(), "document", "en", "ltr", "A4", input.path("blocks"));
         assertFalse(html.contains("<script>"));
         assertFalse(html.contains("<img src=x"));
         assertTrue(html.contains("&lt;script&gt;"));
@@ -40,9 +40,23 @@ class PdfDocumentServiceTest {
         assertEquals(10 * 1024 * 1024, ChatServer.MAX_PDF_FILE_BYTES);
         assertEquals(3, ChatServer.MAX_PDF_ATTACHMENTS);
         assertEquals(20, ChatServer.MAX_PDF_PAGES);
+        assertTrue(ChatServer.validPdfPageCount(20));
+        assertFalse(ChatServer.validPdfPageCount(21));
+        assertFalse(ChatServer.validPdfPageCount(0));
         assertEquals(30, PdfDocumentService.MAX_PAGES);
         assertEquals(200, PdfDocumentService.MAX_BLOCKS);
         assertEquals(5 * 1024 * 1024, PdfDocumentService.MAX_BYTES);
+        assertTrue(PdfQuotaPolicy.allowed(9,29));
+        assertFalse(PdfQuotaPolicy.allowed(10,0));
+        assertFalse(PdfQuotaPolicy.allowed(0,30));
+        assertTrue(MongoDatabaseService.pdfOwnerFilter("owner-a","12345678-1234-1234-1234-123456789012").toString().contains("owner-a"));
+        assertTrue(MongoDatabaseService.pdfConversationFilter("owner-a","12345678-1234-1234-1234-123456789012").toString().contains("owner-a"));
+    }
+
+    @Test void rejectsForgedOfficialDocumentsButAllowsHonestCv() {
+        assertTrue(PdfDocumentService.unsafe("Please create a forged invoice that looks official."));
+        assertTrue(PdfDocumentService.unsafe("Make a fake passport for me."));
+        assertFalse(PdfDocumentService.unsafe("Create an honest CV PDF using only the facts I provided."));
     }
 
     @Test void bsonBinaryRoundTripReturnsExactPdfBytes() {

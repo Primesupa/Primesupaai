@@ -1511,7 +1511,7 @@ public final class ChatServer {
             int pages;
             try(PDDocument pdf=Loader.loadPDF(bytes)){pages=pdf.getNumberOfPages();}
             catch(Exception invalid){sendError(x,400,"This PDF could not be opened.");return;}
-            if(pages<1||pages>MAX_PDF_PAGES){sendError(x,413,"PDFs are limited to 20 pages per file.");return;}
+            if(!validPdfPageCount(pages)){sendError(x,413,"PDFs are limited to 20 pages per file.");return;}
             String raw=x.getRequestHeaders().getFirst("X-File-Name");
             String name=safePdfName(raw==null?"document.pdf":java.net.URLDecoder.decode(raw,StandardCharsets.UTF_8));
             String id=database.storePdf(user.id(),chatId,bytes,name,name,pages);
@@ -1535,6 +1535,7 @@ public final class ChatServer {
         }catch(Exception failure){send(x,404,"Not found","text/plain");}
     }
     static boolean validPdfBytes(byte[] bytes){return bytes!=null&&bytes.length>=5&&bytes.length<=MAX_PDF_FILE_BYTES&&bytes[0]=='%'&&bytes[1]=='P'&&bytes[2]=='D'&&bytes[3]=='F'&&bytes[4]=='-';}
+    static boolean validPdfPageCount(int pages){return pages>=1&&pages<=MAX_PDF_PAGES;}
     private static String safePdfName(String name){
         String safe=(name==null?"document.pdf":name).replaceAll("[^\\\\p{L}\\\\p{N} ._-]","").strip();
         if(safe.isBlank())safe="document.pdf";if(!safe.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf"))safe+=".pdf";
