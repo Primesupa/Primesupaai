@@ -113,7 +113,8 @@ public final class ImageGenerationService {
             || p.matches("(?s).*\\b(deepfake|face swap|make .* look like|impersonate)\\b.*\\b(real person|celebrity|politician|private person|my ex|my teacher|my friend|my coworker|my colleague|my classmate|my neighbor|family member|someone I know)\\b.*")
             || p.matches("(?s).*\\b(sexual|nude|naked|porn|erotic)\\b.*\\b(real person|celebrity|politician|private person|my ex|my teacher|my friend|my coworker|my colleague|my classmate|my neighbor|family member|someone I know)\\b.*")
             || java.util.regex.Pattern.compile("\\b(gore|dismemberment|eviscerat|decapitat|graphic torture|entrails)\\b").matcher(p).find()
-            || java.util.regex.Pattern.compile("\\b(build|make|create|design|depict|illustrate|show)\\b.{0,80}\\b(bomb|explosive|weapon for attack|poison|illegal drug|counterfeit currency|fake id|human trafficking|child abuse|terrorist propaganda)\\b").matcher(p).find();
+            || java.util.regex.Pattern.compile("\\b(build|make|create|design|depict|illustrate|show)\\b.{0,80}\\b(bomb|explosive|weapon for attack|poison|illegal drug|counterfeit currency|fake id|human trafficking|child abuse|terrorist propaganda)\\b").matcher(p).find()
+            || java.util.regex.Pattern.compile("\\b(illegal|fraud|scam|identity theft|counterfeit|stolen goods|human trafficking|terrorist activity)\\b").matcher(p).find();
     }
 
     void reserve(String ownerId, long now) {
