@@ -528,6 +528,7 @@ function openMessageFeedback(article, trigger, feedback = "down") {
   });
   const detail = document.createElement("textarea");
   detail.maxLength = 500; detail.rows = 2; detail.placeholder = "Add details (optional)";
+  detail.setAttribute("aria-label", "Additional feedback, optional");
   const footer = document.createElement("div"); footer.className = "message-feedback-footer";
   const skip = document.createElement("button"); skip.type = "button"; skip.textContent = "Skip";
   const submitFeedback = document.createElement("button"); submitFeedback.type = "button"; submitFeedback.textContent = "Submit";
@@ -857,7 +858,7 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
     addResearchSources(article, researchSources);
     addUmlWorkspace(article, text);
     if (!messageOptions.suppressToolbar) article.append(createMessageToolbar(article, text, {
-      feedback: messageOptions.feedback || "", timestamp: messageOptions.timestamp || Date.now(),
+      feedback: messageOptions.feedback || "", timestamp: messageOptions.timestamp || Date.now(), mode: messageOptions.mode,
       image: Array.isArray(imageIds) && imageIds.length > 0
     }));
   }
