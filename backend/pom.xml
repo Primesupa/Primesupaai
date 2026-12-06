@@ -38,6 +38,16 @@
             <fileset dir="\${project.build.directory}/noto-download/latin"><include name="**/NotoSans-Regular.ttf"/><include name="**/NotoSans-Bold.ttf"/><include name="**/NotoSans-Italic.ttf"/></fileset>
             <fileset dir="\${project.build.directory}/noto-download/arabic"><include name="**/NotoSansArabic-Regular.ttf"/><include name="**/NotoSansArabic-Bold.ttf"/></fileset>
           </copy>
+          <checksum file="\${project.build.outputDirectory}/fonts/NotoSans-Regular.ttf" algorithm="SHA-256" property="font.noto.regular.sha256"/>
+          <checksum file="\${project.build.outputDirectory}/fonts/NotoSans-Bold.ttf" algorithm="SHA-256" property="font.noto.bold.sha256"/>
+          <checksum file="\${project.build.outputDirectory}/fonts/NotoSans-Italic.ttf" algorithm="SHA-256" property="font.noto.italic.sha256"/>
+          <checksum file="\${project.build.outputDirectory}/fonts/NotoSansArabic-Regular.ttf" algorithm="SHA-256" property="font.noto.arabic.regular.sha256"/>
+          <checksum file="\${project.build.outputDirectory}/fonts/NotoSansArabic-Bold.ttf" algorithm="SHA-256" property="font.noto.arabic.bold.sha256"/>
+          <echo message="NotoSans-Regular.ttf SHA-256=${font.noto.regular.sha256}"/>
+          <echo message="NotoSans-Bold.ttf SHA-256=${font.noto.bold.sha256}"/>
+          <echo message="NotoSans-Italic.ttf SHA-256=${font.noto.italic.sha256}"/>
+          <echo message="NotoSansArabic-Regular.ttf SHA-256=${font.noto.arabic.regular.sha256}"/>
+          <echo message="NotoSansArabic-Bold.ttf SHA-256=${font.noto.arabic.bold.sha256}"/>
           <available file="\${project.build.outputDirectory}/fonts/NotoSans-Regular.ttf" property="font.regular"/>
           <available file="\${project.build.outputDirectory}/fonts/NotoSans-Bold.ttf" property="font.bold"/>
           <available file="\${project.build.outputDirectory}/fonts/NotoSans-Italic.ttf" property="font.italic"/>
