@@ -1311,3 +1311,173 @@ test("image generation errors are visible and retry succeeds without a stuck loa
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+
+test("assistant action toolbar, feedback, menus, regeneration and generated image actions stay responsive", async () => {
+  fs.mkdirSync(screenshotDir, { recursive: true });
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  const pages = [];
+  const imageId = "33333333-3333-4333-8333-333333333333";
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/nZ8AAAAASUVORK5CYII=", "base64");
+  try {
+    for (const theme of ["dark", "light"]) {
+      for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+        const page = await preparePage(browser, server.address(), viewport, theme, true);
+        pages.push(page);
+        await revealHomeFixture(page);
+        await page.evaluate(() => {
+          window.__copiedText = "";
+          window.__copiedImage = null;
+          Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+            writeText: async value => { window.__copiedText = value; },
+            write: async value => { window.__copiedImage = value; }
+          }});
+          window.ClipboardItem = class { constructor(value) { this.value = value; } };
+        });
+        let stored = null;
+        let chatCalls = 0;
+        let feedbackCalls = [];
+        let imageFetches = 0;
+        await page.route("**/api/chats**", async route => {
+          const request = route.request();
+          const url = new URL(request.url());
+          if (request.method() === "POST") {
+            stored = { id: "toolbar-chat-33333333-3333-4333-8333-333333333333",
+              title: request.postDataJSON().title, mode: request.postDataJSON().mode || "general", history: [] };
+            return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ id: stored.id }) });
+          }
+          if (request.method() === "PUT") {
+            const payload = request.postDataJSON();
+            const oldById = new Map((stored?.history || []).map(item => [item.messageId, item]));
+            stored = { ...stored, ...payload, history: payload.history.map(item => {
+              const old = oldById.get(item.messageId);
+              return old?.feedback ? { ...item, feedback: old.feedback, feedbackReason: old.feedbackReason, feedbackText: old.feedbackText } : item;
+            }) };
+            return route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
+          }
+          if (stored && url.pathname.endsWith("/" + stored.id)) {
+            return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(stored) });
+          }
+          return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+            chats: stored ? [{ id: stored.id, title: stored.title, mode: stored.mode, updatedAt: Date.now() }] : []
+          }) });
+        });
+        await page.route("**/api/message-feedback/**", async route => {
+          const payload = route.request().postDataJSON();
+          feedbackCalls.push(payload);
+          const messageId = new URL(route.request().url()).pathname.split("/").pop();
+          const item = stored?.history.find(entry => entry.messageId === messageId);
+          if (item) Object.assign(item, { feedback: payload.feedback, feedbackReason: payload.reason || null, feedbackText: payload.text || null });
+          return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, feedback: payload.feedback || "" }) });
+        });
+        await page.route("**/api/images/" + imageId + "**", async route => {
+          imageFetches++;
+          return route.fulfill({ status: 200, contentType: "image/png", headers: { "Cache-Control": "private" }, body: png });
+        });
+        await page.route("**/api/chat", async route => {
+          chatCalls++;
+          await new Promise(resolve => setTimeout(resolve, 220));
+          const result = chatCalls === 1
+            ? { reply: "Here is the generated image.\n\n**A fox in the forest.**", imageIds: [imageId] }
+            : { reply: chatCalls === 2 ? "Second completed answer." : "Regenerated answer." };
+          return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(result) });
+        });
+
+        await page.locator("#message").fill("Generate an image of a fox");
+        const response = page.waitForResponse(item => item.url().endsWith("/api/chat"));
+        await page.locator(".send-button").click();
+        await page.locator(".message.pending").waitFor({ state: "visible" });
+        assert.equal(await page.locator(".message-toolbar").count(), 0, "toolbar must stay hidden while the assistant is loading");
+        await response;
+        const firstAssistant = page.locator(".message.assistant").last();
+        const toolbar = firstAssistant.locator(".message-toolbar");
+        await toolbar.waitFor({ state: "visible" });
+        assert.equal(await firstAssistant.locator(".message-action-button").count(), 6,
+          "copy, like, dislike, regenerate, share and more should be available (read aloud is browser dependent)");
+        await toolbar.getByRole("button", { name: "Copy" }).click();
+        await page.waitForFunction(() => window.__copiedText.includes("Here is the generated image"));
+        assert.match(await firstAssistant.locator(".message-action-toast").textContent(), /Copied/);
+
+        const generated = firstAssistant.locator(".generated-image-card img");
+        await generated.waitFor({ state: "visible" });
+        await generated.evaluate(img => img.decode());
+        const imageOverlay = firstAssistant.locator(".generated-image-overlay");
+        await imageOverlay.getByRole("button", { name: "Copy image" }).click();
+        await page.waitForFunction(() => window.__copiedImage !== null);
+        const downloadEvent = page.waitForEvent("download");
+        await imageOverlay.getByRole("button", { name: "Download image" }).click();
+        const downloaded = await downloadEvent;
+        assert.match(downloaded.suggestedFilename(), /primesupa-image-1/);
+        await firstAssistant.locator(".generated-image-actions").getByRole("button", { name: "Copy prompt" }).click();
+
+        await toolbar.getByRole("button", { name: "Good response" }).click();
+        await page.waitForResponse(item => item.url().includes("/api/message-feedback/"));
+        assert.equal(await toolbar.getByRole("button", { name: "Good response" }).getAttribute("aria-pressed"), "true");
+        await toolbar.getByRole("button", { name: "Bad response" }).click();
+        const feedbackPopover = page.locator(".message-feedback-popover");
+        await feedbackPopover.waitFor({ state: "visible" });
+        await page.screenshot({ path: path.join(screenshotDir, "message-feedback-" + theme + "-" + viewport.width + "x" + viewport.height + ".png") });
+        await feedbackPopover.getByRole("button", { name: "Too long" }).click();
+        await feedbackPopover.locator("textarea").fill("Please make this more concise.");
+        await feedbackPopover.getByRole("button", { name: "Submit" }).click();
+        await page.waitForResponse(item => item.url().includes("/api/message-feedback/"));
+        assert.equal(await toolbar.getByRole("button", { name: "Good response" }).getAttribute("aria-pressed"), "false");
+        assert.equal(await toolbar.getByRole("button", { name: "Bad response" }).getAttribute("aria-pressed"), "true");
+        assert.deepEqual(feedbackCalls.at(-1), { feedback: "down", reason: "Too long", text: "Please make this more concise." });
+
+        await toolbar.getByRole("button", { name: "More" }).click();
+        const menu = page.getByRole("menu", { name: "More message actions" });
+        await menu.waitFor({ state: "visible" });
+        await page.screenshot({ path: path.join(screenshotDir, "message-more-" + theme + "-" + viewport.width + "x" + viewport.height + ".png") });
+        await page.keyboard.press("ArrowDown");
+        assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("role")), "menuitem");
+        await page.keyboard.press("Escape");
+        await menu.waitFor({ state: "detached" });
+        assert.equal(await toolbar.getByRole("button", { name: "More" }).getAttribute("aria-expanded"), "false");
+
+        const layout = await page.evaluate(() => {
+          const menuRect = document.querySelector(".message-more-menu")?.getBoundingClientRect();
+          const popover = document.querySelector(".message-feedback-popover")?.getBoundingClientRect();
+          return { width: document.documentElement.scrollWidth, viewport: innerWidth,
+            menu: menuRect ? [menuRect.left, menuRect.right, menuRect.top, menuRect.bottom] : null,
+            popover: popover ? [popover.left, popover.right, popover.top, popover.bottom] : null };
+        });
+        assert.ok(layout.width <= viewport.width, "the page must not overflow horizontally");
+        const mobileHeights = await toolbar.locator("button").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
+        if (viewport.width <= 680) assert.ok(mobileHeights.every(height => height >= 44), "mobile toolbar controls need 44px tap targets");
+
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page.locator("#appLoading").waitFor({ state: "hidden" });
+        await revealHomeFixture(page);
+        await page.locator(".history-item").first().click();
+        const restored = page.locator(".message.assistant").first().locator(".message-toolbar");
+        await restored.waitFor({ state: "visible" });
+        assert.equal(await restored.getByRole("button", { name: "Bad response" }).getAttribute("aria-pressed"), "true",
+          "message feedback must survive loading the saved conversation");
+        assert.equal(stored.history.filter(item => item.role === "assistant").length, 1);
+
+        await page.locator("#message").fill("Explain the image");
+        const secondResponse = page.waitForResponse(item => item.url().endsWith("/api/chat"));
+        await page.locator(".send-button").click();
+        await secondResponse;
+        await page.waitForFunction(() => Array.from(document.querySelectorAll(".message.assistant")).some(node => node.textContent.includes("Second completed answer.")));
+        const assistants = page.locator(".message.assistant");
+        assert.equal(await assistants.nth(0).locator('[data-action="retry"]').isHidden(), true,
+          "regenerate must be available only on the latest assistant reply");
+        const latestToolbar = assistants.last().locator(".message-toolbar");
+        await latestToolbar.getByRole("button", { name: "Regenerate" }).click();
+        await page.waitForFunction(() => Array.from(document.querySelectorAll(".message.assistant")).some(node => node.textContent.includes("Regenerated answer.")));
+        assert.equal(chatCalls, 3);
+        assert.equal(stored.history.length, 4, "regeneration must replace the last user/assistant pair without duplicate stored messages");
+        assert.equal(stored.history.at(-1).content, "Regenerated answer.");
+        assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
+      }
+    }
+  } finally {
+    await Promise.all(pages.map(page => page.close()));
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
