@@ -500,10 +500,18 @@ function positionMessagePopover(popover, trigger, width = 270) {
   popover.style.top = top + "px";
 }
 function openMessageFeedback(article, trigger, feedback = "down") {
-  document.querySelector(".message-feedback-popover")?.remove();
+  const previousPopover = document.querySelector(".message-feedback-popover");
+  previousPopover?._close?.();
   const popover = document.createElement("section");
   popover.className = "message-feedback-popover";
   popover.setAttribute("aria-label", "Tell us what went wrong");
+  let outsideListener = null;
+  const closePopover = returnFocus => {
+    popover.remove();
+    if (outsideListener) document.removeEventListener("pointerdown", outsideListener, true);
+    if (returnFocus && trigger.isConnected) trigger.focus();
+  };
+  popover._close = () => closePopover(false);
   const heading = document.createElement("strong");
   heading.textContent = feedback === "down" ? "What could be better?" : "Report a problem";
   const chips = document.createElement("div");
@@ -527,7 +535,7 @@ function openMessageFeedback(article, trigger, feedback = "down") {
     skip.disabled = submitFeedback.disabled = true;
     try {
       await sendMessageFeedback(article, feedback, includeDetails ? selected : "", includeDetails ? detail.value : "");
-      popover.remove();
+      closePopover(false);
     } finally { skip.disabled = submitFeedback.disabled = false; }
   };
   skip.addEventListener("click", () => finish(false));
@@ -538,12 +546,12 @@ function openMessageFeedback(article, trigger, feedback = "down") {
   popover.querySelector("button")?.focus();
   popover._trigger = trigger;
   popover.addEventListener("keydown", event => {
-    if (event.key === "Escape") { event.preventDefault(); popover.remove(); trigger.focus(); }
+    if (event.key === "Escape") { event.preventDefault(); closePopover(true); }
   });
-  const outside = event => {
-    if (!popover.contains(event.target) && event.target !== trigger) { popover.remove(); document.removeEventListener("pointerdown", outside, true); }
+  outsideListener = event => {
+    if (!popover.contains(event.target) && event.target !== trigger) closePopover(false);
   };
-  document.addEventListener("pointerdown", outside, true);
+  document.addEventListener("pointerdown", outsideListener, true);
 }
 async function sendMessageFeedback(article, feedback, reason = "", text = "") {
   try {
