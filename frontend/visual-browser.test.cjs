@@ -1194,3 +1194,105 @@ test("assistant mode persists with its conversation after reload", async () => {
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+
+test("generated image skeleton, rendering, lightbox and responsive dark/light screenshots", async () => {
+  fs.mkdirSync(screenshotDir, { recursive: true });
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  const pages = [];
+  const imageId = "12345678-1234-4234-8234-123456789012";
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/nZ8AAAAASUVORK5CYII=", "base64");
+  try {
+    for (const theme of ["dark", "light"]) {
+      for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+        const page = await preparePage(browser, server.address(), viewport, theme, true);
+        pages.push(page);
+        await revealHomeFixture(page);
+        let stored = null;
+        await page.route("**/api/chats**", async route => {
+          const request = route.request();
+          const url = new URL(request.url());
+          if (request.method() === "POST") {
+            stored = { id: "image-chat-12345678-1234-1234-1234-123456789012", title: "Generate an image", mode: "general", history: [] };
+            return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ id: stored.id }) });
+          }
+          if (request.method() === "PUT") {
+            stored = { ...stored, ...request.postDataJSON() };
+            return route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
+          }
+          if (url.pathname.endsWith("/" + stored?.id)) {
+            return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(stored) });
+          }
+          return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ chats: stored ? [{ id: stored.id, title: stored.title, mode: stored.mode, updatedAt: Date.now() }] : [] }) });
+        });
+        await page.route("**/api/images/" + imageId, route => route.fulfill({ status: 200, contentType: "image/png", headers: { "Cache-Control": "private" }, body: png }));
+        await page.route("**/api/chat", async route => {
+          const payload = route.request().postDataJSON();
+          assert.ok(payload.chatId, "image generation requests must be tied to a server-owned chat");
+          await new Promise(resolve => setTimeout(resolve, 350));
+          await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ reply: "Here is your generated image.", imageIds: [imageId] }) });
+        });
+        await page.locator("#message").fill("Generate an image of a red fox");
+        const response = page.waitForResponse(response => response.url().endsWith("/api/chat"));
+        await page.locator(".send-button").click();
+        await page.locator(".generated-image-skeleton").waitFor({ state: "visible" });
+        assert.match(await page.locator(".generated-image-skeleton").textContent(), /Creating your image/);
+        await response;
+        const generated = page.locator(".generated-image-card img");
+        await generated.waitFor({ state: "visible" });
+        await generated.evaluate(img => img.decode());
+        assert.equal(await generated.getAttribute("loading"), "lazy");
+        assert.match(await generated.getAttribute("alt"), /generated image/i);
+        const tapTargets = await page.locator(".generated-image-actions button").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
+        if (viewport.width <= 680) assert.ok(tapTargets.every(height => height >= 44), "mobile image actions need 44px tap targets");
+        await page.screenshot({ path: path.join(screenshotDir, "generated-image-" + theme + "-" + viewport.width + "x" + viewport.height + ".png") });
+        await generated.click();
+        await page.locator("#generatedImageLightbox").waitFor({ state: "visible" });
+        assert.equal(await page.locator("#generatedImageLightboxImage").getAttribute("alt"), await generated.getAttribute("alt"));
+        await page.keyboard.press("Escape");
+        await page.locator("#generatedImageLightbox").waitFor({ state: "hidden" });
+        assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
+      }
+    }
+  } finally {
+    await Promise.all(pages.map(page => page.close()));
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test("image generation errors are visible and retry succeeds without a stuck loader", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  let page;
+  let attempts = 0;
+  try {
+    page = await preparePage(browser, server.address(), { width: 1440, height: 900 }, "dark", true);
+    await revealHomeFixture(page);
+    await page.route("**/api/chats**", async route => {
+      if (route.request().method() === "POST") return route.fulfill({ status: 201, contentType: "application/json", body: '{"id":"retry-chat-12345678-1234-1234-1234-123456789012"}' });
+      if (route.request().method() === "PUT") return route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
+      return route.fulfill({ status: 200, contentType: "application/json", body: '{"chats":[]}' });
+    });
+    await page.route("**/api/chat", async route => {
+      attempts++;
+      if (attempts === 1) return route.fulfill({ status: 429, contentType: "application/json", body: '{"error":"Image creation is at its daily capacity. It resets at 00:00 UTC."}' });
+      return route.fulfill({ status: 200, contentType: "application/json", body: '{"reply":"Your image is ready."}' });
+    });
+    await page.locator("#message").fill("Generate an image of a fox");
+    await page.locator(".send-button").click();
+    await page.locator(".message-retry").waitFor({ state: "visible" });
+    assert.match(await page.locator(".message.assistant").last().textContent(), /daily capacity/);
+    assert.equal(await page.locator(".generated-image-skeleton").count(), 0, "failed generation must remove the loader");
+    await page.locator(".message-retry").click();
+    await page.waitForFunction(() => Array.from(document.querySelectorAll(".message.assistant")).some(node => node.textContent.includes("Your image is ready.")));
+    assert.equal(attempts, 2);
+    assert.equal(await page.locator(".generated-image-skeleton").count(), 0);
+    assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
+  } finally {
+    if (page) await page.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
