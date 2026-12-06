@@ -198,6 +198,11 @@ public final class ChatServer {
     private final MongoDatabaseService database;
     private final AuthService authService;
     private final ImageGenerationService imageGeneration;
+    private final ImageRepository imageRepository;
+    interface ImageRepository {
+        boolean isReady();
+        org.bson.Document find(String ownerId, String imageId);
+    }
     private HttpServer httpServer;
 
     public ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend) {
@@ -215,9 +220,20 @@ public final class ChatServer {
 
     public ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey,
                       MongoDatabaseService database, AuthService authService) {
+        this(llm, workspace, frontend, tavilyApiKey, database, authService, null);
+    }
+
+    ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey,
+               MongoDatabaseService database, AuthService authService, ImageRepository imageRepository) {
         this.llm = llm;
         this.database = database == null ? MongoDatabaseService.disabled() : database;
         this.authService = authService;
+        this.imageRepository = imageRepository == null ? new ImageRepository() {
+            @Override public boolean isReady() { return ChatServer.this.database.isSchemaReady(); }
+            @Override public org.bson.Document find(String ownerId, String imageId) {
+                return ChatServer.this.database.findImage(ownerId, imageId);
+            }
+        } : imageRepository;
         this.imageGeneration = new ImageGenerationService(System.getenv("CLOUDFLARE_ACCOUNT_ID"),
             System.getenv("CLOUDFLARE_AI_TOKEN"), System.getenv("IMAGE_DAILY_CAP"), this.database);
         this.workspace = workspace;
@@ -1182,12 +1198,12 @@ public final class ChatServer {
 
     private void getImage(HttpExchange x) throws IOException {
         if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "Method not allowed", "text/plain"); return; }
-        if (authService == null || !database.isSchemaReady()) { send(x, 404, "Not found", "text/plain"); return; }
+        if (authService == null || !imageRepository.isReady()) { send(x, 404, "Not found", "text/plain"); return; }
         try {
             AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
             if (user == null) { send(x, 404, "Not found", "text/plain"); return; }
             String id = x.getRequestURI().getPath().substring("/api/images/".length());
-            org.bson.Document image = database.findImage(user.id(), id);
+            org.bson.Document image = imageRepository.find(user.id(), id);
             byte[] bytes = MongoDatabaseService.imageData(image);
             if (image == null || bytes == null || bytes.length == 0) { send(x, 404, "Not found", "text/plain"); return; }
             x.getResponseHeaders().set("Content-Type", image.getString("contentType"));
