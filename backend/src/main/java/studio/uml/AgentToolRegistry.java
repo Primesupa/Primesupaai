@@ -20,23 +20,28 @@ public final class AgentToolRegistry {
     private final WebResearchTool webResearch;
     private final MongoDatabaseService database;
     private final String ownerId;
+    private final String chatId;
+    private final ImageGenerationService imageGeneration;
+    private final java.util.List<String> generatedImageIds = new java.util.ArrayList<>();
     private boolean memoryUpdated;
     private ArrayNode researchSources = JSON.createArrayNode();
 
     public AgentToolRegistry(CalculatorTool calculator, UnitConversionTool unitConverter,
                              WebResearchTool webResearch) {
-        this(calculator, unitConverter, webResearch, null, null);
+        this(calculator, unitConverter, webResearch, null, null, null, null);
     }
 
     public AgentToolRegistry(CalculatorTool calculator, UnitConversionTool unitConverter,
                              WebResearchTool webResearch, MongoDatabaseService database, String ownerId) {
-        this.calculator = calculator;
-        this.unitConverter = unitConverter;
-        this.webResearch = webResearch;
-        this.database = database;
-        this.ownerId = ownerId;
+        this(calculator, unitConverter, webResearch, database, ownerId, null, null);
     }
-
+    public AgentToolRegistry(CalculatorTool calculator, UnitConversionTool unitConverter,
+                             WebResearchTool webResearch, MongoDatabaseService database, String ownerId,
+                             String chatId, ImageGenerationService imageGeneration) {
+        this.calculator = calculator; this.unitConverter = unitConverter; this.webResearch = webResearch;
+        this.database = database; this.ownerId = ownerId; this.chatId = chatId; this.imageGeneration = imageGeneration;
+    }
+    public java.util.List<String> generatedImageIds() { return java.util.List.copyOf(generatedImageIds); }
     public boolean memoryUpdated() { return memoryUpdated; }
     public ArrayNode researchSources() { return researchSources.deepCopy(); }
 
@@ -73,6 +78,11 @@ public final class AgentToolRegistry {
         declarations.add(declaration("forget_memory",
             "Remove a saved memory when the user explicitly asks you to forget it. Use the exact memory key or remembered fact.",
             "query", "The exact memory key or fact to remove."));
+        if (imageGeneration != null && imageGeneration.isEnabled() && ownerId != null && chatId != null && !chatId.isBlank()) {
+            declarations.add(declaration("generate_image",
+                "Use this tool only when the user clearly asks for a picture or image. Rewrite the request as a concise English image prompt, preserving the user's meaning and adding no unrequested details.",
+                "prompt", "A faithful English image prompt, maximum 600 characters."));
+        }
         declarations.add(declaration("validate_uml",
             "Run conservative static checks on PlantUML source before saving or rendering it. Checks wrapper markers, forbidden imports, duplicate aliases and use-case include/extend endpoints. This is not a full PlantUML parser or proof of semantic correctness.",
             "plantuml", "Complete PlantUML source, maximum 50000 characters."));
@@ -129,6 +139,14 @@ public final class AgentToolRegistry {
                     boolean deleted = database.deleteMemoryMatching(ownerId, query);
                     memoryUpdated |= deleted;
                     result.put("deleted", deleted);
+                }
+                case "generate_image" -> {
+                    if (imageGeneration == null || !imageGeneration.isEnabled() || ownerId == null || chatId == null)
+                        throw new IllegalArgumentException("Image creation is unavailable in this chat.");
+                    String prompt = requiredText(args, "prompt", ImageGenerationService.MAX_PROMPT);
+                    ImageGenerationService.ObjectNodeResult generated = imageGeneration.generate(ownerId, chatId, prompt);
+                    generatedImageIds.add(generated.id());
+                    result.put("imageId", generated.id()).put("prompt", generated.prompt()).put("contentType", generated.contentType());
                 }
                 case "validate_uml" -> {
                     String source = requiredText(args, "plantuml", 50_000);

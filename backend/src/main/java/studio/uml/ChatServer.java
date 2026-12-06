@@ -197,6 +197,7 @@ public final class ChatServer {
     }
     private final MongoDatabaseService database;
     private final AuthService authService;
+    private final ImageGenerationService imageGeneration;
     private HttpServer httpServer;
 
     public ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend) {
@@ -217,6 +218,8 @@ public final class ChatServer {
         this.llm = llm;
         this.database = database == null ? MongoDatabaseService.disabled() : database;
         this.authService = authService;
+        this.imageGeneration = new ImageGenerationService(System.getenv("CLOUDFLARE_ACCOUNT_ID"),
+            System.getenv("CLOUDFLARE_AI_TOKEN"), System.getenv("IMAGE_DAILY_CAP"), this.database);
         this.workspace = workspace;
         this.webResearch = new WebResearchTool(tavilyApiKey);
         this.toolRegistry = new AgentToolRegistry(
@@ -308,6 +311,7 @@ public final class ChatServer {
         server.createContext("/api/auth/google/code", x -> authAction(x, "google-code"));
         server.createContext("/api/auth/logout", x -> authAction(x, "logout"));
         server.createContext("/api/chat", this::chat);
+        server.createContext("/api/images", this::getImage);
         server.createContext("/api/transcribe", this::transcribe);
         server.createContext("/api/uml/render", this::renderUml);
         server.createContext("/api/chats", this::chats);
@@ -610,6 +614,8 @@ public final class ChatServer {
                     if (attachments instanceof java.util.List<?> files && !files.isEmpty()) {
                         item.set("attachments", JSON.valueToTree(files));
                     }
+                    Object imageIds = message.get("imageIds");
+                    if (imageIds instanceof java.util.List<?> ids && !ids.isEmpty()) item.set("imageIds", JSON.valueToTree(ids));
                     Object storedSources = message.get("sources");
                     if (storedSources instanceof java.util.List<?> sourceList && !sourceList.isEmpty()) {
                         item.set("sources", JSON.valueToTree(sourceList));
@@ -690,6 +696,16 @@ public final class ChatServer {
                         send(x, 400, "{\"error\":\"Chat attachment is invalid or unsupported.\"}", "application/json"); return;
                     }
                     if (!storedAttachments.isEmpty()) doc.append("attachments", storedAttachments);
+                }
+                if (role.equals("assistant") && item.path("imageIds").isArray()) {
+                    java.util.List<String> ids = new java.util.ArrayList<>();
+                    for (JsonNode imageId : item.path("imageIds")) {
+                        String id = imageId.asText("");
+                        if (!id.matches("[a-fA-F0-9-]{36}") || database.findImage(user.id(), id) == null)
+                            throw new IllegalArgumentException("Invalid image reference.");
+                        ids.add(id);
+                    }
+                    if (!ids.isEmpty()) doc.append("imageIds", ids);
                 }
                 if (role.equals("assistant") && item.path("sources").isArray()) {
                     java.util.List<org.bson.Document> safeSources = sanitizeResearchSources(item.path("sources"));
@@ -988,6 +1004,15 @@ public final class ChatServer {
             }
 
             JsonNode history = input.path("history");
+            String requestedChatId = input.path("chatId").asText("").strip();
+            String chatId = null;
+            if (!requestedChatId.isBlank()) {
+                if (signedIn == null || !requestedChatId.matches("[a-fA-F0-9-]{36}")
+                    || database.findConversation(signedIn.id(), requestedChatId) == null) {
+                    send(x, 404, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Chat not found.")), "application/json"); return;
+                }
+                chatId = requestedChatId;
+            }
             java.util.List<JsonNode> attachments = collectChatAttachments(input);
             if (attachments.size() > MAX_CHAT_ATTACHMENTS) {
                 send(x, 413, "{\"error\":\"A message can contain up to 5 attachments.\"}", "application/json"); return;
@@ -1055,7 +1080,7 @@ public final class ChatServer {
             stage = "gemini";
             AgentToolRegistry requestTools = new AgentToolRegistry(
                 new CalculatorTool(), new UnitConversionTool(), webResearch, database,
-                signedIn == null ? null : signedIn.id());
+                signedIn == null ? null : signedIn.id(), chatId, imageGeneration);
             String answer = llm.completeWithAttachments(activeSystemPrompt, history, messageWithAttachments, imageData, requestTools);
             String saved = null;
             Matcher matcher = Pattern.compile("```plantuml\\s*\\R([\\s\\S]*?)\\R```",
@@ -1074,6 +1099,7 @@ public final class ChatServer {
             if (saved != null) out.put("savedFile", saved);
             if (!requestTools.researchSources().isEmpty()) out.set("researchSources", requestTools.researchSources());
             if (requestTools.memoryUpdated()) out.put("memoryUpdated", true);
+            if (!requestTools.generatedImageIds().isEmpty()) out.set("imageIds", JSON.valueToTree(requestTools.generatedImageIds()));
             send(x, 200, JSON.writeValueAsString(out), "application/json");
         } catch (Exception e) {
             String diagnostic = e.getMessage() == null ? "" : e.getMessage();
@@ -1130,6 +1156,23 @@ public final class ChatServer {
         return message.strip().length() <= 80
             && message.strip().matches("(?i)(why|how|example|give an example|explain more|continue|"
                 + "what about that|and then|simplify|in simple words|translate it|show me|yes|no|okay|ok)[?.! ]*");
+    }
+
+    private void getImage(HttpExchange x) throws IOException {
+        if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "Method not allowed", "text/plain"); return; }
+        if (authService == null || !database.isSchemaReady()) { send(x, 404, "Not found", "text/plain"); return; }
+        try {
+            AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
+            if (user == null) { send(x, 404, "Not found", "text/plain"); return; }
+            String id = x.getRequestURI().getPath().substring("/api/images/".length());
+            org.bson.Document image = database.findImage(user.id(), id);
+            if (image == null || !(image.get("data") instanceof byte[] bytes)) { send(x, 404, "Not found", "text/plain"); return; }
+            x.getResponseHeaders().set("Content-Type", image.getString("contentType"));
+            x.getResponseHeaders().set("Cache-Control", "private, no-store");
+            x.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+            x.sendResponseHeaders(200, bytes.length);
+            try (var output = x.getResponseBody()) { output.write(bytes); }
+        } catch (Exception failure) { send(x, 404, "Not found", "text/plain"); }
     }
 
     private void staticFiles(HttpExchange x) throws IOException {
