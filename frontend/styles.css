@@ -2754,6 +2754,8 @@ body.image-lightbox-open{overflow:hidden}
 .message-pdf-actions{display:flex;gap:6px;flex-wrap:wrap}
 .message-pdf-actions button{min-height:34px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font-size:11px;cursor:pointer}
 .message-pdf-actions button:hover{background:var(--surface-hover)}
+body.pdf-preview-open{overflow:hidden}
+.pdf-preview-fallback a{color:var(--accent);text-decoration:underline}
 .pdf-preview-modal{position:fixed;inset:0;z-index:21000;display:grid;place-items:center;padding:18px}
 .pdf-preview-modal[hidden]{display:none!important}
 .pdf-preview-backdrop{position:absolute;inset:0;border:0;background:var(--color-overlay);backdrop-filter:blur(3px)}
