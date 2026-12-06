@@ -1521,3 +1521,52 @@ test("assistant action toolbar, feedback, menus, regeneration and generated imag
   }
 });
 
+
+
+
+test("generated PDF cards preview, download, retry and fit mobile and desktop",async()=>{
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true}),address=server.address();let page,attempt=0;
+ const pdfId="12345678-1234-1234-1234-123456789012";
+ try{
+  page=await preparePage(browser,address,{width:390,height:844},"dark",true);
+  await revealHomeFixture(page);
+  await page.route("**/api/files/**",route=>route.fulfill({
+   status:200,contentType:"application/pdf",
+   headers:{"Content-Disposition":route.request().url().includes("preview=1")?"inline; filename=\"demo.pdf\"":"attachment; filename=\"demo.pdf\"","X-Content-Type-Options":"nosniff"},
+   body:Buffer.from("%PDF-1.4\n% test PDF bytes\n%%EOF")
+  }));
+  await page.route("**/api/chat-export-pdf",route=>{
+   attempt++;
+   if(attempt===1)return route.fulfill({status:429,contentType:"application/json",body:JSON.stringify({error:"PDF limit reached. Please retry later."})});
+   return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({id:pdfId,title:"Conversation export",fileName:"Conversation export.pdf",pages:2,size:4096})});
+  });
+  await page.evaluate(()=>{activeUser={id:"test-user"};activeChatId="87654321-4321-4321-4321-210987654321";});
+  await page.evaluate(()=>exportChatAsPdf());
+  await page.locator(".message-retry").waitFor({state:"visible"});
+  assert.match(await page.locator(".message-retry").textContent(),/Retry PDF export/);
+  await page.locator(".message-retry").click();
+  await page.locator(".message-pdf-card").last().waitFor({state:"visible"});
+  assert.match(await page.locator(".message-pdf-card").last().textContent(),/Conversation export/);
+  await page.locator(".message-pdf-card").last().getByRole("button",{name:"Preview"}).click();
+  await page.locator("#pdfPreviewModal").waitFor({state:"visible"});
+  assert.match(await page.locator("#pdfPreviewFrame").getAttribute("src"),/\/api\/files\/.*preview=1/);
+  await page.locator("[data-pdf-preview-close]").last().click();
+  await page.locator("#pdfPreviewModal").waitFor({state:"hidden"});
+  const downloadPromise=page.waitForEvent("download");
+  await page.locator(".message-pdf-card").last().getByRole("link",{name:"Download"}).click();
+  const download=await downloadPromise;
+  assert.equal(download.suggestedFilename(),"Conversation export.pdf");
+  const mobile=await page.evaluate(()=>({width:document.documentElement.scrollWidth,inner:window.innerWidth}));
+  assert.ok(mobile.width<=mobile.inner+1,JSON.stringify(mobile));
+  fs.mkdirSync(screenshotDir,{recursive:true});
+  await page.screenshot({path:path.join(screenshotDir,"pdf-card-mobile-dark.png"),fullPage:true});
+  await page.evaluate(()=>{document.documentElement.dataset.theme="light";});
+  await page.screenshot({path:path.join(screenshotDir,"pdf-card-mobile-light.png"),fullPage:true});
+  const desktop=await browser.newPage({viewport:{width:1440,height:900}});
+  await desktop.goto("http://127.0.0.1:"+address.port+"/",{waitUntil:"domcontentloaded"});
+  await desktop.evaluate(()=>{document.documentElement.dataset.theme="dark";});
+  const desktopSize=await desktop.evaluate(()=>({width:document.documentElement.scrollWidth,inner:window.innerWidth}));
+  assert.ok(desktopSize.width<=desktopSize.inner+1,JSON.stringify(desktopSize));
+  await desktop.close();
+ }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
+});
