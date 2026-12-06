@@ -860,20 +860,23 @@ public final class ChatServer {
                     if (attachments.size() > MAX_CHAT_ATTACHMENTS) {
                         send(x, 413, "{\"error\":\"A message can contain up to 5 attachments.\"}", "application/json"); return;
                     }
-                    long attachmentBytes = 0;
+                    long attachmentBytes = 0, pdfBytes = 0;
+                    int pdfCount = 0;
                     java.util.List<org.bson.Document> storedAttachments = new java.util.ArrayList<>();
                     try {
                         for (JsonNode attachment : attachments) {
-                            attachmentBytes += validateChatAttachment(attachment);
+                            long size = validateChatAttachment(attachment);
                             if ("application/pdf".equals(attachment.path("mimeType").asText(""))) {
-                                pdfCount++;
+                                pdfCount++; pdfBytes += size;
                                 org.bson.Document storedPdf = database.findPdf(user.id(), attachment.path("id").asText(""));
-                                if (pdfCount > MAX_PDF_ATTACHMENTS || storedPdf == null
+                                if (pdfCount > MAX_PDF_ATTACHMENTS || pdfBytes > 30L * 1024 * 1024 || storedPdf == null
                                     || !suffix.equals(storedPdf.getString("conversationId")))
                                     throw new IllegalArgumentException("Invalid PDF reference.");
-                            }
-                            if (attachmentBytes > MAX_ATTACHMENT_TOTAL_BYTES) {
-                                send(x, 413, "{\"error\":\"Attachments must total 3 MB or less per message.\"}", "application/json"); return;
+                            } else {
+                                attachmentBytes += size;
+                                if (attachmentBytes > MAX_ATTACHMENT_TOTAL_BYTES) {
+                                    send(x, 413, "{\"error\":\"Images and text attachments must total 3 MB or less.\"}", "application/json"); return;
+                                }
                             }
                             storedAttachments.add(chatAttachmentDocument(attachment));
                         }
