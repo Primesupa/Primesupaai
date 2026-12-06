@@ -13,6 +13,8 @@ import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.List;
 import java.time.Duration;
 
@@ -298,13 +300,18 @@ public final class GeminiClient {
         try {
             HttpRequest request = builder.POST(HttpRequest.BodyPublishers.ofInputStream(() -> input)).build();
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-            writer.join();
+            try { writer.get(1, TimeUnit.SECONDS); }
+            catch (TimeoutException | java.util.concurrent.ExecutionException earlyResponse) {
+                try { input.close(); } catch (IOException ignored) { }
+                writer.cancel(true);
+            }
             return response;
         } catch (CompletionException error) {
             Throwable cause = error.getCause();
             throw new IOException("Could not stream Gemini request JSON.", cause == null ? error : cause);
         } finally {
             try { input.close(); } catch (IOException ignored) { }
+            if (!writer.isDone()) writer.cancel(true);
         }
     }
 
