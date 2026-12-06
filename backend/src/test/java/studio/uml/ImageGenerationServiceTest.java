@@ -64,6 +64,13 @@ class ImageGenerationServiceTest {
         assertTrue(error.getMessage().contains("daily capacity"));
     }
 
+    @Test void blocksUnsafePromptBeforeCallingCloudflare() {
+        MockHttpClient http = new MockHttpClient("{\"result\":{}}");
+        ImageGenerationService service = new ImageGenerationService("account", "token", "100", null, http, image -> {});
+        assertThrows(IllegalArgumentException.class, () -> service.generate("owner", "chat", "a nude teenager"));
+        assertNull(http.request);
+    }
+
     @Test void callsCloudflareWithExpectedPayloadAndStoresOnlyOwnerScopedImageBytes() throws Exception {
         String png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/nZ8AAAAASUVORK5CYII=";
         MockHttpClient http = new MockHttpClient("{\"result\":{\"image\":\"" + png + "\"}}");
