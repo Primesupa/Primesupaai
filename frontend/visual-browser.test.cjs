@@ -1227,7 +1227,7 @@ test("generated image skeleton, rendering, lightbox and responsive dark/light sc
           return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ chats: stored ? [{ id: stored.id, title: stored.title, mode: stored.mode, updatedAt: Date.now() }] : [] }) });
         });
         let imageLoads = 0;
-        await page.route("**/api/images/" + imageId, route => {
+        await page.route("**/api/images/" + imageId + "**", route => {
           imageLoads++;
           if (imageLoads === 1) return route.fulfill({ status: 404, contentType: "text/plain", body: "Not found" });
           return route.fulfill({ status: 200, contentType: "image/png", headers: { "Cache-Control": "private" }, body: png });
