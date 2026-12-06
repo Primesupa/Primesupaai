@@ -63,11 +63,15 @@ public final class ImageGenerationService {
         && (database == null || database.isConfigured()); }
 
     public ObjectNodeResult generate(String ownerId, String chatId, String prompt) throws Exception {
+        return generate(ownerId, chatId, prompt, null);
+    }
+
+    public ObjectNodeResult generate(String ownerId, String chatId, String prompt, String originalRequest) throws Exception {
         String clean = validatePrompt(prompt);
         if (!isEnabled()) throw new IllegalStateException("Image creation is not configured yet.");
         if (ownerId == null || ownerId.isBlank() || chatId == null || chatId.isBlank())
             throw new IllegalArgumentException("Image creation is available inside a signed-in chat.");
-        if (isBlocked(clean)) throw new IllegalArgumentException("I can’t create that image request, but I can help with a safer alternative.");
+        if (isBlocked(clean) || (originalRequest != null && isBlocked(originalRequest))) throw new IllegalArgumentException("I can’t create that image request, but I can help with a safer alternative.");
         reserve(ownerId, System.currentTimeMillis());
         JsonNode requestBody = JSON.createObjectNode().put("prompt", clean).put("steps", 4);
         HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.cloudflare.com/client/v4/accounts/"

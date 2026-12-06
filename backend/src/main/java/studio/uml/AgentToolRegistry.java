@@ -21,6 +21,7 @@ public final class AgentToolRegistry {
     private final MongoDatabaseService database;
     private final String ownerId;
     private final String chatId;
+    private final String originalUserRequest;
     private final ImageGenerationService imageGeneration;
     private final java.util.List<String> generatedImageIds = new java.util.ArrayList<>();
     private boolean memoryUpdated;
@@ -34,13 +35,19 @@ public final class AgentToolRegistry {
 
     public AgentToolRegistry(CalculatorTool calculator, UnitConversionTool unitConverter,
                              WebResearchTool webResearch, MongoDatabaseService database, String ownerId) {
-        this(calculator, unitConverter, webResearch, database, ownerId, null, null);
+        this(calculator, unitConverter, webResearch, database, ownerId, null, null, null);
     }
     public AgentToolRegistry(CalculatorTool calculator, UnitConversionTool unitConverter,
                              WebResearchTool webResearch, MongoDatabaseService database, String ownerId,
                              String chatId, ImageGenerationService imageGeneration) {
+        this(calculator, unitConverter, webResearch, database, ownerId, chatId, imageGeneration, null);
+    }
+    public AgentToolRegistry(CalculatorTool calculator, UnitConversionTool unitConverter,
+                             WebResearchTool webResearch, MongoDatabaseService database, String ownerId,
+                             String chatId, ImageGenerationService imageGeneration, String originalUserRequest) {
         this.calculator = calculator; this.unitConverter = unitConverter; this.webResearch = webResearch;
-        this.database = database; this.ownerId = ownerId; this.chatId = chatId; this.imageGeneration = imageGeneration;
+        this.database = database; this.ownerId = ownerId; this.chatId = chatId;
+        this.imageGeneration = imageGeneration; this.originalUserRequest = originalUserRequest;
     }
     public java.util.List<String> generatedImageIds() { return java.util.List.copyOf(generatedImageIds); }
     public String imageError() { return imageError; }
@@ -146,7 +153,7 @@ public final class AgentToolRegistry {
                     if (imageGeneration == null || !imageGeneration.isEnabled() || ownerId == null || chatId == null)
                         throw new IllegalArgumentException("Image creation is unavailable in this chat.");
                     String prompt = requiredText(args, "prompt", ImageGenerationService.MAX_PROMPT);
-                    ImageGenerationService.ObjectNodeResult generated = imageGeneration.generate(ownerId, chatId, prompt);
+                    ImageGenerationService.ObjectNodeResult generated = imageGeneration.generate(ownerId, chatId, prompt, originalUserRequest);
                     generatedImageIds.add(generated.id());
                     imageError = null;
                     result.put("imageId", generated.id()).put("prompt", generated.prompt()).put("contentType", generated.contentType());

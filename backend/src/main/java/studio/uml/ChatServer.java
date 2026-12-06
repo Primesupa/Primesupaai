@@ -1101,7 +1101,7 @@ public final class ChatServer {
             stage = "gemini";
             AgentToolRegistry requestTools = new AgentToolRegistry(
                 new CalculatorTool(), new UnitConversionTool(), webResearch, database,
-                signedIn == null ? null : signedIn.id(), chatId, imageGeneration);
+                signedIn == null ? null : signedIn.id(), chatId, imageGeneration, message);
             String answer = llm.completeWithAttachments(activeSystemPrompt, history, messageWithAttachments, imageData, requestTools);
             String saved = null;
             Matcher matcher = Pattern.compile("```plantuml\\s*\\R([\\s\\S]*?)\\R```",
