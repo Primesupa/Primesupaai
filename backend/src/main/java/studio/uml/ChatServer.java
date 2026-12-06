@@ -720,7 +720,9 @@ public final class ChatServer {
                     java.util.List<String> ids = new java.util.ArrayList<>();
                     for (JsonNode imageId : item.path("imageIds")) {
                         String id = imageId.asText("");
-                        if (!id.matches("[a-fA-F0-9-]{36}") || database.findImage(user.id(), id) == null)
+                        org.bson.Document ownedImage = database.findImage(user.id(), id);
+                        if (!id.matches("[a-fA-F0-9-]{36}") || ownedImage == null
+                            || !suffix.equals(ownedImage.getString("conversationId")))
                             throw new IllegalArgumentException("Invalid image reference.");
                         ids.add(id);
                     }
