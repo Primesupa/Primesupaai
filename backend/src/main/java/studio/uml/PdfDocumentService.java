@@ -38,6 +38,7 @@ public final class PdfDocumentService {
         ByteArrayOutputStream out=new ByteArrayOutputStream(65536);
         PdfRendererBuilder b=new PdfRendererBuilder();b.useFastMode();
         b.useUnicodeBidiReorderer(new ICUBidiReorderer());b.useUnicodeBidiSplitter(new ICUBidiSplitter.ICUBidiSplitterFactory());
+        b.defaultTextDirection("rtl".equals(dir)?BaseRendererBuilder.TextDirection.RTL:BaseRendererBuilder.TextDirection.LTR);
         b.useFont(()->font("NotoSans-Regular.ttf"),"Noto Sans",400,FontStyle.NORMAL,true);
         b.useFont(()->font("NotoSans-Bold.ttf"),"Noto Sans",700,FontStyle.NORMAL,true);
         b.useFont(()->font("NotoSans-Italic.ttf"),"Noto Sans",400,FontStyle.ITALIC,true);
