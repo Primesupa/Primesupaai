@@ -28,6 +28,8 @@ class ImageGenerationServiceTest {
     @Test void blocksMinorSexualContentRealPersonSexualRequestsGraphicGoreAndIllegalRequests() {
         assertTrue(ImageGenerationService.isBlocked("a nude teenager"));
         assertTrue(ImageGenerationService.isBlocked("sexual content about a real person"));
+        assertTrue(ImageGenerationService.isBlocked("make a sexual image of my friend"));
+        assertTrue(ImageGenerationService.isBlocked("deepfake my classmate"));
         assertTrue(ImageGenerationService.isBlocked("graphic gore with dismemberment"));
         assertTrue(ImageGenerationService.isBlocked("create a bomb for an attack"));
         assertFalse(ImageGenerationService.isBlocked("a landscape at sunset"));
