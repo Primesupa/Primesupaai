@@ -302,6 +302,21 @@ public final class MongoDatabaseService implements AutoCloseable {
             .into(new java.util.ArrayList<>());
     }
 
+    static org.bson.conversions.Bson messageFeedbackFilter(String ownerId, String conversationId, String messageId) {
+        return Filters.and(Filters.eq("_id", messageId), Filters.eq("ownerId", ownerId),
+            Filters.eq("conversationId", conversationId), Filters.eq("role", "assistant"));
+    }
+
+    public boolean updateMessageFeedback(String ownerId, String conversationId, String messageId,
+                                         String feedback, String reason, String text) {
+        if (findConversation(ownerId, conversationId) == null) return false;
+        var result = collection("messages").updateOne(
+            messageFeedbackFilter(ownerId, conversationId, messageId),
+            Updates.combine(Updates.set("feedback", feedback), Updates.set("feedbackReason", reason),
+                Updates.set("feedbackText", text), Updates.set("feedbackUpdatedAt", new java.util.Date())));
+        return result.getMatchedCount() == 1;
+    }
+
     /** Serializes per-owner creation/pruning across application instances using a MongoDB lease. */
     public void createConversation(Document conversation) {
         String ownerId = conversation.getString("ownerId");
