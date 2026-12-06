@@ -1491,9 +1491,11 @@ test("assistant action toolbar, feedback, menus, regeneration and generated imag
         assert.equal(chatCalls, 3);
         assert.equal(stored.history.length, 4, "regeneration must replace the last user/assistant pair without duplicate stored messages");
         assert.equal(stored.history.at(-1).content, "Regenerated answer.");
+        const previousBranchMessageId = await page.locator(".message.assistant").first().getAttribute("data-message-id");
         await latestToolbar.getByRole("button", { name: "More" }).click();
         await page.getByRole("menuitem", { name: "Branch in new chat" }).click();
-        await page.waitForFunction(() => document.querySelectorAll(".message.assistant").length === 2);
+        await page.waitForFunction(previous => document.querySelector(".message.assistant")?.dataset.messageId !== previous,
+          previousBranchMessageId);
         assert.equal(stored.id, "branched-chat-44444444-4444-4444-8444-444444444444");
         assert.equal(stored.history.length, 4, "branch should copy the conversation through the selected assistant reply");
         assert.equal(page.__pageErrors.length, 0, page.__pageErrors.join("; "));
