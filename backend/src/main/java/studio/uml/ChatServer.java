@@ -310,6 +310,7 @@ public final class ChatServer {
         server.createContext("/api/auth/google", x -> authAction(x, "google"));
         server.createContext("/api/auth/google/code", x -> authAction(x, "google-code"));
         server.createContext("/api/auth/logout", x -> authAction(x, "logout"));
+        server.createContext("/api/auth/account", this::deleteAccount);
         server.createContext("/api/chat", this::chat);
         server.createContext("/api/images", this::getImage);
         server.createContext("/api/transcribe", this::transcribe);
@@ -325,6 +326,24 @@ public final class ChatServer {
     int boundPort() { return httpServer == null ? -1 : httpServer.getAddress().getPort(); }
     void stop() { if (httpServer != null) httpServer.stop(0); }
 
+
+    private void deleteAccount(HttpExchange x) throws IOException {
+        if (!"DELETE".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"DELETE required\"}", "application/json"); return; }
+        if (authService == null || !database.isSchemaReady()) { send(x, 404, "{\"error\":\"Account not found.\"}", "application/json"); return; }
+        if (!sameOrigin(x) || !validCsrf(x)) { send(x, 403, "{\"error\":\"Request verification failed.\"}", "application/json"); return; }
+        try {
+            AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
+            if (user == null) { send(x, 404, "{\"error\":\"Account not found.\"}", "application/json"); return; }
+            authService.logout(cookie(x, "primesupa_session"));
+            database.deleteAccountData(user.id());
+            x.getResponseHeaders().add("Set-Cookie", sessionCookie("", x, true));
+            x.getResponseHeaders().add("Set-Cookie", sessionHintCookie(x, true));
+            send(x, 200, "{\"ok\":true}", "application/json");
+        } catch (Exception failure) {
+            System.err.println("Account deletion failed (" + failure.getClass().getSimpleName() + ").");
+            send(x, 503, "{\"error\":\"Account deletion could not be completed. Please retry.\"}", "application/json");
+        }
+    }
 
     private void authConfig(HttpExchange x) throws IOException {
         if (!"GET".equalsIgnoreCase(x.getRequestMethod())) {

@@ -416,6 +416,18 @@ public final class MongoDatabaseService implements AutoCloseable {
     public void deleteUserImages(String ownerId) {
         if (ownerId != null && !ownerId.isBlank()) collection("images").deleteMany(Filters.eq("ownerId", ownerId));
     }
+
+    public void deleteAccountData(String ownerId) {
+        if (ownerId == null || ownerId.isBlank()) return;
+        deleteUserImages(ownerId);
+        collection("messages").deleteMany(Filters.eq("ownerId", ownerId));
+        collection("conversations").deleteMany(Filters.eq("ownerId", ownerId));
+        collection("memories").deleteMany(Filters.eq("ownerId", ownerId));
+        collection("pending_actions").deleteMany(Filters.eq("ownerId", ownerId));
+        collection("audit_events").deleteMany(Filters.eq("ownerId", ownerId));
+        collection("sessions").deleteMany(Filters.eq("ownerId", ownerId));
+        collection("users").deleteOne(Filters.eq("_id", ownerId));
+    }
     public Document findUserById(String userId) {
         return collection("users").find(Filters.eq("_id", userId)).first();
     }
