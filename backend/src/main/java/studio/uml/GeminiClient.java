@@ -8,6 +8,10 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.io.PipedInputStream;
+import java.io.PipedOutputStream;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.List;
 import java.time.Duration;
 
@@ -232,13 +236,12 @@ public final class GeminiClient {
             body.putObject("toolConfig").putObject("functionCallingConfig").put("mode", "AUTO");
         }
 
-        HttpRequest request = HttpRequest.newBuilder(URI.create(
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(
             endpointBase + model + ":generateContent"))
             .timeout(Duration.ofSeconds(55))
             .header("x-goog-api-key", key)
-            .header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
-        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            .header("Content-Type", "application/json");
+        HttpResponse<String> response = sendJsonStreaming(request, body);
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             throw providerError(response.statusCode(), response.body());
         }

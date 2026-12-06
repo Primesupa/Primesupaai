@@ -915,7 +915,7 @@ public final class ChatServer {
                             if ("application/pdf".equals(attachment.path("mimeType").asText(""))) {
                                 pdfCount++; pdfBytes += size;
                                 org.bson.Document storedPdf = database.findPdf(user.id(), attachment.path("id").asText(""));
-                                if (pdfCount > MAX_PDF_ATTACHMENTS || pdfBytes > 10L * 1024 * 1024 || storedPdf == null
+                                if (pdfCount > MAX_PDF_ATTACHMENTS || pdfBytes > 30L * 1024 * 1024 || storedPdf == null
                                     || !suffix.equals(storedPdf.getString("conversationId")))
                                     throw new IllegalArgumentException("Invalid PDF reference.");
                             } else {
@@ -1349,7 +1349,7 @@ public final class ChatServer {
                     if ("application/pdf".equals(attachment.path("mimeType").asText(""))) {
                         pdfCount++; pdfBytes += size;
                         if (pdfCount > MAX_PDF_ATTACHMENTS || pdfBytes > 30L * 1024 * 1024 || signedIn == null || chatId == null)
-                            throw new IllegalArgumentException("Attach up to 3 PDFs, 10 MB combined, in a saved chat.");
+                            throw new IllegalArgumentException("Attach up to 3 PDFs, each up to 10 MB (30 MB combined), in a saved chat.");
                         org.bson.Document storedPdf = database.findPdf(signedIn.id(), attachment.path("id").asText(""));
                         if (storedPdf == null || !chatId.equals(storedPdf.getString("conversationId")))
                             throw new IllegalArgumentException("PDF file not found.");
