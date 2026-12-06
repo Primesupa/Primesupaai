@@ -990,8 +990,8 @@ async function submit(text, attachmentOverride = null) {
       retry.addEventListener("click", () => { retry.disabled = true; const previous = assistantMessage.previousElementSibling; if (previous?.classList.contains("user")) previous.remove(); assistantMessage.remove(); submit(messageText, attachments); });
       assistantMessage.append(errorNote, retry);
     }
-    conversationHistory.push({ role: "user", content: messageText, messageId: userMessageId, timestamp: Date.now(), ...(attachments.length ? { attachments } : {}) },
-      { role: "assistant", content: reply, messageId: assistantMessageId, timestamp: Date.now(),
+    conversationHistory.push({ role: "user", content: messageText, messageId: userMessageId, timestamp: Date.now(), mode: activeChatMode, ...(attachments.length ? { attachments } : {}) },
+      { role: "assistant", content: reply, messageId: assistantMessageId, timestamp: Date.now(), mode: activeChatMode,
         ...(Array.isArray(data.researchSources) && data.researchSources.length ? { sources: data.researchSources } : {}),
         ...(Array.isArray(data.imageIds) && data.imageIds.length ? { imageIds: data.imageIds } : {}) });
     if (conversationHistory.length > 16) conversationHistory = conversationHistory.slice(-16);
@@ -1466,7 +1466,7 @@ async function openSavedChat(id) {
   messages.replaceChildren(); conversationHistory.forEach((item, index) => {
     const previousUser = [...conversationHistory.slice(0, index)].reverse().find(entry => entry.role === "user");
     addMessage(item.role, item.content, null, false, Array.isArray(item.attachments) ? item.attachments : (item.attachment ? [item.attachment] : null), false, false, item.sources || null, item.imageIds || [], previousUser?.content || item.content,
-      { messageId: item.messageId, feedback: item.feedback, timestamp: item.timestamp });
+      { messageId: item.messageId, feedback: item.feedback, timestamp: item.timestamp, mode: item.mode });
   });
   if (conversationHistory.length) { showConversation(); messages.scrollTop = messages.scrollHeight; } else showWelcome();
   refreshAssistantToolbarStates();
