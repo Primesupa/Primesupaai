@@ -116,7 +116,7 @@ class ImageGenerationServiceTest {
         public String body(){return body;}
         public Optional<SSLSession> sslSession(){return Optional.empty();}
         public URI uri(){return request.uri();}
-        public Version version(){return Version.HTTP_1_1;}
+        public HttpClient.Version version(){return HttpClient.Version.HTTP_1_1;}
     }
 
 }
