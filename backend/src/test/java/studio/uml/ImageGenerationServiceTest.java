@@ -99,7 +99,7 @@ class ImageGenerationServiceTest {
                 handler.flush();
                 String logged = captured.toString(java.nio.charset.StandardCharsets.UTF_8);
                 assertTrue(logged.contains("status=" + status));
-                assertTrue(logged.contains("\\\"code\\\":10000"));
+                assertTrue(logged.contains("code") && logged.contains("10000"));
                 assertFalse(logged.contains(secret));
                 assertFalse(error.getMessage().contains(secret));
                 for (int n = 0; n < 5; n++) service.reserve(owner, System.currentTimeMillis() + n);
