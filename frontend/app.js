@@ -1483,7 +1483,7 @@ async function openSavedChat(id) {
   messages.replaceChildren(); conversationHistory.forEach((item, index) => {
     const previousUser = [...conversationHistory.slice(0, index)].reverse().find(entry => entry.role === "user");
     addMessage(item.role, item.content, null, false, Array.isArray(item.attachments) ? item.attachments : (item.attachment ? [item.attachment] : null), false, false, item.sources || null, item.imageIds || [], previousUser?.content || item.content,
-      { messageId: item.messageId, feedback: item.feedback, timestamp: item.timestamp, mode: item.mode });
+      { messageId: item.messageId, feedback: item.feedback, timestamp: item.timestamp, mode: item.mode, model: item.model });
   });
   if (conversationHistory.length) { showConversation(); messages.scrollTop = messages.scrollHeight; } else showWelcome();
   refreshAssistantToolbarStates();
