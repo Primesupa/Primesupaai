@@ -1188,7 +1188,8 @@ public final class ChatServer {
             if (user == null) { send(x, 404, "Not found", "text/plain"); return; }
             String id = x.getRequestURI().getPath().substring("/api/images/".length());
             org.bson.Document image = database.findImage(user.id(), id);
-            if (image == null || !(image.get("data") instanceof byte[] bytes)) { send(x, 404, "Not found", "text/plain"); return; }
+            byte[] bytes = MongoDatabaseService.imageData(image);
+            if (image == null || bytes == null || bytes.length == 0) { send(x, 404, "Not found", "text/plain"); return; }
             x.getResponseHeaders().set("Content-Type", image.getString("contentType"));
             x.getResponseHeaders().set("Cache-Control", "private, no-store");
             x.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
