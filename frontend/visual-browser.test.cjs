@@ -1226,7 +1226,12 @@ test("generated image skeleton, rendering, lightbox and responsive dark/light sc
           }
           return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ chats: stored ? [{ id: stored.id, title: stored.title, mode: stored.mode, updatedAt: Date.now() }] : [] }) });
         });
-        await page.route("**/api/images/" + imageId, route => route.fulfill({ status: 200, contentType: "image/png", headers: { "Cache-Control": "private" }, body: png }));
+        let imageLoads = 0;
+        await page.route("**/api/images/" + imageId, route => {
+          imageLoads++;
+          if (imageLoads === 1) return route.fulfill({ status: 404, contentType: "text/plain", body: "Not found" });
+          return route.fulfill({ status: 200, contentType: "image/png", headers: { "Cache-Control": "private" }, body: png });
+        });
         await page.route("**/api/chat", async route => {
           const payload = route.request().postDataJSON();
           assert.ok(payload.chatId, "image generation requests must be tied to a server-owned chat");
@@ -1240,6 +1245,10 @@ test("generated image skeleton, rendering, lightbox and responsive dark/light sc
         assert.match(await page.locator(".generated-image-skeleton").textContent(), /Creating your image/);
         await response;
         const generated = page.locator(".generated-image-card img");
+        const imageLoadError = page.locator(".generated-image-load-error");
+        await imageLoadError.waitFor({ state: "visible" });
+        assert.match(await imageLoadError.textContent(), /Image could not be loaded/i);
+        await imageLoadError.getByRole("button", { name: "Retry" }).click();
         await generated.waitFor({ state: "visible" });
         await generated.evaluate(img => img.decode());
         assert.equal(await generated.getAttribute("loading"), "lazy");
