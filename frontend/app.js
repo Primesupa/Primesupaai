@@ -555,7 +555,7 @@ async function submit(text, attachmentOverride = null) {
   scrollMessagesToBottom();
   setBusy(true);
   try {
-    if (activeUser && !activeChatId) {
+    if (activeUser && !activeChatId && imageIntent) {
       try {
         const created = await chatApi("/api/chats", "POST", { title: messageText.slice(0, 42) || "New chat", mode: activeChatMode });
         if (created?.id) {
