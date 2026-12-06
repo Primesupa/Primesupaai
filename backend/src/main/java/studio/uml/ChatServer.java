@@ -20,6 +20,9 @@ public final class ChatServer {
     private static final int MAX_CHAT_ATTACHMENTS = 5;
     private static final long MAX_ATTACHMENT_FILE_BYTES = 3L * 1024 * 1024;
     private static final long MAX_ATTACHMENT_TOTAL_BYTES = 3L * 1024 * 1024;
+    static final long MAX_PDF_FILE_BYTES = 10L * 1024 * 1024;
+    static final int MAX_PDF_ATTACHMENTS = 3;
+    static final int MAX_PDF_PAGES = 20;
     static final int MAX_TRANSCRIPTION_BYTES = 2 * 1024 * 1024;
     static final long MAX_TRANSCRIPTION_DURATION_MS = 60_000L;
     private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Long>> TRANSCRIPTION_WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
@@ -358,6 +361,7 @@ public final class ChatServer {
         server.createContext("/api/auth/account", this::deleteAccount);
         server.createContext("/api/chat", this::chat);
         server.createContext("/api/images", this::getImage);
+        server.createContext("/api/files", this::files);
         server.createContext("/api/transcribe", this::transcribe);
         server.createContext("/api/uml/render", this::renderUml);
         server.createContext("/api/chats", this::chats);
@@ -1370,6 +1374,59 @@ public final class ChatServer {
                 + "what about that|and then|simplify|in simple words|translate it|show me|yes|no|okay|ok)[?.! ]*");
     }
 
+
+    private void files(HttpExchange x) throws IOException {
+        if (x.getRequestURI().getPath().equals("/api/files/upload")) { uploadPdf(x); return; }
+        getPdf(x);
+    }
+    private void uploadPdf(HttpExchange x) throws IOException {
+        if (!"POST".equalsIgnoreCase(x.getRequestMethod())) { send(x,405,"Method not allowed","text/plain"); return; }
+        try {
+            if (authService == null || !database.isSchemaReady() || !sameOrigin(x) || !validCsrf(x)) { send(x,404,"Not found","text/plain"); return; }
+            AuthService.User user = authService.authenticate(cookie(x,"primesupa_session"));
+            if (user == null) { send(x,404,"Not found","text/plain"); return; }
+            String chatId = queryParam(x.getRequestURI().getRawQuery(),"chatId");
+            if (chatId == null || !chatId.matches("[a-fA-F0-9-]{36}") || database.findConversation(user.id(),chatId)==null) { send(x,404,"Not found","text/plain"); return; }
+            String type=x.getRequestHeaders().getFirst("Content-Type");
+            if(type==null||!type.toLowerCase(java.util.Locale.ROOT).startsWith("application/pdf")){sendError(x,415,"Choose a PDF document.");return;}
+            byte[] bytes=x.getRequestBody().readNBytes((int)MAX_PDF_FILE_BYTES+1);
+            if(!validPdfBytes(bytes)){sendError(x,413,"PDF files must be valid and no larger than 10 MB.");return;}
+            int pages;
+            try(PDDocument pdf=Loader.loadPDF(bytes)){pages=pdf.getNumberOfPages();}
+            catch(Exception invalid){sendError(x,400,"This PDF could not be opened.");return;}
+            if(pages<1||pages>MAX_PDF_PAGES){sendError(x,413,"PDFs are limited to 20 pages per file.");return;}
+            String raw=x.getRequestHeaders().getFirst("X-File-Name");
+            String name=safePdfName(raw==null?"document.pdf":java.net.URLDecoder.decode(raw,StandardCharsets.UTF_8));
+            String id=database.storePdf(user.id(),chatId,bytes,name,name,pages);
+            ObjectNode result=JSON.createObjectNode().put("id",id).put("name",name).put("mimeType","application/pdf").put("size",bytes.length).put("pages",pages);
+            send(x,200,JSON.writeValueAsString(result),"application/json");
+        }catch(Exception failure){System.err.println("PDF upload failed ("+failure.getClass().getSimpleName()+").");sendError(x,400,"The PDF could not be uploaded. Please try again.");}
+    }
+    private void getPdf(HttpExchange x) throws IOException {
+        if(!"GET".equalsIgnoreCase(x.getRequestMethod())){send(x,405,"Method not allowed","text/plain");return;}
+        try{
+            if(authService==null||!database.isSchemaReady()){send(x,404,"Not found","text/plain");return;}
+            AuthService.User user=authService.authenticate(cookie(x,"primesupa_session"));if(user==null){send(x,404,"Not found","text/plain");return;}
+            String id=x.getRequestURI().getPath().substring("/api/files/".length());
+            org.bson.Document pdf=database.findPdf(user.id(),id);byte[] bytes=MongoDatabaseService.pdfData(pdf);
+            if(pdf==null||!validPdfBytes(bytes)){send(x,404,"Not found","text/plain");return;}
+            String name=safePdfName(pdf.getString("fileName"));
+            boolean inline=x.getRequestURI().getRawQuery()!=null&&x.getRequestURI().getRawQuery().contains("preview=1");
+            var h=x.getResponseHeaders();h.set("Content-Type","application/pdf");h.set("Content-Disposition",(inline?"inline":"attachment")+"; filename=\""+name+"\"");
+            h.set("Cache-Control","private, no-store");h.set("X-Content-Type-Options","nosniff");h.set("Content-Security-Policy","default-src 'none'; frame-ancestors 'self'");
+            x.sendResponseHeaders(200,bytes.length);try(var out=x.getResponseBody()){out.write(bytes);}
+        }catch(Exception failure){send(x,404,"Not found","text/plain");}
+    }
+    static boolean validPdfBytes(byte[] bytes){return bytes!=null&&bytes.length>=5&&bytes.length<=MAX_PDF_FILE_BYTES&&bytes[0]=='%'&&bytes[1]=='P'&&bytes[2]=='D'&&bytes[3]=='F'&&bytes[4]=='-';}
+    private static String safePdfName(String name){
+        String safe=(name==null?"document.pdf":name).replaceAll("[^\\\\p{L}\\\\p{N} ._-]","").strip();
+        if(safe.isBlank())safe="document.pdf";if(!safe.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf"))safe+=".pdf";
+        return safe.substring(0,Math.min(120,safe.length()));
+    }
+    private static String queryParam(String query,String key){
+        if(query==null)return null;for(String part:query.split("&")){String[] pair=part.split("=",2);if(pair.length==2&&key.equals(pair[0]))return java.net.URLDecoder.decode(pair[1],StandardCharsets.UTF_8);}return null;
+    }
+
     private void getImage(HttpExchange x) throws IOException {
         if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "Method not allowed", "text/plain"); return; }
         if (authService == null || !imageRepository.isReady()) { send(x, 404, "Not found", "text/plain"); return; }
@@ -1417,7 +1474,7 @@ public final class ChatServer {
             + "script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/client https://challenges.cloudflare.com; "
             + "style-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/style https://fonts.googleapis.com 'unsafe-inline'; "
             + "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; worker-src 'self' blob:; "
-            + "frame-src https://accounts.google.com/gsi/ https://challenges.cloudflare.com; "
+            + "frame-src 'self' https://accounts.google.com/gsi/ https://challenges.cloudflare.com; object-src 'self'; "
             + "connect-src 'self' https://accounts.google.com/gsi/ https://oauth2.googleapis.com; "
             + "img-src 'self' data: blob: https://*.googleusercontent.com https://images.unsplash.com");
         if ("HEAD".equalsIgnoreCase(x.getRequestMethod())) {
