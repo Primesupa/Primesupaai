@@ -1887,7 +1887,7 @@ const MAX_ATTACHMENT_FILE_BYTES=3*1024*1024;
 const MAX_ATTACHMENT_TOTAL_BYTES=3*1024*1024;
 const MAX_PDF_FILE_BYTES=10*1024*1024;
 const MAX_PDF_ATTACHMENTS=3;
-const MAX_PDF_TOTAL_BYTES=30*1024*1024;
+const MAX_PDF_TOTAL_BYTES=10*1024*1024;
 const SUPPORTED_IMAGE_MIMES=new Set(["image/png","image/jpeg","image/webp","image/gif"]);
 const SUPPORTED_TEXT_EXTENSIONS=new Set(["txt","md","json","csv","xml","html","css","js","jsx","ts","tsx","java","py","sql","yml","yaml","toml","log","properties","sh","c","h","cpp","cs","go","rs","php","rb"]);
 function attachmentExtension(name){return String(name||"").toLowerCase().split(".").pop();}

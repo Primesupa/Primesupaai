@@ -314,8 +314,13 @@ public final class GeminiClient {
             int comma = image.indexOf(',');
             if (comma < 0) throw new IllegalArgumentException("Invalid image attachment.");
             String mime = image.substring(5, image.indexOf(';'));
-            parts.addObject().putObject("inlineData").put("mimeType", mime)
-                .put("data", image.substring(comma + 1));
+            if ("application/pdf".equals(mime)) {
+                parts.addObject().putObject("inline_data").put("mime_type", mime)
+                    .put("data", image.substring(comma + 1));
+            } else {
+                parts.addObject().putObject("inlineData").put("mimeType", mime)
+                    .put("data", image.substring(comma + 1));
+            }
         }
         return contents;
     }

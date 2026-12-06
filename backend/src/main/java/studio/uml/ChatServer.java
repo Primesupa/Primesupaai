@@ -915,7 +915,7 @@ public final class ChatServer {
                             if ("application/pdf".equals(attachment.path("mimeType").asText(""))) {
                                 pdfCount++; pdfBytes += size;
                                 org.bson.Document storedPdf = database.findPdf(user.id(), attachment.path("id").asText(""));
-                                if (pdfCount > MAX_PDF_ATTACHMENTS || pdfBytes > 30L * 1024 * 1024 || storedPdf == null
+                                if (pdfCount > MAX_PDF_ATTACHMENTS || pdfBytes > 10L * 1024 * 1024 || storedPdf == null
                                     || !suffix.equals(storedPdf.getString("conversationId")))
                                     throw new IllegalArgumentException("Invalid PDF reference.");
                             } else {

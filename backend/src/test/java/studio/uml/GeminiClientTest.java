@@ -39,8 +39,8 @@ class GeminiClientTest {
             var parts = request.path("contents").get(0).path("parts");
             assertEquals(3, parts.size());
             assertEquals("Describe these images.", parts.get(0).path("text").asText());
-            assertEquals("image/png", parts.get(1).path("inlineData").path("mimeType").asText());
-            assertEquals("AAAA", parts.get(1).path("inlineData").path("data").asText());
+            assertEquals("image/png", parts.get(1).path("inline_data").path("mime_type").asText());
+            assertEquals("AAAA", parts.get(1).path("inline_data").path("data").asText());
             assertEquals("image/jpeg", parts.get(2).path("inlineData").path("mimeType").asText());
             assertEquals("BBBB", parts.get(2).path("inlineData").path("data").asText());
         } finally {
