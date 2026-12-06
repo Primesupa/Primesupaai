@@ -1341,7 +1341,7 @@ test("assistant action toolbar, feedback, menus, regeneration and generated imag
           Object.defineProperty(window, "createImageBitmap", { configurable: true, value: async () => ({
             width: 1, height: 1, close() {}
           }) });
-          const originalToBlob = HTMLCanvasElement.prototype.toBlob;
+          HTMLCanvasElement.prototype.getContext = () => ({ drawImage() {} });
           HTMLCanvasElement.prototype.toBlob = function(callback) {
             callback(new Blob([png], { type: "image/png" }));
           };
