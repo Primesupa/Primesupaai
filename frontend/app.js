@@ -337,7 +337,7 @@ function isNearMessageBottom() {
 function scrollMessagesToBottom(behavior = "smooth") {
   requestAnimationFrame(() => messages.scrollTo({ top: messages.scrollHeight, behavior }));
 }
-function addMessage(role, text, savedFile, saveRequested = false, imageAttachment = null, memoryUpdated = false, autoScroll = true, researchSources = null, imageIds = []) {
+function addMessage(role, text, savedFile, saveRequested = false, imageAttachment = null, memoryUpdated = false, autoScroll = true, researchSources = null, imageIds = [], imageAltText = "") {
   const followLatest = autoScroll && isNearMessageBottom();
   showConversation();
   const article = document.createElement("article");
@@ -415,7 +415,7 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
       if (!/^[a-f0-9-]{36}$/i.test(id)) return;
       const card = document.createElement("section"); card.className = "generated-image-card";
       const image = document.createElement("img"); image.src = "/api/images/" + encodeURIComponent(id);
-      image.alt = String(text || "Generated image").slice(0, 600); image.loading = "lazy"; image.decoding = "async";
+      image.alt = String(imageAltText || text || "Generated image").slice(0, 600); image.loading = "lazy"; image.decoding = "async";
       image.tabIndex = 0; image.setAttribute("role", "button"); image.setAttribute("aria-label", "Open generated image");
       const open = () => openGeneratedImage(image.src, image.alt);
       image.addEventListener("click", open); image.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });
@@ -423,7 +423,7 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
       const download = document.createElement("button"); download.type = "button"; download.textContent = "Download";
       download.addEventListener("click", async () => { try { const response = await fetch(image.src, {credentials:"same-origin", signal:AbortSignal.timeout(15000)}); if (!response.ok) throw new Error("Download failed."); const blob = await response.blob(); downloadTextBlob(blob, "primesupa-image-" + (index + 1) + (blob.type === "image/jpeg" ? ".jpg" : ".png")); } catch (_) { download.textContent = "Try again"; } });
       const copy = document.createElement("button"); copy.type = "button"; copy.textContent = "Copy prompt";
-      copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(String(text || "").slice(0, 600)); copy.textContent = "Copied"; } catch (_) { copy.textContent = "Copy unavailable"; } });
+      copy.addEventListener("click", async () => { try { await navigator.clipboard.writeText(String(imageAltText || text || "").slice(0, 600)); copy.textContent = "Copied"; } catch (_) { copy.textContent = "Copy unavailable"; } });
       actions.append(download, copy); card.append(image, actions); gallery.append(card);
     });
     if (gallery.childElementCount) article.append(gallery);
@@ -573,7 +573,7 @@ async function submit(text, attachmentOverride = null) {
     if(data.user&&activeUser){activeUser=data.user;const accountName=document.querySelector(".auth-account-name");if(accountName){accountName.textContent=activeUser.displayName||activeUser.email;accountName.title=activeUser.email;}}
     const reply = normalizeAssistantText(data.reply || "The assistant returned an empty response.");
     pending.remove();
-    addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated), true, data.researchSources || null, data.imageIds || []);
+    addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated), true, data.researchSources || null, data.imageIds || [], messageText);
     conversationHistory.push({ role: "user", content: messageText, ...(attachments.length ? { attachments } : {}) }, { role: "assistant", content: reply, ...(Array.isArray(data.researchSources) && data.researchSources.length ? { sources: data.researchSources } : {}), ...(Array.isArray(data.imageIds) && data.imageIds.length ? { imageIds: data.imageIds } : {}) });
     if (conversationHistory.length > 16) conversationHistory = conversationHistory.slice(-16);
     persistCurrentChat();
@@ -1034,7 +1034,10 @@ async function openSavedChat(id) {
   activeChatId = chat.id; activeChatTitle = chat.title || "New chat";
   setChatMode(chat.mode, false);
   conversationHistory = Array.isArray(chat.history) ? chat.history.slice(-100) : [];
-  messages.replaceChildren(); conversationHistory.forEach(item => addMessage(item.role, item.content, null, false, Array.isArray(item.attachments) ? item.attachments : (item.attachment ? [item.attachment] : null), false, false, item.sources || null, item.imageIds || []));
+  messages.replaceChildren(); conversationHistory.forEach((item, index) => {
+    const previousUser = [...conversationHistory.slice(0, index)].reverse().find(entry => entry.role === "user");
+    addMessage(item.role, item.content, null, false, Array.isArray(item.attachments) ? item.attachments : (item.attachment ? [item.attachment] : null), false, false, item.sources || null, item.imageIds || [], previousUser?.content || item.content);
+  });
   if (conversationHistory.length) { showConversation(); messages.scrollTop = messages.scrollHeight; } else showWelcome();
   renderChatHistory();
 }
