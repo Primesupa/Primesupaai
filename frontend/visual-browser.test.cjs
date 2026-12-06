@@ -1547,6 +1547,7 @@ test("generated PDF cards preview, download, retry and fit mobile and desktop",a
   await page.locator(".message-retry").click();
   await page.locator(".message-pdf-card").last().waitFor({state:"visible"});
   assert.match(await page.locator(".message-pdf-card").last().textContent(),/Conversation export/);
+  assert.ok(await page.locator(".message-toolbar").count()>=1,"the assistant action toolbar must remain under PDF replies");
   await page.locator(".message-pdf-card").last().getByRole("button",{name:"Preview"}).click();
   await page.locator("#pdfPreviewModal").waitFor({state:"visible"});
   assert.match(await page.locator("#pdfPreviewFrame").getAttribute("src"),/\/api\/files\/.*preview=1/);
