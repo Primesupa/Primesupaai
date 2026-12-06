@@ -20,6 +20,16 @@ jobs:
           node --check frontend/app.js
           node --test frontend/startup.test.cjs
           node --check frontend/theme-init.js
+      - name: Compile and test
+        run: mvn -f backend/pom.xml --batch-mode clean verify
+      - name: Upload Arabic PDF rendering proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: primesupa-arabic-pdf-render
+          path: backend/target/test-artifacts/*.png
+          if-no-files-found: warn
+          retention-days: 30
       - name: Browser smoke test for sign-in startup
         run: |
           npm install --no-save playwright
@@ -37,13 +47,3 @@ jobs:
           retention-days: 14
       - name: Check Gmail relay script syntax
         run: node --check < scripts/gmail-relay/Code.gs
-      - name: Compile and test
-        run: mvn -f backend/pom.xml --batch-mode clean verify
-      - name: Upload Arabic PDF rendering proof
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: primesupa-arabic-pdf-render
-          path: backend/target/test-artifacts/*.png
-          if-no-files-found: warn
-          retention-days: 30
