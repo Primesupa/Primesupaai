@@ -51,6 +51,19 @@ class MongoDatabaseServiceTest {
     }
 
     @Test
+    void messageFeedbackFilterRequiresOwnerConversationAndAssistantMessage() {
+        CodecRegistry registry = MongoClientSettings.getDefaultCodecRegistry();
+        BsonDocument filter = MongoDatabaseService.messageFeedbackFilter("owner-a", "chat-a", "message-a")
+            .toBsonDocument(BsonDocument.class, registry);
+        String json = filter.toJson();
+        assertTrue(json.contains("owner-a"));
+        assertTrue(json.contains("chat-a"));
+        assertTrue(json.contains("message-a"));
+        assertTrue(json.contains("assistant"));
+        assertFalse(json.contains("owner-b"));
+    }
+
+    @Test
     void imageLookupAndChatDeletionFiltersAreAlwaysOwnerScoped() {
         CodecRegistry registry = MongoClientSettings.getDefaultCodecRegistry();
         BsonDocument lookup = MongoDatabaseService.imageOwnerFilter("owner-a", "11111111-1111-4111-8111-111111111111")
