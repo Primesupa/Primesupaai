@@ -576,7 +576,14 @@ async function submit(text, attachmentOverride = null) {
     if(data.user&&activeUser){activeUser=data.user;const accountName=document.querySelector(".auth-account-name");if(accountName){accountName.textContent=activeUser.displayName||activeUser.email;accountName.title=activeUser.email;}}
     const reply = normalizeAssistantText(data.reply || "The assistant returned an empty response.");
     pending.remove();
-    addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated), true, data.researchSources || null, data.imageIds || [], messageText);
+    const assistantMessage = addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated), true, data.researchSources || null, data.imageIds || [], messageText);
+    if (data.imageError) {
+      const errorNote = document.createElement("p"); errorNote.className = "image-generation-error";
+      errorNote.textContent = "Image creation: " + String(data.imageError).slice(0, 300);
+      const retry = document.createElement("button"); retry.type = "button"; retry.className = "message-retry"; retry.textContent = "↻ Retry image";
+      retry.addEventListener("click", () => { retry.disabled = true; const previous = assistantMessage.previousElementSibling; if (previous?.classList.contains("user")) previous.remove(); assistantMessage.remove(); submit(messageText, attachments); });
+      assistantMessage.append(errorNote, retry);
+    }
     conversationHistory.push({ role: "user", content: messageText, ...(attachments.length ? { attachments } : {}) }, { role: "assistant", content: reply, ...(Array.isArray(data.researchSources) && data.researchSources.length ? { sources: data.researchSources } : {}), ...(Array.isArray(data.imageIds) && data.imageIds.length ? { imageIds: data.imageIds } : {}) });
     if (conversationHistory.length > 16) conversationHistory = conversationHistory.slice(-16);
     persistCurrentChat();

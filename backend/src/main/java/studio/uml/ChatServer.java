@@ -1100,6 +1100,7 @@ public final class ChatServer {
             if (!requestTools.researchSources().isEmpty()) out.set("researchSources", requestTools.researchSources());
             if (requestTools.memoryUpdated()) out.put("memoryUpdated", true);
             if (!requestTools.generatedImageIds().isEmpty()) out.set("imageIds", JSON.valueToTree(requestTools.generatedImageIds()));
+            if (requestTools.imageError() != null) out.put("imageError", requestTools.imageError());
             send(x, 200, JSON.writeValueAsString(out), "application/json");
         } catch (Exception e) {
             String diagnostic = e.getMessage() == null ? "" : e.getMessage();

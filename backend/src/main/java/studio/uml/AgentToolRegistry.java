@@ -24,6 +24,7 @@ public final class AgentToolRegistry {
     private final ImageGenerationService imageGeneration;
     private final java.util.List<String> generatedImageIds = new java.util.ArrayList<>();
     private boolean memoryUpdated;
+    private String imageError;
     private ArrayNode researchSources = JSON.createArrayNode();
 
     public AgentToolRegistry(CalculatorTool calculator, UnitConversionTool unitConverter,
@@ -42,6 +43,7 @@ public final class AgentToolRegistry {
         this.database = database; this.ownerId = ownerId; this.chatId = chatId; this.imageGeneration = imageGeneration;
     }
     public java.util.List<String> generatedImageIds() { return java.util.List.copyOf(generatedImageIds); }
+    public String imageError() { return imageError; }
     public boolean memoryUpdated() { return memoryUpdated; }
     public ArrayNode researchSources() { return researchSources.deepCopy(); }
 
@@ -162,6 +164,8 @@ public final class AgentToolRegistry {
             }
         } catch (Exception error) {
             String message = error.getMessage();
+            if ("generate_image".equals(name)) imageError = message == null || message.isBlank()
+                ? "Image creation failed. Please retry." : message;
             result.put("error", message == null || message.isBlank()
                 ? "The tool could not complete this request." : message);
         }
