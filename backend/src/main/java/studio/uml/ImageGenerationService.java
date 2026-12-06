@@ -10,6 +10,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.util.logging.Logger;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -24,6 +26,7 @@ public final class ImageGenerationService {
     static final int MAX_PROMPT = 600;
     static final int MAX_IMAGE_BYTES = 2 * 1024 * 1024;
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Logger LOGGER = Logger.getLogger(ImageGenerationService.class.getName());
     private static final java.util.Map<String, java.util.ArrayDeque<Long>> USER_HOURLY = new java.util.HashMap<>();
     private static final ConcurrentHashMap<String, Window> USER_DAILY = new ConcurrentHashMap<>();
     private static Window GLOBAL_DAILY = new Window(0, 0);
@@ -72,36 +75,47 @@ public final class ImageGenerationService {
         if (ownerId == null || ownerId.isBlank() || chatId == null || chatId.isBlank())
             throw new IllegalArgumentException("Image creation is available inside a signed-in chat.");
         if (isBlocked(clean) || (originalRequest != null && isBlocked(originalRequest))) throw new IllegalArgumentException("I can’t create that image request, but I can help with a safer alternative.");
-        reserve(ownerId, System.currentTimeMillis());
-        JsonNode requestBody = JSON.createObjectNode().put("prompt", clean).put("steps", 4);
-        HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.cloudflare.com/client/v4/accounts/"
-            + accountId + "/ai/run/@cf/black-forest-labs/flux-1-schnell"))
-            .timeout(Duration.ofSeconds(40)).header("Authorization", "Bearer " + token)
-            .header("Content-Type", "application/json").header("Accept", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(requestBody))).build();
-        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() < 200 || response.statusCode() >= 300)
+        long reservationTime = System.currentTimeMillis();
+        reserve(ownerId, reservationTime);
+        boolean succeeded = false;
+        try {
+            JsonNode requestBody = JSON.createObjectNode().put("prompt", clean).put("steps", 4);
+            HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.cloudflare.com/client/v4/accounts/"
+                + accountId + "/ai/run/@cf/black-forest-labs/flux-1-schnell"))
+                .timeout(Duration.ofSeconds(40)).header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json").header("Accept", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(requestBody))).build();
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                logProviderFailure(response.statusCode(), response.body());
+                throw new IllegalStateException(userMessageForStatus(response.statusCode()));
+            }
+            JsonNode root = JSON.readTree(response.body());
+            String encoded = root.path("result").path("image").asText("");
+            if (encoded.isBlank()) throw new IllegalStateException("The image provider returned an empty image. Please retry.");
+            byte[] bytes;
+            try { bytes = Base64.getDecoder().decode(encoded); }
+            catch (IllegalArgumentException invalid) { throw new IllegalStateException("The image provider returned an invalid image."); }
+            String mime = "image/png";
+            if (bytes.length > MAX_IMAGE_BYTES) {
+                BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(bytes));
+                if (decoded == null) throw new IllegalStateException("The generated image was too large to store safely.");
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
+                if (!ImageIO.write(decoded, "jpeg", output) || output.size() > MAX_IMAGE_BYTES)
+                    throw new IllegalStateException("The generated image was too large to store safely.");
+                bytes = output.toByteArray();
+                mime = "image/jpeg";
+            }
+            String id = UUID.randomUUID().toString();
+            imageStore.store(new Document("_id", id).append("ownerId", ownerId).append("conversationId", chatId)
+                .append("prompt", clean).append("contentType", mime).append("data", bytes).append("createdAt", new java.util.Date()));
+            succeeded = true;
+            return new ObjectNodeResult(id, clean, mime);
+        } catch (HttpTimeoutException timeout) {
             throw new IllegalStateException("Image generation is temporarily unavailable. Please retry shortly.");
-        JsonNode root = JSON.readTree(response.body());
-        String encoded = root.path("result").path("image").asText("");
-        if (encoded.isBlank()) throw new IllegalStateException("The image provider returned an empty image. Please retry.");
-        byte[] bytes;
-        try { bytes = Base64.getDecoder().decode(encoded); }
-        catch (IllegalArgumentException invalid) { throw new IllegalStateException("The image provider returned an invalid image."); }
-        String mime = "image/png";
-        if (bytes.length > MAX_IMAGE_BYTES) {
-            BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(bytes));
-            if (decoded == null) throw new IllegalStateException("The generated image was too large to store safely.");
-            ByteArrayOutputStream output = new ByteArrayOutputStream();
-            if (!ImageIO.write(decoded, "jpeg", output) || output.size() > MAX_IMAGE_BYTES)
-                throw new IllegalStateException("The generated image was too large to store safely.");
-            bytes = output.toByteArray();
-            mime = "image/jpeg";
+        } finally {
+            if (!succeeded) release(ownerId, reservationTime);
         }
-        String id = UUID.randomUUID().toString();
-        imageStore.store(new Document("_id", id).append("ownerId", ownerId).append("conversationId", chatId)
-            .append("prompt", clean).append("contentType", mime).append("data", bytes).append("createdAt", new java.util.Date()));
-        return new ObjectNodeResult(id, clean, mime);
     }
 
     static String validatePrompt(String prompt) {
@@ -137,6 +151,61 @@ public final class ImageGenerationService {
             hourly.addLast(now);
             USER_DAILY.put(ownerId, new Window(day, d.count + 1));
             GLOBAL_DAILY = new Window(day, GLOBAL_DAILY.count + 1);
+        }
+    }
+
+    static String userMessageForStatus(int status) {
+        return switch (status) {
+            case 401, 403 -> "Image provider credentials are not authorised.";
+            case 404 -> "Image provider account or model was not found.";
+            case 429 -> "The image provider is busy or its free allowance is used up. Try again later.";
+            default -> "Image generation is temporarily unavailable. Please retry shortly.";
+        };
+    }
+
+    private void logProviderFailure(int status, String body) {
+        String raw = body == null ? "" : body;
+        String truncated = raw.length() > 500 ? raw.substring(0, 500) : raw;
+        truncated = truncated.replace(token, "[REDACTED]")
+            .replaceAll("(?i)(bearer\\s+)[^\\s\\\",}]+", "$1[REDACTED]");
+        String errors = "[]";
+        try {
+            JsonNode parsed = JSON.readTree(raw);
+            JsonNode array = parsed.path("errors");
+            if (array.isArray()) {
+                var safeErrors = JSON.createArrayNode();
+                for (JsonNode error : array) {
+                    var item = JSON.createObjectNode();
+                    if (error.has("code")) item.put("code", error.path("code").asText());
+                    if (error.has("message")) {
+                        String message = error.path("message").asText().replace(token, "[REDACTED]")
+                            .replaceAll("(?i)bearer\\s+[^\\s]+", "Bearer [REDACTED]");
+                        item.put("message", message.length() > 300 ? message.substring(0, 300) : message);
+                    }
+                    safeErrors.add(item);
+                }
+                errors = JSON.writeValueAsString(safeErrors);
+            }
+        } catch (Exception ignored) { errors = "[]"; }
+        LOGGER.warning("Cloudflare image provider failure: status=" + status + ", errors=" + errors
+            + ", body(first 500 chars)=" + truncated);
+    }
+
+    private static void release(String ownerId, long reservedAt) {
+        long day = Instant.ofEpochMilli(reservedAt).atZone(ZoneOffset.UTC).truncatedTo(ChronoUnit.DAYS).toInstant().toEpochMilli();
+        synchronized (ImageGenerationService.class) {
+            java.util.ArrayDeque<Long> hourly = USER_HOURLY.get(ownerId);
+            if (hourly != null) {
+                hourly.removeLastOccurrence(reservedAt);
+                if (hourly.isEmpty()) USER_HOURLY.remove(ownerId);
+            }
+            Window userDay = USER_DAILY.get(ownerId);
+            if (userDay != null && userDay.start == day) {
+                if (userDay.count <= 1) USER_DAILY.remove(ownerId);
+                else USER_DAILY.put(ownerId, new Window(day, userDay.count - 1));
+            }
+            if (GLOBAL_DAILY.start == day && GLOBAL_DAILY.count > 0)
+                GLOBAL_DAILY = new Window(day, GLOBAL_DAILY.count - 1);
         }
     }
 
