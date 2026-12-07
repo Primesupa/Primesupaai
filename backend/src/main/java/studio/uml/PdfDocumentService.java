@@ -22,12 +22,12 @@ public final class PdfDocumentService {
     private static final Set<String> TEMPLATES=Set.of("document","report","cv","invoice","letter");
     private static final Set<String> LANGUAGES=Set.of("en","fr","es","ar");
     public record GeneratedPdf(byte[] bytes,String title,int pages,String fileName) {}
-    public GeneratedPdf generate(JsonNode input) throws Exception { return generate(input, ""); }
+    public GeneratedPdf generate(JsonNode input) throws Exception { return renderWithLimit(input); }
     public GeneratedPdf generate(JsonNode input, String originalRequest) throws Exception {
         if (unsafe(originalRequest, input == null ? "" : input.toString()))
             throw new IllegalArgumentException("PDF_SAFETY_BLOCK");
         JsonNode safeInput = input;
-        if (isClearlyLabelledSample(originalRequest)) {
+        if (input != null && isClearlyLabelledSample(originalRequest)) {
             ObjectNode copy = input.deepCopy();
             ArrayNode labelled = JsonNodeFactory.instance.arrayNode();
             labelled.addObject().put("type", "paragraph").put("text", "SAMPLE — NOT VALID — FOR DEMONSTRATION ONLY");
@@ -35,9 +35,11 @@ public final class PdfDocumentService {
             copy.set("blocks", labelled);
             safeInput = copy;
         }
+        return renderWithLimit(safeInput);
+    }
+    private GeneratedPdf renderWithLimit(JsonNode input) throws Exception {
         if(!SLOT.tryAcquire()) throw new IllegalStateException("PDF_BUSY");
-        JsonNode renderInput = safeInput;
-        Future<GeneratedPdf> f=EXEC.submit(()->render(renderInput));
+        Future<GeneratedPdf> f=EXEC.submit(()->render(input));
         try{return f.get(60,TimeUnit.SECONDS);}catch(TimeoutException e){f.cancel(true);throw new IllegalStateException("PDF_TIMEOUT");}finally{SLOT.release();}
     }
     private GeneratedPdf render(JsonNode in) throws Exception {
