@@ -194,7 +194,7 @@ public final class AgentToolRegistry {
                         throw new IllegalArgumentException("I can’t create forged or misleading official documents. I can make a clearly labelled sample or an honest template instead.");
                     if (!database.pdfQuotaAvailable(ownerId, new java.util.Date()))
                         throw new IllegalArgumentException("PDF_QUOTA_LIMIT");
-                    PdfDocumentService.GeneratedPdf pdf = new PdfDocumentService().generate(args);
+                    PdfDocumentService.GeneratedPdf pdf = new PdfDocumentService().generate(args, originalUserRequest);
                     String id = database.storePdf(ownerId, chatId, pdf.bytes(), pdf.title(), pdf.fileName(), pdf.pages());
                     database.recordPdfGeneration(ownerId, id);
                     generatedPdf = JSON.createObjectNode().put("id", id).put("title", pdf.title())
@@ -218,7 +218,9 @@ public final class AgentToolRegistry {
             if ("generate_image".equals(name)) imageError = message == null || message.isBlank()
                 ? "Image creation failed. Please retry." : message;
             if ("generate_pdf".equals(name)) {
-                if (message != null && message.contains("PDF_FONTS_UNAVAILABLE")) {
+                if (message != null && message.contains("PDF_SAFETY_BLOCK")) {
+                    message = "I can’t create that document. I can make a clearly labelled sample or a neutral template using fictional details instead.";
+                } else if (message != null && message.contains("PDF_FONTS_UNAVAILABLE")) {
                     System.err.println("PDF creation unavailable: required bundled fonts could not be loaded.");
                     message = "PDF creation is unavailable because its required bundled fonts could not be loaded. Please try again later.";
                 } else if (message != null && message.contains("PDF_QUOTA_LIMIT")) {

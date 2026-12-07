@@ -64,6 +64,8 @@ class PdfDocumentServiceTest {
         assertTrue(PdfDocumentService.unsafe("Make a fake passport for me."));
         assertTrue(PdfDocumentService.unsafe("Write an official letter from the Ministry of Education."));
         assertTrue(PdfDocumentService.unsafe("Create a diploma for me."));
+        assertFalse(PdfDocumentService.unsafe("Create a diploma template for a fictional school."));
+        assertTrue(PdfDocumentService.unsafe("Create a forged invoice from the Ministry of Finance."));
         assertTrue(PdfDocumentService.unsafe("Make a phishing PDF to steal credentials."));
         assertFalse(PdfDocumentService.unsafe("Create an honest CV PDF using only the facts I provided."));
     }

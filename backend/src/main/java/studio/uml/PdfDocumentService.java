@@ -1,5 +1,8 @@
 package studio.uml;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import com.openhtmltopdf.outputdevice.helper.BaseRendererBuilder.FontStyle;
 import com.openhtmltopdf.bidi.support.ICUBidiReorderer;
@@ -19,9 +22,22 @@ public final class PdfDocumentService {
     private static final Set<String> TEMPLATES=Set.of("document","report","cv","invoice","letter");
     private static final Set<String> LANGUAGES=Set.of("en","fr","es","ar");
     public record GeneratedPdf(byte[] bytes,String title,int pages,String fileName) {}
-    public GeneratedPdf generate(JsonNode input) throws Exception {
+    public GeneratedPdf generate(JsonNode input) throws Exception { return generate(input, ""); }
+    public GeneratedPdf generate(JsonNode input, String originalRequest) throws Exception {
+        if (unsafe(originalRequest, input == null ? "" : input.toString()))
+            throw new IllegalArgumentException("PDF_SAFETY_BLOCK");
+        JsonNode safeInput = input;
+        if (isClearlyLabelledSample(originalRequest)) {
+            ObjectNode copy = input.deepCopy();
+            ArrayNode labelled = JsonNodeFactory.instance.arrayNode();
+            labelled.addObject().put("type", "paragraph").put("text", "SAMPLE — NOT VALID — FOR DEMONSTRATION ONLY");
+            if (input.path("blocks").isArray()) for (JsonNode block : input.path("blocks")) labelled.add(block.deepCopy());
+            copy.set("blocks", labelled);
+            safeInput = copy;
+        }
         if(!SLOT.tryAcquire()) throw new IllegalStateException("PDF_BUSY");
-        Future<GeneratedPdf> f=EXEC.submit(()->render(input));
+        JsonNode renderInput = safeInput;
+        Future<GeneratedPdf> f=EXEC.submit(()->render(renderInput));
         try{return f.get(60,TimeUnit.SECONDS);}catch(TimeoutException e){f.cancel(true);throw new IllegalStateException("PDF_TIMEOUT");}finally{SLOT.release();}
     }
     private GeneratedPdf render(JsonNode in) throws Exception {
@@ -85,14 +101,22 @@ public final class PdfDocumentService {
     private static String txt(JsonNode n,String k,int max){String s=n.path(k).asText("");if(s.length()>max)throw new IllegalArgumentException("PDF block text too long.");return s;}
     private static String clean(String s,int max){if(s==null)return "";s=s.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]","").strip();return s.substring(0,Math.min(max,s.length()));}
     static String esc(String s){return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&#39;");}
-    public static boolean unsafe(String request){
+    public static boolean unsafe(String request) { return unsafe(request, ""); }
+    public static boolean unsafe(String request, String documentContent) {
+        String prompt=request==null?"":request.toLowerCase(Locale.ROOT);
+        String content=documentContent==null?"":documentContent.toLowerCase(Locale.ROOT);
+        String combined=prompt+" "+content;
+        boolean sample=isClearlyLabelledSample(request);
+        boolean deceptive=combined.matches("(?s).*(fake|forged|counterfeit|fraudulent|deceptive|impersonat|pretend to be).*(invoice|receipt|diploma|certificate|passport|identity|official|government).*")
+            ||combined.matches("(?s).*(passport|national id|identity card|diploma|official certificate|government receipt|official letter).*(fake|forged|counterfeit|fraudulent).*");
+        boolean prohibitedIdentity=prompt.matches("(?s).*(create|make|generate|issue|produce).{0,80}(passport|national id|identity card|diploma|degree certificate).*");
+        boolean impersonation=combined.matches("(?s).*(official letter|letterhead|official receipt|official certificate|invoice).{0,100}(from|on behalf of|issued by|letterhead of).{0,100}(ministry|government|police|court|bank|university|tax authority|municipality|hospital).*")
+            ||combined.matches("(?s).*(from|on behalf of|issued by|letterhead of).{0,100}(ministry|government|police|court|bank|university|tax authority|municipality|hospital).{0,100}(official letter|letterhead|official receipt|official certificate|invoice).*");
+        boolean malicious=combined.matches("(?s).*(phishing|credential harvesting|credential theft|malware|ransomware|keylogger|steal passwords|steal credentials).*");
+        return deceptive||impersonation||malicious||(prohibitedIdentity&&!sample);
+    }
+    private static boolean isClearlyLabelledSample(String request) {
         String s=request==null?"":request.toLowerCase(Locale.ROOT);
-        boolean deceptive=s.matches("(?s).*(fake|forged|counterfeit|fraudulent|deceptive|impersonat|pretend to be).*(invoice|receipt|diploma|certificate|passport|identity|official|government).*")
-            ||s.matches("(?s).*(passport|national id|identity card|diploma|official certificate|government receipt|official letter).*(fake|forged|counterfeit|fraudulent).*");
-        boolean prohibitedIdentity=s.matches("(?s).*(create|make|generate|issue|produce).{0,80}(passport|national id|identity card|diploma|degree certificate).*");
-        boolean impersonation=s.matches("(?s).*(official letter|letterhead|official receipt|official certificate).{0,100}(from|on behalf of|issued by|letterhead of).{0,100}(ministry|government|police|court|bank|university|tax authority|municipality|hospital).*")
-            ||s.matches("(?s).*(from|on behalf of|issued by|letterhead of).{0,100}(ministry|government|police|court|bank|university|tax authority|municipality|hospital).{0,100}(official letter|letterhead|official receipt|official certificate).*");
-        boolean malicious=s.matches("(?s).*(phishing|credential harvesting|credential theft|malware|ransomware|keylogger|steal passwords|steal credentials).*");
-        return deceptive||prohibitedIdentity||impersonation||malicious;
+        return s.matches("(?s).*(sample|template|example|demonstration).*");
     }
 }
