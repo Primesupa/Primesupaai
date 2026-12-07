@@ -396,6 +396,7 @@ public final class ChatServer {
                 .add("convert_units").add("get_current_time").add("plantuml-save").add("plantuml-render");
             send(x, 200, JSON.writeValueAsString(health), "application/json");
         });
+        server.createContext("/api/public-config", x -> { if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return; } ObjectNode config = JSON.createObjectNode().put("lastUpdated", "7 December 2026"); String contact = System.getenv().getOrDefault("CONTACT_EMAIL", "").strip(); if (!contact.isBlank() && contact.length() <= 254 && contact.matches("(?i)^[A-Z0-9._%+\\-]+@[A-Z0-9.\\-]+\\.[A-Z]{2,}$")) config.put("contactEmail", contact); send(x, 200, JSON.writeValueAsString(config), "application/json"); });
         server.createContext("/api/auth/config", this::authConfig);
         server.createContext("/api/auth/me", this::authMe);
         server.createContext("/api/auth/profile", this::authProfile);
@@ -1631,7 +1632,9 @@ public final class ChatServer {
 
     private void staticFiles(HttpExchange x) throws IOException {
         String path = x.getRequestURI().getPath();
-        if (path.equals("/")) path = "/index.html";
+        if (path.equals("/privacy")) path = "/privacy.html";
+        else if (path.equals("/terms")) path = "/terms.html";
+        else if (path.equals("/")) path = "/index.html";
         Path file = frontend.resolve(path.substring(1)).normalize();
         if (!file.startsWith(frontend.normalize()) || !Files.isRegularFile(file)) {
             send(x, 404, "Not found", "text/plain");

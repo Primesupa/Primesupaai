@@ -69,7 +69,8 @@
           <button type="button" role="menuitem" data-account-action="settings"><span>⚙</span> Settings</button>
           <div class="account-menu-separator"></div>
           <button type="button" role="menuitem" data-account-action="help"><span>?</span> Help</button>
-          <button type="button" role="menuitem" data-account-action="terms"><span>▤</span> Terms of service</button>
+          <a class="account-menu-item" role="menuitem" href="/terms"><span>▤</span> Terms of service</a>
+          <a class="account-menu-item" role="menuitem" href="/privacy"><span>◈</span> Privacy policy</a>
           <div class="account-menu-separator"></div>
           <button type="button" role="menuitem" data-account-action="logout"><span>↪</span> Log out</button>
         </div>
@@ -278,6 +279,7 @@
             <p id="authError" class="auth-error" role="alert" aria-live="polite"></p>
             <button id="authSubmit" class="auth-submit" type="submit">Continue with email</button>
           </form>
+          <p class="auth-consent">By continuing you agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">Terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</p>
           <section id="authVerifyPanel" class="auth-flow-panel" hidden>
             <form id="authVerifyForm" class="auth-form">
               <label for="authVerifyCode">Six-digit verification code</label>

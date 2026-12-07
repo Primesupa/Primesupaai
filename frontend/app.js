@@ -2765,6 +2765,9 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       const row=add("label","account-setting-row");row.append(document.createTextNode("Dark appearance"));
       const input=document.createElement("input");input.type="checkbox";input.checked=root.dataset.theme!=="light";
       input.addEventListener("change",()=>applyTheme(input.checked?"dark":"light",true));row.append(input);
+      const legal=add("div","account-setting-links");
+      for(const [label,href] of [["Privacy policy","/privacy"],["Terms of service","/terms"]]){const link=document.createElement("a");link.className="account-panel-link";link.href=href;link.target="_blank";link.rel="noopener noreferrer";link.textContent=label;legal.append(link);}
+      accountPanelContent.append(legal);
 
 }else if(section==="personalization"){
       add("h4","",data[2]);add("p","account-panel-description",data[3]);
