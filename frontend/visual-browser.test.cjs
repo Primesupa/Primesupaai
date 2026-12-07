@@ -1588,6 +1588,10 @@ test("composer accepts a real PDF header, shows a removable file card and reject
   assert.match(await page.locator(".pending-attachment-chip").first().textContent(),/KB/);
   await page.locator("#removePendingAttachment").click();
   assert.equal(await page.locator(".pending-attachment-chip").count(),0);
+  await page.locator("#filePicker").setInputFiles({name:"misnamed.txt",mimeType:"text/plain",buffer:Buffer.from("%PDF-1.7\\nreal PDF bytes")});
+  await page.locator(".pending-attachment-pdf-icon").waitFor({state:"visible"});
+  assert.match(await page.locator(".pending-attachment-chip").first().textContent(),/misnamed.pdf/);
+  await page.locator("#removePendingAttachment").click();
   await page.locator("#filePicker").setInputFiles({name:"spoof.pdf",mimeType:"application/pdf",buffer:Buffer.from("not a PDF file")});
   await page.waitForFunction(()=>document.querySelector("#attachmentStatus")?.textContent.includes("valid PDF header"));
   assert.equal(await page.locator(".pending-attachment-chip").count(),0);
