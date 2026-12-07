@@ -1679,6 +1679,7 @@ test("French and misspelled image requests use server-declared image tools and s
     await page.locator(".generated-image-skeleton").last().waitFor({state:"visible"});
     await page.locator(".generated-image-gallery img").last().waitFor({state:"visible"});
     await page.waitForFunction(()=>{const images=[...document.querySelectorAll(".generated-image-gallery img")],last=images.at(-1);return Boolean(last&&last.complete&&last.naturalWidth>0);});
+    await page.waitForFunction(()=>typeof sending==="boolean"&&!sending);
    }
    assert.equal(call,2);
    await page.locator("#message").fill("please draw something");
