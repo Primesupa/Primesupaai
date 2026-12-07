@@ -1110,6 +1110,41 @@ test("profile photo selection opens keyboard and touch cropper and uploads a 512
  }finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
 });
 
+test("service outage banner preserves the composer draft across reload",async()=>{
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page;
+ try{
+  page=await preparePage(browser,server.address(),{width:1280,height:850},"dark",true);await page.locator("#appLoading").waitFor({state:"hidden"});
+  await page.route("**/api/outage-probe",route=>route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({errorCode:"SERVICE_UNAVAILABLE",error:"Temporarily unavailable",message:"Temporarily unavailable"})}));
+  await page.locator("#message").fill("Please keep this unsent draft");
+  await page.evaluate(()=>fetch("/api/outage-probe"));
+  await page.locator("#serviceStatusBanner").waitFor({state:"visible"});
+  assert.match(await page.locator("#serviceStatusMessage").textContent(),/temporarily unavailable/i);
+  const stored=await page.evaluate(()=>Object.keys(sessionStorage).map(key=>sessionStorage.getItem(key)).find(value=>value==="Please keep this unsent draft"));
+  assert.equal(stored,"Please keep this unsent draft");
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#appLoading").waitFor({state:"hidden"});
+  assert.equal(await page.locator("#message").inputValue(),"Please keep this unsent draft");
+  assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
+ }finally{if(page)await page.close();await browser.close();await new Promise(resolve=>server.close(resolve));}
+});
+
+test("expired sessions return to sign-in and restore the draft after reauthentication",async()=>{
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page;
+ try{
+  page=await preparePage(browser,server.address(),{width:1280,height:850},"dark",true);await page.locator("#appLoading").waitFor({state:"hidden"});
+  await page.route("**/api/session-expire-probe",route=>route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({errorCode:"SESSION_EXPIRED",error:"Your session expired.",message:"Your session expired."})}));
+  await page.locator("#message").fill("Draft to recover after my session expires");
+  await page.evaluate(()=>fetch("/api/session-expire-probe"));
+  await page.locator("#authScreen").waitFor({state:"visible"});
+  assert.match(await page.locator("#authError").textContent(),/session expired/i);
+  const stored=await page.evaluate(()=>Object.keys(sessionStorage).map(key=>sessionStorage.getItem(key)).find(value=>value==="Draft to recover after my session expires"));
+  assert.equal(stored,"Draft to recover after my session expires");
+  await page.reload({waitUntil:"domcontentloaded"});await page.locator("#appLoading").waitFor({state:"hidden"});
+  assert.equal(await page.locator("#authScreen").isVisible(),false);
+  assert.equal(await page.locator("#message").inputValue(),"Draft to recover after my session expires");
+  assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
+ }finally{if(page)await page.close();await browser.close();await new Promise(resolve=>server.close(resolve));}
+});
+
 test("assistant mode picker opens, switches, resets on new chat, and renders desktop and mobile screenshots", async () => {
   fs.mkdirSync(screenshotDir, { recursive: true });
   const server = await startStaticServer();

@@ -1934,6 +1934,31 @@ public final class ChatServer {
         }
     }
 
+    static ObjectNode structuredErrorPayload(int status, String body) throws IOException {
+        JsonNode parsed = JSON.readTree(body);
+        ObjectNode result = parsed instanceof ObjectNode object ? object : JSON.createObjectNode().put("error", body);
+        if (!result.hasNonNull("errorCode")) result.put("errorCode", errorCodeForStatus(status));
+        String message = result.path("message").asText("").strip();
+        if (message.isBlank()) message = result.path("error").asText("").strip();
+        if (message.isBlank()) message = friendlyErrorMessage(status);
+        result.put("message", message);
+        return result;
+    }
+
+    static String friendlyErrorMessage(int status) {
+        return switch (status) {
+            case 400 -> "Please check your request and try again.";
+            case 401 -> "Your session expired. Sign in again to continue.";
+            case 403 -> "You do not have permission to do that.";
+            case 404 -> "That resource could not be found.";
+            case 409 -> "This change conflicts with existing data. Refresh and try again.";
+            case 413 -> "That file or request is too large.";
+            case 429 -> "Too many requests. Please wait and try again.";
+            case 502, 503, 504 -> "Primesupa is temporarily unavailable. Please try again.";
+            default -> "Something went wrong. Please try again.";
+        };
+    }
+
     static String errorCodeForStatus(int status) {
         return switch (status) {
             case 400 -> "VALIDATION_ERROR";
@@ -1946,6 +1971,7 @@ public final class ChatServer {
             case 429 -> "RATE_LIMITED";
             case 502 -> "UPSTREAM_ERROR";
             case 503 -> "SERVICE_UNAVAILABLE";
+            case 504 -> "UPSTREAM_TIMEOUT";
             default -> status >= 500 ? "INTERNAL_ERROR" : "REQUEST_ERROR";
         };
     }
@@ -1962,13 +1988,8 @@ public final class ChatServer {
     private static void send(HttpExchange x, int status, String body, String type) throws IOException {
         String payload = body;
         if (status >= 400 && type.startsWith("application/json")) {
-            try {
-                JsonNode parsed = JSON.readTree(body);
-                if (parsed instanceof ObjectNode object && !object.has("errorCode")) {
-                    object.put("errorCode", errorCodeForStatus(status));
-                    payload = JSON.writeValueAsString(object);
-                }
-            } catch (Exception ignored) { }
+            try { payload = JSON.writeValueAsString(structuredErrorPayload(status, body)); }
+            catch (Exception ignored) { }
         }
         byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
         x.getResponseHeaders().set("Content-Type", type + "; charset=utf-8");

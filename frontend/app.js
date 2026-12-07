@@ -1,27 +1,32 @@
 (function(){
   const nativeFetch=window.fetch.bind(window);
+  let sessionExpiryHandled=false;
+  window.primesupaSessionExpired=false;
+  window.primesupaResetSessionExpiry=()=>{sessionExpiryHandled=false;window.primesupaSessionExpired=false;};
   window.fetch=async function(resource,options){
     const raw=typeof resource==="string"?resource:(resource&&resource.url)||"";
     const isApi=raw.startsWith("/api/")||raw.includes(window.location.origin+"/api/");
+    const protectedAuthRoute=/\/api\/auth\/(sessions|profile|account)(?:\/|$)/.test(raw);
     try{
       const response=await nativeFetch(resource,options);
       if(isApi){
         const banner=document.getElementById("serviceStatusBanner");
         const message=document.getElementById("serviceStatusMessage");
         if(banner&&message){
-          if((response.status===502||response.status===503||response.status===504)&&!raw.includes("/api/auth/")){
-            message.textContent="Primesupa is temporarily unavailable. Your unsent draft stays saved in this tab.";
+          if(response.status===502||response.status===503||response.status===504){
+            message.textContent="Primesupa is temporarily unavailable. Your unsent draft is saved in this tab.";
             banner.hidden=false;
-          }else if(response.status===401&&!raw.includes("/api/auth/")&&document.querySelector(".auth-account")){
-            message.textContent="Your session expired. Your unsent draft stays saved. Sign in again to continue.";
+          }else if(response.status===401&&(protectedAuthRoute||!raw.includes("/api/auth/"))&&document.querySelector(".auth-account")){
+            message.textContent="Your session expired. Your unsent draft is saved in this tab. Sign in again to continue.";
             banner.hidden=false;
+            if(!sessionExpiryHandled){sessionExpiryHandled=true;window.primesupaSessionExpired=true;window.dispatchEvent(new Event("primesupa:session-expired"));}
           }else if(response.ok){banner.hidden=true;}
         }
       }
       return response;
     }catch(error){
       if(isApi){const banner=document.getElementById("serviceStatusBanner"),message=document.getElementById("serviceStatusMessage");
-        if(banner&&message){message.textContent="Connection interrupted. Your unsent draft stays saved. Retry when the service is available.";banner.hidden=false;}}
+        if(banner&&message){message.textContent="Connection interrupted. Your draft is saved in this tab. Retry when the service is available.";banner.hidden=false;}}
       throw error;
     }
   };
@@ -1133,6 +1138,12 @@ async function submit(text, attachmentOverride = null) {
     persistCurrentChat();
   } catch (error) {
     pending.remove();
+    persistDraft(messageText);
+    if (window.primesupaSessionExpired) {
+      pendingAttachments = attachments;
+      updatePendingAttachment();
+      return;
+    }
     const timedOut = error.name === "TimeoutError" || error.name === "AbortError";
     const failureMessage = timedOut ? "That took longer than expected. Please try again in a moment."
       : (error.message && !/GEMINI_|WEB_RESEARCH_|API[_ ]KEY|generativelanguage/i.test(error.message)
@@ -1158,11 +1169,12 @@ async function submit(text, attachmentOverride = null) {
     input.focus();
   }
 }
-function persistDraft() {
+function persistDraft(value = input.value) {
   if (!draftStorageKey) return;
   try {
-    if (input.value.trim()) {
-      sessionStorage.setItem(draftStorageKey, input.value.slice(0, 12000));
+    const draft = typeof value === "string" ? value : input.value;
+    if (draft.trim()) {
+      sessionStorage.setItem(draftStorageKey, draft.slice(0, 12000));
       draftStatus.textContent = "Draft saved in this tab · not sent yet";
       draftStatus.hidden = false;
     } else {
@@ -1365,7 +1377,7 @@ async function chatApi(path, method = "GET", payload = null) {
   if (payload !== null) { options.headers["Content-Type"] = "application/json"; options.body = JSON.stringify(payload); }
   const response = await Startup.fetchWithTimeout(fetch, path, options, 10000);
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "Chat history request failed.");
+  if (!response.ok) throw new Error(data.message || data.error || "Chat history request failed.");
   return data;
 }
 const chatHistoryStatus = document.querySelector("#chatHistoryStatus");
@@ -2423,7 +2435,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     try{response=await fetch(path,{method:"POST",credentials:"same-origin",
       headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken,"X-Requested-With":"XmlHttpRequest"},body:JSON.stringify(payload),signal:AbortSignal.timeout(18000)});}
     catch(error){if(error.name==="TimeoutError"||error.name==="AbortError")throw new Error("The sign-in request timed out. Your account service may be busy. Please try again.");throw new Error("Could not reach the account service. Check your connection and try again.");}
-    const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Authentication failed. Please try again.");return data;}
+    const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||data.error||"Authentication failed. Please try again.");return data;}
   function renderAvatar(container,picture,initials){
     if(!container)return;
     const fallback=()=>{
@@ -2454,6 +2466,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     renderAvatar(document.querySelector("#accountMenuAvatar"),user?.picture,initials);
   }
   function activateAccount(user,showGreeting=false,deferChatLoad=false){
+    window.primesupaResetSessionExpiry?.();
     activeUser=user;
     draftStorageKey=DRAFT_STORE_KEY+":"+user.id;
     restoreDraft();
@@ -2474,6 +2487,20 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     document.querySelector("#accountMenuEmail").textContent=user.email;
     renderAccountMenuAvatar(user);
   }
+  window.addEventListener("primesupa:session-expired",()=>{
+    if(!activeUser)return;
+    persistDraft();
+    activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();
+    document.querySelector("#accountMenu")?.setAttribute("hidden","");
+    document.querySelector("#accountPanel")?.setAttribute("hidden","");
+    document.querySelector("#profileDialog")?.setAttribute("hidden","");
+    document.querySelector("#accountMenuButton")?.setAttribute("aria-expanded","false");
+    document.querySelector("#accountMenuBackdrop")?.setAttribute("hidden","");
+    document.body.classList.remove("account-menu-open","account-panel-open","profile-dialog-open");
+    document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);
+    errorBox.textContent="Your session expired. Your unsent draft has been saved. Sign in again to continue.";
+    emailInput.focus();
+  });
   async function submitAuth(event){
     event.preventDefault();errorBox.textContent="";emailError.textContent="";passwordError.textContent="";resendExistingButton.hidden=true;
     if(!registerMode&&emailStep){

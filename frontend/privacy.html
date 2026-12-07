@@ -21,11 +21,23 @@
 </ul></section>
 <section id="use" class="legal-section"><h2>2. Why information is used</h2><p>Data is used to create and secure accounts, provide chat and AI features, process requested uploads, generate images and PDFs, remember facts you choose to save, maintain quotas, prevent abuse, and troubleshoot reliability and security issues. Content you submit may be sent to the relevant AI or processing provider to fulfil your request.</p><p>We do not sell personal data.</p></section>
 <section id="storage" class="legal-section"><h2>3. Storage and retention</h2><p>Account, session, conversation, message, memory, image, PDF and related records are stored in the configured MongoDB database. Hosting is provided through the configured Render deployment. The app keeps up to 13 recent conversations; older conversations are pruned by the application. Generated image and PDF retention is governed by the server's configured retention settings and may vary by deployment. Session and one-time verification records have expiry controls.</p><p>Deleting a chat removes its messages and associated generated images and PDFs. Deleting all chats removes the user's conversation history and associated generated files. Saved memories are managed separately. Account deletion removes account-owned records through the account cleanup path.</p><p class="legal-note">Browser storage may also contain local interface preferences and draft state. Clear browser storage using your browser settings if you want to remove local copies.</p></section>
-<section id="providers" class="legal-section"><h2>4. Service providers</h2><p>Depending on the feature you use and the deployment configuration, information may be processed by:</p><ul>
-<li><strong>Google Gemini API</strong> for AI responses and tool selection.</li><li><strong>Google Sign-In</strong> for identity authentication when selected.</li><li><strong>Cloudflare Workers AI</strong> for requested image generation.</li><li><strong>Cloudflare Turnstile</strong> for anti-abuse verification.</li><li><strong>Email delivery:</strong> the configured Gmail Apps Script relay or SMTP provider for verification and account-recovery messages.</li><li><strong>MongoDB Atlas</strong> for database storage when configured.</li><li><strong>Render</strong> for application hosting when deployed there.</li><li><strong>Tavily</strong> for web research when configured and used.</li></ul><p>These providers process information as needed to provide their respective services and under their own terms and privacy notices. Their infrastructure may be located in other countries.</p></section>
+<section id="providers" class="legal-section"><h2>4. Service providers</h2><p>Depending on the feature you use and the deployment configuration, information may be processed by:</p><ul id="thirdPartyProviderList"></ul><p>These providers process information as needed to provide their respective services and under their own terms and privacy notices. Their infrastructure may be located in other countries.</p></section>
 <section id="cookies" class="legal-section"><h2>5. Cookies and browser storage</h2><p>The server sets a session cookie named <code>primesupa_session</code> for sign-in, and a CSRF security cookie named <code>primesupa_csrf</code> for request protection. A session hint cookie may also be used by the interface. These are first-party security/session cookies; the application does not set an advertising cookie for tracking. The browser also uses local storage for interface preferences and locally cached chat/draft state.</p></section>
 <section id="rights" class="legal-section"><h2>6. Your controls</h2><p>Use the in-app controls to delete individual conversations, clear all conversations, manage or delete saved memories, and delete your account. Account deletion is permanent and removes account-owned content and records according to the server cleanup process. You can also sign out and clear browser storage locally. A data export feature is not available unless enabled in a later release.</p></section>
 <section id="children" class="legal-section"><h2>7. Children</h2><p>The service is not directed at children and is intended for people aged 13 or older. If you believe a child has provided personal information, contact the service operator so the matter can be reviewed.</p></section>
 <section id="contact" class="legal-section"><h2>8. Contact</h2><p id="contact-copy">Use the Contact option in the app.</p></section>
 <footer class="legal-foot">Primesupa · <a href="/terms">Terms of service</a> · <a href="/">Return to the app</a></footer>
-</main><script src="/legal-config.js"></script></body></html>
+</main><script src="/legal-config.js"></script><script src="/legal-providers.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded",()=>{
+  const list=document.querySelector("#thirdPartyProviderList");
+  if(!list)return;
+  for(const provider of window.PRIMESUPA_THIRD_PARTY_PROVIDERS||[]){
+    const item=document.createElement("li"),name=document.createElement("strong");
+    name.textContent=provider.name;
+    item.append(name,document.createTextNode(" for "+provider.purpose+"."));
+    list.append(item);
+  }
+});
+</script>
+</body></html>
