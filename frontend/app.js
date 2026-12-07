@@ -2785,6 +2785,30 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
         finally{exportButton.disabled=false;}
       });
 
+      add("h4","","Delete account");
+      add("p","account-panel-description","Permanently delete your account, conversations, memories, generated images and PDFs, and active sessions. This cannot be undone.");
+      const deleteConfirm=add("input","account-panel-delete-input");
+      deleteConfirm.type="text";deleteConfirm.autocomplete="off";deleteConfirm.placeholder="Type DELETE to confirm";deleteConfirm.setAttribute("aria-label","Type DELETE to confirm account deletion");
+      const deleteButton=add("button","memory-clear-button","Delete account permanently");deleteButton.type="button";deleteButton.disabled=true;
+      const deleteStatus=add("p","account-panel-description","Your account will be signed out after deletion.");
+      deleteConfirm.addEventListener("input",()=>{deleteButton.disabled=deleteConfirm.value!=="DELETE";});
+      deleteButton.addEventListener("click",async()=>{
+        if(deleteConfirm.value!=="DELETE"||deleteButton.disabled)return;
+        deleteButton.disabled=true;deleteConfirm.disabled=true;deleteStatus.textContent="Deleting your account…";
+        try{
+          const response=await fetch("/api/auth/account",{method:"DELETE",credentials:"same-origin",
+            headers:{"X-CSRF-Token":csrfToken,"X-Requested-With":"XMLHttpRequest","X-Account-Deletion-Confirmation":deleteConfirm.value}});
+          const result=await response.json().catch(()=>({}));
+          if(!response.ok)throw new Error(result.error||"Your account could not be deleted. Please try again.");
+          activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();accountPanel.hidden=true;
+          document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);
+          errorBox.textContent="Your account has been permanently deleted.";
+        }catch(error){
+          deleteStatus.textContent=error.message||"Your account could not be deleted. Please try again.";
+          deleteButton.disabled=false;deleteConfirm.disabled=false;deleteConfirm.focus();
+        }
+      });
+
 }else if(section==="personalization"){
       add("h4","",data[2]);add("p","account-panel-description",data[3]);
       const manage=add("button","memory-clear-button","Manage saved memories");manage.type="button";manage.addEventListener("click",()=>openAccountPanel("memory"));

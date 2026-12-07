@@ -545,17 +545,41 @@ public final class MongoDatabaseService implements AutoCloseable {
             .sort(Sorts.descending("createdAt")).into(new java.util.ArrayList<>());
     }
 
+    static java.util.Map<String, org.bson.conversions.Bson> accountDeletionFilters(String ownerId, String email) {
+        if (ownerId == null || ownerId.isBlank()) return java.util.Map.of();
+        var filters = new java.util.LinkedHashMap<String, org.bson.conversions.Bson>();
+        filters.put("users", Filters.eq("_id", ownerId));
+        filters.put("sessions", Filters.eq("ownerId", ownerId));
+        filters.put("conversations", Filters.eq("ownerId", ownerId));
+        filters.put("messages", Filters.eq("ownerId", ownerId));
+        filters.put("memories", Filters.eq("ownerId", ownerId));
+        filters.put("images", Filters.eq("ownerId", ownerId));
+        filters.put("pdf_files", Filters.eq("ownerId", ownerId));
+        filters.put("pdf_generation_quota", Filters.eq("ownerId", ownerId));
+        filters.put("pending_actions", Filters.eq("ownerId", ownerId));
+        filters.put("audit_events", Filters.eq("ownerId", ownerId));
+        filters.put("chat_locks", Filters.eq("_id", ownerId));
+        if (email != null && !email.isBlank()) {
+            filters.put("pending_registrations", Filters.eq("email", email));
+            filters.put("email_challenges", Filters.regex("_id", "^" + java.util.regex.Pattern.quote(email) + ":"));
+        }
+        return java.util.Collections.unmodifiableMap(filters);
+    }
+
     public void deleteAccountData(String ownerId) {
         if (ownerId == null || ownerId.isBlank()) return;
-        deleteUserImages(ownerId);
-        deleteUserPdfs(ownerId);
-        collection("messages").deleteMany(Filters.eq("ownerId", ownerId));
-        collection("conversations").deleteMany(Filters.eq("ownerId", ownerId));
-        collection("memories").deleteMany(Filters.eq("ownerId", ownerId));
-        collection("pending_actions").deleteMany(Filters.eq("ownerId", ownerId));
-        collection("audit_events").deleteMany(Filters.eq("ownerId", ownerId));
-        collection("sessions").deleteMany(Filters.eq("ownerId", ownerId));
-        collection("users").deleteOne(Filters.eq("_id", ownerId));
+        Document user = findUserById(ownerId);
+        String email = user == null ? null : user.getString("email");
+        var filters = accountDeletionFilters(ownerId, email);
+        for (var entry : filters.entrySet()) {
+            if ("users".equals(entry.getKey())) continue;
+            collection(entry.getKey()).deleteMany(entry.getValue());
+        }
+        collection("users").deleteOne(filters.get("users"));
+    }
+
+    static boolean accountDeletionConfirmationMatches(String confirmation) {
+        return "DELETE".equals(confirmation);
     }
     public Document findUserById(String userId) {
         return collection("users").find(Filters.eq("_id", userId)).first();

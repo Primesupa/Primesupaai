@@ -485,8 +485,13 @@ public final class ChatServer {
         try {
             AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
             if (user == null) { send(x, 404, "{\"error\":\"Account not found.\"}", "application/json"); return; }
-            authService.logout(cookie(x, "primesupa_session"));
+            if (!MongoDatabaseService.accountDeletionConfirmationMatches(
+                x.getRequestHeaders().getFirst("X-Account-Deletion-Confirmation"))) {
+                send(x, 400, "{\"error\":\"Type DELETE to confirm permanent account deletion.\"}", "application/json");
+                return;
+            }
             database.deleteAccountData(user.id());
+            authService.logout(cookie(x, "primesupa_session"));
             x.getResponseHeaders().add("Set-Cookie", sessionCookie("", x, true));
             x.getResponseHeaders().add("Set-Cookie", sessionHintCookie(x, true));
             send(x, 200, "{\"ok\":true}", "application/json");
