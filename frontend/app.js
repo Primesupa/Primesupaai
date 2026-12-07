@@ -6,9 +6,10 @@
   window.fetch=async function(resource,options){
     const raw=typeof resource==="string"?resource:(resource&&resource.url)||"";
     const isApi=raw.startsWith("/api/")||raw.includes(window.location.origin+"/api/");
-    const protectedAuthRoute=/\/api\/auth\/(sessions|profile|account)(?:\/|$)/.test(raw);
     try{
       const response=await nativeFetch(resource,options);
+      const sessionError=response.status===401&&response.headers.get("content-type")?.includes("application/json")
+        ?await response.clone().json().catch(()=>({})):null;
       if(isApi){
         const banner=document.getElementById("serviceStatusBanner");
         const message=document.getElementById("serviceStatusMessage");
@@ -16,7 +17,7 @@
           if(response.status===502||response.status===503||response.status===504){
             message.textContent="Primesupa is temporarily unavailable. Your unsent draft is saved in this tab.";
             banner.hidden=false;
-          }else if(response.status===401&&(protectedAuthRoute||!raw.includes("/api/auth/"))&&document.querySelector("#authScreen")?.hidden===true){
+          }else if(response.status===401&&sessionError?.errorCode==="SESSION_EXPIRED"&&document.querySelector("#authScreen")?.hidden===true){
             message.textContent="Your session expired. Your unsent draft is saved in this tab. Sign in again to continue.";
             banner.hidden=false;
             if(!sessionExpiryHandled){sessionExpiryHandled=true;window.primesupaSessionExpired=true;window.dispatchEvent(new Event("primesupa:session-expired"));}

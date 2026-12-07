@@ -1131,6 +1131,9 @@ test("expired sessions return to sign-in and restore the draft after reauthentic
  const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page;
  try{
   page=await preparePage(browser,server.address(),{width:1280,height:850},"dark",true);await page.locator("#appLoading").waitFor({state:"hidden"});
+  await page.route("**/api/unrelated-auth-probe",route=>route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({error:"This endpoint rejected the request."})}));
+  await page.evaluate(()=>fetch("/api/unrelated-auth-probe"));
+  assert.equal(await page.locator("#authScreen").isVisible(),false,"an unrelated 401 without an explicit session-expiry code must not sign the user out");
   await page.route("**/api/session-expire-probe",route=>route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({errorCode:"SESSION_EXPIRED",error:"Your session expired.",message:"Your session expired."})}));
   await page.locator("#message").fill("Draft to recover after my session expires");
   await page.evaluate(()=>fetch("/api/session-expire-probe"));
@@ -1505,8 +1508,10 @@ test("assistant action toolbar, feedback, menus, regeneration and generated imag
         assert.match(downloaded.suggestedFilename(), /primesupa-image-1/);
         await firstAssistant.locator(".generated-image-actions").getByRole("button", { name: "Copy prompt" }).click();
 
+        const goodFeedbackResponse = page.waitForResponse(item => item.url().includes("/api/message-feedback/"));
         await toolbar.getByRole("button", { name: "Good response" }).click();
-        await page.waitForResponse(item => item.url().includes("/api/message-feedback/"));
+        const goodFeedbackResult = await goodFeedbackResponse;
+        assert.equal(goodFeedbackResult.status(), 200, "the feedback action must persist successfully");
         assert.equal(await toolbar.getByRole("button", { name: "Good response" }).getAttribute("aria-pressed"), "true");
         await toolbar.getByRole("button", { name: "Bad response" }).click();
         const feedbackPopover = page.locator(".message-feedback-popover");
