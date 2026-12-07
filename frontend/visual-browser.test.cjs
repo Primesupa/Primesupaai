@@ -1597,7 +1597,7 @@ test("composer accepts a real PDF header, shows a removable file card and reject
   assert.equal(await page.locator(".pending-attachment-chip").count(),0);
   await page.evaluate(()=>{
    const transfer=new DataTransfer();
-   transfer.items.add(new File([Buffer.from("%PDF-1.7\\npasted PDF")],"clipboard-report.pdf",{type:"application/pdf"}));
+   transfer.items.add(new File([new TextEncoder().encode("%PDF-1.7\\npasted PDF")],"clipboard-report.pdf",{type:"application/pdf"}));
    document.querySelector("#message").dispatchEvent(new ClipboardEvent("paste",{bubbles:true,cancelable:true,clipboardData:transfer}));
   });
   await page.locator(".pending-attachment-pdf-icon").waitFor({state:"visible"});
