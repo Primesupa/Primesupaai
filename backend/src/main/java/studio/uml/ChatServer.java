@@ -1357,13 +1357,6 @@ public final class ChatServer {
                 return;
             }
 
-            String identityReply = AssistantIdentity.responseFor(message);
-            if (identityReply != null) {
-                send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().put("reply", identityReply)),
-                    "application/json");
-                return;
-            }
-
             JsonNode history = input.path("history");
             String requestedChatId = input.path("chatId").asText("").strip();
             String chatId = null;
@@ -1379,6 +1372,14 @@ public final class ChatServer {
                 chatRepository.create(new org.bson.Document("_id", chatId).append("ownerId", signedIn.id())
                     .append("title", title.isBlank() ? "New chat" : title)
                     .append("mode", normalizeAssistantMode(input.path("mode").asText("general"))));
+            }
+            String identityReply = AssistantIdentity.responseFor(message);
+            if (identityReply != null) {
+                ObjectNode identity = JSON.createObjectNode().put("reply", identityReply);
+                if (chatId != null) identity.put("chatId", chatId);
+                if (signedIn != null) identity.set("user", userJson(signedIn));
+                send(x, 200, JSON.writeValueAsString(identity), "application/json");
+                return;
             }
             java.util.List<JsonNode> attachments = collectChatAttachments(input);
             if (attachments.size() > MAX_CHAT_ATTACHMENTS) {

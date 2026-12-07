@@ -1676,7 +1676,7 @@ test("French and misspelled image requests use server-declared image tools and s
    assert.equal(call,2);
    await page.locator("#message").fill("please draw something");
    await page.locator(".send-button").click();
-   await page.locator(".message.assistant").last().waitFor({state:"visible"});
+   await page.locator(".message-retry").last().waitFor({state:"visible"});
    const errorText=await page.locator(".message.assistant").last().textContent();
    assert.match(errorText,/Image provider credentials are not authorised/);
    assert.doesNotMatch(errorText,/cannot generate images/i);
