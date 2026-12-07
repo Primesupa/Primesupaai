@@ -412,6 +412,44 @@ public final class MongoDatabaseService implements AutoCloseable {
         return collection("conversations").deleteMany(Filters.eq("ownerId", ownerId)).getDeletedCount();
     }
 
+    static org.bson.conversions.Bson sessionOwnerFilter(String ownerId, String sessionId) {
+        return Filters.and(Filters.eq("_id", sessionId), Filters.eq("ownerId", ownerId));
+    }
+
+    static boolean shouldTouchSession(java.util.Date lastActiveAt, long nowMillis) {
+        return lastActiveAt == null || nowMillis - lastActiveAt.getTime() >= 10L * 60L * 1000L;
+    }
+
+    public void touchSession(String tokenHash, java.util.Date now) {
+        if (tokenHash == null || tokenHash.isBlank() || now == null) return;
+        java.util.Date threshold = new java.util.Date(now.getTime() - 10L * 60L * 1000L);
+        collection("sessions").updateOne(Filters.and(Filters.eq("tokenHash", tokenHash),
+            Filters.gt("expiresAt", now), Filters.or(Filters.exists("lastActiveAt", false),
+                Filters.lt("lastActiveAt", threshold))), Updates.set("lastActiveAt", now));
+    }
+
+    public void updateSessionUserAgent(String tokenHash, String userAgent) {
+        if (tokenHash == null || tokenHash.isBlank()) return;
+        String safe = userAgent == null ? "" : userAgent.substring(0, Math.min(500, userAgent.length()));
+        collection("sessions").updateOne(Filters.eq("tokenHash", tokenHash), Updates.set("userAgent", safe));
+    }
+
+    public java.util.List<Document> listActiveSessions(String ownerId, java.util.Date now) {
+        return collection("sessions").find(Filters.and(Filters.eq("ownerId", ownerId), Filters.gt("expiresAt", now)))
+            .projection(new Document("tokenHash", 0).append("ownerId", 0))
+            .sort(Sorts.descending("createdAt")).into(new java.util.ArrayList<>());
+    }
+
+    public boolean revokeSession(String ownerId, String sessionId) {
+        if (ownerId == null || sessionId == null) return false;
+        return collection("sessions").deleteOne(sessionOwnerFilter(ownerId, sessionId)).getDeletedCount() == 1;
+    }
+
+    public long revokeAllSessions(String ownerId) {
+        if (ownerId == null || ownerId.isBlank()) return 0;
+        return collection("sessions").deleteMany(Filters.eq("ownerId", ownerId)).getDeletedCount();
+    }
+
     public void createSession(String ownerId, String tokenHash, java.util.Date expiresAt) {
         collection("sessions").insertOne(new Document("_id", java.util.UUID.randomUUID().toString())
             .append("ownerId", ownerId).append("tokenHash", tokenHash)
