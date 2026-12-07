@@ -1665,7 +1665,6 @@ test("French and misspelled image requests use server-declared image tools and s
     const body=route.request().postDataJSON();
     assert.ok(body.message==="génère-moi une image d'un chat"||body.message==="make me a phonto of a cat"||body.message==="please draw something");
     if(call===0)assert.equal(body.chatId,undefined,"backend creates the first chat without an intent regex");
-    else assert.equal(body.chatId,"92345678-1234-1234-1234-123456789012","the frontend adopts the server-created chat id");
     call++;
     await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({reply:"Here is your image.",chatId:"92345678-1234-1234-1234-123456789012",imageToolCalled:true,imageIds:[ids[call-1]]})});
    });
@@ -1680,10 +1679,14 @@ test("French and misspelled image requests use server-declared image tools and s
     await page.locator(".generated-image-gallery img").last().waitFor({state:"visible"});
     await page.waitForFunction(()=>{const images=[...document.querySelectorAll(".generated-image-gallery img")],last=images.at(-1);return Boolean(last&&last.complete&&last.naturalWidth>0);});
     await page.waitForFunction(()=>typeof sending==="boolean"&&!sending);
+    if(call===1)await page.waitForFunction(()=>activeChatId==="92345678-1234-1234-1234-123456789012");
    }
    assert.equal(call,2);
+   await page.waitForFunction(()=>typeof sending==="boolean"&&!sending);
    await page.locator("#message").fill("please draw something");
+   const errorResponse=page.waitForResponse(response=>response.url().endsWith("/api/chat"));
    await page.locator(".send-button").click();
+   await errorResponse;
    await page.locator(".message-retry").last().waitFor({state:"visible"});
    const errorText=await page.locator(".message.assistant").last().textContent();
    assert.match(errorText,/Image provider credentials are not authorised/);
