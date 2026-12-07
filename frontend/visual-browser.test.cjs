@@ -1418,7 +1418,7 @@ test("assistant action toolbar, feedback, menus, regeneration and generated imag
           "copy, like, dislike, regenerate, share and more should be available");
         await toolbar.getByRole("button", { name: "Copy" }).click();
         await page.waitForFunction(() => window.__copiedText.includes("Here is the generated image"));
-        assert.match(await firstAssistant.locator(".message-action-toast").textContent(), /Copied/);
+        assert.match(await page.locator("body > .message-action-toast").textContent(), /Copied/);
         assert.equal(await toolbar.getByRole("button", { name: "Copy" }).evaluate(node => node.classList.contains("is-copied")), true,
           "copy icon should show the temporary check state");
 
