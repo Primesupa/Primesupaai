@@ -105,6 +105,9 @@ class PdfDocumentServiceTest {
             JsonNode declarations = registry.declarations();
             assertTrue(declarations.toString().contains("generate_pdf"));
             assertTrue(declarations.toString().contains("numbered_list"));
+            assertTrue(declarations.toString().contains("navy"));
+            assertTrue(declarations.toString().contains("#[0-9A-Fa-f]{6}"));
+            assertTrue(declarations.toString().contains("theme"));
             assertFalse(new AgentToolRegistry(new CalculatorTool(), new UnitConversionTool(),
                 new WebResearchTool("")).declarations().toString().contains("generate_pdf"));
         }
@@ -127,7 +130,7 @@ class PdfDocumentServiceTest {
     @Test void rendersArabicAndMixedArabicFrenchAndSavesVisibleCiPreview() throws Exception {
         JsonNode input = JSON.readTree("""
             {"title":"تقرير تجريبي — Rapport de démonstration","subtitle":"ملخص الدراسة · Résumé de l’étude",
-             "template":"report","language":"ar","direction":"rtl","pageSize":"A4","blocks":[
+             "template":"report","theme":"neutral","language":"ar","direction":"rtl","pageSize":"A4","blocks":[
               {"type":"heading","level":1,"text":"التقرير النهائي"},
               {"type":"paragraph","text":"هذا نص عربي لاختبار تشكيل الحروف واتجاه الكتابة من اليمين إلى اليسار."},
               {"type":"heading","level":2,"text":"Résumé en français"},
@@ -163,4 +166,118 @@ class PdfDocumentServiceTest {
             assertTrue(Files.size(artifact)>10_000);
         }
     }
+
+    @Test void themeAllowlistHexValidationAndAccessibleTextAccent() throws Exception {
+        for (String theme : java.util.List.of("neutral","ink","navy","emerald","crimson","purple","teal","orange","mono"))
+            assertNotNull(PdfDocumentService.palette(JSON.readTree("\"" + theme + "\"")));
+        assertThrows(IllegalArgumentException.class, () -> PdfDocumentService.palette(JSON.getNodeFactory().textNode("electric")));
+        assertThrows(IllegalArgumentException.class, () -> PdfDocumentService.palette(JSON.readTree("{\"accent\":\"#12345G\"}")));
+        assertThrows(IllegalArgumentException.class, () -> PdfDocumentService.palette(JSON.readTree("{\"accent\":\"red; color: black\"}")));
+        var yellow = PdfDocumentService.palette(JSON.readTree("{\"accent\":\"#FFFFAA\"}"));
+        assertEquals("#FFFFAA", yellow.accent());
+        assertTrue(PdfDocumentService.contrastRatio(yellow.accentText(), "#FFFFFF") >= 4.5);
+        assertTrue(PdfDocumentService.contrastRatio("#1A1A1A", "#FFFFFF") >= 4.5);
+        JsonNode neutralInput = JSON.readTree("{\"theme\":\"neutral\",\"blocks\":[{\"type\":\"paragraph\",\"text\":\"Readable text\"}]}");
+        String neutral = PdfDocumentService.html(neutralInput,"A Neutral Document","document","en","ltr","A4",neutralInput.path("blocks"));
+        assertTrue(neutral.contains("color:#1A1A1A"));
+        assertFalse(neutral.contains("#F6821F"));
+        JsonNode orangeInput = JSON.readTree("{\"theme\":\"orange\",\"blocks\":[{\"type\":\"paragraph\",\"text\":\"Readable text\"}]}");
+        assertTrue(PdfDocumentService.html(orangeInput,"Orange","document","en","ltr","A4",orangeInput.path("blocks")).contains("#F6821F"));
+        JsonNode customInput = JSON.readTree("{\"theme\":{\"accent\":\"#FFFFAA\"},\"blocks\":[{\"type\":\"paragraph\",\"text\":\"Readable text\"}]}");
+        assertTrue(PdfDocumentService.html(customInput,"Custom","document","en","ltr","A4",customInput.path("blocks")).contains("#FFFFAA"));
+    }
+
+    @Test void firstHeadingMatchingTitleOrSubtitleIsRemoved() throws Exception {
+        JsonNode input = JSON.readTree("""
+            {"title":"The Keeper of the Old Clock","subtitle":"A Short Story","blocks":[
+              {"type":"heading","level":1,"text":"  the keeper OF the old clock  "},
+              {"type":"paragraph","text":"The story begins."}
+            ]}
+            """);
+        String html = PdfDocumentService.html(input,input.path("title").asText(),"document","en","ltr","A4",input.path("blocks"));
+        assertEquals(1, html.split("<h1",-1).length-1);
+        assertFalse(html.contains("<h2 id='section-0'>"));
+        JsonNode subtitle = JSON.readTree("""
+            {"title":"A Document","subtitle":"A Short Story","blocks":[
+              {"type":"heading","level":2,"text":"A Short Story"},
+              {"type":"paragraph","text":"Body."}
+            ]}
+            """);
+        String subtitleHtml=PdfDocumentService.html(subtitle,"A Document","document","en","ltr","A4",subtitle.path("blocks"));
+        assertFalse(subtitleHtml.contains("<h2 id='section-0'>A Short Story</h2>"));
+    }
+
+    @Test void invoiceTotalsUseOnlySuppliedLineItemsAndMissingFieldsStayPlaceholders() throws Exception {
+        JsonNode complete=JSON.readTree("""
+            {"from":"Studio A","billTo":"Client B","paymentTerms":"Due in 14 days",
+             "items":[{"description":"Design","quantity":2,"unitPrice":12.50},{"description":"Print","quantity":1,"unitPrice":5}],
+             "blocks":[{"type":"paragraph","text":"Invoice note"}]}
+            """);
+        String rendered=PdfDocumentService.html(complete,"Invoice","invoice","en","ltr","A4",complete.path("blocks"));
+        assertTrue(rendered.contains("<td>30</td>") || rendered.contains(">30</td>"));
+        assertTrue(rendered.contains("Bill to"));
+        assertTrue(rendered.contains("Due in 14 days"));
+        JsonNode incomplete=JSON.readTree("""
+            {"blocks":[{"type":"paragraph","text":"No amounts were supplied."}],
+             "items":[{"description":"Service"}]}
+            """);
+        String withoutTotals=PdfDocumentService.html(incomplete,"Invoice","invoice","en","ltr","A4",incomplete.path("blocks"));
+        assertTrue(withoutTotals.contains("[Client name and address]"));
+        assertTrue(withoutTotals.contains("[Quantity]"));
+        assertTrue(withoutTotals.contains("[Unit price]"));
+        assertTrue(withoutTotals.contains("[Payment terms]"));
+        assertFalse(withoutTotals.contains("invoice-totals"));
+    }
+
+    @Test void cvAndLetterMetadataAndDownloadNamesStayGeneric() throws Exception {
+        for (String template : java.util.List.of("cv","letter")) {
+            JsonNode input=JSON.readTree("""
+                {"title":"Ayoub Belkacemi","template":"document","blocks":[{"type":"paragraph","text":"Personal content."}]}
+                """);
+            ((com.fasterxml.jackson.databind.node.ObjectNode)input).put("template",template);
+            PdfDocumentService.GeneratedPdf generated=new PdfDocumentService().generate(input);
+            assertEquals("cv".equals(template)?"cv.pdf":"letter.pdf",generated.fileName());
+            try(var pdf=Loader.loadPDF(generated.bytes())){
+                assertEquals("cv".equals(template)?"Curriculum Vitae":"Letter",pdf.getDocumentInformation().getTitle());
+            }
+        }
+    }
+
+    @Test void rendersAllTemplatesAndThreeThemesAsNonBlankCiArtifacts() throws Exception {
+        String[] themes={"neutral","navy","mono"};
+        String[] templates={"document","report","cv","invoice","letter"};
+        String longText="A carefully typeset sample paragraph demonstrates readable body text, spacing, and stable page layout. ".repeat(9);
+        for(String template:templates)for(String theme:themes){
+            com.fasterxml.jackson.databind.node.ObjectNode input=JSON.createObjectNode();
+            input.put("title","Sample "+template.toUpperCase(java.util.Locale.ROOT)).put("template",template).put("theme",theme).put("language","en").put("direction","ltr");
+            input.put("author","Primesupa sample").put("date","7 December 2026").put("subtitle","Document rendering quality sample");
+            if("cv".equals(template))input.put("contact","email@example.com · +213 555 000 000");
+            if("letter".equals(template)){input.put("sender","Sender details");input.put("recipient","Recipient details");input.put("subject","Sample correspondence");input.put("closing","Sincerely,");input.put("signature","Sample Sender");}
+            if("invoice".equals(template)){input.put("from","Primesupa sample");input.put("billTo","Sample client");input.put("paymentTerms","Payment terms as supplied");ArrayNode items=input.putArray("items");items.addObject().put("description","Sample service").put("quantity",2).put("unitPrice",15);}
+            if("cv".equals(template)){ArrayNode skills=input.putArray("skills");skills.add("Java");skills.add("Design");skills.add("Research");}
+            ArrayNode blocks=input.putArray("blocks");
+            for(int n=0;n<5;n++)blocks.addObject().put("type","heading").put("level",n==0?1:2).put("text","Section "+(n+1));
+            for(int n=0;n<18;n++)blocks.addObject().put("type","paragraph").put("text",longText);
+            PdfDocumentService.GeneratedPdf generated=new PdfDocumentService().generate(input);
+            try(var pdf=Loader.loadPDF(generated.bytes())){
+                BufferedImage image=new PDFRenderer(pdf).renderImageWithDPI(0,72);
+                long visible=0;for(int y=0;y<image.getHeight();y+=3)for(int x=0;x<image.getWidth();x+=3){int rgb=image.getRGB(x,y);if(((rgb>>16)&255)<242||((rgb>>8)&255)<242||(rgb&255)<242)visible++;}
+                assertTrue(visible>300,"Rendered sample should not be blank: "+template+" "+theme);
+                Path path=Path.of("target","test-artifacts","pdf-sample-"+template+"-"+theme+".png");
+                Files.createDirectories(path.getParent());ImageIO.write(image,"png",path.toFile());assertTrue(Files.size(path)>1000);
+            }
+        }
+    }
+    @Test void onePageRequestsUseCompactLayoutWithoutClippingContent() throws Exception {
+        JsonNode input=JSON.readTree("""
+            {"title":"A Short Story","blocks":[{"type":"paragraph","text":"A story remains prose without generated headings."}]}
+            """);
+        com.fasterxml.jackson.databind.node.ObjectNode compact=input.deepCopy();
+        compact.put("_onePageRequested",true);
+        String html=PdfDocumentService.html(compact,"A Short Story","document","en","ltr","A4",compact.path("blocks"));
+        assertTrue(html.contains("one-page-requested"));
+        assertFalse(html.contains("class='toc'"));
+        assertFalse(html.contains("<h2"));
+    }
+
 }

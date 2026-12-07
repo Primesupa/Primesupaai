@@ -101,7 +101,7 @@ public final class AgentToolRegistry {
 
         if (database != null && ownerId != null && !ownerId.isBlank() && chatId != null && !chatId.isBlank()) {
             ObjectNode pdf = JSON.createObjectNode().put("name", "generate_pdf")
-                .put("description", "Create a polished PDF only when the user clearly asks for a PDF or document file. Write complete, accurate content first. Never invent personal facts, invoice amounts, sources, or credentials. Use only user-provided CV and invoice details and mark missing fields with clear placeholders such as [Client name]. Never create fake official documents, forged invoices, certificates, IDs, passports, receipts, or impersonations. Return the generated PDF file metadata.");
+                .put("description", "Create a polished PDF only when the user clearly asks for a PDF or document file. The default theme is neutral. Choose a colour theme only when the user names a colour, brand, or style, then map it to the closest preset or a validated six-digit hex accent. Never choose a bright colour without being asked. Supported themes: neutral, ink, navy, emerald, crimson, purple, teal, orange, mono, or {accent: #RRGGBB}. Keep body text and headings dark and readable. Never invent personal facts, invoice amounts, dates, sources, or credentials. Use only supplied CV and invoice details, calculate invoice totals only from supplied line items, and mark missing fields with placeholders. Keep stories as prose without invented headings or contents pages. Never create forged or deceptive official documents. Return the PDF metadata and say \u0027Your PDF is ready\u0027, never that it is from a workspace.");
             ObjectNode schema = pdf.putObject("parameters").put("type", "OBJECT");
             ObjectNode props = schema.putObject("properties");
             props.putObject("title").put("type", "STRING");
@@ -112,6 +112,30 @@ public final class AgentToolRegistry {
             props.putObject("language").put("type", "STRING").putArray("enum").add("en").add("fr").add("es").add("ar");
             props.putObject("direction").put("type", "STRING").putArray("enum").add("ltr").add("rtl");
             props.putObject("pageSize").put("type", "STRING").putArray("enum").add("A4").add("LETTER");
+            props.putObject("contact").put("type", "STRING");
+            props.putObject("from").put("type", "STRING");
+            props.putObject("billTo").put("type", "STRING");
+            props.putObject("paymentTerms").put("type", "STRING");
+            props.putObject("sender").put("type", "STRING");
+            props.putObject("recipient").put("type", "STRING");
+            props.putObject("subject").put("type", "STRING");
+            props.putObject("closing").put("type", "STRING");
+            props.putObject("signature").put("type", "STRING");
+            props.putObject("skills").put("type", "ARRAY").putObject("items").put("type", "STRING");
+            ObjectNode invoiceItems = props.putObject("items").put("type", "ARRAY").putObject("items").put("type", "OBJECT");
+            ObjectNode invoiceItemProps = invoiceItems.putObject("properties");
+            invoiceItemProps.putObject("description").put("type", "STRING");
+            invoiceItemProps.putObject("quantity").put("type", "NUMBER");
+            invoiceItemProps.putObject("unitPrice").put("type", "NUMBER");
+            invoiceItemProps.putObject("amount").put("type", "NUMBER");
+            ObjectNode theme = props.putObject("theme");
+            theme.put("description", "Optional PDF palette. Defaults to neutral. Choose a named preset only when the user asks for a colour, brand or style; alternatively pass an object with one six-digit hex accent.");
+            ArrayNode themeChoices = theme.putArray("anyOf");
+            ObjectNode preset = themeChoices.addObject().put("type", "STRING");
+            preset.putArray("enum").add("neutral").add("ink").add("navy").add("emerald").add("crimson").add("purple").add("teal").add("orange").add("mono");
+            ObjectNode custom = themeChoices.addObject().put("type", "OBJECT");
+            custom.putObject("properties").putObject("accent").put("type", "STRING").put("pattern", "^#[0-9A-Fa-f]{6}$");
+            custom.putArray("required").add("accent");
             ObjectNode blocks = props.putObject("blocks").put("type", "ARRAY").putObject("items").put("type", "OBJECT");
             ObjectNode bp = blocks.putObject("properties");
             bp.putObject("type").put("type", "STRING").putArray("enum").add("heading").add("paragraph").add("bullet_list").add("numbered_list").add("table").add("code").add("quote").add("divider").add("page_break");
@@ -199,6 +223,9 @@ public final class AgentToolRegistry {
                     database.recordPdfGeneration(ownerId, id);
                     generatedPdf = JSON.createObjectNode().put("id", id).put("title", pdf.title())
                         .put("fileName", pdf.fileName()).put("pages", pdf.pages()).put("size", pdf.bytes().length);
+                    generatedPdf.put("message", pdf.pages() > 1 && request.matches("(?is).*\\b(one[ -]page|one page story)\\b.*")
+                        ? "Your PDF is ready, but it spans " + pdf.pages() + " pages rather than the requested one page."
+                        : "Your PDF is ready.");
                     result.set("pdf", generatedPdf.deepCopy());
                 }
                 case "validate_uml" -> {

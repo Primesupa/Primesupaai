@@ -1502,6 +1502,7 @@ test("assistant action toolbar, feedback, menus, regeneration and generated imag
         const latestToolbar = assistants.last().locator(".message-toolbar");
         await latestToolbar.getByRole("button", { name: "Regenerate" }).click();
         await page.waitForFunction(() => Array.from(document.querySelectorAll(".message.assistant")).some(node => node.textContent.includes("Regenerated answer.")));
+        await new Promise((resolve, reject) => { const deadline=Date.now()+5000; const poll=()=>{ if(stored.history.at(-1)?.content==="Regenerated answer.") resolve(); else if(Date.now()>deadline) reject(new Error("Regenerated answer was not persisted")); else setTimeout(poll,50); }; poll(); });
         assert.equal(chatCalls, 3);
         assert.equal(stored.history.length, 4, "regeneration must replace the last user/assistant pair without duplicate stored messages");
         assert.equal(stored.history.at(-1).content, "Regenerated answer.");
@@ -1548,14 +1549,23 @@ test("generated PDF cards preview, download, retry and fit mobile and desktop",a
   await page.locator(".message-retry").click();
   await page.locator(".message-pdf-card").last().waitFor({state:"visible"});
   assert.match(await page.locator(".message-pdf-card").last().textContent(),/Conversation export/);
+  const actionHeights=await page.locator(".message-pdf-card").last().locator(".message-pdf-actions button").evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().height));
+  assert.equal(actionHeights.length,2);assert.ok(Math.abs(actionHeights[0]-actionHeights[1])<=1,JSON.stringify(actionHeights));
+  assert.ok(actionHeights.every(height=>height>=44),"mobile PDF actions must be 44px tap targets");
   assert.ok(await page.locator(".message-toolbar").count()>=1,"the assistant action toolbar must remain under PDF replies");
+  await page.evaluate(()=>{const native=window.matchMedia.bind(window);window.matchMedia=query=>query==="(pointer: coarse)"?{matches:true,media:query,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){},dispatchEvent(){return false;}}:native(query);});
   await page.locator(".message-pdf-card").last().getByRole("button",{name:"Preview"}).click();
   await page.locator("#pdfPreviewModal").waitFor({state:"visible"});
-  assert.match(await page.locator("#pdfPreviewFrame").getAttribute("src"),/\/api\/files\/.*preview=1/);
+  assert.equal(await page.locator("#pdfPreviewFrame").isHidden(),true,"touch devices should show the download fallback instead of an empty PDF frame");
+  assert.equal(await page.locator("#pdfPreviewFallback").isVisible(),true);
+  const mobileFooter=await page.locator("#pdfPreviewFallback").boundingBox();assert.ok(mobileFooter.y+mobileFooter.height<=844,JSON.stringify(mobileFooter));
+  await page.screenshot({path:path.join(screenshotDir,"pdf-preview-mobile-dark.png"),fullPage:true});
+  await page.evaluate(()=>{document.documentElement.dataset.theme="light";});
+  await page.screenshot({path:path.join(screenshotDir,"pdf-preview-mobile-light.png"),fullPage:true});
   await page.locator("[data-pdf-preview-close]").last().click();
   await page.locator("#pdfPreviewModal").waitFor({state:"hidden"});
   const downloadPromise=page.waitForEvent("download");
-  await page.locator(".message-pdf-card").last().getByRole("link",{name:"Download"}).click();
+  await page.locator(".message-pdf-card").last().getByRole("button",{name:"Download"}).click();
   const download=await downloadPromise;
   assert.equal(download.suggestedFilename(),"Conversation export.pdf");
   const mobile=await page.evaluate(()=>({width:document.documentElement.scrollWidth,inner:window.innerWidth}));
@@ -1564,6 +1574,8 @@ test("generated PDF cards preview, download, retry and fit mobile and desktop",a
   await page.screenshot({path:path.join(screenshotDir,"pdf-card-mobile-dark.png"),fullPage:true});
   await page.evaluate(()=>{document.documentElement.dataset.theme="light";});
   await page.screenshot({path:path.join(screenshotDir,"pdf-card-mobile-light.png"),fullPage:true});
+  await page.evaluate(()=>addMessage("assistant","One page sample.",null,false,null,false,true,null,[],"",{messageId:crypto.randomUUID(),pdf:{id:"22345678-1234-1234-1234-123456789012",title:"One page sample",fileName:"One page sample.pdf",pages:1,size:1024}}));
+  assert.match(await page.locator(".message-pdf-card").last().textContent(),/1 page(?: ·|$)/);
   const desktop=await preparePage(browser,address,{width:1440,height:900},"dark",true);
   await revealHomeFixture(desktop);
   await desktop.evaluate(id=>addMessage("assistant","Your PDF is ready.",null,false,null,false,true,null,[],"",{messageId:crypto.randomUUID(),pdf:{id,title:"Desktop PDF export",fileName:"Desktop PDF export.pdf",pages:3,size:4096}}),pdfId);
@@ -1572,6 +1584,14 @@ test("generated PDF cards preview, download, retry and fit mobile and desktop",a
   await desktop.screenshot({path:path.join(screenshotDir,"pdf-card-desktop-dark.png"),fullPage:true});
   await desktop.evaluate(()=>{document.documentElement.dataset.theme="light";});
   await desktop.screenshot({path:path.join(screenshotDir,"pdf-card-desktop-light.png"),fullPage:true});
+  await desktop.setViewportSize({width:1157,height:687});
+  await desktop.locator(".message-pdf-card").last().getByRole("button",{name:"Preview"}).click();
+  await desktop.locator("#pdfPreviewModal").waitFor({state:"visible"});
+  await desktop.evaluate(()=>{document.querySelector("#pdfPreviewFallback").hidden=false;});
+  const desktopFooter=await desktop.locator("#pdfPreviewFallback").boundingBox();assert.ok(desktopFooter.y+desktopFooter.height<=687,JSON.stringify(desktopFooter));
+  await desktop.screenshot({path:path.join(screenshotDir,"pdf-preview-desktop-dark.png"),fullPage:true});
+  await desktop.evaluate(()=>{document.documentElement.dataset.theme="light";});
+  await desktop.screenshot({path:path.join(screenshotDir,"pdf-preview-desktop-light.png"),fullPage:true});
   await desktop.close();
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 });
