@@ -1965,10 +1965,19 @@ input.addEventListener("paste",async event=>{
   event.preventDefault();
   const supported=[];
   for(const file of files){
-    if(attachmentIsImage(file)||attachmentIsPdf(file)){supported.push(file);continue;}
-    try{const header=new Uint8Array(await file.slice(0,5).arrayBuffer());if(header.length===5&&String.fromCharCode(...header)==="%PDF-")supported.push(file);}catch(_){}
+    let pdfHeader=false;
+    try{const header=new Uint8Array(await file.slice(0,5).arrayBuffer());pdfHeader=header.length===5&&String.fromCharCode(...header)==="%PDF-";}catch(_){}
+    if(pdfHeader||attachmentIsPdf(file)||attachmentIsText(file)){supported.push(file);continue;}
+    if(attachmentIsImage(file)){
+      try{
+        const bitmap=await createImageBitmap(file),canvas=document.createElement("canvas");
+        canvas.width=bitmap.width;canvas.height=bitmap.height;canvas.getContext("2d").drawImage(bitmap,0,0);bitmap.close();
+        const png=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+        supported.push(new File([png||file],"pasted-image-"+Date.now()+".png",{type:png?"image/png":(file.type||"image/png")}));
+      }catch(_){supported.push(new File([file],"pasted-image-"+Date.now()+".png",{type:file.type||"image/png"}));}
+    }else supported.push(file);
   }
-  await addPendingFiles(supported.length?supported:files);
+  await addPendingFiles(supported);
 });
 const dropOverlay=document.querySelector("#dropOverlay");
 // Keep the drag surface outside the app shell so it can never participate in its flex/grid layout.
