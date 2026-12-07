@@ -1829,8 +1829,43 @@ public final class ChatServer {
         }
     }
 
+    static String errorCodeForStatus(int status) {
+        return switch (status) {
+            case 400 -> "VALIDATION_ERROR";
+            case 401 -> "SESSION_EXPIRED";
+            case 403 -> "FORBIDDEN";
+            case 404 -> "NOT_FOUND";
+            case 405 -> "METHOD_NOT_ALLOWED";
+            case 409 -> "CONFLICT";
+            case 413 -> "PAYLOAD_TOO_LARGE";
+            case 429 -> "RATE_LIMITED";
+            case 502 -> "UPSTREAM_ERROR";
+            case 503 -> "SERVICE_UNAVAILABLE";
+            default -> status >= 500 ? "INTERNAL_ERROR" : "REQUEST_ERROR";
+        };
+    }
+
+    static String sha256(Path file) throws IOException {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file));
+            return java.util.HexFormat.of().formatHex(digest);
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is unavailable.", impossible);
+        }
+    }
+
     private static void send(HttpExchange x, int status, String body, String type) throws IOException {
-        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        String payload = body;
+        if (status >= 400 && type.startsWith("application/json")) {
+            try {
+                JsonNode parsed = JSON.readTree(body);
+                if (parsed instanceof ObjectNode object && !object.has("errorCode")) {
+                    object.put("errorCode", errorCodeForStatus(status));
+                    payload = JSON.writeValueAsString(object);
+                }
+            } catch (Exception ignored) { }
+        }
+        byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
         x.getResponseHeaders().set("Content-Type", type + "; charset=utf-8");
         x.getResponseHeaders().set("Cache-Control", "no-store");
         x.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
