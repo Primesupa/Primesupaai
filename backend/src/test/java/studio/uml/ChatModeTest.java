@@ -20,7 +20,6 @@ class ChatModeTest {
         assertTrue(american.contains("relaxed, confident, friendly American friend"));
         assertTrue(american.contains("AMERICAN ERA PERSONA"));
         assertTrue(american.contains("You CAN create images with the generate_image tool"));
-        assertTrue(american.contains("You CAN create images with the generate_image tool"));
         assertTrue(american.contains("Do not start every reply"));
         assertTrue(american.contains("blanket refusal to explain the term is not"));
         assertTrue(american.contains("same safety and accuracy standards as General assistant"));
