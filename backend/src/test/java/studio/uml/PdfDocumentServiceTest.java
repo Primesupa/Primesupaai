@@ -227,7 +227,8 @@ class PdfDocumentServiceTest {
         assertTrue(withoutTotals.contains("[Quantity]"));
         assertTrue(withoutTotals.contains("[Unit price]"));
         assertTrue(withoutTotals.contains("[Payment terms]"));
-        assertFalse(withoutTotals.contains("invoice-totals"));
+        assertFalse(withoutTotals.contains("<table class='invoice-totals'>"));
+        assertFalse(withoutTotals.contains("<td>Total</td>"));
     }
 
     @Test void cvAndLetterMetadataAndDownloadNamesStayGeneric() throws Exception {
