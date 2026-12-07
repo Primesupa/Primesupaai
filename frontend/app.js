@@ -1285,6 +1285,11 @@ document.querySelectorAll("[data-prompt]").forEach(button => {
 const historyHost = document.querySelector("#chatHistory");
 const CHAT_STORE_KEY = "primesupa-chat-history-v1";
 const DRAFT_STORE_KEY = "primesupa-chat-draft-v1";
+function clearLocalAccountData(userId) {
+  if (!userId) return;
+  try { localStorage.removeItem(CHAT_STORE_KEY + ":" + userId); } catch (_) {}
+  try { sessionStorage.removeItem(DRAFT_STORE_KEY + ":" + userId); } catch (_) {}
+}
 let draftStorageKey = null;
 let activeStoreKey = CHAT_STORE_KEY;
 let savedChats = [];
@@ -2872,11 +2877,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
             headers:{"X-CSRF-Token":csrfToken,"X-Requested-With":"XMLHttpRequest","X-Account-Deletion-Confirmation":deleteConfirm.value}});
           const result=await response.json().catch(()=>({}));
           if(!response.ok)throw new Error(result.error||"Your account could not be deleted. Please try again.");
-          try{
-            localStorage.removeItem(activeStoreKey);localStorage.removeItem(CHAT_STORE_KEY);
-            if(draftStorageKey)sessionStorage.removeItem(draftStorageKey);
-            sessionStorage.removeItem(DRAFT_STORE_KEY);
-          }catch(_){}
+          clearLocalAccountData(activeUser?.id);
           activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();input.value="";draftStorageKey=null;accountPanel.hidden=true;
           document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);
           errorBox.textContent="Your account has been permanently deleted.";

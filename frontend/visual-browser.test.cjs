@@ -1148,6 +1148,44 @@ test("expired sessions return to sign-in and restore the draft after reauthentic
  }finally{if(page)await page.close();await browser.close();await new Promise(resolve=>server.close(resolve));}
 });
 
+test("account deletion clears only that user's local chats and draft",async()=>{
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page,confirmationHeader=null;
+ try{
+  page=await preparePage(browser,server.address(),{width:1280,height:850},"dark",true);
+  await page.locator("#appLoading").waitFor({state:"hidden"});
+  await page.evaluate(()=>{
+   localStorage.setItem("primesupa-chat-history-v1:ci-user-1",'[{"title":"private local chat"}]');
+   localStorage.setItem("primesupa-chat-history-v1:other-user",'[{"title":"keep other account chat"}]');
+   sessionStorage.setItem("primesupa-chat-draft-v1:ci-user-1","private unsent draft");
+   sessionStorage.setItem("primesupa-chat-draft-v1:other-user","keep other account draft");
+  });
+  await page.route("**/api/usage",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({imagesEnabled:true,imagesUsed:1,imagesLimit:15,pdfsUsed:2,pdfsLimit:30})}));
+  await page.route("**/api/auth/account",async route=>{
+   confirmationHeader=route.request().headers()["x-account-deletion-confirmation"]||null;
+   await route.fulfill({status:200,contentType:"application/json",body:'{"ok":true}'});
+  });
+  await page.locator("#accountMenuButton").click();
+  await page.locator('[data-account-action="settings"]').click();
+  await page.locator("#accountPanel").waitFor({state:"visible"});
+  await page.locator(".account-panel-delete-input").fill("DELETE");
+  await page.getByRole("button",{name:"Delete account permanently"}).click();
+  await page.locator("#authScreen").waitFor({state:"visible"});
+  assert.equal(confirmationHeader,"DELETE","the server must receive the explicit typed confirmation");
+  const storage=await page.evaluate(()=>({
+   deletedChat:localStorage.getItem("primesupa-chat-history-v1:ci-user-1"),
+   otherChat:localStorage.getItem("primesupa-chat-history-v1:other-user"),
+   deletedDraft:sessionStorage.getItem("primesupa-chat-draft-v1:ci-user-1"),
+   otherDraft:sessionStorage.getItem("primesupa-chat-draft-v1:other-user")
+  }));
+  assert.equal(storage.deletedChat,null);
+  assert.equal(storage.deletedDraft,null);
+  assert.equal(storage.otherChat,'[{"title":"keep other account chat"}]');
+  assert.equal(storage.otherDraft,"keep other account draft");
+  assert.match(await page.locator("#authError").textContent(),/permanently deleted/i);
+  assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
+ }finally{if(page)await page.close();await browser.close();await new Promise(resolve=>server.close(resolve));}
+});
+
 test("assistant mode picker opens, switches, resets on new chat, and renders desktop and mobile screenshots", async () => {
   fs.mkdirSync(screenshotDir, { recursive: true });
   const server = await startStaticServer();
