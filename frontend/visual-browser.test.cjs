@@ -1043,6 +1043,7 @@ test("mobile drawer close control stays in header and drawer reopens at scroll t
  try{
   page=await preparePage(browser,server.address(),{width:390,height:844},"dark",true);await revealHomeFixture(page);
   await page.locator("#sidebarToggle").click();await page.locator("#mainSidebar").waitFor({state:"visible"});
+  await page.waitForFunction(()=>{const a=document.querySelector("#sidebarClose").getBoundingClientRect(),h=document.querySelector(".sidebar-header").getBoundingClientRect();return a.left>=0&&a.right<=h.right+1;},null,{timeout:1500});
   const inspect=()=>page.evaluate(()=>{
    const drawer=document.querySelector("#mainSidebar"),close=document.querySelector("#sidebarClose"),header=document.querySelector(".sidebar-header"),nav=document.querySelector(".side-link"),newChat=document.querySelector("#newChat");
    const r=n=>n.getBoundingClientRect(),a=r(close),b=r(nav),h=r(header);
