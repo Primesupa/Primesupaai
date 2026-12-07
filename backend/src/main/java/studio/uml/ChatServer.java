@@ -222,6 +222,7 @@ public final class ChatServer {
     private final ImageRepository imageRepository;
     private final FeedbackRepository feedbackRepository;
     private final DataExportRepository dataExportRepository;
+    private final SessionRepository sessionRepository;
     private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Long>> DATA_EXPORT_WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
     private final ChatRepository chatRepository;
     private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Long>> FEEDBACK_WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
@@ -229,6 +230,14 @@ public final class ChatServer {
         boolean isReady();
         AuthService.User authenticate(String rawToken);
         boolean update(String ownerId, String conversationId, String messageId, String feedback, String reason, String text);
+    }
+    interface SessionRepository {
+        boolean isReady();
+        AuthService.User authenticate(String rawToken);
+        String currentSessionId(String rawToken);
+        java.util.List<org.bson.Document> list(String ownerId);
+        boolean revoke(String ownerId, String sessionId);
+        long revokeAll(String ownerId);
     }
     interface DataExportRepository {
         boolean isReady();
@@ -296,6 +305,15 @@ public final class ChatServer {
                MongoDatabaseService database, AuthService authService, ImageRepository imageRepository,
                FeedbackRepository feedbackRepository, ChatRepository chatRepository,
                ImageGenerationService imageGenerationOverride, DataExportRepository dataExportRepository) {
+        this(llm, workspace, frontend, tavilyApiKey, database, authService, imageRepository,
+            feedbackRepository, chatRepository, imageGenerationOverride, dataExportRepository, null);
+    }
+
+    ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey,
+               MongoDatabaseService database, AuthService authService, ImageRepository imageRepository,
+               FeedbackRepository feedbackRepository, ChatRepository chatRepository,
+               ImageGenerationService imageGenerationOverride, DataExportRepository dataExportRepository,
+               SessionRepository sessionRepository) {
         this.llm = llm;
         this.database = database == null ? MongoDatabaseService.disabled() : database;
         this.authService = authService;
@@ -358,6 +376,24 @@ public final class ChatServer {
                 return ChatServer.this.database.listGeneratedPdfMetadata(ownerId);
             }
         } : dataExportRepository;
+        this.sessionRepository = sessionRepository == null ? new SessionRepository() {
+            @Override public boolean isReady() { return ChatServer.this.authService != null && ChatServer.this.database.isSchemaReady(); }
+            @Override public AuthService.User authenticate(String rawToken) {
+                return ChatServer.this.authService == null ? null : ChatServer.this.authService.authenticate(rawToken);
+            }
+            @Override public String currentSessionId(String rawToken) {
+                return ChatServer.this.authService == null ? null : ChatServer.this.authService.activeSessionId(rawToken);
+            }
+            @Override public java.util.List<org.bson.Document> list(String ownerId) {
+                return ChatServer.this.database.listActiveSessions(ownerId, new java.util.Date());
+            }
+            @Override public boolean revoke(String ownerId, String sessionId) {
+                return ChatServer.this.database.revokeSession(ownerId, sessionId);
+            }
+            @Override public long revokeAll(String ownerId) {
+                return ChatServer.this.database.revokeAllSessions(ownerId);
+            }
+        } : sessionRepository;
         this.imageGeneration = imageGenerationOverride == null
             ? new ImageGenerationService(System.getenv("CLOUDFLARE_ACCOUNT_ID"),
                 System.getenv("CLOUDFLARE_AI_TOKEN"), System.getenv("IMAGE_DAILY_CAP"), this.database)
@@ -460,6 +496,7 @@ public final class ChatServer {
         server.createContext("/api/auth/google/code", x -> authAction(x, "google-code"));
         server.createContext("/api/auth/logout", x -> authAction(x, "logout"));
         server.createContext("/api/auth/account", this::deleteAccount);
+        server.createContext("/api/auth/sessions", this::authSessions);
         server.createContext("/api/chat", this::chat);
         server.createContext("/api/images", this::getImage);
         server.createContext("/api/files", this::files);
@@ -554,6 +591,73 @@ public final class ChatServer {
 
     private String googleClientIdForClient() {
         return authService == null ? "" : authService.googleClientId();
+    }
+
+    private void authSessions(HttpExchange x) throws IOException {
+        String method = x.getRequestMethod().toUpperCase(java.util.Locale.ROOT);
+        if (!"GET".equals(method) && !"DELETE".equals(method)) { sendError(x, 405, "Method not allowed."); return; }
+        if (!sessionRepository.isReady()) { sendError(x, 503, "Session management is unavailable."); return; }
+        if ("DELETE".equals(method) && (!sameOrigin(x) || !validCsrf(x))) {
+            sendError(x, 403, "Request verification failed. Refresh and try again."); return;
+        }
+        try {
+            String rawToken = cookie(x, "primesupa_session");
+            AuthService.User user = sessionRepository.authenticate(rawToken);
+            if (user == null) { sendError(x, 401, "Your session expired. Sign in again."); return; }
+            String currentId = sessionRepository.currentSessionId(rawToken);
+            if ("GET".equals(method)) {
+                var result = JSON.createObjectNode();
+                var items = result.putArray("sessions");
+                for (org.bson.Document session : sessionRepository.list(user.id())) {
+                    String id = session.getString("_id");
+                    Object created = session.get("createdAt");
+                    Object lastActive = session.get("lastActiveAt");
+                    if (lastActive == null) lastActive = created;
+                    items.add(JSON.createObjectNode()
+                        .put("id", id == null ? "" : id)
+                        .put("device", sessionDeviceLabel(session.getString("userAgent")))
+                        .put("current", id != null && id.equals(currentId))
+                        .put("signedInAt", dateMillis(created))
+                        .put("lastActiveAt", dateMillis(lastActive)));
+                }
+                send(x, 200, JSON.writeValueAsString(result), "application/json");
+                return;
+            }
+            String path = x.getRequestURI().getPath();
+            String suffix = path.length() > "/api/auth/sessions".length()
+                ? path.substring("/api/auth/sessions".length()).replaceFirst("^/", "") : "";
+            if (suffix.isBlank()) {
+                long revoked = sessionRepository.revokeAll(user.id());
+                clearSessionCookies(x);
+                send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().put("ok", true).put("revoked", revoked)), "application/json");
+                return;
+            }
+            if (!suffix.matches("[a-fA-F0-9-]{36}") || !sessionRepository.revoke(user.id(), suffix)) {
+                sendError(x, 404, "Session not found."); return;
+            }
+            boolean current = suffix.equals(currentId);
+            if (current) clearSessionCookies(x);
+            send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().put("ok", true).put("current", current)), "application/json");
+        } catch (Exception failure) {
+            System.err.println("Session management failed (" + failure.getClass().getSimpleName() + ").");
+            sendError(x, 503, "Your sessions could not be updated. Please try again.");
+        }
+    }
+
+    private static void clearSessionCookies(HttpExchange x) {
+        x.getResponseHeaders().add("Set-Cookie", sessionCookie("", x, true));
+        x.getResponseHeaders().add("Set-Cookie", sessionHintCookie(x, true));
+    }
+
+    static String sessionDeviceLabel(String userAgent) {
+        String ua = userAgent == null ? "" : userAgent.toLowerCase(java.util.Locale.ROOT);
+        String browser = ua.contains("edg/") ? "Edge" : ua.contains("opr/") || ua.contains("opera") ? "Opera"
+            : ua.contains("firefox/") ? "Firefox" : ua.contains("chrome/") ? "Chrome"
+            : ua.contains("safari/") ? "Safari" : "Browser";
+        String os = ua.contains("windows") ? "Windows" : ua.contains("iphone") || ua.contains("ipad") ? "iOS"
+            : ua.contains("android") ? "Android" : ua.contains("mac os") || ua.contains("macintosh") ? "macOS"
+            : ua.contains("linux") ? "Linux" : "Unknown device";
+        return os.equals("Unknown device") ? os : browser + " on " + os;
     }
 
     private void authMe(HttpExchange x) throws IOException {
@@ -668,6 +772,7 @@ public final class ChatServer {
                     x.getRequestHeaders().getFirst("Origin"), ip);
                 default -> throw new AuthService.AuthException("Unsupported authentication action.");
             }
+            authService.setSessionUserAgent(login.sessionToken(), x.getRequestHeaders().getFirst("User-Agent"));
             x.getResponseHeaders().add("Set-Cookie", sessionCookie(login.sessionToken(), x, false));
             x.getResponseHeaders().add("Set-Cookie", sessionHintCookie(x, false));
             send(x, 200, JSON.writeValueAsString(JSON.createObjectNode()

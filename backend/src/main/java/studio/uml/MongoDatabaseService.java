@@ -86,6 +86,9 @@ public final class MongoDatabaseService implements AutoCloseable {
             new IndexOptions().unique(true).sparse(true).name("users_google_sub_unique"));
         db.getCollection("sessions").createIndex(Indexes.ascending("tokenHash"),
             new IndexOptions().unique(true).name("sessions_token_hash_unique"));
+        db.getCollection("sessions").createIndex(
+            Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.descending("createdAt")),
+            new IndexOptions().name("sessions_owner_created"));
         db.getCollection("sessions").createIndex(Indexes.ascending("expiresAt"),
             new IndexOptions().expireAfter(0L, TimeUnit.SECONDS).name("sessions_expiry_ttl"));
         db.getCollection("pending_registrations").createIndex(Indexes.ascending("email"),

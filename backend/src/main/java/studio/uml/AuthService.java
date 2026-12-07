@@ -453,10 +453,23 @@ public final class AuthService {
 
     public User authenticate(String rawToken) {
         if (rawToken == null || rawToken.isBlank() || rawToken.length() > 256) return null;
-        Document session = database.findActiveSession(sha256(rawToken));
+        String tokenHash = sha256(rawToken);
+        Document session = database.findActiveSession(tokenHash);
         if (session == null) return null;
+        database.touchSession(tokenHash, new Date());
         Document account = database.findUserById(session.getString("ownerId"));
         return account == null || !Boolean.TRUE.equals(account.getBoolean("emailVerified", false)) ? null : user(account);
+    }
+
+    public String activeSessionId(String rawToken) {
+        if (rawToken == null || rawToken.isBlank() || rawToken.length() > 256) return null;
+        Document session = database.findActiveSession(sha256(rawToken));
+        return session == null ? null : session.getString("_id");
+    }
+
+    public void setSessionUserAgent(String rawToken, String userAgent) {
+        if (rawToken == null || rawToken.isBlank() || rawToken.length() > 256) return;
+        database.updateSessionUserAgent(sha256(rawToken), userAgent);
     }
 
     public void logout(String rawToken) {
