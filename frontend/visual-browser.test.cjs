@@ -475,8 +475,12 @@ test("account and editor overlays keep keyboard focus contained and close with E
     await page.locator("#accountPanel").waitFor({ state: "visible" });
     await page.waitForFunction(() => document.activeElement?.id === "accountPanelClose");
     await page.keyboard.press("Shift+Tab");
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("href")), "/privacy",
-      "Shift+Tab from the account-panel close control must wrap to the final legal link");
+    assert.equal(await page.locator("#accountPanel .account-panel-card").evaluate(panel => {
+      const focusable = [...panel.querySelectorAll(
+        'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),iframe,[tabindex]:not([tabindex="-1"])'
+      )].filter(element => element.getClientRects().length && !element.closest("[hidden]"));
+      return focusable.at(-1) === document.activeElement;
+    }), true, "Shift+Tab from the account-panel close control must wrap to the last focusable element");
     await page.keyboard.press("Escape");
     await page.locator("#accountPanel").waitFor({ state: "hidden" });
 
