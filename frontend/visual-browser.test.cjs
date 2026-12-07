@@ -1230,23 +1230,29 @@ test("generated image skeleton, rendering, lightbox and responsive dark/light sc
           return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ chats: stored ? [{ id: stored.id, title: stored.title, mode: stored.mode, updatedAt: Date.now() }] : [] }) });
         });
         let imageLoads = 0;
-        await page.route("**/api/images/" + imageId + "**", route => {
+        await page.route("**/api/images/" + imageId + "**", async route => {
           imageLoads++;
-          if (imageLoads === 1) return route.fulfill({ status: 404, contentType: "text/plain", body: "Not found" });
+          if (imageLoads === 1) {
+            await new Promise(resolve => setTimeout(resolve, 350));
+            return route.fulfill({ status: 404, contentType: "text/plain", body: "Not found" });
+          }
           return route.fulfill({ status: 200, contentType: "image/png", headers: { "Cache-Control": "private" }, body: png });
         });
         await page.route("**/api/chat", async route => {
           const payload = route.request().postDataJSON();
-          assert.ok(payload.chatId, "image generation requests must be tied to a server-owned chat");
+          assert.equal(payload.chatId, undefined, "the server creates and owns the chat when the first request has no chatId");
           await new Promise(resolve => setTimeout(resolve, 350));
-          await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ reply: "Here is your generated image.", imageIds: [imageId] }) });
+          await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+            reply: "Here is your generated image.", chatId: "11111111-1111-4111-8111-111111111111",
+            imageToolCalled: true, imageIds: [imageId]
+          }) });
         });
         await page.locator("#message").fill("Generate an image of a red fox");
         const response = page.waitForResponse(response => response.url().endsWith("/api/chat"));
         await page.locator(".send-button").click();
+        await response;
         await page.locator(".generated-image-skeleton").waitFor({ state: "visible" });
         assert.match(await page.locator(".generated-image-skeleton").textContent(), /Creating your image/);
-        await response;
         const generated = page.locator(".generated-image-card img");
         const imageLoadError = page.locator(".generated-image-load-error");
         await imageLoadError.waitFor({ state: "visible" });
@@ -1657,8 +1663,9 @@ test("French and misspelled image requests use server-declared image tools and s
    const ids=["72345678-1234-1234-1234-123456789012","82345678-1234-1234-1234-123456789012"];
    await page.route("**/api/chat",async route=>{
     const body=route.request().postDataJSON();
-    assert.ok(body.message==="génère-moi une image d'un chat"||body.message==="make me a phonto of a cat");
+    assert.ok(body.message==="génère-moi une image d'un chat"||body.message==="make me a phonto of a cat"||body.message==="please draw something");
     if(call===0)assert.equal(body.chatId,undefined,"backend creates the first chat without an intent regex");
+    else assert.equal(body.chatId,"92345678-1234-1234-1234-123456789012","the frontend adopts the server-created chat id");
     call++;
     await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({reply:"Here is your image.",chatId:"92345678-1234-1234-1234-123456789012",imageToolCalled:true,imageIds:[ids[call-1]]})});
    });
