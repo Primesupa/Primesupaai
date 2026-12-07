@@ -1,7 +1,7 @@
 # Primesupa — Terms of Service & Privacy Notice
 
 **© 2026 Fleurbyte. All rights reserved.**  
-Effective date: 4 December 2026  
+Effective date: 7 December 2026  
 Product identity: Fleurbyte Engine
 
 This is the source copy for the public document at `frontend/terms.html`. Keep it aligned with the actual application data flows and provider integrations.
