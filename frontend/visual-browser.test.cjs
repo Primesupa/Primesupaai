@@ -1304,13 +1304,14 @@ test("image generation errors are visible and retry succeeds without a stuck loa
     });
     await page.route("**/api/chat", async route => {
       attempts++;
-      if (attempts === 1) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ reply: "I couldn't create the image.", imageError: "Image creation is at its daily capacity. It resets at 00:00 UTC." }) });
+      if (attempts === 1) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ reply: "I cannot generate images.", imageToolCalled: true, imageError: "Image creation is at its daily capacity. It resets at 00:00 UTC." }) });
       return route.fulfill({ status: 200, contentType: "application/json", body: '{"reply":"Your image is ready."}' });
     });
     await page.locator("#message").fill("Generate an image of a fox");
     await page.locator(".send-button").click();
     await page.locator(".message-retry").waitFor({ state: "visible" });
     assert.match(await page.locator(".message.assistant").last().textContent(), /daily capacity/);
+    assert.doesNotMatch(await page.locator(".message.assistant").last().textContent(), /cannot generate images/i);
     assert.equal(await page.locator(".generated-image-skeleton").count(), 0, "failed generation must remove the loader");
     await page.locator(".message-retry").click();
     await page.waitForFunction(() => Array.from(document.querySelectorAll(".message.assistant")).some(node => node.textContent.includes("Your image is ready.")));
@@ -1682,16 +1683,6 @@ test("French and misspelled image requests use server-declared image tools and s
     if(call===1)await page.waitForFunction(()=>activeChatId==="92345678-1234-1234-1234-123456789012");
    }
    assert.equal(call,2);
-   await page.waitForFunction(()=>typeof sending==="boolean"&&!sending);
-   await page.locator("#message").fill("please draw something");
-   const errorResponse=page.waitForResponse(response=>response.url().endsWith("/api/chat"));
-   await page.locator(".send-button").click();
-   await errorResponse;
-   await page.locator(".message-retry").last().waitFor({state:"visible"});
-   const errorText=await page.locator(".message.assistant").last().textContent();
-   assert.match(errorText,/Image provider credentials are not authorised/);
-   assert.doesNotMatch(errorText,/cannot generate images/i);
-   assert.equal(call,3);
   }finally{await page.close();}
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 });
