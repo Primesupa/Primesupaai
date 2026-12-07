@@ -887,7 +887,8 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
     const title=document.createElement("strong");title.textContent=pdf.title||pdf.fileName||"PDF document";
     const pageCount=Number(pdf.pages)||1,uiLanguage=(document.documentElement.lang||"en").toLowerCase().split("-")[0];
     const pageLabel=uiLanguage==="fr"?(pageCount===1?"page":"pages"):uiLanguage==="ar"?(pageCount===1?"صفحة":pageCount===2?"صفحتان":"صفحات"):uiLanguage==="es"?(pageCount===1?"página":"páginas"):(pageCount===1?"page":"pages");
-    const details=document.createElement("small");details.textContent=[pageCount+" "+pageLabel,formatFileSize(pdf.size)].join(" · ");info.append(title,details);
+    const pageDescription=uiLanguage==="ar"?(pageCount===2?"صفحتان":pageCount+" "+(pageCount===1||pageCount>10?"صفحة":"صفحات")):pageCount+" "+pageLabel;
+    const details=document.createElement("small");details.textContent=[pageDescription,formatFileSize(pdf.size)].join(" · ");info.append(title,details);
     const actions=document.createElement("div");actions.className="message-pdf-actions";
     const preview=document.createElement("button");preview.type="button";preview.className="message-pdf-preview";preview.textContent="Preview";preview.addEventListener("click",()=>openPdfPreview(pdf.id,pdf.title||pdf.fileName||"PDF preview",pdf.fileName||"primesupa-document.pdf"));
     const download=document.createElement("button");download.type="button";download.className="message-pdf-download";download.textContent="Download";download.addEventListener("click",()=>triggerPdfDownload(pdf.id,pdf.fileName||"primesupa-document.pdf"));
