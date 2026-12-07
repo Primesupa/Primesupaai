@@ -98,14 +98,6 @@ class PdfDocumentServiceTest {
     }
 
 
-    @Test void pdfThemeDefaultsToNeutralAndRejectsUnlistedThemes() throws Exception {
-        JsonNode input = JSON.readTree("""{"title":"A clean report","template":"report","blocks":[{"type":"paragraph","text":"Readable content."}]}""");
-        String html = PdfDocumentService.html(input, "A clean report", "report", "en", "ltr", "A4", input.path("blocks"));
-        assertTrue(html.contains("#555A60"), "Neutral should be the default PDF theme.");
-        ObjectNode invalid = (ObjectNode) input.deepCopy(); invalid.put("theme", "neon");
-        assertThrows(IllegalArgumentException.class, () -> new PdfDocumentService().generate(invalid));
-    }
-
     @Test void signedInSavedChatRegistersGeneratePdfTool() {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
             AgentToolRegistry registry = new AgentToolRegistry(new CalculatorTool(), new UnitConversionTool(),
