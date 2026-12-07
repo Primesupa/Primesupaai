@@ -89,6 +89,20 @@ class PdfDocumentServiceTest {
         }
     }
 
+
+    @Test void safeSampleTemplateIsVisiblyMarkedAsNotValid() throws Exception {
+        JsonNode input = JSON.readTree("""
+            {"title":"Diploma template","template":"document","language":"en","direction":"ltr",
+             "blocks":[{"type":"paragraph","text":"Fictional school sample content."}]}
+            """);
+        PdfDocumentService.GeneratedPdf generated = new PdfDocumentService().generate(input, "Create a diploma template for a fictional school.");
+        try (var pdf = Loader.loadPDF(generated.bytes())) {
+            String extracted = new PDFTextStripper().getText(pdf);
+            assertTrue(extracted.contains("SAMPLE — NOT VALID"));
+            assertTrue(extracted.contains("Fictional school sample content."));
+        }
+    }
+
     @Test void rendersArabicAndMixedArabicFrenchAndSavesVisibleCiPreview() throws Exception {
         JsonNode input = JSON.readTree("""
             {"title":"تقرير تجريبي — Rapport de démonstration","subtitle":"ملخص الدراسة · Résumé de l’étude",
