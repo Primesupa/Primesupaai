@@ -38,8 +38,8 @@ async function revealHomeFixture(page) {
   await page.waitForTimeout(100);
 }
 
-async function preparePage(browser, address, viewport, theme, authenticated = false) {
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+async function preparePage(browser, address, viewport, theme, authenticated = false, deviceScaleFactor = 1) {
+  const page = await browser.newPage({ viewport, deviceScaleFactor });
   const pageErrors = [];
   const requestFailures = [];
   const origin = `http://127.0.0.1:${address.port}`;
@@ -1209,7 +1209,7 @@ test("generated image skeleton, rendering, lightbox and responsive dark/light sc
   try {
     for (const theme of ["dark", "light"]) {
       for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-        const page = await preparePage(browser, server.address(), viewport, theme, true);
+        const page = await preparePage(browser, server.address(), viewport, theme, true, 3);
         pages.push(page);
         await revealHomeFixture(page);
         let stored = null;
@@ -1421,6 +1421,31 @@ test("assistant action toolbar, feedback, menus, regeneration and generated imag
         const firstAssistant = page.locator(".message.assistant").last();
         const toolbar = firstAssistant.locator(".message-toolbar");
         await toolbar.waitFor({ state: "visible" });
+        const legacyRetry = '<path d="M20 7v5h-5"/><path d="M20 12a8 8 0 1 0 2 5"/>';
+        const centeredRetry = '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>';
+        const retrySvg = toolbar.locator('[data-action="retry"] svg');
+        await retrySvg.evaluate((svg, pathMarkup) => { svg.innerHTML = pathMarkup; }, legacyRetry);
+        await toolbar.screenshot({ path: path.join(screenshotDir, "toolbar-before-" + theme + "-" + viewport.width + "x" + viewport.height + "-3x.png") });
+        await retrySvg.evaluate((svg, pathMarkup) => { svg.innerHTML = pathMarkup; }, centeredRetry);
+        const iconMetrics = await toolbar.evaluate(node => Array.from(node.querySelectorAll(".message-action-button")).map(button => {
+          const svg = button.querySelector("svg");
+          const bounds = svg.getBBox();
+          const svgRect = svg.getBoundingClientRect();
+          const buttonRect = button.getBoundingClientRect();
+          const centerX = svgRect.left + (bounds.x + bounds.width / 2) / 24 * svgRect.width;
+          const centerY = svgRect.top + (bounds.y + bounds.height / 2) / 24 * svgRect.height;
+          return { action: button.dataset.action, dx: centerX - (buttonRect.left + buttonRect.width / 2),
+            dy: centerY - (buttonRect.top + buttonRect.height / 2), height: bounds.height,
+            rowCenter: buttonRect.top + buttonRect.height / 2 };
+        }));
+        for (const metric of iconMetrics) {
+          assert.ok(Math.abs(metric.dx) < 0.5, metric.action + " artwork is horizontally off-centre by " + metric.dx.toFixed(2) + "px");
+          assert.ok(Math.abs(metric.dy) < 0.5, metric.action + " artwork is vertically off-centre by " + metric.dy.toFixed(2) + "px");
+        }
+        const rowCenters = iconMetrics.map(metric => metric.rowCenter);
+        assert.ok(Math.max(...rowCenters) - Math.min(...rowCenters) <= 1, "toolbar button vertical centres must share one baseline");
+        assert.ok(iconMetrics.some(metric => metric.action === "retry"), "regenerate icon must be measured");
+        await toolbar.screenshot({ path: path.join(screenshotDir, "toolbar-after-" + theme + "-" + viewport.width + "x" + viewport.height + "-3x.png") });
         assert.ok(await firstAssistant.locator(".message-action-button").count() >= 6,
           "copy, like, dislike, regenerate, share and more should be available");
         await toolbar.getByRole("button", { name: "Copy" }).click();
