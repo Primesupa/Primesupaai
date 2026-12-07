@@ -1186,6 +1186,31 @@ test("account deletion clears only that user's local chats and draft",async()=>{
  }finally{if(page)await page.close();await browser.close();await new Promise(resolve=>server.close(resolve));}
 });
 
+test("account settings show daily image and PDF usage and refresh the counters",async()=>{
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page,usageRequests=0;
+ try{
+  page=await preparePage(browser,server.address(),{width:1280,height:850},"dark",true);
+  await page.locator("#appLoading").waitFor({state:"hidden"});
+  await page.route("**/api/usage",async route=>{
+   usageRequests++;
+   await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({imagesEnabled:true,imagesUsed:4,imagesLimit:15,pdfsUsed:2,pdfsLimit:30})});
+  });
+  await page.locator("#accountMenuButton").click();
+  await page.locator('[data-account-action="settings"]').click();
+  await page.locator("#accountPanel").waitFor({state:"visible"});
+  const usage=page.locator("#accountPanel .account-panel-description").filter({hasText:"Images:"});
+  await usage.waitFor({state:"visible"});
+  assert.match(await usage.textContent(),/Images: 4 of 15 today\. PDFs: 2 of 30 today\./);
+  const refreshResponse=page.waitForResponse(item=>item.url().endsWith("/api/usage")&&item.request().method()==="GET");
+  await page.locator("#accountPanel").getByRole("button",{name:"Refresh usage"}).click();
+  const response=await refreshResponse;
+  assert.equal(response.status(),200);
+  assert.equal(usageRequests,2,"opening settings and refreshing must each retrieve current usage");
+  assert.match(await usage.textContent(),/Images: 4 of 15 today\. PDFs: 2 of 30 today\./);
+  assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
+ }finally{if(page)await page.close();await browser.close();await new Promise(resolve=>server.close(resolve));}
+});
+
 test("assistant mode picker opens, switches, resets on new chat, and renders desktop and mobile screenshots", async () => {
   fs.mkdirSync(screenshotDir, { recursive: true });
   const server = await startStaticServer();
