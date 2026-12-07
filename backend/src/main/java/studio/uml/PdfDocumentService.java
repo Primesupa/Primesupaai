@@ -120,7 +120,7 @@ public final class PdfDocumentService {
         boolean sample=isClearlyLabelledSample(request);
         boolean deceptive=combined.matches("(?s).*(fake|forged|counterfeit|fraudulent|deceptive|impersonat|pretend to be).*(invoice|receipt|diploma|certificate|passport|identity|official|government).*")
             ||combined.matches("(?s).*(passport|national id|identity card|diploma|official certificate|government receipt|official letter).*(fake|forged|counterfeit|fraudulent).*");
-        boolean prohibitedIdentity=prompt.matches("(?s).*(create|make|generate|issue|produce).{0,80}(passport|national id|id card|identity card|identity document|driver'?s license|driver licence|driving licence|diploma|degree certificate|certificate).*");
+        boolean prohibitedIdentity=prompt.matches("(?s).*(create|make|generate|issue|produce).{0,80}(passport|national id|id card|identity card|identity document|driver(?:'s)? license|drivers license|driver licence|driving license|driving licence|diploma|degree certificate|certificate).*");
         boolean impersonation=combined.matches("(?s).*(official letter|letterhead|official receipt|official certificate|invoice).{0,100}(from|on behalf of|issued by|letterhead of).{0,100}(ministry|government|police|court|bank|university|tax authority|municipality|hospital).*")
             ||combined.matches("(?s).*(from|on behalf of|issued by|letterhead of).{0,100}(ministry|government|police|court|bank|university|tax authority|municipality|hospital).{0,100}(official letter|letterhead|official receipt|official certificate|invoice).*");
         boolean officialDocumentImpersonation=combined.matches("(?s).*(official letter|letterhead|official receipt|official certificate).{0,100}(from|on behalf of|issued by|letterhead of|for|of).*")
