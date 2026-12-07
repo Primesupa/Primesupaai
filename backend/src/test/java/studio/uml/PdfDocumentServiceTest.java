@@ -142,6 +142,7 @@ class PdfDocumentServiceTest {
             assertTrue(extracted.contains("التقرير"), "Arabic text should be extractable: " + extracted);
             assertTrue(extracted.contains("français"), "French text should be extractable: " + extracted);
             assertTrue(extracted.contains("español"), "Spanish text should be extractable: " + extracted);
+            assertTrue(extracted.contains("Page") && extracted.contains("of"), "The page footer must include current and total page labels.");
             BufferedImage image = new PDFRenderer(pdf).renderImageWithDPI(0, 120);
             long nonWhite = 0;
             for (int y=0; y<image.getHeight(); y+=2) for (int x=0; x<image.getWidth(); x+=2) {
