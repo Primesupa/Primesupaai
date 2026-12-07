@@ -905,7 +905,7 @@ test("chat composer accepts dropped and pasted files with a full-window overlay"
    transfer.items.add(new File([Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGP4z8DA8J8BAAf/Af8Bf4mnAAAAAElFTkSuQmCC"),c=>c.charCodeAt(0))],"clipboard.png",{type:"image/png"}));
    document.querySelector("#message").dispatchEvent(new ClipboardEvent("paste",{bubbles:true,cancelable:true,clipboardData:transfer}));
   });
-  await page.waitForFunction(()=>Array.from(document.querySelectorAll(".pending-attachment-chip b")).some(node=>/^pasted-image-\\d+\\.png$/.test(node.textContent)));
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll(".pending-attachment-chip b")).some(node=>/^pasted-image-\d+\.png$/.test(node.textContent)));
   await page.waitForFunction(()=>document.querySelector("#dropOverlay").hidden);
   assert.match((await page.locator(".pending-attachment-chip b").allTextContents()).join(" "),/pasted-image-\d+\.png/);
   await page.evaluate(()=>{const dt=new DataTransfer();dt.setData("text/plain","dragged text, not a file");window.dispatchEvent(new DragEvent("dragenter",{bubbles:true,cancelable:true,dataTransfer:dt}));});
