@@ -1602,6 +1602,89 @@ test("generated PDF cards preview, download, retry and fit mobile and desktop",a
 
 
 
+
+test("PDF cards wrap their action row without collapsing title information at phone widths",async()=>{
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true}),address=server.address();
+ try{
+  for(const viewport of [{width:390,height:844},{width:360,height:740}]){
+   for(const theme of ["light","dark"]){
+    const page=await preparePage(browser,address,viewport,theme,true);
+    try{
+     await revealHomeFixture(page);
+     await page.evaluate(()=>{
+      addMessage("assistant","Your PDF is ready.",null,false,null,false,true,null,[],"",{messageId:crypto.randomUUID(),pdf:{id:"52345678-1234-1234-1234-123456789012",title:"A Very Long Research Report About Mobile PDF Layout And Rendering Quality",fileName:"Research report.pdf",pages:2,size:4096}});
+      addMessage("assistant","Your conversation export is ready.",null,false,null,false,true,null,[],"",{messageId:crypto.randomUUID(),pdf:{id:"62345678-1234-1234-1234-123456789012",title:"Conversation export with a longer descriptive title",fileName:"Conversation export.pdf",pages:2,size:4096}});
+     });
+     for(const card of await page.locator(".message-pdf-card").all()){
+      const metrics=await card.evaluate(node=>{
+       const info=node.querySelector(".message-pdf-info"),title=info.querySelector("strong"),actions=node.querySelector(".message-pdf-actions"),icon=node.querySelector(".message-pdf-icon");
+       const r=el=>{const b=el.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height,bottom:b.bottom,right:b.right};};
+       const lineHeight=parseFloat(getComputedStyle(title).lineHeight);
+       const buttons=[...actions.querySelectorAll("button")].map(r);
+       const style=getComputedStyle(node.querySelector(".message-pdf-download"));
+       const rgb=style.backgroundColor.match(/\d+/g).map(Number);
+       const linear=v=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);};
+       const luminance=c=>.2126*linear(c[0])+.7152*linear(c[1])+.0722*linear(c[2]);
+       const contrast=(Math.max(luminance(rgb),1)+.05)/(Math.min(luminance(rgb),1)+.05);
+       return {info:r(info),title:r(title),lineHeight,actions:r(actions),icon:r(icon),buttons,contrast,scrollWidth:document.documentElement.scrollWidth,innerWidth:innerWidth};
+      });
+      assert.ok(metrics.info.width>=140,JSON.stringify(metrics));
+      assert.ok(metrics.title.height<=metrics.lineHeight*2.2,JSON.stringify(metrics));
+      assert.ok(metrics.title.height<metrics.lineHeight*3,JSON.stringify(metrics));
+      assert.ok(metrics.actions.y>=metrics.info.bottom-1,JSON.stringify(metrics));
+      assert.ok(metrics.actions.y>=metrics.icon.bottom-1,JSON.stringify(metrics));
+      assert.ok(metrics.buttons.length===2&&metrics.buttons.every(b=>b.height>=44),JSON.stringify(metrics));
+      assert.ok(Math.abs(metrics.buttons[0].height-metrics.buttons[1].height)<=1,JSON.stringify(metrics));
+      assert.ok(Math.abs(metrics.buttons[0].y-metrics.buttons[1].y)<=1,JSON.stringify(metrics));
+      assert.ok(metrics.contrast>=4.5,"Download button text contrast ratio was "+metrics.contrast);
+      assert.ok(metrics.scrollWidth<=metrics.innerWidth+1,JSON.stringify(metrics));
+     }
+     if(viewport.width===390)await page.screenshot({path:path.join(screenshotDir,"pdf-card-"+theme+"-390x844.png"),fullPage:true});
+     else await page.screenshot({path:path.join(screenshotDir,"pdf-card-"+theme+"-360x740.png"),fullPage:true});
+    }finally{await page.close();}
+   }
+  }
+ }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
+});
+
+test("French and misspelled image requests use server-declared image tools and show image loading",async()=>{
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true}),address=server.address();
+ try{
+  const page=await preparePage(browser,address,{width:390,height:844},"dark",true);
+  try{
+   await revealHomeFixture(page);
+   let call=0;
+   const ids=["72345678-1234-1234-1234-123456789012","82345678-1234-1234-1234-123456789012"];
+   await page.route("**/api/chat",async route=>{
+    const body=route.request().postDataJSON();
+    assert.ok(body.message==="génère-moi une image d'un chat"||body.message==="make me a phonto of a cat");
+    if(call===0)assert.equal(body.chatId,undefined,"backend creates the first chat without an intent regex");
+    call++;
+    await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({reply:"Here is your image.",chatId:"92345678-1234-1234-1234-123456789012",imageToolCalled:true,imageIds:[ids[call-1]]})});
+   });
+   await page.route("**/api/images/**",async route=>{
+    await new Promise(resolve=>setTimeout(resolve,300));
+    await route.fulfill({status:200,contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/nZ8AAAAASUVORK5CYII=","base64")});
+   });
+   for(const message of ["génère-moi une image d'un chat","make me a phonto of a cat"]){
+    await page.locator("#message").fill(message);
+    await page.locator(".send-button").click();
+    await page.locator(".generated-image-skeleton").last().waitFor({state:"visible"});
+    await page.locator(".generated-image-gallery img").last().waitFor({state:"visible"});
+    await page.waitForFunction(()=>{const images=[...document.querySelectorAll(".generated-image-gallery img")],last=images.at(-1);return Boolean(last&&last.complete&&last.naturalWidth>0);});
+   }
+   assert.equal(call,2);
+   await page.locator("#message").fill("please draw something");
+   await page.locator(".send-button").click();
+   await page.locator(".message.assistant").last().waitFor({state:"visible"});
+   const errorText=await page.locator(".message.assistant").last().textContent();
+   assert.match(errorText,/Image provider credentials are not authorised/);
+   assert.doesNotMatch(errorText,/cannot generate images/i);
+   assert.equal(call,3);
+  }finally{await page.close();}
+ }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
+});
+
 test("composer accepts a real PDF header, shows a removable file card and rejects a spoofed PDF",async()=>{
  const server=await startStaticServer(),browser=await chromium.launch({headless:true}),address=server.address();let page;
  try{

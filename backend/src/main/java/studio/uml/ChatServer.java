@@ -71,6 +71,11 @@ public final class ChatServer {
         - You can inspect image attachments when the request includes one; describe visible details,
           read legible text, and state uncertainty when details are unclear. Do not claim to edit
           the original image: image edits are performed in the user's local browser editor.
+        - You CAN create images with the generate_image tool whenever it is available in your declared tools.
+          When the user asks for an image and generate_image is available, call it; never claim you cannot
+          generate images in that case. If the tool is not available, explain that image creation requires
+          a signed-in saved chat and configured image service. If image or PDF tools are unavailable because
+          the user is signed out, say clearly: "Sign in to create images and PDFs."
         - Do not claim real-time web access, file access, code execution, image generation,
           reminders or external actions unless an available application tool actually did it.
         - Do not invent facts, citations, test results, tool results or completed actions.
@@ -216,11 +221,18 @@ public final class ChatServer {
     private final ImageGenerationService imageGeneration;
     private final ImageRepository imageRepository;
     private final FeedbackRepository feedbackRepository;
+    private final ChatRepository chatRepository;
     private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Long>> FEEDBACK_WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
     interface FeedbackRepository {
         boolean isReady();
         AuthService.User authenticate(String rawToken);
         boolean update(String ownerId, String conversationId, String messageId, String feedback, String reason, String text);
+    }
+    interface ChatRepository {
+        boolean isReady();
+        AuthService.User authenticate(String rawToken);
+        org.bson.Document find(String ownerId, String chatId);
+        void create(org.bson.Document conversation);
     }
     interface ImageRepository {
         boolean isReady();
@@ -251,15 +263,34 @@ public final class ChatServer {
 
     ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey,
                MongoDatabaseService database, AuthService authService, ImageRepository imageRepository) {
-        this(llm, workspace, frontend, tavilyApiKey, database, authService, imageRepository, null);
+        this(llm, workspace, frontend, tavilyApiKey, database, authService, imageRepository, null, null, null);
     }
 
     ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey,
                MongoDatabaseService database, AuthService authService, ImageRepository imageRepository,
                FeedbackRepository feedbackRepository) {
+        this(llm, workspace, frontend, tavilyApiKey, database, authService, imageRepository, feedbackRepository, null, null);
+    }
+
+    ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey,
+               MongoDatabaseService database, AuthService authService, ImageRepository imageRepository,
+               FeedbackRepository feedbackRepository, ChatRepository chatRepository,
+               ImageGenerationService imageGenerationOverride) {
         this.llm = llm;
         this.database = database == null ? MongoDatabaseService.disabled() : database;
         this.authService = authService;
+        this.chatRepository = chatRepository == null ? new ChatRepository() {
+            @Override public boolean isReady() { return ChatServer.this.database.isSchemaReady(); }
+            @Override public AuthService.User authenticate(String rawToken) {
+                return ChatServer.this.authService == null ? null : ChatServer.this.authService.authenticate(rawToken);
+            }
+            @Override public org.bson.Document find(String ownerId, String chatId) {
+                return ChatServer.this.database.findConversation(ownerId, chatId);
+            }
+            @Override public void create(org.bson.Document conversation) {
+                ChatServer.this.database.createConversation(conversation);
+            }
+        } : chatRepository;
         this.imageRepository = imageRepository == null ? new ImageRepository() {
             @Override public boolean isReady() { return ChatServer.this.database.isSchemaReady(); }
             @Override public AuthService.User authenticate(String rawToken) {
@@ -283,8 +314,10 @@ public final class ChatServer {
                     feedback, reason, text);
             }
         } : feedbackRepository;
-        this.imageGeneration = new ImageGenerationService(System.getenv("CLOUDFLARE_ACCOUNT_ID"),
-            System.getenv("CLOUDFLARE_AI_TOKEN"), System.getenv("IMAGE_DAILY_CAP"), this.database);
+        this.imageGeneration = imageGenerationOverride == null
+            ? new ImageGenerationService(System.getenv("CLOUDFLARE_ACCOUNT_ID"),
+                System.getenv("CLOUDFLARE_AI_TOKEN"), System.getenv("IMAGE_DAILY_CAP"), this.database)
+            : imageGenerationOverride;
         this.workspace = workspace;
         this.webResearch = new WebResearchTool(tavilyApiKey);
         this.toolRegistry = new AgentToolRegistry(
@@ -1297,11 +1330,11 @@ public final class ChatServer {
         String stage = "authentication";
         try {
             if (authService != null) {
-                if (!database.isSchemaReady()) {
+                if (!chatRepository.isReady()) {
                     send(x, 503, "{\"error\":\"Account storage is starting. Please retry shortly.\"}", "application/json");
                     return;
                 }
-                signedIn = authService.authenticate(cookie(x, "primesupa_session"));
+                signedIn = chatRepository.authenticate(cookie(x, "primesupa_session"));
                 if (signedIn == null) {
                     send(x, 401, "{\"error\":\"Please sign in to continue.\"}", "application/json");
                     return;
@@ -1336,10 +1369,16 @@ public final class ChatServer {
             String chatId = null;
             if (!requestedChatId.isBlank()) {
                 if (signedIn == null || !requestedChatId.matches("[a-fA-F0-9-]{36}")
-                    || database.findConversation(signedIn.id(), requestedChatId) == null) {
+                    || chatRepository.find(signedIn.id(), requestedChatId) == null) {
                     send(x, 404, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Chat not found.")), "application/json"); return;
                 }
                 chatId = requestedChatId;
+            } else if (signedIn != null) {
+                String title = message.strip().substring(0, Math.min(42, message.strip().length()));
+                chatId = java.util.UUID.randomUUID().toString();
+                chatRepository.create(new org.bson.Document("_id", chatId).append("ownerId", signedIn.id())
+                    .append("title", title.isBlank() ? "New chat" : title)
+                    .append("mode", normalizeAssistantMode(input.path("mode").asText("general"))));
             }
             java.util.List<JsonNode> attachments = collectChatAttachments(input);
             if (attachments.size() > MAX_CHAT_ATTACHMENTS) {
@@ -1441,12 +1480,15 @@ public final class ChatServer {
             }
             stage = "response";
             ObjectNode out = JSON.createObjectNode().put("reply", answer);
+            if (chatId != null) out.put("chatId", chatId);
             if (signedIn != null) out.set("user", userJson(signedIn));
             if (saved != null) out.put("savedFile", saved);
             if (!requestTools.researchSources().isEmpty()) out.set("researchSources", requestTools.researchSources());
             if (requestTools.memoryUpdated()) out.put("memoryUpdated", true);
             out.put("model", llm.modelName());
             if (!requestTools.generatedImageIds().isEmpty()) out.set("imageIds", JSON.valueToTree(requestTools.generatedImageIds()));
+            if (requestTools.imageToolCalled()) out.put("imageToolCalled", true);
+            if (requestTools.pdfToolCalled()) out.put("pdfToolCalled", true);
             if (requestTools.imageError() != null) out.put("imageError", requestTools.imageError());
             if (requestTools.generatedPdf() != null) out.set("pdf", requestTools.generatedPdf());
             send(x, 200, JSON.writeValueAsString(out), "application/json");

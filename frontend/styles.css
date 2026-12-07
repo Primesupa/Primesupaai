@@ -2742,15 +2742,17 @@ body.image-lightbox-open{overflow:hidden}
 .pending-attachment-chip .pending-attachment-size{display:block;color:var(--muted);font-size:10px;font-weight:400}
 .message-pdf-card{display:flex;align-items:center;gap:12px;width:min(100%,520px);margin:10px 0;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
 .message-pdf-card .message-pdf-icon{width:42px;height:46px;flex-basis:42px}
-.message-pdf-info{min-width:0;flex:1}
-.message-pdf-info strong{display:block;overflow-wrap:anywhere;font-size:12px;font-weight:650}
+.message-pdf-info{min-width:140px;flex:1 1 140px}
+.message-pdf-info strong{display:block;overflow-wrap:anywhere;word-break:normal;font-size:12px;font-weight:650;line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-height:2.8em}
 .message-pdf-info small{display:block;margin-top:3px;color:var(--muted);font-size:10px}
 .message-pdf-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .message-pdf-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:11px;font-weight:650;white-space:nowrap;cursor:pointer;transition:background .14s,border-color .14s}
 .message-pdf-actions button:hover{background:var(--surface-hover);border-color:var(--color-border-strong)}
 .message-pdf-actions .message-pdf-preview{background:transparent;color:var(--text)}
-.message-pdf-actions .message-pdf-download{background:var(--accent);border-color:var(--accent);color:#fff}
-.message-pdf-actions .message-pdf-download:hover{filter:brightness(.94)}
+.message-pdf-actions .message-pdf-download{background:#A94700;border-color:#A94700;color:#fff}
+.message-pdf-actions .message-pdf-download:hover{background:#873900;border-color:#873900;filter:none}
+.message-pdf-actions .message-pdf-download:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.message-pdf-actions .message-pdf-download:disabled,.message-pdf-actions .message-pdf-download[aria-disabled="true"]{background:#777;border-color:#777;color:#fff;opacity:.72;cursor:not-allowed}
 .message-pdf-actions button:hover{background:var(--surface-hover)}
 body.pdf-preview-open{overflow:hidden}
 .pdf-preview-fallback a{color:var(--accent);text-decoration:underline}
@@ -2771,7 +2773,11 @@ body.pdf-preview-open{overflow:hidden}
 @media(max-width:680px){
   .pdf-preview-modal{padding:0}
   .pdf-preview-panel{width:100%;height:100%;height:100dvh;max-height:100dvh;min-height:0;border:0;border-radius:0}.pdf-preview-fallback{padding:16px;flex-wrap:wrap}.pdf-preview-download{width:100%;min-height:48px}
-  .message-pdf-card{gap:9px;padding:10px}
-  .message-pdf-actions{width:100%;gap:8px}
-  .message-pdf-actions button{flex:1;min-width:0;min-height:44px}
+  .message-pdf-card{flex-wrap:wrap;gap:9px;padding:10px}
+  .message-pdf-card>.message-pdf-icon{flex:0 0 42px}
+  .message-pdf-info{flex:1 1 140px;min-width:140px;max-width:calc(100% - 51px)}
+  .message-pdf-info strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;word-break:normal;line-height:1.4;max-height:2.8em}
+  .message-pdf-info small{overflow-wrap:normal;word-break:normal}
+  .message-pdf-actions{flex:0 0 100%;width:100%;min-width:0;gap:8px}
+  .message-pdf-actions button{flex:1 1 0;min-width:0;min-height:44px}
 }

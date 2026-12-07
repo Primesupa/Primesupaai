@@ -26,6 +26,8 @@ public final class AgentToolRegistry {
     private final java.util.List<String> generatedImageIds = new java.util.ArrayList<>();
     private boolean memoryUpdated;
     private String imageError;
+    private boolean imageToolCalled;
+    private boolean pdfToolCalled;
     private ArrayNode researchSources = JSON.createArrayNode();
     private ObjectNode generatedPdf;
 
@@ -52,6 +54,8 @@ public final class AgentToolRegistry {
     }
     public java.util.List<String> generatedImageIds() { return java.util.List.copyOf(generatedImageIds); }
     public String imageError() { return imageError; }
+    public boolean imageToolCalled() { return imageToolCalled; }
+    public boolean pdfToolCalled() { return pdfToolCalled; }
     public boolean memoryUpdated() { return memoryUpdated; }
     public ArrayNode researchSources() { return researchSources.deepCopy(); }
     public ObjectNode generatedPdf() { return generatedPdf == null ? null : generatedPdf.deepCopy(); }
@@ -91,7 +95,7 @@ public final class AgentToolRegistry {
             "query", "The exact memory key or fact to remove."));
         if (imageGeneration != null && imageGeneration.isEnabled() && ownerId != null && chatId != null && !chatId.isBlank()) {
             declarations.add(declaration("generate_image",
-                "Use this tool only when the user clearly asks for a picture or image. Rewrite the request as a concise English image prompt, preserving the user's meaning and adding no unrequested details.",
+                "Use this tool whenever the user asks you to create, generate, draw, or show an image or picture, in any language. You can create images when this tool is declared; do not claim otherwise. Rewrite the request as a concise English image prompt, preserving the user's meaning and adding no unrequested details.",
                 "prompt", "A faithful English image prompt, maximum 600 characters."));
         }
         declarations.add(declaration("validate_uml",
@@ -201,6 +205,7 @@ public final class AgentToolRegistry {
                     result.put("deleted", deleted);
                 }
                 case "generate_image" -> {
+                    imageToolCalled = true;
                     if (imageGeneration == null || !imageGeneration.isEnabled() || ownerId == null || chatId == null)
                         throw new IllegalArgumentException("Image creation is unavailable in this chat.");
                     String prompt = requiredText(args, "prompt", ImageGenerationService.MAX_PROMPT);
@@ -211,6 +216,7 @@ public final class AgentToolRegistry {
                 }
 
                 case "generate_pdf" -> {
+                    pdfToolCalled = true;
                     if (database == null || ownerId == null || chatId == null || chatId.isBlank())
                         throw new IllegalArgumentException("PDF creation is available only in a signed-in saved chat.");
                     String request = originalUserRequest == null ? "" : originalUserRequest;

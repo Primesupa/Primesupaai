@@ -810,6 +810,13 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
   } else article.append(meta,body);
   if (role === "assistant" && Array.isArray(imageIds) && imageIds.length) {
     const gallery = document.createElement("div"); gallery.className = "generated-image-gallery";
+    let imageSkeleton = null;
+    if (messageOptions.imageToolCalled) {
+      imageSkeleton = document.createElement("div"); imageSkeleton.className = "generated-image-skeleton";
+      imageSkeleton.setAttribute("role","status"); imageSkeleton.setAttribute("aria-live","polite");
+      imageSkeleton.innerHTML = '<div class="generated-image-skeleton-art"></div><span>Creating your image…</span>';
+      gallery.append(imageSkeleton);
+    }
     imageIds.forEach((id, index) => {
       if (!/^[a-f0-9-]{36}$/i.test(id)) return;
       const card = document.createElement("section"); card.className = "generated-image-card";
@@ -821,7 +828,8 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
       const reload = document.createElement("button"); reload.type = "button"; reload.textContent = "Retry";
       reload.addEventListener("click", () => { loadError.hidden = true; image.hidden = false; image.src = imageUrl + "?retry=" + Date.now(); });
       loadError.append(loadErrorText, reload);
-      image.addEventListener("error", () => { image.hidden = true; loadError.hidden = false; });
+      image.addEventListener("load", () => { imageSkeleton?.remove(); imageSkeleton = null; }, { once: true });
+      image.addEventListener("error", () => { image.hidden = true; loadError.hidden = false; imageSkeleton?.remove(); imageSkeleton = null; });
       const open = () => openGeneratedImage(image.src, image.alt);
       image.addEventListener("click", open); image.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });
       const promptText = String(imageAltText || text || "").slice(0, 600);
@@ -1021,23 +1029,20 @@ async function submit(text, attachmentOverride = null) {
   resizeInput();
   const pending = document.createElement("article");
   pending.className = "message assistant pending";
-  const imageIntent = /\b(generate|create|make|draw|paint)\b.{0,50}\b(image|picture|illustration|artwork|photo)\b/i.test(messageText);
-  const pdfIntent = /\b(pdf|as a document|document file|make me a cv|create (?:a )?report|generate (?:a )?invoice|study summary as a file)\b/i.test(messageText);
   const hasPdf = attachments.some(item=>item.mimeType==="application/pdf"||item.file instanceof File);
-  pending.innerHTML = '<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark.svg" alt=""><span>Primesupa</span><span class="thinking-label">Thinking</span></div>' + (imageIntent ? '<div class="generated-image-skeleton" role="status" aria-live="polite"><div class="generated-image-skeleton-art"></div><span>Creating your image…</span></div>' : (pdfIntent ? '<div class="pdf-creating-skeleton" role="status" aria-live="polite"><div class="pdf-creating-skeleton-art"></div><span>Creating your PDF…</span></div>' : '<div class="thinking"><i></i><i></i><i></i><span>Thinking through your question…</span></div>'));
+  pending.innerHTML = '<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark.svg" alt=""><span>Primesupa</span><span class="thinking-label">Thinking</span></div><div class="thinking"><i></i><i></i><i></i><span>Thinking through your question…</span></div>';
   messages.append(pending);
   messages.classList.add("is-generating");
   refreshAssistantToolbarStates();
   scrollMessagesToBottom();
   setBusy(true);
   try {
-    if (pdfIntent && !activeUser) throw new Error("Sign in to create and download a private PDF.");
-    if (activeUser && !activeChatId && (imageIntent || pdfIntent || hasPdf)) {
+    if (activeUser && !activeChatId && hasPdf) {
       const created = await chatApi("/api/chats", "POST", { title: messageText.slice(0, 42) || "New chat", mode: activeChatMode });
       if (created?.id) {
         activeChatId = created.id; activeChatTitle = messageText.slice(0, 42) || "New chat";
         savedChats = [{id:created.id,title:activeChatTitle,mode:activeChatMode,history:[],updatedAt:Date.now(),serverCreated:true}, ...savedChats].slice(0,13);
-      } else throw new Error("Save this chat before attaching a PDF or creating a PDF document.");
+      } else throw new Error("Save this chat before attaching a PDF.");
     }
     if (hasPdf) {
       if (!activeUser || !activeChatId) throw new Error("Sign in and start a saved chat before uploading a PDF.");
@@ -1065,17 +1070,31 @@ async function submit(text, attachmentOverride = null) {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "The request could not be completed.");
     if(data.user&&activeUser){activeUser=data.user;const accountName=document.querySelector(".auth-account-name");if(accountName){accountName.textContent=activeUser.displayName||activeUser.email;accountName.title=activeUser.email;}}
-    const reply = normalizeAssistantText(data.reply || "The assistant returned an empty response.");
+    if(data.chatId&&activeUser){
+      activeChatId=data.chatId;
+      if(!savedChats.some(chat=>chat.id===data.chatId)){
+        activeChatTitle=messageText.slice(0,42)||"New chat";
+        savedChats=[{id:data.chatId,title:activeChatTitle,mode:activeChatMode,history:[],updatedAt:Date.now(),serverCreated:true},...savedChats].slice(0,13);
+      }
+    }
+    if(data.imageToolCalled){
+      pending.querySelector(".thinking")?.remove();
+      pending.querySelector(".thinking-label").textContent="Creating image";
+      pending.insertAdjacentHTML("beforeend",'<div class="generated-image-skeleton" role="status" aria-live="polite"><div class="generated-image-skeleton-art"></div><span>Creating your image…</span></div>');
+    }else if(data.pdfToolCalled){
+      pending.querySelector(".thinking")?.remove();
+      pending.querySelector(".thinking-label").textContent="Creating PDF";
+      pending.insertAdjacentHTML("beforeend",'<div class="pdf-creating-skeleton" role="status" aria-live="polite"><div class="pdf-creating-skeleton-art"></div><span>Creating your PDF…</span></div>');
+    }
+    const reply = normalizeAssistantText(data.imageError ? "Image creation failed: " + data.imageError : (data.pdf?.message || data.reply || "The assistant returned an empty response."));
     pending.remove();
     const assistantMessageId = crypto.randomUUID();
     const assistantMessage = addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated), true, data.researchSources || null, data.imageIds || [], messageText,
-      { messageId: assistantMessageId, suppressToolbar: Boolean(data.imageError), pdf: data.pdf || null });
+      { messageId: assistantMessageId, suppressToolbar: Boolean(data.imageError), pdf: data.pdf || null, imageToolCalled: Boolean(data.imageToolCalled) });
     if (data.imageError) {
-      const errorNote = document.createElement("p"); errorNote.className = "image-generation-error";
-      errorNote.textContent = "Image creation: " + String(data.imageError).slice(0, 300);
       const retry = document.createElement("button"); retry.type = "button"; retry.className = "message-retry"; retry.textContent = "↻ Retry image";
       retry.addEventListener("click", () => { retry.disabled = true; const previous = assistantMessage.previousElementSibling; if (previous?.classList.contains("user")) previous.remove(); assistantMessage.remove(); submit(messageText, attachments); });
-      assistantMessage.append(errorNote, retry);
+      assistantMessage.append(retry);
     }
     conversationHistory.push({ role: "user", content: messageText, messageId: userMessageId, timestamp: Date.now(), mode: activeChatMode, ...(attachments.length ? { attachments } : {}) },
       { role: "assistant", content: reply, messageId: assistantMessageId, timestamp: Date.now(), mode: activeChatMode, model: data.model || "Google Gemini",
@@ -1087,18 +1106,15 @@ async function submit(text, attachmentOverride = null) {
   } catch (error) {
     pending.remove();
     const timedOut = error.name === "TimeoutError" || error.name === "AbortError";
-    const failureMessage = pdfIntent && !timedOut
-      ? "PDF creation failed: " + (error.message || "Please retry.")
-      : (timedOut ? "That took longer than expected. Please try again in a moment."
-        : (error.message && !/GEMINI_|WEB_RESEARCH_|API[_ ]KEY|generativelanguage/i.test(error.message)
-          ? error.message : "I'm having trouble responding right now. Please try again in a moment."));
+    const failureMessage = timedOut ? "That took longer than expected. Please try again in a moment."
+      : (error.message && !/GEMINI_|WEB_RESEARCH_|API[_ ]KEY|generativelanguage/i.test(error.message)
+        ? error.message : "I'm having trouble responding right now. Please try again in a moment.");
     const failed = addMessage("assistant", failureMessage,
       null, false, null, false, true, null, [], "", { suppressToolbar: true });
-    if (pdfIntent) failed.classList.add("pdf-generation-error");
     const retry = document.createElement("button");
     retry.type = "button";
     retry.className = "message-retry";
-    retry.textContent = pdfIntent ? "↻ Retry PDF" : "↻ Retry";
+    retry.textContent = "↻ Retry";
     retry.addEventListener("click", () => {
       retry.disabled = true;
       const previous = failed.previousElementSibling;
