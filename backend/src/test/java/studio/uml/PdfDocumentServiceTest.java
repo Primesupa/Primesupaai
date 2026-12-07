@@ -97,6 +97,15 @@ class PdfDocumentServiceTest {
         assertArrayEquals(expected, MongoDatabaseService.pdfData(decoded));
     }
 
+
+    @Test void pdfThemeDefaultsToNeutralAndRejectsUnlistedThemes() throws Exception {
+        JsonNode input = JSON.readTree("""{"title":"A clean report","template":"report","blocks":[{"type":"paragraph","text":"Readable content."}]}""");
+        String html = PdfDocumentService.html(input, "A clean report", "report", "en", "ltr", "A4", input.path("blocks"));
+        assertTrue(html.contains("#555A60"), "Neutral should be the default PDF theme.");
+        ObjectNode invalid = (ObjectNode) input.deepCopy(); invalid.put("theme", "neon");
+        assertThrows(IllegalArgumentException.class, () -> new PdfDocumentService().generate(invalid));
+    }
+
     @Test void signedInSavedChatRegistersGeneratePdfTool() {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
             AgentToolRegistry registry = new AgentToolRegistry(new CalculatorTool(), new UnitConversionTool(),
@@ -141,7 +150,7 @@ class PdfDocumentServiceTest {
         assertEquals('%', (char) generated.bytes()[0]);
         try (var pdf = Loader.loadPDF(generated.bytes())) {
             assertEquals(1, pdf.getNumberOfPages());
-            assertEquals("Primesupa report document", pdf.getDocumentInformation().getTitle());
+            assertEquals("تقرير تجريبي — Rapport de démonstration", pdf.getDocumentInformation().getTitle());
             assertEquals("Primesupa", pdf.getDocumentInformation().getAuthor());
             assertNotNull(pdf.getDocumentInformation().getCreationDate());
             String extracted = new PDFTextStripper().getText(pdf);

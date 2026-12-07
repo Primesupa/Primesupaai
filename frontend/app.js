@@ -885,7 +885,7 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
     const icon=document.createElement("span");icon.className="message-pdf-icon";icon.textContent="PDF";
     const info=document.createElement("div");info.className="message-pdf-info";
     const title=document.createElement("strong");title.textContent=pdf.title||pdf.fileName||"PDF document";
-    const details=document.createElement("small");details.textContent=[(pdf.pages||1)+" pages",formatFileSize(pdf.size)].join(" · ");info.append(title,details);
+    const details=document.createElement("small");details.textContent=[(pdf.pages||1)+(Number(pdf.pages)===1?" page":" pages"),formatFileSize(pdf.size)].join(" · ");info.append(title,details);
     const actions=document.createElement("div");actions.className="message-pdf-actions";
     const preview=document.createElement("button");preview.type="button";preview.textContent="Preview";preview.addEventListener("click",()=>openPdfPreview(pdf.id,pdf.title||pdf.fileName||"PDF preview"));
     const download=document.createElement("a");download.href="/api/files/"+encodeURIComponent(pdf.id);download.download=pdf.fileName||"primesupa-document.pdf";download.textContent="Download";

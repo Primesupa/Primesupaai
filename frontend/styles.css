@@ -2752,6 +2752,9 @@ body.image-lightbox-open{overflow:hidden}
 .message-pdf-info strong{display:block;overflow-wrap:anywhere;font-size:12px;font-weight:650}
 .message-pdf-info small{display:block;margin-top:3px;color:var(--muted);font-size:10px}
 .message-pdf-actions{display:flex;gap:6px;flex-wrap:wrap}
+.message-pdf-actions button,.message-pdf-actions a{min-height:34px;padding:7px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:11px;font-weight:600;text-decoration:none;cursor:pointer;transition:background .14s,border-color .14s}
+.message-pdf-actions button:hover,.message-pdf-actions a:hover{background:var(--surface-hover);border-color:var(--color-border-strong)}
+
 .message-pdf-actions button{min-height:34px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font-size:11px;cursor:pointer}
 .message-pdf-actions button:hover{background:var(--surface-hover)}
 body.pdf-preview-open{overflow:hidden}
