@@ -1905,7 +1905,10 @@ async function addPendingFiles(files){
   const errors=[];
   for(const file of Array.from(files||[])){
     if(pendingAttachments.length>=MAX_PENDING_ATTACHMENTS){errors.push("You can attach up to 5 files per message.");continue;}
-    const pdf=attachmentIsPdf(file),image=attachmentIsImage(file),text=attachmentIsText(file);
+    let pdfHeader=false;
+    try{const header=new Uint8Array(await file.slice(0,5).arrayBuffer());pdfHeader=header.length===5&&String.fromCharCode(...header)==="%PDF-";}catch(_){}
+    const declaredPdf=attachmentIsPdf(file),pdf=pdfHeader||declaredPdf,image=attachmentIsImage(file),text=attachmentIsText(file);
+    if(pdf&&!pdfHeader){errors.push((file.name||"This file")+" does not contain a valid PDF header.");continue;}
     if(!pdf&&!image&&!text){errors.push((file.name||"This file")+" isn't supported yet. Choose a PDF, image or text file.");continue;}
     if(pdf){
       if(file.size>MAX_PDF_FILE_BYTES){errors.push((file.name||"This PDF")+" is larger than 10 MB.");continue;}
@@ -1913,11 +1916,9 @@ async function addPendingFiles(files){
       const pdfBytes=pendingAttachments.filter(item=>item.mimeType==="application/pdf").reduce((sum,item)=>sum+(Number(item.size)||0),0);
       if(pdfCount>=MAX_PDF_ATTACHMENTS){errors.push("You can attach up to 3 PDFs per message.");continue;}
       if(pdfBytes+file.size>MAX_PDF_TOTAL_BYTES){errors.push("PDF attachments must total 30 MB or less.");continue;}
-      try{
-        const header=new Uint8Array(await file.slice(0,5).arrayBuffer());
-        if(header.length!==5||String.fromCharCode(...header)!=="%PDF-"){errors.push((file.name||"This file")+" does not contain a valid PDF header.");continue;}
-        pendingAttachments.push({id:crypto.randomUUID(),name:(file.name||"document").toLowerCase().endsWith(".pdf")?file.name:(file.name||"document")+".pdf",mimeType:"application/pdf",size:file.size,file});
-      }catch(_){errors.push("Could not verify "+(file.name||"this PDF")+".");}
+      const rawName=file.name||"document";
+      const pdfName=rawName.toLowerCase().endsWith(".pdf")?rawName:rawName.replace(/\.[^.]+$/,"")+".pdf";
+      pendingAttachments.push({id:crypto.randomUUID(),name:pdfName,mimeType:"application/pdf",size:file.size,file});
       continue;
     }
     if(file.size>MAX_ATTACHMENT_FILE_BYTES){errors.push((file.name||"This file")+" is larger than 3 MB.");continue;}
@@ -1959,20 +1960,15 @@ function updatePendingAttachment(){
 }
 input.addEventListener("paste",async event=>{
   const items=Array.from(event.clipboardData?.items||[]);
-  const fileItem=items.find(item=>{if(item.kind!=="file")return false;const file=item.getAsFile();return String(item.type||"").startsWith("image/")||String(item.type||"").toLowerCase()==="application/pdf"||attachmentIsPdf(file||{});});
-  if(!fileItem)return;
-  const source=fileItem.getAsFile();if(!source)return;
+  const files=items.filter(item=>item.kind==="file").map(item=>item.getAsFile()).filter(Boolean);
+  if(!files.length)return;
   event.preventDefault();
-  if(attachmentIsPdf(source)){await addPendingFiles([source]);return;}
-  try{
-    const bitmap=await createImageBitmap(source),canvas=document.createElement("canvas");
-    canvas.width=bitmap.width;canvas.height=bitmap.height;canvas.getContext("2d").drawImage(bitmap,0,0);bitmap.close();
-    const png=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
-    const pasted=new File([png||source],"pasted-image-"+Date.now()+".png",{type:png?"image/png":(source.type||"image/png")});
-    await addPendingFiles([pasted]);
-  }catch(_){
-    await addPendingFiles([new File([source],"pasted-image-"+Date.now()+".png",{type:source.type||"image/png"})]);
+  const supported=[];
+  for(const file of files){
+    if(attachmentIsImage(file)||attachmentIsPdf(file)){supported.push(file);continue;}
+    try{const header=new Uint8Array(await file.slice(0,5).arrayBuffer());if(header.length===5&&String.fromCharCode(...header)==="%PDF-")supported.push(file);}catch(_){}
   }
+  await addPendingFiles(supported.length?supported:files);
 });
 const dropOverlay=document.querySelector("#dropOverlay");
 // Keep the drag surface outside the app shell so it can never participate in its flex/grid layout.
