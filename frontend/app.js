@@ -2768,6 +2768,22 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       const legal=add("div","account-setting-links");
       for(const [label,href] of [["Privacy policy","/privacy"],["Terms of service","/terms"]]){const link=document.createElement("a");link.className="account-panel-link";link.href=href;link.target="_blank";link.rel="noopener noreferrer";link.textContent=label;legal.append(link);}
       accountPanelContent.append(legal);
+      add("h4","","Data controls");
+      add("p","account-panel-description","Download a copy of your profile, conversations, saved memories, feedback and generated file details.");
+      const exportButton=add("button","memory-clear-button","Export my data");exportButton.type="button";
+      const exportStatus=add("p","account-panel-description","Your export contains file details, not the file contents.");
+      exportButton.addEventListener("click",async()=>{
+        exportButton.disabled=true;exportStatus.textContent="Preparing your data export…";
+        try{
+          const response=await fetch("/api/data-export",{method:"POST",credentials:"same-origin",
+            headers:{"X-CSRF-Token":csrfToken,"X-Requested-With":"XMLHttpRequest"}});
+          if(!response.ok){const result=await response.json().catch(()=>({}));throw new Error(result.error||"Your data could not be exported. Please try again.");}
+          const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement("a");
+          link.href=url;link.download="primesupa-data-export.json";document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+          exportStatus.textContent="Your data export has been downloaded.";
+        }catch(error){exportStatus.textContent=error.message||"Your data could not be exported. Please try again.";}
+        finally{exportButton.disabled=false;}
+      });
 
 }else if(section==="personalization"){
       add("h4","",data[2]);add("p","account-panel-description",data[3]);

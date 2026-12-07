@@ -221,12 +221,24 @@ public final class ChatServer {
     private final ImageGenerationService imageGeneration;
     private final ImageRepository imageRepository;
     private final FeedbackRepository feedbackRepository;
+    private final DataExportRepository dataExportRepository;
+    private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Long>> DATA_EXPORT_WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
     private final ChatRepository chatRepository;
     private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Long>> FEEDBACK_WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
     interface FeedbackRepository {
         boolean isReady();
         AuthService.User authenticate(String rawToken);
         boolean update(String ownerId, String conversationId, String messageId, String feedback, String reason, String text);
+    }
+    interface DataExportRepository {
+        boolean isReady();
+        AuthService.User authenticate(String rawToken);
+        org.bson.Document findUser(String ownerId);
+        java.util.List<org.bson.Document> conversations(String ownerId);
+        java.util.List<org.bson.Document> messages(String ownerId, String conversationId);
+        java.util.List<org.bson.Document> memories(String ownerId);
+        java.util.List<org.bson.Document> images(String ownerId);
+        java.util.List<org.bson.Document> pdfs(String ownerId);
     }
     interface ChatRepository {
         boolean isReady();
@@ -276,6 +288,14 @@ public final class ChatServer {
                MongoDatabaseService database, AuthService authService, ImageRepository imageRepository,
                FeedbackRepository feedbackRepository, ChatRepository chatRepository,
                ImageGenerationService imageGenerationOverride) {
+        this(llm, workspace, frontend, tavilyApiKey, database, authService, imageRepository,
+            feedbackRepository, chatRepository, imageGenerationOverride, null);
+    }
+
+    ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey,
+               MongoDatabaseService database, AuthService authService, ImageRepository imageRepository,
+               FeedbackRepository feedbackRepository, ChatRepository chatRepository,
+               ImageGenerationService imageGenerationOverride, DataExportRepository dataExportRepository) {
         this.llm = llm;
         this.database = database == null ? MongoDatabaseService.disabled() : database;
         this.authService = authService;
@@ -314,6 +334,30 @@ public final class ChatServer {
                     feedback, reason, text);
             }
         } : feedbackRepository;
+        this.dataExportRepository = dataExportRepository == null ? new DataExportRepository() {
+            @Override public boolean isReady() { return ChatServer.this.database.isSchemaReady(); }
+            @Override public AuthService.User authenticate(String rawToken) {
+                return ChatServer.this.authService == null ? null : ChatServer.this.authService.authenticate(rawToken);
+            }
+            @Override public org.bson.Document findUser(String ownerId) {
+                return ChatServer.this.database.findUserById(ownerId);
+            }
+            @Override public java.util.List<org.bson.Document> conversations(String ownerId) {
+                return ChatServer.this.database.listConversations(ownerId);
+            }
+            @Override public java.util.List<org.bson.Document> messages(String ownerId, String conversationId) {
+                return ChatServer.this.database.findConversationMessages(ownerId, conversationId);
+            }
+            @Override public java.util.List<org.bson.Document> memories(String ownerId) {
+                return ChatServer.this.database.findMemories(ownerId, 50);
+            }
+            @Override public java.util.List<org.bson.Document> images(String ownerId) {
+                return ChatServer.this.database.listGeneratedImageMetadata(ownerId);
+            }
+            @Override public java.util.List<org.bson.Document> pdfs(String ownerId) {
+                return ChatServer.this.database.listGeneratedPdfMetadata(ownerId);
+            }
+        } : dataExportRepository;
         this.imageGeneration = imageGenerationOverride == null
             ? new ImageGenerationService(System.getenv("CLOUDFLARE_ACCOUNT_ID"),
                 System.getenv("CLOUDFLARE_AI_TOKEN"), System.getenv("IMAGE_DAILY_CAP"), this.database)
@@ -418,6 +462,7 @@ public final class ChatServer {
         server.createContext("/api/chats", this::chats);
         server.createContext("/api/chat-export-pdf", this::exportChatPdf);
         server.createContext("/api/message-feedback", this::messageFeedback);
+        server.createContext("/api/data-export", this::exportData);
         server.createContext("/api/memories", this::memories);
         server.createContext("/", this::staticFiles);
         this.httpExecutor = java.util.concurrent.Executors.newFixedThreadPool(12);
@@ -700,6 +745,102 @@ public final class ChatServer {
     private static String sessionHintCookie(HttpExchange x, boolean clear) {
         return "primesupa_session_hint=1; Path=/; SameSite=Lax"
             + (isHttps(x) ? "; Secure" : "") + (clear ? "; Max-Age=0" : "; Max-Age=2592000");
+    }
+
+    static boolean allowDataExport(String ownerId, long nowMillis) {
+        if (ownerId == null || ownerId.isBlank()) return false;
+        java.util.ArrayDeque<Long> window = DATA_EXPORT_WINDOWS.computeIfAbsent(ownerId, ignored -> new java.util.ArrayDeque<>());
+        synchronized (window) {
+            long cutoff = nowMillis - 24L * 60L * 60L * 1000L;
+            while (!window.isEmpty() && window.peekFirst() <= cutoff) window.removeFirst();
+            if (window.size() >= 3) return false;
+            window.addLast(nowMillis);
+            return true;
+        }
+    }
+
+    private void exportData(HttpExchange x) throws IOException {
+        if (!"POST".equalsIgnoreCase(x.getRequestMethod())) { sendError(x, 405, "POST required"); return; }
+        if (dataExportRepository == null || !dataExportRepository.isReady()) {
+            sendError(x, 503, "Your data is temporarily unavailable. Please try again."); return;
+        }
+        if (!sameOrigin(x) || !validCsrf(x)) {
+            sendError(x, 403, "Request verification failed. Refresh and try again."); return;
+        }
+        try {
+            AuthService.User user = dataExportRepository.authenticate(cookie(x, "primesupa_session"));
+            if (user == null) { sendError(x, 401, "Your session expired. Sign in again."); return; }
+            if (!allowDataExport(user.id(), System.currentTimeMillis())) {
+                x.getResponseHeaders().set("Retry-After", "86400");
+                sendError(x, 429, "You can export your data up to 3 times per day. Please try again tomorrow."); return;
+            }
+            ObjectNode export = buildUserDataExport(dataExportRepository, user.id());
+            x.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"primesupa-data-export.json\"");
+            send(x, 200, JSON.writeValueAsString(export), "application/json");
+        } catch (Exception failure) {
+            System.err.println("Data export failed (" + failure.getClass().getSimpleName() + ").");
+            sendError(x, 503, "Your data could not be exported right now. Please try again.");
+        }
+    }
+
+    static ObjectNode buildUserDataExport(DataExportRepository repository, String ownerId) {
+        ObjectNode root = JSON.createObjectNode();
+        root.put("format", "primesupa-data-export");
+        root.put("version", 1);
+        root.put("exportedAt", java.time.Instant.now().toString());
+
+        org.bson.Document user = repository.findUser(ownerId);
+        ObjectNode profile = root.putObject("profile");
+        copyExportFields(user, profile, "email", "displayName", "picture", "emailVerified",
+            "authProviders", "createdAt", "updatedAt");
+
+        var chats = root.putArray("chats");
+        var feedback = root.putArray("feedback");
+        for (org.bson.Document conversation : repository.conversations(ownerId)) {
+            ObjectNode chat = chats.addObject();
+            copyExportFields(conversation, chat, "title", "createdAt", "updatedAt", "lastActivityAt", "mode", "assistantMode");
+            var messages = chat.putArray("messages");
+            String title = conversation.getString("title");
+            for (org.bson.Document message : repository.messages(ownerId, conversation.getString("_id"))) {
+                ObjectNode item = messages.addObject();
+                copyExportFields(message, item, "role", "content", "createdAt", "feedback", "feedbackReason",
+                    "feedbackText", "feedbackUpdatedAt");
+                String rating = message.getString("feedback");
+                if (rating != null && !rating.isBlank()) {
+                    ObjectNode itemFeedback = feedback.addObject();
+                    if (title != null) itemFeedback.put("chatTitle", title);
+                    copyExportFields(message, itemFeedback, "content", "feedback", "feedbackReason",
+                        "feedbackText", "feedbackUpdatedAt");
+                }
+            }
+        }
+
+        var memories = root.putArray("memories");
+        for (org.bson.Document memory : repository.memories(ownerId)) {
+            ObjectNode item = memories.addObject();
+            copyExportFields(memory, item, "key", "content", "createdAt", "updatedAt");
+        }
+
+        ObjectNode files = root.putObject("generatedFiles");
+        var images = files.putArray("images");
+        for (org.bson.Document image : repository.images(ownerId)) {
+            ObjectNode item = images.addObject();
+            copyExportFields(image, item, "fileName", "contentType", "mimeType", "size", "createdAt", "expiresAt");
+        }
+        var pdfs = files.putArray("pdfs");
+        for (org.bson.Document pdf : repository.pdfs(ownerId)) {
+            ObjectNode item = pdfs.addObject();
+            copyExportFields(pdf, item, "fileName", "title", "pages", "size", "createdAt");
+        }
+        return root;
+    }
+
+    private static void copyExportFields(org.bson.Document source, ObjectNode target, String... fields) {
+        if (source == null) return;
+        for (String field : fields) {
+            Object value = source.get(field);
+            if (value != null) target.set(field, JSON.valueToTree(value));
+        }
     }
 
     private void messageFeedback(HttpExchange x) throws IOException {

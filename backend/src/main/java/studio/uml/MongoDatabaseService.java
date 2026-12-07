@@ -533,6 +533,18 @@ public final class MongoDatabaseService implements AutoCloseable {
         if (ownerId != null && !ownerId.isBlank()) collection("images").deleteMany(Filters.eq("ownerId", ownerId));
     }
 
+    public java.util.List<Document> listGeneratedImageMetadata(String ownerId) {
+        return collection("images").find(Filters.eq("ownerId", ownerId))
+            .projection(new Document("_id", 0).append("ownerId", 0).append("conversationId", 0).append("data", 0))
+            .sort(Sorts.descending("createdAt")).into(new java.util.ArrayList<>());
+    }
+
+    public java.util.List<Document> listGeneratedPdfMetadata(String ownerId) {
+        return collection("pdf_files").find(Filters.eq("ownerId", ownerId))
+            .projection(new Document("_id", 0).append("ownerId", 0).append("conversationId", 0).append("data", 0))
+            .sort(Sorts.descending("createdAt")).into(new java.util.ArrayList<>());
+    }
+
     public void deleteAccountData(String ownerId) {
         if (ownerId == null || ownerId.isBlank()) return;
         deleteUserImages(ownerId);
