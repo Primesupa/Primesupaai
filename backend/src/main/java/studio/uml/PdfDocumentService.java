@@ -67,7 +67,7 @@ public final class PdfDocumentService {
         if(bytes.length>MAX_BYTES)throw new IllegalArgumentException("PDF_TOO_LARGE");
         try(PDDocument pdf=Loader.loadPDF(bytes)){
             int pages=pdf.getNumberOfPages();if(pages<1||pages>MAX_PAGES)throw new IllegalArgumentException("PDF_TOO_MANY_PAGES");
-            var info=pdf.getDocumentInformation();info.setTitle(title);info.setAuthor("Primesupa");info.setCreator("Primesupa");info.setProducer("Primesupa");
+            var info=pdf.getDocumentInformation();info.setTitle("Primesupa " + template + " document");info.setAuthor("Primesupa");info.setCreator("Primesupa");info.setProducer("Primesupa");
             info.setCreationDate(java.util.GregorianCalendar.from(java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC)));
             ByteArrayOutputStream finalOut=new ByteArrayOutputStream(bytes.length);pdf.save(finalOut);bytes=finalOut.toByteArray();
             if(bytes.length>MAX_BYTES)throw new IllegalArgumentException("PDF_TOO_LARGE");
@@ -81,12 +81,12 @@ public final class PdfDocumentService {
         StringBuilder body=new StringBuilder();
         for(JsonNode x:blocks){if(!x.isObject())throw new IllegalArgumentException("Invalid block.");String type=x.path("type").asText("");
             switch(type){
-            case "heading"->{int level=x.path("level").asInt(2);if(level<1||level>3)throw new IllegalArgumentException("Heading level must be 1 to 3.");body.append("<h").append(level).append(">").append(esc(txt(x,"text",5000))).append("</h").append(level).append(">");}
-            case "paragraph"->body.append("<p>").append(esc(txt(x,"text",12000))).append("</p>");
-            case "bullet_list","numbered_list"->{JsonNode items=x.path("items");if(!items.isArray()||items.isEmpty()||items.size()>100)throw new IllegalArgumentException("Invalid list.");String tag=type.equals("bullet_list")?"ul":"ol";body.append("<").append(tag).append(">");for(JsonNode i:items)body.append("<li>").append(esc(i.asText(""))).append("</li>");body.append("</").append(tag).append(">");}
-            case "table"->{JsonNode h=x.path("header"),rows=x.path("rows");if(!h.isArray()||h.isEmpty()||h.size()>12||!rows.isArray()||rows.size()>100)throw new IllegalArgumentException("Invalid table.");body.append("<table><thead><tr>");for(JsonNode c:h)body.append("<th>").append(esc(c.asText(""))).append("</th>");body.append("</tr></thead><tbody>");for(JsonNode row:rows){if(!row.isArray()||row.size()!=h.size())throw new IllegalArgumentException("Table row mismatch.");body.append("<tr>");for(JsonNode c:row)body.append("<td>").append(esc(c.asText(""))).append("</td>");body.append("</tr>");}body.append("</tbody></table>");}
-            case "code"->body.append("<pre>").append(esc(txt(x,"text",12000))).append("</pre>");
-            case "quote"->body.append("<blockquote>").append(esc(txt(x,"text",8000))).append("</blockquote>");
+            case "heading"->{int level=x.path("level").asInt(2);if(level<1||level>3)throw new IllegalArgumentException("Heading level must be 1 to 3.");String value=txt(x,"text",5000);body.append("<h").append(level).append(directionAttribute(value)).append(">").append(esc(value)).append("</h").append(level).append(">");}
+            case "paragraph"->{String value=txt(x,"text",12000);body.append("<p").append(directionAttribute(value)).append(">").append(esc(value)).append("</p>");}
+            case "bullet_list","numbered_list"->{JsonNode items=x.path("items");if(!items.isArray()||items.isEmpty()||items.size()>100)throw new IllegalArgumentException("Invalid list.");String tag=type.equals("bullet_list")?"ul":"ol";body.append("<").append(tag).append(">");for(JsonNode i:items){String value=i.asText("");body.append("<li").append(directionAttribute(value)).append(">").append(esc(value)).append("</li>");}body.append("</").append(tag).append(">");}
+            case "table"->{JsonNode h=x.path("header"),rows=x.path("rows");if(!h.isArray()||h.isEmpty()||h.size()>12||!rows.isArray()||rows.size()>100)throw new IllegalArgumentException("Invalid table.");body.append("<table><thead><tr>");for(JsonNode c:h){String value=c.asText("");body.append("<th").append(directionAttribute(value)).append(">").append(esc(value)).append("</th>");}body.append("</tr></thead><tbody>");for(JsonNode row:rows){if(!row.isArray()||row.size()!=h.size())throw new IllegalArgumentException("Table row mismatch.");body.append("<tr>");for(JsonNode c:row){String value=c.asText("");body.append("<td").append(directionAttribute(value)).append(">").append(esc(value)).append("</td>");}body.append("</tr>");}body.append("</tbody></table>");}
+            case "code"->body.append("<pre dir='ltr'>").append(esc(txt(x,"text",12000))).append("</pre>");
+            case "quote"->{String value=txt(x,"text",8000);body.append("<blockquote").append(directionAttribute(value)).append(">").append(esc(value)).append("</blockquote>");}
             case "divider"->body.append("<hr/>");case "page_break"->body.append("<div class='break'></div>");
             default->throw new IllegalArgumentException("Unsupported block type.");
             }
@@ -95,15 +95,22 @@ public final class PdfDocumentService {
         String subtitle=esc(clean(in.path("subtitle").asText(""),300)),author=esc(clean(in.path("author").asText(""),160)),date=esc(clean(in.path("date").asText(""),80));
         String quoteBorder = "rtl".equals(dir) ? "border-right" : "border-left";
         return "<?xml version='1.0' encoding='UTF-8'?>\n<!DOCTYPE html><html xmlns='http://www.w3.org/1999/xhtml' lang='"+lang+"' dir='"+dir+"'><head><meta http-equiv='Content-Type' content='text/html; charset=UTF-8'/><style>"
-        +"@page{size:"+("LETTER".equals(size)?"Letter":"A4")+";margin:20mm 18mm 20mm;@bottom-center{content:counter(pages) ' of ' counter(page) ' Page';font:9pt 'Noto Sans';color:#777}}"
+        +"@page{size:"+("LETTER".equals(size)?"Letter":"A4")+";margin:20mm 18mm 20mm;@bottom-center{content:counter(pages) ' of ' counter(page) '\\00A0Page';font:9pt 'Noto Sans';color:#777}}"
         +"html,body{font-family:'Noto Sans','Noto Sans Arabic';font-size:10.5pt;line-height:1.55;color:#242424}body{direction:"+dir+"}.header{border-bottom:2px solid #F6821F;padding-bottom:12pt;margin-bottom:22pt}"
         +"body.template-cv h1{font-size:29pt}body.template-cv h2{border-bottom:1px solid #e8e3dc;padding-bottom:4pt}body.template-invoice table{margin-top:20pt}body.template-letter .header{margin-bottom:30pt}body.template-report .header{padding-bottom:16pt}"
         +"h1{font-size:25pt;line-height:1.2;margin:0 0 5pt;color:#F6821F}h2{font-size:17pt;margin:20pt 0 8pt;color:#F6821F}h3{font-size:13pt;margin:15pt 0 6pt;color:#F6821F}"
         +"p{margin:0 0 9pt;orphans:3;widows:3}li{margin:0 0 4pt}table{width:100%;border-collapse:collapse;margin:12pt 0}thead{display:table-header-group}tr{page-break-inside:avoid}th{background:#f4f1ec}th,td{border:1px solid #dedbd6;padding:7pt;text-align:start;vertical-align:top}pre{white-space:pre-wrap;background:#f5f5f3;padding:10pt;font-size:8.5pt;page-break-inside:avoid}blockquote{margin:10pt 0;padding:7pt 12pt;"+quoteBorder+":3px solid #F6821F;background:#faf8f5}hr{border:0;border-top:1px solid #e2ded8;margin:17pt 0}.break{page-break-before:always}.meta{font-size:9pt;color:#777;margin-top:3pt}.footer{position:fixed;bottom:-13mm;left:0;right:0;text-align:center;font-size:8pt;color:#777}</style></head><body class='template-"+template+"'>"
-        +"<header class='header'><h1>"+esc(title)+"</h1>"+(subtitle.isBlank()?"":"<div>"+subtitle+"</div>")+(author.isBlank()&&date.isBlank()?"":"<div class='meta'>"+author+(author.isBlank()||date.isBlank()?"":" · ")+date+"</div>")+"</header><main>"+body+"</main><div class='footer'>Primesupa</div></body></html>";
+        +"<header class='header'><h1"+directionAttribute(title)+">"+esc(title)+"</h1>"+(subtitle.isBlank()?"":"<div"+directionAttribute(in.path("subtitle").asText(""))+">"+subtitle+"</div>")+(author.isBlank()&&date.isBlank()?"":"<div class='meta'"+directionAttribute(author+" "+date)+">"+author+(author.isBlank()||date.isBlank()?"":" · ")+date+"</div>")+"</header><main>"+body+"</main><div class='footer'>Primesupa</div></body></html>";
     }
     private static String txt(JsonNode n,String k,int max){String s=n.path(k).asText("");if(s.length()>max)throw new IllegalArgumentException("PDF block text too long.");return s;}
     private static String clean(String s,int max){if(s==null)return "";s=s.replaceAll("[\\p{Cntrl}&&[^\\n\\t]]","").strip();return s.substring(0,Math.min(max,s.length()));}
+    static String directionAttribute(String value){
+        boolean arabic=value.codePoints().anyMatch(cp->Character.UnicodeScript.of(cp)==Character.UnicodeScript.ARABIC);
+        boolean latin=value.codePoints().anyMatch(cp->Character.isLetter(cp)&&Character.UnicodeScript.of(cp)!=Character.UnicodeScript.ARABIC);
+        if(arabic&&!latin)return " dir='rtl'";
+        if(latin&&!arabic)return " dir='ltr'";
+        return "";
+    }
     static String esc(String s){return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&#39;");}
     public static boolean unsafe(String request) { return unsafe(request, ""); }
     public static boolean unsafe(String request, String documentContent) {

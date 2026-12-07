@@ -33,6 +33,20 @@ class PdfDocumentServiceTest {
         assertTrue(html.contains("&amp; text"));
     }
 
+    @Test void assignsIndependentDirectionsToPureArabicAndLatinBlocks() throws Exception {
+        JsonNode input = JSON.readTree("""
+            {"blocks":[
+              {"type":"paragraph","text":"هذا نص عربي"},
+              {"type":"paragraph","text":"Ce document français."},
+              {"type":"paragraph","text":"هذا document mixte"}
+            ]}
+            """);
+        String html = PdfDocumentService.html(input, "Test", "document", "ar", "rtl", "A4", input.path("blocks"));
+        assertTrue(html.contains("<p dir='rtl'>هذا نص عربي</p>"));
+        assertTrue(html.contains("<p dir='ltr'>Ce document français.</p>"));
+        assertTrue(html.contains("<p>هذا document mixte</p>"));
+    }
+
     @Test void pdfMagicAndConfiguredLimitsAreEnforced() {
         assertTrue(ChatServer.validPdfBytes("%PDF-1.7".getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
         assertFalse(ChatServer.validPdfBytes("hello".getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
@@ -121,6 +135,9 @@ class PdfDocumentServiceTest {
         assertEquals('%', (char) generated.bytes()[0]);
         try (var pdf = Loader.loadPDF(generated.bytes())) {
             assertEquals(1, pdf.getNumberOfPages());
+            assertEquals("Primesupa report document", pdf.getDocumentInformation().getTitle());
+            assertEquals("Primesupa", pdf.getDocumentInformation().getAuthor());
+            assertNotNull(pdf.getDocumentInformation().getCreationDate());
             String extracted = new PDFTextStripper().getText(pdf);
             assertTrue(extracted.contains("التقرير"), "Arabic text should be extractable: " + extracted);
             assertTrue(extracted.contains("français"), "French text should be extractable: " + extracted);
