@@ -440,7 +440,13 @@ public final class ChatServer {
                 .add("convert_units").add("get_current_time").add("plantuml-save").add("plantuml-render");
             send(x, 200, JSON.writeValueAsString(health), "application/json");
         });
-        server.createContext("/api/public-config", x -> { if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return; } ObjectNode config = JSON.createObjectNode().put("lastUpdated", "7 December 2026"); String contact = System.getenv().getOrDefault("CONTACT_EMAIL", "").strip(); if (!contact.isBlank() && contact.length() <= 254 && contact.matches("(?i)^[A-Z0-9._%+\\-]+@[A-Z0-9.\\-]+\\.[A-Z]{2,}$")) config.put("contactEmail", contact); send(x, 200, JSON.writeValueAsString(config), "application/json"); });
+        server.createContext("/api/public-config", x -> { if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return; } ObjectNode config = JSON.createObjectNode().put("lastUpdated", "7 December 2026");
+            try {
+                config.put("termsSha256", sha256(frontend.resolve("terms.html")));
+                config.put("privacySha256", sha256(frontend.resolve("privacy.html")));
+            } catch (Exception integrityFailure) {
+                System.err.println("Legal document integrity metadata unavailable.");
+            } String contact = System.getenv().getOrDefault("CONTACT_EMAIL", "").strip(); if (!contact.isBlank() && contact.length() <= 254 && contact.matches("(?i)^[A-Z0-9._%+\\-]+@[A-Z0-9.\\-]+\\.[A-Z]{2,}$")) config.put("contactEmail", contact); send(x, 200, JSON.writeValueAsString(config), "application/json"); });
         server.createContext("/api/auth/config", this::authConfig);
         server.createContext("/api/auth/me", this::authMe);
         server.createContext("/api/auth/profile", this::authProfile);
@@ -463,6 +469,7 @@ public final class ChatServer {
         server.createContext("/api/chat-export-pdf", this::exportChatPdf);
         server.createContext("/api/message-feedback", this::messageFeedback);
         server.createContext("/api/data-export", this::exportData);
+        server.createContext("/api/usage", this::usage);
         server.createContext("/api/memories", this::memories);
         server.createContext("/", this::staticFiles);
         this.httpExecutor = java.util.concurrent.Executors.newFixedThreadPool(12);
@@ -477,6 +484,28 @@ public final class ChatServer {
         if (httpExecutor != null) httpExecutor.shutdownNow();
     }
 
+
+    private void usage(HttpExchange x) throws IOException {
+        if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { sendError(x, 405, "GET required"); return; }
+        if (authService == null || !database.isSchemaReady()) { sendError(x, 503, "Usage information is temporarily unavailable."); return; }
+        try {
+            AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
+            if (user == null) { sendError(x, 401, "Your session expired. Sign in again."); return; }
+            long now = System.currentTimeMillis();
+            ObjectNode result = JSON.createObjectNode();
+            boolean imagesEnabled = imageGeneration != null && imageGeneration.isEnabled();
+            result.put("imagesEnabled", imagesEnabled);
+            result.put("imagesUsed", imageGeneration == null ? 0 : imageGeneration.imagesUsedToday(user.id(), now));
+            result.put("imagesLimit", 15);
+            result.put("pdfsUsed", database.pdfsGeneratedToday(user.id(), new java.util.Date(now)));
+            result.put("pdfsLimit", 30);
+            result.put("pdfHourlyLimit", 10);
+            send(x, 200, JSON.writeValueAsString(result), "application/json");
+        } catch (Exception failure) {
+            System.err.println("Usage lookup failed (" + failure.getClass().getSimpleName() + ").");
+            sendError(x, 503, "Usage information is temporarily unavailable. Please try again.");
+        }
+    }
 
     private void deleteAccount(HttpExchange x) throws IOException {
         if (!"DELETE".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"DELETE required\"}", "application/json"); return; }
@@ -1783,13 +1812,21 @@ public final class ChatServer {
         else if (path.equals("/")) path = "/index.html";
         Path file = frontend.resolve(path.substring(1)).normalize();
         if (!file.startsWith(frontend.normalize()) || !Files.isRegularFile(file)) {
-            send(x, 404, "Not found", "text/plain");
+            Path notFound = frontend.resolve("404.html");
+            send(x, 404, Files.isRegularFile(notFound) ? Files.readString(notFound) : "Page not found", "text/html");
             return;
         }
         String type = file.toString().endsWith(".css") ? "text/css"
             : file.toString().endsWith(".js") ? "text/javascript"
-            : file.toString().endsWith(".svg") ? "image/svg+xml" : "text/html";
-        send(x, 200, Files.readString(file), type);
+            : file.toString().endsWith(".svg") ? "image/svg+xml"
+            : file.toString().endsWith(".json") ? "application/json" : "text/html";
+        try {
+            send(x, 200, Files.readString(file), type);
+        } catch (IOException failure) {
+            Path serverError = frontend.resolve("500.html");
+            send(x, 500, Files.isRegularFile(serverError) ? Files.readString(serverError)
+                : "Primesupa is temporarily unavailable. Please try again.", "text/html");
+        }
     }
 
     private static void send(HttpExchange x, int status, String body, String type) throws IOException {

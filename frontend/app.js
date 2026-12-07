@@ -1,3 +1,31 @@
+(function(){
+  const nativeFetch=window.fetch.bind(window);
+  window.fetch=async function(resource,options){
+    const raw=typeof resource==="string"?resource:(resource&&resource.url)||"";
+    const isApi=raw.startsWith("/api/")||raw.includes(window.location.origin+"/api/");
+    try{
+      const response=await nativeFetch(resource,options);
+      if(isApi){
+        const banner=document.getElementById("serviceStatusBanner");
+        const message=document.getElementById("serviceStatusMessage");
+        if(banner&&message){
+          if((response.status===502||response.status===503||response.status===504)&&!raw.includes("/api/auth/")){
+            message.textContent="Primesupa is temporarily unavailable. Your unsent draft stays saved in this tab.";
+            banner.hidden=false;
+          }else if(response.status===401&&!raw.includes("/api/auth/")&&document.querySelector(".auth-account")){
+            message.textContent="Your session expired. Your unsent draft stays saved. Sign in again to continue.";
+            banner.hidden=false;
+          }else if(response.ok){banner.hidden=true;}
+        }
+      }
+      return response;
+    }catch(error){
+      if(isApi){const banner=document.getElementById("serviceStatusBanner"),message=document.getElementById("serviceStatusMessage");
+        if(banner&&message){message.textContent="Connection interrupted. Your unsent draft stays saved. Retry when the service is available.";banner.hidden=false;}}
+      throw error;
+    }
+  };
+})();
 const form = document.querySelector("#chatForm");
 const input = document.querySelector("#message");
 const messages = document.querySelector("#messages");
@@ -2785,6 +2813,22 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
         finally{exportButton.disabled=false;}
       });
 
+      add("h4","","Usage today");
+      const usageStatus=add("p","account-panel-description","Loading your current usage…");
+      const usageRefresh=add("button","memory-clear-button","Refresh usage");usageRefresh.type="button";
+      const refreshUsage=async()=>{
+        usageRefresh.disabled=true;
+        try{
+          const response=await fetch("/api/usage",{credentials:"same-origin",cache:"no-store"});
+          const usage=await response.json().catch(()=>({}));
+          if(!response.ok)throw new Error(usage.error||"Usage information is unavailable.");
+          usageStatus.textContent=(usage.imagesEnabled?("Images: "+usage.imagesUsed+" of "+usage.imagesLimit+" today. "):"Images: currently unavailable. ")
+            +"PDFs: "+usage.pdfsUsed+" of "+usage.pdfsLimit+" today.";
+        }catch(error){usageStatus.textContent=error.message||"Usage information is unavailable.";}
+        finally{usageRefresh.disabled=false;}
+      };
+      usageRefresh.addEventListener("click",refreshUsage);refreshUsage();
+
       add("h4","","Delete account");
       add("p","account-panel-description","Permanently delete your account, conversations, memories, generated images and PDFs, and active sessions. This cannot be undone.");
       const deleteConfirm=add("input","account-panel-delete-input");
@@ -2800,7 +2844,12 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
             headers:{"X-CSRF-Token":csrfToken,"X-Requested-With":"XMLHttpRequest","X-Account-Deletion-Confirmation":deleteConfirm.value}});
           const result=await response.json().catch(()=>({}));
           if(!response.ok)throw new Error(result.error||"Your account could not be deleted. Please try again.");
-          activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();accountPanel.hidden=true;
+          try{
+            localStorage.removeItem(activeStoreKey);localStorage.removeItem(CHAT_STORE_KEY);
+            if(draftStorageKey)sessionStorage.removeItem(draftStorageKey);
+            sessionStorage.removeItem(DRAFT_STORE_KEY);
+          }catch(_){}
+          activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();input.value="";draftStorageKey=null;accountPanel.hidden=true;
           document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);
           errorBox.textContent="Your account has been permanently deleted.";
         }catch(error){

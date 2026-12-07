@@ -506,6 +506,14 @@ public final class MongoDatabaseService implements AutoCloseable {
         long daily = collection("pdf_generation_quota").countDocuments(Filters.and(Filters.eq("ownerId", ownerId), Filters.gte("createdAt", new java.util.Date(day))));
         return PdfQuotaPolicy.allowed(hourly, daily);
     }
+    public long pdfsGeneratedToday(String ownerId, java.util.Date now) {
+        if (ownerId == null || ownerId.isBlank() || now == null) return 0;
+        java.time.Instant midnight = now.toInstant().atZone(java.time.ZoneOffset.UTC)
+            .toLocalDate().atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
+        return collection("pdf_generation_quota").countDocuments(Filters.and(
+            Filters.eq("ownerId", ownerId), Filters.gte("createdAt", java.util.Date.from(midnight))));
+    }
+
     public void recordPdfGeneration(String ownerId, String pdfId) {
         if (ownerId == null || ownerId.isBlank() || pdfId == null || pdfId.isBlank()) throw new IllegalArgumentException("Invalid PDF quota record.");
         collection("pdf_generation_quota").insertOne(new Document("ownerId", ownerId).append("pdfId", pdfId).append("createdAt", new java.util.Date()));

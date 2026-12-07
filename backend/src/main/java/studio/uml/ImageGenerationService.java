@@ -154,6 +154,15 @@ public final class ImageGenerationService {
         }
     }
 
+    public int imagesUsedToday(String ownerId, long nowMillis) {
+        if (ownerId == null || ownerId.isBlank()) return 0;
+        long day = Instant.ofEpochMilli(nowMillis).atZone(ZoneOffset.UTC).truncatedTo(ChronoUnit.DAYS).toInstant().toEpochMilli();
+        synchronized (ImageGenerationService.class) {
+            Window usage = USER_DAILY.get(ownerId);
+            return usage != null && usage.start == day ? usage.count : 0;
+        }
+    }
+
     static String userMessageForStatus(int status) {
         return switch (status) {
             case 401, 403 -> "Image provider credentials are not authorised.";

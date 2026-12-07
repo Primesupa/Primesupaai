@@ -25,6 +25,10 @@
       <span class="app-loading-footnote">A moment while everything gets ready</span>
     </div>
   </section>
+  <div class="service-status-banner" id="serviceStatusBanner" role="status" aria-live="polite" hidden>
+    <span id="serviceStatusMessage">Primesupa is temporarily unavailable. Your unsent draft stays saved in this tab.</span>
+    <button type="button" aria-label="Dismiss service message" onclick="this.parentElement.hidden=true">×</button>
+  </div>
   <div class="app-shell">
     <aside class="sidebar" id="mainSidebar" aria-label="Main navigation">
       <div class="sidebar-header">

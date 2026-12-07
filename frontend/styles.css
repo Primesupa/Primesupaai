@@ -2781,3 +2781,10 @@ body.pdf-preview-open{overflow:hidden}
   .message-pdf-actions{flex:0 0 100%;width:100%;min-width:0;gap:8px}
   .message-pdf-actions button{flex:1 1 0;min-width:0;min-height:44px}
 }
+
+/* Service health and friendly HTTP error states. */
+.service-status-banner{position:fixed;z-index:1200;top:12px;left:50%;transform:translateX(-50%);width:min(720px,calc(100vw - 24px));display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid var(--color-border-strong);border-radius:12px;background:var(--color-surface-raised);color:var(--color-text-primary);box-shadow:var(--shadow);font-size:13px}
+.service-status-banner[hidden]{display:none}
+.service-status-banner button{flex:0 0 28px;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:20px;cursor:pointer}
+.service-status-banner button:hover{background:var(--color-surface-hover)}
+@media(max-width:600px){.service-status-banner{top:max(8px,env(safe-area-inset-top));width:calc(100vw - 16px);font-size:12px}}
