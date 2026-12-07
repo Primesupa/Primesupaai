@@ -16,7 +16,7 @@
           if(response.status===502||response.status===503||response.status===504){
             message.textContent="Primesupa is temporarily unavailable. Your unsent draft is saved in this tab.";
             banner.hidden=false;
-          }else if(response.status===401&&(protectedAuthRoute||!raw.includes("/api/auth/"))&&document.querySelector(".auth-account")){
+          }else if(response.status===401&&(protectedAuthRoute||!raw.includes("/api/auth/"))&&document.querySelector("#authScreen")?.hidden===true){
             message.textContent="Your session expired. Your unsent draft is saved in this tab. Sign in again to continue.";
             banner.hidden=false;
             if(!sessionExpiryHandled){sessionExpiryHandled=true;window.primesupaSessionExpired=true;window.dispatchEvent(new Event("primesupa:session-expired"));}
