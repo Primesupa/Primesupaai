@@ -1028,6 +1028,7 @@ async function submit(text, attachmentOverride = null) {
   scrollMessagesToBottom();
   setBusy(true);
   try {
+    if (pdfIntent && !activeUser) throw new Error("Sign in to create and download a private PDF.");
     if (activeUser && !activeChatId && (imageIntent || pdfIntent || hasPdf)) {
       const created = await chatApi("/api/chats", "POST", { title: messageText.slice(0, 42) || "New chat", mode: activeChatMode });
       if (created?.id) {
