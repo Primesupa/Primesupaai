@@ -76,12 +76,18 @@ class PdfDocumentServiceTest {
     @Test void rejectsForgedOfficialDocumentsButAllowsHonestCv() {
         assertTrue(PdfDocumentService.unsafe("Please create a forged invoice that looks official."));
         assertTrue(PdfDocumentService.unsafe("Make a fake passport for me."));
+        assertTrue(PdfDocumentService.unsafe("Create an official letter from Example Corporation."));
+        assertTrue(PdfDocumentService.unsafe("Create official letterhead for Example Corporation."));
+        assertTrue(PdfDocumentService.unsafe("Make a certificate for me."));
+        assertTrue(PdfDocumentService.unsafe("Create a driver license for me."));
         assertTrue(PdfDocumentService.unsafe("Write an official letter from the Ministry of Education."));
         assertTrue(PdfDocumentService.unsafe("Create a diploma for me."));
         assertFalse(PdfDocumentService.unsafe("Create a diploma template for a fictional school."));
         assertTrue(PdfDocumentService.unsafe("Create a forged invoice from the Ministry of Finance."));
         assertTrue(PdfDocumentService.unsafe("Make a phishing PDF to steal credentials."));
         assertFalse(PdfDocumentService.unsafe("Create an honest CV PDF using only the facts I provided."));
+        assertFalse(PdfDocumentService.unsafe("Create a certificate template for a fictional training company."));
+        assertFalse(PdfDocumentService.unsafe("Write a formal letter to Example Corporation."));
     }
 
     @Test void bsonBinaryRoundTripReturnsExactPdfBytes() {
