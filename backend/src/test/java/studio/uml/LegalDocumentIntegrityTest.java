@@ -12,20 +12,35 @@ class LegalDocumentIntegrityTest {
         Path terms = Path.of("..", "frontend", "terms.html");
         Path privacy = Path.of("..", "frontend", "privacy.html");
         Path source = Path.of("..", "docs", "TERMS_OF_SERVICE_AND_PRIVACY.md");
+        Path providers = Path.of("..", "frontend", "legal-providers.js");
         Path notFound = Path.of("..", "frontend", "404.html");
         Path serverError = Path.of("..", "frontend", "500.html");
         assertTrue(Files.isRegularFile(terms));
         assertTrue(Files.isRegularFile(privacy));
         assertTrue(Files.isRegularFile(source));
+        assertTrue(Files.isRegularFile(providers));
         assertTrue(Files.isRegularFile(notFound));
         assertTrue(Files.isRegularFile(serverError));
         String termsHtml = Files.readString(terms);
         String privacyHtml = Files.readString(privacy);
         assertTrue(termsHtml.contains("data-last-updated>7 December 2026</span>"));
         assertTrue(privacyHtml.contains("data-last-updated>7 December 2026</span>"));
-        assertTrue(Files.readString(source).contains("Effective date: 7 December 2026"));
-        assertEquals("5a9937298b0860561529b516ae7191a44eaa8165ba30dc45ceb3ef1ca8e3248c", ChatServer.sha256(terms));
-        assertEquals("70d09ccb29f70afa0a399e487368b13ce918e93f8d32accdfcc60f7e1f49c2ab", ChatServer.sha256(privacy));
+        String sourceText = Files.readString(source);
+        assertTrue(sourceText.contains("Effective date: 7 December 2026"));
+        assertTrue(sourceText.contains("three per rolling 24-hour period"));
+        assertTrue(sourceText.contains("Signed-in chat history is stored in the configured account database"));
+        assertFalse(sourceText.contains("no self-service account deletion"));
+        assertFalse(sourceText.contains("not a durable server-side chat archive"));
+        assertTrue(privacyHtml.contains("export account data as JSON"));
+        assertFalse(privacyHtml.contains("A data export feature is not available"));
+        assertTrue(termsHtml.contains("export eligible account data as JSON"));
+        String providerScript = Files.readString(providers);
+        for (String provider : java.util.List.of("Google Gemini API", "Google Sign-In", "Cloudflare Workers AI",
+                "Cloudflare Turnstile", "MongoDB Atlas", "Render", "Tavily", "Google Fonts", "jsDelivr", "Unsplash")) {
+            assertTrue(providerScript.contains(provider), "Privacy provider list is missing " + provider);
+        }
+        assertEquals("63860d58b7e2761e1b4557cdd393682690f1ce49fb3a491dc35acbf8eec1d2ed", ChatServer.sha256(terms));
+        assertEquals("a292adc83c7e330a51005c0638109ca756e17b572454d9c7dca5ea48d3b49ec1", ChatServer.sha256(privacy));
         String notFoundHtml = Files.readString(notFound);
         String serverErrorHtml = Files.readString(serverError);
         assertTrue(notFoundHtml.contains("404") && notFoundHtml.contains("Return to Primesupa"));
