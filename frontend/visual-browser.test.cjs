@@ -1576,6 +1576,10 @@ test("generated PDF cards preview, download, retry and fit mobile and desktop",a
   await page.screenshot({path:path.join(screenshotDir,"pdf-card-mobile-light.png"),fullPage:true});
   await page.evaluate(()=>addMessage("assistant","One page sample.",null,false,null,false,true,null,[],"",{messageId:crypto.randomUUID(),pdf:{id:"22345678-1234-1234-1234-123456789012",title:"One page sample",fileName:"One page sample.pdf",pages:1,size:1024}}));
   assert.match(await page.locator(".message-pdf-card").last().textContent(),/1 page(?: ·|$)/);
+  await page.evaluate(()=>{document.documentElement.lang="fr";addMessage("assistant","French page count.",null,false,null,false,true,null,[],"",{messageId:crypto.randomUUID(),pdf:{id:"32345678-1234-1234-1234-123456789012",title:"French sample",fileName:"French sample.pdf",pages:2,size:1024}});});
+  assert.match(await page.locator(".message-pdf-card").last().textContent(),/2 pages/);
+  await page.evaluate(()=>{document.documentElement.lang="ar";addMessage("assistant","Arabic page count.",null,false,null,false,true,null,[],"",{messageId:crypto.randomUUID(),pdf:{id:"42345678-1234-1234-1234-123456789012",title:"Arabic sample",fileName:"Arabic sample.pdf",pages:2,size:1024}});});
+  assert.match(await page.locator(".message-pdf-card").last().textContent(),/2 صفحتان/);
   const desktop=await preparePage(browser,address,{width:1440,height:900},"dark",true);
   await revealHomeFixture(desktop);
   await desktop.evaluate(id=>addMessage("assistant","Your PDF is ready.",null,false,null,false,true,null,[],"",{messageId:crypto.randomUUID(),pdf:{id,title:"Desktop PDF export",fileName:"Desktop PDF export.pdf",pages:3,size:4096}}),pdfId);

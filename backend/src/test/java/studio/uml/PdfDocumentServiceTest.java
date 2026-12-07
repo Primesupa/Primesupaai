@@ -282,4 +282,19 @@ class PdfDocumentServiceTest {
         assertFalse(html.contains("<h2"));
     }
 
+    @Test void reportHeadingNumbersAndContentsPageUseSemanticHeadingHierarchy() throws Exception {
+        JsonNode input=JSON.readTree("""
+            {"title":"Annual Report","blocks":[
+              {"type":"heading","level":2,"text":"Overview"},
+              {"type":"heading","level":3,"text":"Scope"},
+              {"type":"heading","level":2,"text":"Results"},
+              {"type":"heading","level":3,"text":"Findings"}
+            ]}
+            """);
+        String html=PdfDocumentService.html(input,"Annual Report","report","en","ltr","A4",input.path("blocks"),true);
+        assertTrue(html.contains("class='toc'"));
+        assertTrue(html.contains("counter(report-h2) '.'"));
+        assertTrue(html.contains("counter(report-h2) '.' counter(report-h3)"));
+    }
+
 }
