@@ -363,28 +363,28 @@ function messageActionButton(name, label, action) {
   button.className = "message-action-button";
   button.dataset.action = name;
   button.setAttribute("aria-label", label);
-  button.title = label;
   button.append(messageActionIcon(name));
-  const tooltip = document.createElement("span");
-  tooltip.className = "message-action-tooltip";
-  tooltip.textContent = label;
-  button.append(tooltip);
   button.addEventListener("click", action);
   return button;
 }
+let messageToastTimer = null;
 function showMessageToast(article, message) {
-  let toast = article.querySelector(".message-action-toast");
+  let toast = document.querySelector(".message-action-toast");
   if (!toast) {
-    toast = document.createElement("span");
+    toast = document.createElement("div");
     toast.className = "message-action-toast";
     toast.setAttribute("role", "status");
     toast.setAttribute("aria-live", "polite");
-    article.append(toast);
+    document.body.append(toast);
   }
   toast.textContent = message;
   toast.hidden = false;
-  clearTimeout(toast._hideTimer);
-  toast._hideTimer = window.setTimeout(() => { toast.hidden = true; }, 1800);
+  const composerRect = composerArea?.getBoundingClientRect();
+  const safeBottom = composerRect && composerRect.height > 0
+    ? Math.max(12, window.innerHeight - composerRect.top + 10) : 20;
+  toast.style.bottom = safeBottom + "px";
+  window.clearTimeout(messageToastTimer);
+  messageToastTimer = window.setTimeout(() => { toast.hidden = true; }, 2000);
 }
 async function copyMessageText(article, value, button = null) {
   let copied = false;
