@@ -1548,8 +1548,8 @@ html,body{max-width:100%;overflow-x:hidden;overscroll-behavior-x:none}
  .sidebar .new-chat,.sidebar .side-link,.sidebar .side-prompt{min-height:44px}
  .sidebar-history{min-height:0;flex:1;overflow:hidden}.chat-history{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
  .sidebar-bottom{flex:0 0 auto}.profile{min-height:52px}
- .chat-dialog,.profile-dialog,.account-panel,.file-editor{align-items:end;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
- .chat-dialog-panel,.profile-dialog-panel,.account-panel-card,.file-editor-dialog{width:100%;max-width:100%;max-height:calc(100dvh - env(safe-area-inset-top) - 16px);overflow-y:auto;overscroll-behavior:contain;border-radius:20px 20px 14px 14px}
+ .chat-dialog,.profile-dialog,.file-editor{align-items:end;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+ .chat-dialog-panel,.profile-dialog-panel,.file-editor-dialog{width:100%;max-width:100%;max-height:calc(100dvh - env(safe-area-inset-top) - 16px);overflow-y:auto;overscroll-behavior:contain;border-radius:20px 20px 14px 14px}
  .file-editor-dialog{max-height:calc(100dvh - 16px)}.text-file-editor{min-height:180px;max-height:42dvh}
  .image-canvas-wrap{min-height:150px;max-height:40dvh}.file-editor-footer{flex-direction:column;align-items:stretch}
  .file-editor-footer div{display:grid;grid-template-columns:1fr 1fr}.image-studio-frame{min-height:48dvh}
@@ -1634,7 +1634,7 @@ body,.main-panel,.workspace{background:var(--color-background)}
 .side-link,.side-prompt{border-radius:8px;transition:background .15s ease,color .15s ease}
 .side-link.selected{background:var(--color-surface-hover);font-weight:600}
 :root[data-theme="dark"] .side-link.selected{background:#333230}
-.new-chat,.starter-card,.composer,.guard-card,.account-panel-card,.chat-dialog-panel,.profile-dialog-panel,.file-editor-dialog{
+.new-chat,.starter-card,.composer,.guard-card,.chat-dialog-panel,.profile-dialog-panel,.file-editor-dialog{
   box-shadow:none!important;border-color:var(--color-border);border-radius:12px;
 }
 .new-chat{background:var(--color-surface);margin:18px 0 22px}
@@ -1669,9 +1669,9 @@ body,.main-panel,.workspace{background:var(--color-background)}
 .history-title{font-size:12px}
 .history-date{font-size:10px;color:var(--color-text-muted)}
 .history-retention-note{margin:8px 10px 0;color:var(--color-text-muted);font-size:10px;line-height:1.45}
-.account-menu,.history-menu,.attach-menu{border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface);box-shadow:0 12px 28px rgba(0,0,0,.16)}
-.account-panel-card,.profile-dialog-panel,.chat-dialog-panel{border:1px solid var(--color-border);background:var(--color-surface)}
-.account-panel-link{color:var(--color-text-primary)}
+.history-menu,.attach-menu{border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface);box-shadow:0 12px 28px rgba(0,0,0,.16)}
+.profile-dialog-panel,.chat-dialog-panel{border:1px solid var(--color-border);background:var(--color-surface)}
+
 .history-row,.side-link,.starter-card,.composer,.account-setting-row{transition-duration:150ms}
 .memory-updated-chip{margin-top:12px;min-height:30px;padding:5px 10px;border:1px solid var(--color-border);border-radius:999px;background:var(--color-surface);color:var(--color-text-secondary);font-size:11px;cursor:pointer}
 .memory-updated-chip:hover{background:var(--color-surface-hover);color:var(--color-text-primary)}
@@ -1790,7 +1790,7 @@ a:not(.brand){color:var(--accent-text)}
 .message-retry:hover{border-color:#f6821f;background:var(--color-surface-hover)}
 .message-retry:disabled{opacity:.55;cursor:wait}
 .thinking-label{margin-left:auto;color:var(--color-text-muted);font-size:10px;font-weight:500}
-.brand-symbol,.welcome-mark,.assistant-message-mark,.mobile-brand img,.account-menu-avatar img{object-fit:contain}
+.brand-symbol,.welcome-mark,.assistant-message-mark,.mobile-brand img{object-fit:contain}
 :root:not([data-theme="light"]) .brand-symbol,
 :root:not([data-theme="light"]) .welcome-mark,
 :root:not([data-theme="light"]) .assistant-message-mark,
@@ -2448,9 +2448,9 @@ img[src="/brand-mark.svg"]{object-fit:contain}
 
 
 /* Mobile home, drawer and reliable profile-photo presentation. */
-.profile-avatar img,.account-menu-avatar img,.profile-view-avatar img{width:100%;height:100%;display:block;object-fit:cover;filter:none!important}
+.profile-avatar img,.profile-view-avatar img{width:100%;height:100%;display:block;object-fit:cover;filter:none!important}
 .profile-view-avatar{display:grid;place-items:center;overflow:hidden}
-.profile-view-avatar.has-initials,.account-menu-avatar.has-initials{background:rgba(246,130,31,.15);color:#F6821F}
+.profile-view-avatar.has-initials{background:rgba(246,130,31,.15);color:#F6821F}
 .profile-initials{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:rgba(246,130,31,.15);color:#F6821F;font-size:inherit;font-weight:750;line-height:1}
 .sidebar-header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .sidebar-header .brand{min-width:0;flex:1}

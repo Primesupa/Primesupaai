@@ -3065,14 +3065,12 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     settingsSectionView=options.mobileView===true||section!=="account"||Boolean(options.focusTarget);
     syncSettingsNavigation(valid);renderSettingsSection(valid,options.focusTarget);
     const nextHash=settingsHash(valid);if(window.location.hash!==nextHash)history.replaceState(null,"",nextHash);
-    if(window.matchMedia("(max-width:680px)").matches)accountPanel.classList.add("mobile-section-view");
-    else accountPanel.classList.remove("mobile-section-view");
     requestAnimationFrame(()=>{if(options.focusTarget==="name")accountPanelContent.querySelector("#settingsDisplayName")?.focus();else if(options.focusTarget==="delete")accountPanelContent.querySelector(".settings-delete-input")?.focus();else accountPanelContent.focus();});
   }
   function closeSettingsSectionView(){
     settingsSectionView=false;accountPanel.classList.remove("mobile-section-view");settingsMobileBack.hidden=true;
     settingsSearch.value="";settingsNav.querySelectorAll("[data-settings-section]").forEach(button=>button.hidden=false);
-    accountPanelTitle.textContent="Settings";requestAnimationFrame(()=>settingsSearch.focus());
+    accountPanelTitle.textContent="Settings";history.replaceState(null,"","#settings");requestAnimationFrame(()=>settingsSearch.focus());
   }
   settingsNav.addEventListener("click",event=>{
     const button=event.target.closest("[data-settings-section]");if(!button)return;
