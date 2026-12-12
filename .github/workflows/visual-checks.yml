@@ -1,0 +1,29 @@
+name: Optional browser and visual checks
+on:
+  workflow_run:
+    workflows: ["Java build"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  visual-checks:
+    name: Optional browser and visual suite
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Install Chromium for visual suite
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Run existing browser and visual tests (non-blocking)
+        run: node --test frontend/visual-browser.test.cjs
+      - name: Check Gmail relay script syntax
+        if: always()
+        run: node --check < scripts/gmail-relay/Code.gs
