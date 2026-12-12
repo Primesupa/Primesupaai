@@ -2789,7 +2789,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   }
   function openSettingsSection(section,focusTarget){openAccountPanel(section||"account",{focusTarget:focusTarget==="delete"?"delete":undefined,mobileView:true});}
   function runAccountAction(action){
-    if(action==="help"){accountHelpMenu.hidden=false;accountMenu.querySelector('[data-account-action="help"]')?.setAttribute("aria-expanded","true");positionAccountMenu();return;}
+    if(action==="help"){accountHelpMenu.hidden=false;accountMenu.querySelector('[data-account-action="help"]')?.setAttribute("aria-expanded","true");positionAccountMenu();requestAnimationFrame(()=>accountHelpMenu.querySelector('[role="menuitem"]')?.focus());return;}
     if(action==="settings"||action==="account"){closeAccountMenu();openAccountPanel("account",{mobileView:false});return;}
     if(action==="edit"){closeAccountMenu();openAccountPanel("account",{focusTarget:"name"});return;}
     if(action==="memory"){openSettingsSection("memory");return;}
@@ -2824,12 +2824,12 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.code==="Comma"){
         const target=event.target,tag=target?.tagName?.toLowerCase();
         if(tag==="input"||tag==="textarea"||target?.isContentEditable||target?.closest?.("#chatForm"))return;
-        event.preventDefault();event.stopPropagation();if(activeUser)openAccountPanel("account",{mobileView:false});
+        event.preventDefault();event.stopPropagation();if(activeUser&&accountPanel.hidden)openAccountPanel("account",{mobileView:false});
       }
       return;
     }
     const items=accountMenuItems(),index=items.indexOf(document.activeElement);
-    if(event.key==="Escape"){event.preventDefault();event.stopPropagation();if(!accountHelpMenu.hidden)closeHelpMenu();else closeAccountMenu(true);}
+    if(event.key==="Escape"){event.preventDefault();event.stopPropagation();if(!accountHelpMenu.hidden){closeHelpMenu();accountMenu.querySelector('[data-account-action="help"]')?.focus();}else closeAccountMenu(true);}
     else if(event.key==="Tab"){closeAccountMenu(false);}
     else if(event.key==="ArrowDown"){event.preventDefault();focusMenuItem(index+1);}
     else if(event.key==="ArrowUp"){event.preventDefault();focusMenuItem(index<=0?items.length-1:index-1);}
@@ -2869,7 +2869,6 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   ];
   function settingsHash(section){return "#settings/"+section;}
   function syncSettingsNavigation(section){
-    activeSettingsSection=section;
     settingsNav.querySelectorAll("[data-settings-section]").forEach(button=>{
       const selected=button.dataset.settingsSection===section;
       button.classList.toggle("selected",selected);
@@ -2881,12 +2880,6 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   }
   function settingsAdd(tag,cls,textValue,parent=accountPanelContent){
     const node=document.createElement(tag);if(cls)node.className=cls;if(textValue!==undefined)node.textContent=textValue;parent.append(node);return node;
-  }
-  function refreshSettingsProfile(){
-    const name=accountPanelContent.querySelector("#settingsDisplayName");
-    const email=accountPanelContent.querySelector("#settingsAccountEmail");
-    if(name)name.value=activeUser?.displayName||"";
-    if(email)email.textContent=activeUser?.email||"";
   }
   function updateProfileSurfaces(){
     const displayName=activeUser?.displayName||"Your account";
@@ -2902,7 +2895,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(section==="account"){
       add("p","settings-description","Manage your profile and account security.");
       const card=add("section","settings-card");
-      const title=add("h3","","Profile",card);
+      add("h3","","Profile",card);
       const identity=add("div","settings-account-identity",undefined,card);
       const avatar=add("span","settings-account-avatar",undefined,identity);
       if(activeUser?.picture){const img=document.createElement("img");img.src=activeUser.picture;img.alt="";img.onerror=()=>{img.remove();avatar.textContent=(activeUser?.displayName||"P").trim().charAt(0).toUpperCase();};avatar.append(img);}
