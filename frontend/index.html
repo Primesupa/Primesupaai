@@ -397,13 +397,27 @@
       </footer>
     </div>
   </section>
-  <section class="account-panel" id="accountPanel" hidden aria-label="Account settings">
-    <button class="account-panel-backdrop" id="accountPanelBackdrop" type="button" aria-label="Close panel"></button>
-    <div class="account-panel-card" role="dialog" aria-modal="true" aria-labelledby="accountPanelTitle">
-      <button class="account-panel-close" id="accountPanelClose" type="button" aria-label="Close">×</button>
-      <div class="account-panel-kicker" id="accountPanelKicker">PRIMESUPA ACCOUNT</div>
-      <h2 id="accountPanelTitle">Settings</h2>
-      <div id="accountPanelContent"></div>
+  <section class="account-panel settings-modal" id="accountPanel" hidden aria-label="Account settings">
+    <button class="account-panel-backdrop" id="accountPanelBackdrop" type="button" aria-label="Close settings"></button>
+    <div class="account-panel-card settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <header class="settings-header">
+        <div><span class="settings-eyebrow">PRIMESUPA WORKSPACE</span><h2 id="settingsTitle">Settings</h2></div>
+        <button class="account-panel-close" id="accountPanelClose" type="button" aria-label="Close settings">×</button>
+      </header>
+      <label class="settings-search-wrap"><span aria-hidden="true">⌕</span><input id="settingsSearch" type="search" placeholder="Search settings" autocomplete="off" aria-label="Search settings"></label>
+      <button class="settings-mobile-back" id="settingsMobileBack" type="button" hidden><span aria-hidden="true">←</span> All settings</button>
+      <div class="settings-layout">
+        <nav class="settings-nav" id="settingsNav" aria-label="Settings sections">
+          <button type="button" data-settings-section="account">Account</button>
+          <button type="button" data-settings-section="appearance">Appearance</button>
+          <button type="button" data-settings-section="personalization">Personalization</button>
+          <button type="button" data-settings-section="memory">Memory</button>
+          <button type="button" data-settings-section="data-controls">Data controls</button>
+          <button type="button" data-settings-section="usage">Usage</button>
+          <button type="button" data-settings-section="privacy-legal">Privacy and legal</button>
+        </nav>
+        <main class="settings-content" id="settingsContent" tabindex="-1" aria-live="polite"></main>
+      </div>
     </div>
   </section>
   <section class="chat-dialog" id="chatDialog" hidden aria-label="Chat action">

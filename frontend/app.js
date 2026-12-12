@@ -2231,8 +2231,10 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   document.body.append(accountMenuBackdrop,accountMenu,accountHelpMenu);
   const accountMenuShortcut=document.querySelector(".account-menu-shortcut");
   if(accountMenuShortcut){const isMac=/Mac|iPhone|iPad/.test(navigator.platform||"");accountMenuShortcut.textContent=isMac?"⌘⇧,":"Ctrl+Shift+,";}
-  const accountPanel=document.querySelector("#accountPanel"),accountPanelContent=document.querySelector("#accountPanelContent");
-  const accountPanelTitle=document.querySelector("#accountPanelTitle"),accountPanelKicker=document.querySelector("#accountPanelKicker");
+  const accountPanel=document.querySelector("#accountPanel"),accountPanelContent=document.querySelector("#settingsContent");
+  const accountPanelTitle=document.querySelector("#settingsTitle"),settingsNav=document.querySelector("#settingsNav");
+  const settingsSearch=document.querySelector("#settingsSearch"),settingsMobileBack=document.querySelector("#settingsMobileBack");
+  let activeSettingsSection="account",settingsPreviousHash="",settingsSectionView=false;
   const photoInput=document.querySelector("#profilePhotoInput"),photoPreview=document.querySelector("#profilePhotoPreview");
   const cropDialog=document.querySelector("#profileCropDialog"),cropCanvas=document.querySelector("#profileCropCanvas");
   const cropContext=cropCanvas.getContext("2d"),cropZoomInput=document.querySelector("#profileCropZoom");
@@ -2783,20 +2785,14 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(window.matchMedia("(max-width: 680px)").matches)document.body.classList.add("account-sheet-open");
     requestAnimationFrame(()=>{positionAccountMenu();accountMenu.classList.add("is-open");accountMenu.querySelector('[data-account-action="account"]')?.focus();});
   }
-  function openSettingsSection(section,focusTarget){
-    closeAccountMenu();openAccountPanel(section==="memory"?"memory":"settings");
-    if(focusTarget)requestAnimationFrame(()=>{
-      const target=[...accountPanelContent.querySelectorAll("h4,button,input")].find(node=>focusTarget==="usage"?node.textContent?.trim()==="Usage today":node.textContent?.includes("Delete account permanently"));
-      target?.scrollIntoView({block:"center"});target?.focus?.();
-    });
-  }
+  function openSettingsSection(section,focusTarget){openAccountPanel(section||"account",{focusTarget:focusTarget==="delete"?"delete":undefined});}
   function runAccountAction(action){
     if(action==="help"){accountHelpMenu.hidden=false;accountMenu.querySelector('[data-account-action="help"]')?.setAttribute("aria-expanded","true");positionAccountMenu();return;}
-    if(action==="settings"||action==="account"){closeAccountMenu();openAccountPanel("settings");return;}
-    if(action==="edit"){closeAccountMenu();openProfileEditor();return;}
+    if(action==="settings"||action==="account"){closeAccountMenu();openAccountPanel("account");return;}
+    if(action==="edit"){closeAccountMenu();openAccountPanel("account",{focusTarget:"name"});return;}
     if(action==="memory"){openSettingsSection("memory");return;}
     if(action==="usage"){openSettingsSection("usage","usage");return;}
-    if(action==="delete"){openSettingsSection("settings","delete");return;}
+    if(action==="delete"){openAccountPanel("account",{focusTarget:"delete"});return;}
     if(action==="logout"){
       const logout=async()=>{closeAccountMenu();try{await authRequest("/api/auth/logout");activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);updateAccountPill(null);}catch(error){alert(error.message);}};
       closeAccountMenu();
@@ -2826,7 +2822,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.code==="Comma"){
         const target=event.target,tag=target?.tagName?.toLowerCase();
         if(tag==="input"||tag==="textarea"||target?.isContentEditable||target?.closest?.("#chatForm"))return;
-        event.preventDefault();event.stopPropagation();openAccountPanel("settings");
+        event.preventDefault();event.stopPropagation();openAccountPanel("account");
       }
       return;
     }
@@ -2845,7 +2841,13 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     }
   },true);
   window.addEventListener("resize",()=>{if(!accountMenu.hidden)positionAccountMenu();});
-  window.addEventListener("hashchange",()=>closeAccountMenu(false));window.addEventListener("popstate",()=>closeAccountMenu(false));
+  window.addEventListener("hashchange",()=>{
+    closeAccountMenu(false);
+    const match=window.location.hash.match(/^#settings\/(account|appearance|personalization|memory|data-controls|usage|privacy-legal)$/);
+    if(match&&activeUser)openAccountPanel(match[1],{mobileView:true});
+    else if(!match&&!accountPanel.hidden)closeAccountPanel(false);
+  });
+  window.addEventListener("popstate",()=>closeAccountMenu(false));
   function openProfileEditor(){
     if(!activeUser)return;
     pendingPicture=activeUser?.picture||null;
@@ -2859,144 +2861,178 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     document.body.classList.add("profile-dialog-open");
     requestAnimationFrame(()=>profileNameInput.focus());
   }
-  function openAccountPanel(section){
-    closeAccountMenu();accountPanel.hidden=false;accountPanelContent.replaceChildren();
-    accountPanelTitle.textContent=({personalization:"Personalization",memory:"Memory",settings:"Settings",help:"Help",terms:"Terms & Privacy"}[section]||"Settings");
-    accountPanelKicker.textContent="PRIMESUPA · "+section.toUpperCase();
-    requestAnimationFrame(()=>accountPanel.querySelector("#accountPanelClose")?.focus());
-    const add=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;accountPanelContent.append(el);return el;};
-    const sections={
-      personalization:["Personalization","Make Primesupa feel more useful to you.","Memory","Use saved memories to personalize responses. You can ask Primesupa to remember or forget specific facts."],
-      memory:["Memory","Manage the facts Primesupa remembers across your conversations.","Saved memories","These facts are stored separately from chat history and remain when chats are deleted."],
-      settings:["Settings","Manage how Primesupa looks and behaves.","Appearance","Choose your preferred appearance and interface preferences."],
-      help:["Help","Get help using your Primesupa account and workspace.","Contact & support","For account or technical issues, email the Fleurbyte support team at hello.fleurbyte@gmail.com."],
-      terms:["Terms & Privacy","Review the service terms, privacy notice, AI limitations, acceptable-use rules and Fleurbyte intellectual-property information.","Fleurbyte Engine","Primesupa is powered by Fleurbyte Engine, the AI service layer developed by the Fleurbyte team."]
-    };
-    const data=sections[section]||sections.settings;add("h3","",data[0]);add("p","account-panel-description",data[1]);
-    if(section==="memory"){
+  const settingsSections=[
+    ["account","Account"],["appearance","Appearance"],["personalization","Personalization"],
+    ["memory","Memory"],["data-controls","Data controls"],["usage","Usage"],["privacy-legal","Privacy and legal"]
+  ];
+  function settingsHash(section){return "#settings/"+section;}
+  function syncSettingsNavigation(section){
+    activeSettingsSection=section;
+    settingsNav.querySelectorAll("[data-settings-section]").forEach(button=>{
+      const selected=button.dataset.settingsSection===section;
+      button.classList.toggle("selected",selected);
+      button.setAttribute("aria-current",selected?"page":"false");
+    });
+    accountPanelTitle.textContent=settingsSections.find(item=>item[0]===section)?.[1]||"Settings";
+    settingsMobileBack.hidden=!settingsSectionView;
+    accountPanel.classList.toggle("mobile-section-view",settingsSectionView);
+  }
+  function settingsAdd(tag,cls,textValue,parent=accountPanelContent){
+    const node=document.createElement(tag);if(cls)node.className=cls;if(textValue!==undefined)node.textContent=textValue;parent.append(node);return node;
+  }
+  function refreshSettingsProfile(){
+    const name=accountPanelContent.querySelector("#settingsDisplayName");
+    const email=accountPanelContent.querySelector("#settingsAccountEmail");
+    if(name)name.value=activeUser?.displayName||"";
+    if(email)email.textContent=activeUser?.email||"";
+  }
+  function updateProfileSurfaces(){
+    const displayName=activeUser?.displayName||"Your account";
+    const sidebarName=document.querySelector("#sidebarProfileName"),sidebarAvatar=document.querySelector("#sidebarAvatar"),sidebarEmail=document.querySelector("#sidebarProfileEmail");
+    if(sidebarName){const small=sidebarName.querySelector("small");sidebarName.replaceChildren(document.createTextNode(displayName+" "));if(small)sidebarName.append(small);sidebarName.title=displayName;}
+    if(sidebarAvatar)renderSidebarAvatar(activeUser);
+    if(sidebarEmail)sidebarEmail.textContent=activeUser?.email||"";
+    updateAccountPill(activeUser);
+  }
+  function renderSettingsSection(section,focusTarget){
+    accountPanelContent.replaceChildren();
+    const add=(tag,cls,label,parent)=>settingsAdd(tag,cls,label,parent||accountPanelContent);
+    if(section==="account"){
+      add("p","settings-description","Manage your profile and account security.");
+      const card=add("section","settings-card");
+      const title=add("h3","","Profile",card);
+      const identity=add("div","settings-account-identity",undefined,card);
+      const avatar=add("span","settings-account-avatar",undefined,identity);
+      if(activeUser?.picture){const img=document.createElement("img");img.src=activeUser.picture;img.alt="";img.onerror=()=>{img.remove();avatar.textContent=(activeUser?.displayName||"P").trim().charAt(0).toUpperCase();};avatar.append(img);}
+      else avatar.textContent=(activeUser?.displayName||"P").trim().charAt(0).toUpperCase();
+      const identityCopy=add("div","",undefined,identity);add("strong","",activeUser?.displayName||"Your account",identityCopy);add("small","",activeUser?.email||"",identityCopy);
+      const profileFormSection=add("form","settings-inline-form",undefined,card);
+      const nameLabel=add("label","","Display name",profileFormSection);nameLabel.htmlFor="settingsDisplayName";
+      const nameInput=add("input","",undefined,profileFormSection);nameInput.id="settingsDisplayName";nameInput.maxLength=80;nameInput.autocomplete="name";nameInput.value=activeUser?.displayName||"";
+      const email=add("p","settings-description",activeUser?.email||"",profileFormSection);email.id="settingsAccountEmail";
+      const profileStatus=add("p","settings-status","Your name is shown across your Primesupa workspace.",profileFormSection);profileStatus.setAttribute("role","status");
+      const save=add("button","settings-primary","Save display name",profileFormSection);save.type="submit";
+      profileFormSection.addEventListener("submit",async event=>{
+        event.preventDefault();const name=nameInput.value.trim();if(!name){profileStatus.textContent="Enter a display name.";nameInput.focus();return;}
+        save.disabled=true;profileStatus.textContent="Saving your profile…";
+        try{const result=await authRequest("/api/auth/profile",{displayName:name,picture:activeUser?.picture||null});if(!result?.user)throw new Error("Your profile could not be updated.");activeUser=result.user;updateProfileSurfaces();profileStatus.textContent="Your profile has been updated.";const heading=identityCopy.querySelector("strong");if(heading)heading.textContent=activeUser.displayName||"Your account";}
+        catch(error){profileStatus.textContent=error.message||"Your profile could not be updated. Please try again.";}
+        finally{save.disabled=false;}
+      });
+      const photoButton=add("button","settings-secondary","Change profile photo",card);photoButton.type="button";photoButton.addEventListener("click",()=>{closeAccountPanel(false);openProfileEditor();});
+      add("h3","settings-subheading","Danger zone");
+      const danger=add("section","settings-danger-card");
+      add("strong","","Delete account",danger);
+      add("p","settings-description","Permanently delete your account, conversations, memories, generated images and PDFs, and active sessions. This cannot be undone.",danger);
+      const confirm=add("input","settings-delete-input",undefined,danger);confirm.type="text";confirm.autocomplete="off";confirm.placeholder="Type DELETE to confirm";confirm.setAttribute("aria-label","Type DELETE to confirm account deletion");
+      const del=add("button","settings-danger-button","Delete account permanently",danger);del.type="button";del.disabled=true;
+      const status=add("p","settings-status","You will be signed out after deletion.",danger);status.setAttribute("role","status");status.setAttribute("aria-live","polite");
+      confirm.addEventListener("input",()=>{del.disabled=confirm.value!=="DELETE";});
+      del.addEventListener("click",async()=>{
+        if(confirm.value!=="DELETE"||del.disabled)return;
+        del.disabled=true;confirm.disabled=true;status.textContent="Deleting your account…";
+        try{
+          const response=await fetch("/api/auth/account",{method:"DELETE",credentials:"same-origin",headers:{"X-CSRF-Token":csrfToken,"X-Requested-With":"XMLHttpRequest","X-Account-Deletion-Confirmation":confirm.value}});
+          const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||"Your account could not be deleted. Please try again.");
+          clearLocalAccountData(activeUser?.id);activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();input.value="";draftStorageKey=null;closeAccountPanel(false);
+          document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);errorBox.textContent="Your account has been permanently deleted.";
+        }catch(error){status.textContent=error.message||"Your account could not be deleted. Please try again.";del.disabled=false;confirm.disabled=false;confirm.focus();}
+      });
+      if(focusTarget==="name")requestAnimationFrame(()=>nameInput.focus());
+      if(focusTarget==="delete")requestAnimationFrame(()=>{confirm.scrollIntoView({block:"center"});confirm.focus();});
+    }else if(section==="appearance"){
+      add("p","settings-description","Choose how Primesupa looks on this device.");
+      const card=add("section","settings-card");
+      add("h3","","Theme",card);
+      const row=add("label","settings-choice-row","Dark appearance",card);
+      const toggle=document.createElement("input");toggle.type="checkbox";toggle.checked=root.dataset.theme!=="light";toggle.addEventListener("change",()=>applyTheme(toggle.checked?"dark":"light",true));row.append(toggle);
+      add("p","settings-description","Your choice is saved in this browser and applies across the workspace.",card);
+    }else if(section==="personalization"){
+      add("p","settings-description","Control how Primesupa uses saved information to make responses more relevant.");
+      const card=add("section","settings-card");add("h3","","Memory and personalization",card);
+      add("p","settings-description","Saved memories are managed separately from chat history. Review or delete individual memories at any time.",card);
+      const manage=add("button","settings-secondary","Manage saved memories",card);manage.type="button";manage.addEventListener("click",()=>openAccountPanel("memory"));
+    }else if(section==="memory"){
+      add("p","settings-description","Manage facts saved from your conversations. Deleting a memory does not delete your chats.");
       const list=add("div","memory-list");
-      const status=add("p","account-panel-description memory-status","Loading saved memories…");
-      status.setAttribute("role","status");status.setAttribute("aria-live","polite");
-      const retry=add("button","memory-retry","Retry loading memories");retry.type="button";retry.hidden=true;
+      const status=add("p","settings-status","Loading saved memories…");status.setAttribute("role","status");status.setAttribute("aria-live","polite");
+      const retry=add("button","settings-secondary","Retry loading memories");retry.type="button";retry.hidden=true;
       const refresh=async()=>{
         status.dataset.state="loading";status.textContent="Loading saved memories…";retry.hidden=true;
         try{
-          const result=await chatApi("/api/memories");
-          const memories=Array.isArray(result.memories)?result.memories:[];
-          list.replaceChildren();
-          status.textContent=memories.length?memories.length+" of 50 saved memories":"No saved memories yet.";
-          status.dataset.state=memories.length?"ready":"empty";
+          const result=await chatApi("/api/memories");const memories=Array.isArray(result.memories)?result.memories:[];list.replaceChildren();
+          status.textContent=memories.length?memories.length+" of 50 saved memories":"No saved memories yet.";status.dataset.state=memories.length?"ready":"empty";
           memories.forEach(memory=>{
-            const item=document.createElement("div");item.className="memory-item";
-            const content=document.createElement("p");content.textContent=memory.content;
+            const item=document.createElement("div");item.className="memory-item";const content=document.createElement("p");content.textContent=memory.content;
             const remove=document.createElement("button");remove.type="button";remove.className="memory-delete";remove.textContent="Delete";
-            remove.addEventListener("click",()=>openChatDialog({
-              title:"Delete this saved memory?",
-              description:"This saved memory will be permanently deleted. Your conversations will remain unchanged.",
-              confirmLabel:"Delete memory",danger:true,
-              onConfirm:async()=>{
-                remove.disabled=true;
-                try{await chatApi("/api/memories/"+encodeURIComponent(memory.id),"DELETE");await refresh();}
-                catch(_){status.dataset.state="error";status.textContent="That memory could not be deleted. Please try again.";retry.hidden=false;remove.disabled=false;}
-              }
-            }));
+            remove.addEventListener("click",()=>openChatDialog({title:"Delete this saved memory?",description:"This saved memory will be permanently deleted. Your conversations will remain unchanged.",confirmLabel:"Delete memory",danger:true,onConfirm:async()=>{remove.disabled=true;try{await chatApi("/api/memories/"+encodeURIComponent(memory.id),"DELETE");await refresh();}catch(_){status.dataset.state="error";status.textContent="That memory could not be deleted. Please try again.";retry.hidden=false;remove.disabled=false;}}}));
             item.append(content,remove);list.append(item);
           });
-        }catch(_){
-          list.replaceChildren();status.dataset.state="error";
-          status.textContent="Saved memories couldn't be loaded. Check your connection and try again.";
-          retry.hidden=false;
-        }
+        }catch(_){list.replaceChildren();status.dataset.state="error";status.textContent="Saved memories couldn't be loaded. Check your connection and try again.";retry.hidden=false;}
       };
       retry.addEventListener("click",refresh);
-      const clear=add("button","memory-clear-button","Delete all memories");clear.type="button";clear.addEventListener("click",()=>{
-        openChatDialog({title:"Delete all saved memories?",description:"All saved memories will be permanently deleted. Your chats will remain unchanged.",confirmLabel:"Delete all memories",danger:true,onConfirm:async()=>{try{await chatApi("/api/memories/all","DELETE");await refresh();}catch(_){status.dataset.state="error";status.textContent="Saved memories couldn't be deleted. Please try again.";retry.hidden=false;}}});
-      });
+      const clear=add("button","settings-danger-button","Delete all memories");clear.type="button";clear.addEventListener("click",()=>openChatDialog({title:"Delete all saved memories?",description:"All saved memories will be permanently deleted. Your chats will remain unchanged.",confirmLabel:"Delete all memories",danger:true,onConfirm:async()=>{try{await chatApi("/api/memories/all","DELETE");await refresh();}catch(_){status.dataset.state="error";status.textContent="Saved memories couldn't be deleted. Please try again.";retry.hidden=false;}}}));
       refresh();
-    }else if(section==="settings"){
-      const row=add("label","account-setting-row");row.append(document.createTextNode("Dark appearance"));
-      const input=document.createElement("input");input.type="checkbox";input.checked=root.dataset.theme!=="light";
-      input.addEventListener("change",()=>applyTheme(input.checked?"dark":"light",true));row.append(input);
-      const legal=add("div","account-setting-links");
-      for(const [label,href] of [["Privacy policy","/privacy"],["Terms of service","/terms"]]){const link=document.createElement("a");link.className="account-panel-link";link.href=href;link.target="_blank";link.rel="noopener noreferrer";link.textContent=label;legal.append(link);}
-      accountPanelContent.append(legal);
-      add("h4","","Data controls");
-      add("p","account-panel-description","Download a copy of your profile, conversations, saved memories, feedback and generated file details.");
-      const exportButton=add("button","memory-clear-button","Export my data");exportButton.type="button";
-      const exportStatus=add("p","account-panel-description","Your export contains file details, not the file contents.");
+    }else if(section==="data-controls"){
+      add("p","settings-description","Download a portable copy of the personal data associated with your account.");
+      const card=add("section","settings-card");add("h3","","Export your data",card);
+      add("p","settings-description","Your export includes profile information, conversations, saved memories, feedback and generated file details. It does not include stored file contents.",card);
+      const exportButton=add("button","settings-primary","Export my data",card);exportButton.type="button";
+      const status=add("p","settings-status","Your export will be downloaded as a JSON file.",card);status.setAttribute("role","status");
       exportButton.addEventListener("click",async()=>{
-        exportButton.disabled=true;exportStatus.textContent="Preparing your data export…";
-        try{
-          const response=await fetch("/api/data-export",{method:"POST",credentials:"same-origin",
-            headers:{"X-CSRF-Token":csrfToken,"X-Requested-With":"XMLHttpRequest"}});
+        exportButton.disabled=true;status.textContent="Preparing your data export…";
+        try{const response=await fetch("/api/data-export",{method:"POST",credentials:"same-origin",headers:{"X-CSRF-Token":csrfToken,"X-Requested-With":"XMLHttpRequest"}});
           if(!response.ok){const result=await response.json().catch(()=>({}));throw new Error(result.error||"Your data could not be exported. Please try again.");}
-          const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement("a");
-          link.href=url;link.download="primesupa-data-export.json";document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
-          exportStatus.textContent="Your data export has been downloaded.";
-        }catch(error){exportStatus.textContent=error.message||"Your data could not be exported. Please try again.";}
-        finally{exportButton.disabled=false;}
+          const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="primesupa-data-export.json";document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);status.textContent="Your data export has been downloaded.";
+        }catch(error){status.textContent=error.message||"Your data could not be exported. Please try again.";}finally{exportButton.disabled=false;}
       });
-
-      add("h4","","Usage today");
-      const usageStatus=add("p","account-panel-description","Loading your current usage…");
-      const usageRefresh=add("button","memory-clear-button","Refresh usage");usageRefresh.type="button";
-      const refreshUsage=async()=>{
-        usageRefresh.disabled=true;
-        try{
-          const response=await fetch("/api/usage",{credentials:"same-origin",cache:"no-store"});
-          const usage=await response.json().catch(()=>({}));
-          if(!response.ok)throw new Error(usage.error||"Usage information is unavailable.");
-          usageStatus.textContent=(usage.imagesEnabled?("Images: "+usage.imagesUsed+" of "+usage.imagesLimit+" today. "):"Images: currently unavailable. ")
-            +"PDFs: "+usage.pdfsUsed+" of "+usage.pdfsLimit+" today.";
-        }catch(error){usageStatus.textContent=error.message||"Usage information is unavailable.";}
-        finally{usageRefresh.disabled=false;}
-      };
-      usageRefresh.addEventListener("click",refreshUsage);refreshUsage();
-
-      add("h4","","Delete account");
-      add("p","account-panel-description","Permanently delete your account, conversations, memories, generated images and PDFs, and active sessions. This cannot be undone.");
-      const deleteConfirm=add("input","account-panel-delete-input");
-      deleteConfirm.type="text";deleteConfirm.autocomplete="off";deleteConfirm.placeholder="Type DELETE to confirm";deleteConfirm.setAttribute("aria-label","Type DELETE to confirm account deletion");
-      const deleteButton=add("button","memory-clear-button","Delete account permanently");deleteButton.type="button";deleteButton.disabled=true;
-      const deleteStatus=add("p","account-panel-description","Your account will be signed out after deletion.");
-      deleteConfirm.addEventListener("input",()=>{deleteButton.disabled=deleteConfirm.value!=="DELETE";});
-      deleteButton.addEventListener("click",async()=>{
-        if(deleteConfirm.value!=="DELETE"||deleteButton.disabled)return;
-        deleteButton.disabled=true;deleteConfirm.disabled=true;deleteStatus.textContent="Deleting your account…";
-        try{
-          const response=await fetch("/api/auth/account",{method:"DELETE",credentials:"same-origin",
-            headers:{"X-CSRF-Token":csrfToken,"X-Requested-With":"XMLHttpRequest","X-Account-Deletion-Confirmation":deleteConfirm.value}});
-          const result=await response.json().catch(()=>({}));
-          if(!response.ok)throw new Error(result.error||"Your account could not be deleted. Please try again.");
-          clearLocalAccountData(activeUser?.id);
-          activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();input.value="";draftStorageKey=null;accountPanel.hidden=true;
-          document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);
-          errorBox.textContent="Your account has been permanently deleted.";
-        }catch(error){
-          deleteStatus.textContent=error.message||"Your account could not be deleted. Please try again.";
-          deleteButton.disabled=false;deleteConfirm.disabled=false;deleteConfirm.focus();
-        }
-      });
-
-}else if(section==="personalization"){
-      add("h4","",data[2]);add("p","account-panel-description",data[3]);
-      const manage=add("button","memory-clear-button","Manage saved memories");manage.type="button";manage.addEventListener("click",()=>openAccountPanel("memory"));
-    }else{
-      add("h4","",data[2]);add("p","account-panel-description",data[3]);
-      if(section==="help"){
-        const link=add("a","account-panel-link","Email hello.fleurbyte@gmail.com");
-        link.href="mailto:hello.fleurbyte@gmail.com?subject=Primesupa%20Support";
-      }
-      if(section==="terms"){
-        const link=add("a","account-panel-link","Read the full Terms of Service & Privacy Notice");
-        link.href="/terms.html";link.target="_blank";link.rel="noopener noreferrer";
+    }else if(section==="usage"){
+      add("p","settings-description","Review your current daily generation usage.");
+      const card=add("section","settings-card");add("h3","","Usage today",card);
+      const status=add("p","settings-status","Loading your current usage…",card);status.setAttribute("role","status");status.setAttribute("aria-live","polite");
+      const refresh=add("button","settings-secondary","Refresh usage",card);refresh.type="button";
+      const load=async()=>{refresh.disabled=true;try{const response=await fetch("/api/usage",{credentials:"same-origin",cache:"no-store"});const usage=await response.json().catch(()=>({}));if(!response.ok)throw new Error(usage.error||"Usage information is unavailable.");status.textContent=(usage.imagesEnabled?("Images: "+usage.imagesUsed+" of "+usage.imagesLimit+" today. "):"Images: currently unavailable. ")+"PDFs: "+usage.pdfsUsed+" of "+usage.pdfsLimit+" today.";}catch(error){status.textContent=error.message||"Usage information is unavailable.";}finally{refresh.disabled=false;}};
+      refresh.addEventListener("click",load);load();
+    }else if(section==="privacy-legal"){
+      add("p","settings-description","Review the policies that govern your use of Primesupa and how account data is handled.");
+      const card=add("section","settings-card");
+      for(const [label,href,description] of [["Privacy policy","/privacy","How account information is collected, used and protected."],["Terms of service","/terms","Service terms, acceptable use and limitations." ]]){
+        const link=add("a","settings-link-row",undefined,card);link.href=href;const copy=add("span","",undefined,link);add("strong","",label,copy);add("small","",description,copy);add("span","settings-link-arrow","↗",link);
       }
     }
   }
+  function openAccountPanel(section="account",options={}){
+    closeAccountMenu();
+    if(accountPanel.hidden){settingsPreviousHash=window.location.hash;}
+    accountPanel.hidden=false;document.body.classList.add("account-panel-open");
+    const valid=settingsSections.some(item=>item[0]===section)?section:"account";
+    settingsSectionView=options.mobileView!==false;
+    syncSettingsNavigation(valid);renderSettingsSection(valid,options.focusTarget);
+    const nextHash=settingsHash(valid);if(window.location.hash!==nextHash)history.replaceState(null,"",nextHash);
+    if(window.matchMedia("(max-width:680px)").matches)accountPanel.classList.add("mobile-section-view");
+    else accountPanel.classList.remove("mobile-section-view");
+    requestAnimationFrame(()=>{if(options.focusTarget==="name")accountPanelContent.querySelector("#settingsDisplayName")?.focus();else if(options.focusTarget==="delete")accountPanelContent.querySelector(".settings-delete-input")?.focus();else accountPanelContent.focus();});
+  }
+  function closeSettingsSectionView(){
+    settingsSectionView=false;accountPanel.classList.remove("mobile-section-view");settingsMobileBack.hidden=true;
+    settingsSearch.value="";settingsNav.querySelectorAll("[data-settings-section]").forEach(button=>button.hidden=false);
+    accountPanelTitle.textContent="Settings";requestAnimationFrame(()=>settingsSearch.focus());
+  }
+  settingsNav.addEventListener("click",event=>{
+    const button=event.target.closest("[data-settings-section]");if(!button)return;
+    const section=button.dataset.settingsSection;settingsSectionView=true;
+    syncSettingsNavigation(section);renderSettingsSection(section);
+    history.replaceState(null,"",settingsHash(section));
+  });
+  settingsMobileBack.addEventListener("click",closeSettingsSectionView);
+  settingsSearch.addEventListener("input",()=>{
+    const query=settingsSearch.value.trim().toLowerCase();
+    settingsNav.querySelectorAll("[data-settings-section]").forEach(button=>{button.hidden=Boolean(query)&&!button.textContent.toLowerCase().includes(query);});
+  });
   function closeAccountPanel(restoreFocus=true){
     if(accountPanel.hidden)return;
-    accountPanel.hidden=true;
-    document.body.classList.remove("account-panel-open");
+    accountPanel.hidden=true;document.body.classList.remove("account-panel-open");accountPanel.classList.remove("mobile-section-view");
+    if(window.location.hash.startsWith("#settings/"))history.replaceState(null,"",settingsPreviousHash||window.location.pathname);
     if(restoreFocus&&activeUser)requestAnimationFrame(()=>accountMenuButton?.focus());
   }
   document.querySelector("#accountPanelClose")?.addEventListener("click",()=>closeAccountPanel(true));
