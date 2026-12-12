@@ -2228,6 +2228,9 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   const profileEmailValue=document.querySelector("#profileEmailValue"),profileRemovePhoto=document.querySelector("#profileRemovePhoto");
   const accountMenu=document.querySelector("#accountMenu"),accountMenuButton=document.querySelector("#accountMenuButton");
   const accountMenuBackdrop=document.querySelector("#accountMenuBackdrop"),accountHelpMenu=document.querySelector("#accountHelpMenu");
+  document.body.append(accountMenuBackdrop,accountMenu,accountHelpMenu);
+  const accountMenuShortcut=document.querySelector(".account-menu-shortcut");
+  if(accountMenuShortcut){const isMac=/Mac|iPhone|iPad/.test(navigator.platform||"");accountMenuShortcut.textContent=isMac?"⌘⇧,":"Ctrl+Shift+,";}
   const accountPanel=document.querySelector("#accountPanel"),accountPanelContent=document.querySelector("#accountPanelContent");
   const accountPanelTitle=document.querySelector("#accountPanelTitle"),accountPanelKicker=document.querySelector("#accountPanelKicker");
   const photoInput=document.querySelector("#profilePhotoInput"),photoPreview=document.querySelector("#profilePhotoPreview");
@@ -2750,16 +2753,12 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   }
   function positionAccountMenu(){
     if(window.matchMedia("(max-width: 680px)").matches)return;
-    const pill=accountMenuButton.getBoundingClientRect(),width=Math.min(320,Math.max(280,pill.width));
-    accountMenu.style.width=width+"px";
-    const menu=accountMenu.getBoundingClientRect(),height=menu.height||Math.min(440,window.innerHeight-24);
-    let left=pill.width<150?pill.right+8:pill.left;
-    left=Math.max(8,Math.min(window.innerWidth-width-8,left));
-    let top=pill.top-height-8;
-    if(top<8)top=pill.bottom+8;
-    top=Math.max(8,Math.min(window.innerHeight-height-8,top));
-    accountMenu.style.left=left+"px";accountMenu.style.top=top+"px";
-    accountHelpMenu.style.left="";accountHelpMenu.style.top="";
+    const pill=accountMenuButton.getBoundingClientRect(),width=Math.min(300,Math.max(280,pill.width));
+    accountMenu.style.width=width+"px";accountMenu.style.maxHeight="none";accountMenu.style.overflowY="visible";
+    const naturalHeight=accountMenu.scrollHeight,availableHeight=Math.max(120,pill.top-16);
+    if(naturalHeight>availableHeight){accountMenu.style.maxHeight=availableHeight+"px";accountMenu.style.overflowY="auto";}
+    const height=Math.min(naturalHeight,availableHeight),left=Math.max(8,Math.min(window.innerWidth-width-8,pill.left));
+    accountMenu.style.left=left+"px";accountMenu.style.top=Math.max(8,pill.top-height-8)+"px";accountMenu.style.bottom="auto";
     const help=accountMenu.querySelector('[data-account-action="help"]');
     if(help){const r=help.getBoundingClientRect(),subWidth=250;let x=left+width+8;if(x+subWidth>innerWidth-8)x=left-subWidth-8;accountHelpMenu.style.left=x+"px";accountHelpMenu.style.top=Math.max(8,Math.min(innerHeight-220,r.top-8))+"px";}
   }
@@ -2771,6 +2770,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     accountMenu.classList.remove("is-open");accountMenu.classList.add("is-closing");
     accountMenuButton.setAttribute("aria-expanded","false");accountMenuButton.classList.remove("is-open");
     accountMenuBackdrop.hidden=true;
+    document.body.classList.remove("account-sheet-open");
     accountMenuCloseTimer=setTimeout(()=>{accountMenu.hidden=true;accountMenu.classList.remove("is-closing");},window.matchMedia("(max-width: 680px)").matches?110:110);
     if(restoreFocus)accountMenuButton.focus();
   }
