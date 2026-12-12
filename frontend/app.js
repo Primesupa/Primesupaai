@@ -1338,8 +1338,9 @@ const chatDialogDescription = document.querySelector("#chatDialogDescription");
 const chatDialogInput = document.querySelector("#chatDialogInput");
 const chatDialogCancel = document.querySelector("#chatDialogCancel");
 const chatDialogConfirm = document.querySelector("#chatDialogConfirm");
-let chatDialogAction = null;
-function openChatDialog({ title, description, value = "", input = false, confirmLabel = "Confirm", danger = false, onConfirm }) {
+let chatDialogAction = null,chatDialogReturnFocus=null;
+function openChatDialog({ title, description, value = "", input = false, confirmLabel = "Confirm", danger = false, onConfirm, returnFocus = null }) {
+  chatDialogReturnFocus=returnFocus||document.activeElement;
   chatDialogTitle.textContent = title;
   chatDialogDescription.textContent = description;
   chatDialogInput.hidden = !input;
@@ -1355,6 +1356,8 @@ function closeChatDialog() {
   chatDialog.hidden = true;
   document.body.classList.remove("chat-dialog-open");
   chatDialogAction = null;
+  const target=chatDialogReturnFocus;chatDialogReturnFocus=null;
+  if(target?.isConnected&&!target.closest("[hidden]"))requestAnimationFrame(()=>target.focus());
 }
 chatDialogCancel.addEventListener("click", closeChatDialog);
 chatDialog.querySelector(".chat-dialog-backdrop").addEventListener("click", closeChatDialog);
@@ -2234,7 +2237,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   const accountPanel=document.querySelector("#accountPanel"),accountPanelContent=document.querySelector("#settingsContent");
   const accountPanelTitle=document.querySelector("#settingsTitle"),settingsNav=document.querySelector("#settingsNav");
   const settingsSearch=document.querySelector("#settingsSearch"),settingsMobileBack=document.querySelector("#settingsMobileBack");
-  let activeSettingsSection="account",settingsPreviousHash="",settingsSectionView=false;
+  let settingsPreviousHash="",settingsSectionView=false;
   const photoInput=document.querySelector("#profilePhotoInput"),photoPreview=document.querySelector("#profilePhotoPreview");
   const cropDialog=document.querySelector("#profileCropDialog"),cropCanvas=document.querySelector("#profileCropCanvas");
   const cropContext=cropCanvas.getContext("2d"),cropZoomInput=document.querySelector("#profileCropZoom");
@@ -2738,7 +2741,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       hideAppLoading();
     }
   }
-  let accountMenuCloseTimer=null,accountMenuOpener=null,accountMenuTypeahead="",accountMenuTypeaheadTimer=null;
+  let accountMenuCloseTimer=null,accountMenuTypeahead="",accountMenuTypeaheadTimer=null;
   const accountMenuItems=()=>[...accountMenu.querySelectorAll(':scope > button[role="menuitem"]')].filter(item=>!item.hidden);
   function updateAccountPill(user=activeUser){
     const name=user?.displayName||"Your account",email=user?.email||"";
@@ -2781,7 +2784,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   function openAccountMenu(){
     if(!activeUser){screen.hidden=false;return;}
     if(accountMenuCloseTimer)clearTimeout(accountMenuCloseTimer);
-    accountMenuOpener=accountMenuButton;updateAccountPill(activeUser);
+    updateAccountPill(activeUser);
     accountMenu.hidden=false;accountMenu.classList.remove("is-closing");accountMenuBackdrop.hidden=!window.matchMedia("(max-width: 680px)").matches;
     accountMenuButton.setAttribute("aria-expanded","true");accountMenuButton.classList.add("is-open");
     if(window.matchMedia("(max-width: 680px)").matches)document.body.classList.add("account-sheet-open");
@@ -2798,7 +2801,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(action==="logout"){
       const logout=async()=>{closeAccountMenu();try{await authRequest("/api/auth/logout");activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);updateAccountPill(null);}catch(error){alert(error.message);}};
       closeAccountMenu();
-      if(input.value.trim())openChatDialog({title:"Log out with an unsent message?",description:"You have text in the composer that has not been sent. Log out anyway?",confirmLabel:"Log out",danger:false,onConfirm:logout});
+      if(input.value.trim())openChatDialog({title:"Log out with an unsent message?",description:"You have text in the composer that has not been sent. Log out anyway?",confirmLabel:"Log out",danger:false,onConfirm:logout,returnFocus:accountMenuButton});
       else logout();
     }
   }
@@ -2815,7 +2818,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     const item=event.target.closest("[data-help-action]");
     if(!item){if(event.target.closest("a[href]"))closeAccountMenu(false);return;}
     closeAccountMenu();
-    if(item.dataset.helpAction==="shortcuts")openChatDialog({title:"Keyboard shortcuts",description:"Ctrl/⌘ + K — Open search\nCtrl/⌘ + Shift + , — Open Settings\nEnter — Send message\nShift + Enter — New line\nEsc — Close the current menu or dialog",confirmLabel:"Close",onConfirm:()=>{}}); else if(item.dataset.helpAction==="about")openChatDialog({title:"About Primesupa",description:"Primesupa is an AI assistant developed by Fleurbyte, with conversation, file tools and UML-focused software design support.",confirmLabel:"Close",onConfirm:()=>{}});
+    if(item.dataset.helpAction==="shortcuts")openChatDialog({title:"Keyboard shortcuts",description:"Ctrl/⌘ + K — Open search\nCtrl/⌘ + Shift + , — Open Settings\nEnter — Send message\nShift + Enter — New line\nEsc — Close the current menu or dialog",confirmLabel:"Close",onConfirm:()=>{},returnFocus:accountMenuButton}); else if(item.dataset.helpAction==="about")openChatDialog({title:"About Primesupa",description:"Primesupa is an AI assistant developed by Fleurbyte, with conversation, file tools and UML-focused software design support.",confirmLabel:"Close",onConfirm:()=>{},returnFocus:accountMenuButton});
   });
   accountMenuBackdrop.addEventListener("click",()=>closeAccountMenu(true));
   document.addEventListener("click",event=>{if(!accountMenu.hidden&&!event.target.closest("#accountMenu")&&!event.target.closest("#accountMenuButton")&&!event.target.closest("#accountHelpMenu"))closeAccountMenu();});
@@ -3058,7 +3061,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     settingsSectionView=options.mobileView===true||section!=="account"||Boolean(options.focusTarget);
     syncSettingsNavigation(valid);renderSettingsSection(valid,options.focusTarget);
     const nextHash=settingsHash(valid);if(window.location.hash!==nextHash)history.replaceState(null,"",nextHash);
-    requestAnimationFrame(()=>{if(options.focusTarget==="name")accountPanelContent.querySelector("#settingsDisplayName")?.focus();else if(options.focusTarget==="delete")accountPanelContent.querySelector(".settings-delete-input")?.focus();else accountPanelContent.focus();});
+    requestAnimationFrame(()=>{if(options.focusTarget==="name")accountPanelContent.querySelector("#settingsDisplayName")?.focus();else if(options.focusTarget==="delete")accountPanelContent.querySelector(".settings-delete-input")?.focus();else if(window.matchMedia("(max-width:680px)").matches&&!settingsSectionView)settingsSearch.focus();else accountPanelContent.focus();});
   }
   function closeSettingsSectionView(){
     settingsSectionView=false;accountPanel.classList.remove("mobile-section-view");settingsMobileBack.hidden=true;
@@ -3070,6 +3073,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     const section=button.dataset.settingsSection;settingsSectionView=true;
     syncSettingsNavigation(section);renderSettingsSection(section);
     history.replaceState(null,"",settingsHash(section));
+    if(window.matchMedia("(max-width:680px)").matches)requestAnimationFrame(()=>settingsMobileBack.focus());
   });
   settingsMobileBack.addEventListener("click",closeSettingsSectionView);
   settingsSearch.addEventListener("input",()=>{
