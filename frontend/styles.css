@@ -2700,7 +2700,7 @@ body.pdf-preview-open{overflow:hidden}
 
 /* Unified account surface tokens derive directly from workspace theme tokens. */
 :root{--menu-surface:var(--color-surface-raised);--menu-border:var(--color-border);--menu-item-hover:var(--color-surface-hover);--menu-text:var(--color-text-primary);--menu-text-muted:var(--color-text-secondary);--menu-shadow:0 14px 36px rgba(0,0,0,.24);--menu-danger:var(--color-danger)}
-:root[data-theme="light"]{--menu-surface:var(--color-surface);--menu-border:var(--color-border);--menu-item-hover:var(--color-surface-hover);--menu-text:var(--color-text-primary);--menu-text-muted:var(--color-text-secondary);--menu-shadow:0 14px 36px rgba(20,20,16,.10);--menu-danger:var(--color-danger)}
+:root[data-theme="light"]{--menu-surface:var(--color-surface-raised);--menu-border:var(--color-border);--menu-item-hover:var(--color-surface-hover);--menu-text:var(--color-text-primary);--menu-text-muted:var(--color-text-secondary);--menu-shadow:0 14px 36px rgba(20,20,16,.10);--menu-danger:var(--color-danger)}
 .account-pill{box-sizing:border-box;width:100%;min-width:0;min-height:60px;padding:8px 10px;display:flex;align-items:center;gap:10px;border:0;border-radius:999px;background:transparent;color:var(--menu-text);text-align:left;cursor:pointer;transition:background-color 120ms ease,box-shadow 120ms ease}
 .account-pill:hover,.account-pill.is-open{background:var(--menu-item-hover)}
 .account-pill:active{background:color-mix(in srgb,var(--menu-text) 14%,transparent)}
