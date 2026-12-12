@@ -2493,6 +2493,8 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       document.querySelector(".welcome-subtitle").textContent="What would you like to work on today?";
     }
     renderSidebarAvatar(user);updateAccountPill(user);
+    const settingsRoute=window.location.hash.match(/^#settings\/(account|appearance|personalization|memory|data-controls|usage|privacy-legal)$/);
+    if(settingsRoute)openAccountPanel(settingsRoute[1],{mobileView:true});
   }
   window.addEventListener("primesupa:session-expired",()=>{
     if(!activeUser)return;
@@ -2785,10 +2787,10 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(window.matchMedia("(max-width: 680px)").matches)document.body.classList.add("account-sheet-open");
     requestAnimationFrame(()=>{positionAccountMenu();accountMenu.classList.add("is-open");accountMenu.querySelector('[data-account-action="account"]')?.focus();});
   }
-  function openSettingsSection(section,focusTarget){openAccountPanel(section||"account",{focusTarget:focusTarget==="delete"?"delete":undefined});}
+  function openSettingsSection(section,focusTarget){openAccountPanel(section||"account",{focusTarget:focusTarget==="delete"?"delete":undefined,mobileView:true});}
   function runAccountAction(action){
     if(action==="help"){accountHelpMenu.hidden=false;accountMenu.querySelector('[data-account-action="help"]')?.setAttribute("aria-expanded","true");positionAccountMenu();return;}
-    if(action==="settings"||action==="account"){closeAccountMenu();openAccountPanel("account");return;}
+    if(action==="settings"||action==="account"){closeAccountMenu();openAccountPanel("account",{mobileView:false});return;}
     if(action==="edit"){closeAccountMenu();openAccountPanel("account",{focusTarget:"name"});return;}
     if(action==="memory"){openSettingsSection("memory");return;}
     if(action==="usage"){openSettingsSection("usage","usage");return;}
@@ -2811,9 +2813,9 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   });
   accountHelpMenu.addEventListener("click",event=>{
     const item=event.target.closest("[data-help-action]");
-    if(!item)return;
+    if(!item){if(event.target.closest("a[href]"))closeAccountMenu(false);return;}
     closeAccountMenu();
-    if(item.dataset.helpAction==="shortcuts")openChatDialog({title:"Keyboard shortcuts",description:"Ctrl/⌘ + K — Open search\nCtrl/⌘ + Shift + , — Open Settings\nEnter — Send message\nShift + Enter — New line\nEsc — Close the current menu or dialog",confirmLabel:"Close",onConfirm:()=>{}});
+    if(item.dataset.helpAction==="shortcuts")openChatDialog({title:"Keyboard shortcuts",description:"Ctrl/⌘ + K — Open search\nCtrl/⌘ + Shift + , — Open Settings\nEnter — Send message\nShift + Enter — New line\nEsc — Close the current menu or dialog",confirmLabel:"Close",onConfirm:()=>{}}); else if(item.dataset.helpAction==="about")openChatDialog({title:"About Primesupa",description:"Primesupa is an AI assistant developed by Fleurbyte, with conversation, file tools and UML-focused software design support.",confirmLabel:"Close",onConfirm:()=>{}});
   });
   accountMenuBackdrop.addEventListener("click",()=>closeAccountMenu(true));
   document.addEventListener("click",event=>{if(!accountMenu.hidden&&!event.target.closest("#accountMenu")&&!event.target.closest("#accountMenuButton")&&!event.target.closest("#accountHelpMenu"))closeAccountMenu();});
@@ -2822,7 +2824,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.code==="Comma"){
         const target=event.target,tag=target?.tagName?.toLowerCase();
         if(tag==="input"||tag==="textarea"||target?.isContentEditable||target?.closest?.("#chatForm"))return;
-        event.preventDefault();event.stopPropagation();openAccountPanel("account");
+        event.preventDefault();event.stopPropagation();if(activeUser)openAccountPanel("account",{mobileView:false});
       }
       return;
     }
@@ -3003,10 +3005,10 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   }
   function openAccountPanel(section="account",options={}){
     closeAccountMenu();
-    if(accountPanel.hidden){settingsPreviousHash=window.location.hash;}
+    if(accountPanel.hidden){settingsPreviousHash=window.location.hash.startsWith("#settings/")?window.location.pathname:window.location.hash;}
     accountPanel.hidden=false;document.body.classList.add("account-panel-open");
     const valid=settingsSections.some(item=>item[0]===section)?section:"account";
-    settingsSectionView=options.mobileView!==false;
+    settingsSectionView=options.mobileView===true||section!=="account"||Boolean(options.focusTarget);
     syncSettingsNavigation(valid);renderSettingsSection(valid,options.focusTarget);
     const nextHash=settingsHash(valid);if(window.location.hash!==nextHash)history.replaceState(null,"",nextHash);
     if(window.matchMedia("(max-width:680px)").matches)accountPanel.classList.add("mobile-section-view");
