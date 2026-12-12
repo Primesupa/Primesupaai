@@ -329,7 +329,7 @@ test("desktop welcome logo clears the header at compact viewport heights", async
   }
 });
 
-test("sidebar account shows an avatar, truncates identity and centers its menu", async () => {
+test("sidebar account pill shows an avatar, truncates identity and anchors its popover", async () => {
   const server = await startStaticServer();
   const browser = await chromium.launch({ headless: true });
   const address = server.address();
@@ -341,30 +341,41 @@ test("sidebar account shows an avatar, truncates identity and centers its menu",
     const identity = await page.evaluate(() => {
       const name = document.querySelector("#sidebarProfileName");
       const email = document.querySelector("#sidebarProfileEmail");
-      const menu = document.querySelector("#accountMenuButton");
-      const profile = document.querySelector("#sidebarAccount");
+      const pill = document.querySelector("#accountMenuButton");
       const avatar = document.querySelector("#sidebarAvatar");
       name.firstChild.textContent = "A very long display name that must be truncated ";
       email.textContent = "a.very.long.email.address.for.sidebar.truncation@example.test";
       const nameStyle = getComputedStyle(name);
       const emailStyle = getComputedStyle(email);
-      const menuBox = menu.getBoundingClientRect();
-      const profileBox = profile.getBoundingClientRect();
+      const pillBox = pill.getBoundingClientRect();
+      const avatarBox = avatar.getBoundingClientRect();
       return {
         avatarInitial: avatar.textContent.trim(),
         avatarFallback: avatar.classList.contains("has-initials"),
         avatarBackground: getComputedStyle(avatar).backgroundColor,
         nameTruncates: nameStyle.overflow === "hidden" && nameStyle.textOverflow === "ellipsis",
         emailTruncates: emailStyle.overflow === "hidden" && emailStyle.textOverflow === "ellipsis",
-        menuCenterOffset: Math.abs((menuBox.top + menuBox.height / 2) - (profileBox.top + profileBox.height / 2))
+        pillHeight: pillBox.height,
+        avatarSize: avatarBox.width,
+        avatarCentered: Math.abs((avatarBox.top + avatarBox.height / 2) - (pillBox.top + pillBox.height / 2)) < 1
       };
     });
     assert.equal(identity.avatarInitial, "C");
     assert.equal(identity.avatarFallback, true);
     assert.match(identity.avatarBackground, /246, 130, 31/);
+    assert.equal(identity.avatarSize, 40);
+    assert.equal(identity.avatarCentered, true);
     assert.equal(identity.nameTruncates, true);
     assert.equal(identity.emailTruncates, true);
-    assert.ok(identity.menuCenterOffset < 1, "the account menu must be vertically centered with the profile block");
+    await page.locator("#accountMenuButton").click();
+    await page.locator("#accountMenu.is-open").waitFor({ state: "visible" });
+    const placement = await page.evaluate(() => {
+      const menu = document.querySelector("#accountMenu").getBoundingClientRect();
+      const pill = document.querySelector("#accountMenuButton").getBoundingClientRect();
+      return { menuTop: menu.top, menuBottom: menu.bottom, menuLeft: menu.left, menuRight: menu.right, pillTop: pill.top, viewport: innerWidth };
+    });
+    assert.ok(placement.menuBottom <= placement.pillTop + 1, JSON.stringify(placement));
+    assert.ok(placement.menuLeft >= 0 && placement.menuRight <= placement.viewport, JSON.stringify(placement));
     assert.equal(page.__pageErrors.filter(error => /ReferenceError|TypeError|Uncaught/i.test(error)).length, 0,
       "uncaught browser errors: " + page.__pageErrors.join("; "));
   } finally {
@@ -467,7 +478,7 @@ test("account and editor overlays keep keyboard focus contained and close with E
   const address = server.address();
   let page;
   try {
-    page = await preparePage(browser, address, { width: 1280, height: 800 }, "dark");
+    page = await preparePage(browser, address, { width: 1280, height: 800 }, "dark", true);
     await revealHomeFixture(page);
 
     await page.locator("#accountMenuButton").click();
@@ -484,6 +495,11 @@ test("account and editor overlays keep keyboard focus contained and close with E
     await page.keyboard.press("Escape");
     await page.locator("#accountPanel").waitFor({ state: "hidden" });
 
+    await page.keyboard.press("Control+Shift+,");
+    await page.locator("#accountPanel").waitFor({ state: "visible" });
+    await page.keyboard.press("Escape");
+    await page.locator("#accountPanel").waitFor({ state: "hidden" });
+
     await page.locator("#openImageStudio").click();
     await page.locator("#imageStudio").waitFor({ state: "visible" });
     await page.waitForFunction(() => document.activeElement?.id === "closeImageStudio");
@@ -491,13 +507,12 @@ test("account and editor overlays keep keyboard focus contained and close with E
     await page.locator("#imageStudio").waitFor({ state: "hidden" });
 
     await page.locator("#accountMenuButton").click();
-    await page.locator('[data-account-action="profile"]').click();
-    await page.locator("#accountPanel").waitFor({ state: "visible" });
-    await page.locator(".profile-edit-button").click();
+    await page.locator('[data-account-action="edit"]').click();
     await page.locator("#profileDialog").waitFor({ state: "visible" });
     await page.keyboard.press("Escape");
     await page.locator("#profileDialog").waitFor({ state: "hidden" });
 
+    assert.equal(await page.locator(".profile-view-hero").count(), 0, "the removed profile view must not be reachable");
     assert.equal(page.__pageErrors.filter(error => /ReferenceError|TypeError|Uncaught/i.test(error)).length, 0,
       "uncaught JavaScript exceptions: " + page.__pageErrors.join("; "));
   } finally {
@@ -507,14 +522,13 @@ test("account and editor overlays keep keyboard focus contained and close with E
   }
 });
 
-
-test("sidebar profile opens a social-style profile view and the header search never overlaps the brand", async () => {
+test("account menu opens Settings and Edit profile without restoring the removed profile view; header search never overlaps the brand", async () => {
   const server = await startStaticServer();
   const browser = await chromium.launch({ headless: true });
   const address = server.address();
   let page;
   try {
-    page = await preparePage(browser, address, { width: 1280, height: 800 }, "dark");
+    page = await preparePage(browser, address, { width: 1280, height: 800 }, "dark", true);
     await revealHomeFixture(page);
 
     const headerLayout = await page.evaluate(() => {
@@ -528,21 +542,22 @@ test("sidebar profile opens a social-style profile view and the header search ne
     assert.ok(headerLayout.searchRight <= headerLayout.actionsLeft,
       "the search field must not overlap the account/theme action area");
 
-    await page.locator("#sidebarProfileOpen").click();
-    await page.locator("#accountPanel").waitFor({ state: "visible" });
-    assert.equal(await page.locator("#accountPanelTitle").textContent(), "Your profile");
-    await page.locator(".profile-view-avatar").waitFor({ state: "visible" });
-    await page.locator(".profile-view-details").waitFor({ state: "visible" });
-    await page.locator(".profile-edit-button").click();
-    await page.locator("#profileDialog").waitFor({ state: "visible" });
-    await page.keyboard.press("Escape");
-    await page.locator("#profileDialog").waitFor({ state: "hidden" });
-
     await page.locator("#accountMenuButton").click();
-    await page.locator('[data-account-action="profile"]').click();
-    await page.locator(".profile-view-hero").waitFor({ state: "visible" });
+    await page.locator('[data-account-action="account"]').click();
+    await page.locator("#accountPanel").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#accountPanelTitle").textContent(), "Settings");
+    assert.equal(await page.locator(".profile-view-hero, .profile-view-details, .profile-edit-button").count(), 0);
+    assert.equal(await page.getByText("Your profile", { exact: true }).count(), 0,
+      "the old Your profile card/dialog must not be reachable from the account surface");
     await page.keyboard.press("Escape");
     await page.locator("#accountPanel").waitFor({ state: "hidden" });
+
+    await page.locator("#accountMenuButton").click();
+    await page.locator('[data-account-action="edit"]').click();
+    await page.locator("#profileDialog").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#profileDialogTitle").textContent(), "Edit profile");
+    await page.keyboard.press("Escape");
+    await page.locator("#profileDialog").waitFor({ state: "hidden" });
 
     assert.equal(page.__pageErrors.filter(error => /ReferenceError|TypeError|Uncaught/i.test(error)).length, 0,
       "uncaught JavaScript exceptions: " + page.__pageErrors.join("; "));
@@ -553,7 +568,6 @@ test("sidebar profile opens a social-style profile view and the header search ne
   }
 });
 
-
 test("saving a display name updates the profile and every existing account surface", async () => {
   const server = await startStaticServer();
   const browser = await chromium.launch({ headless: true });
@@ -562,7 +576,7 @@ test("saving a display name updates the profile and every existing account surfa
   try {
     page = await preparePage(browser, address, { width: 1280, height: 850 }, "dark", true);
     await page.locator("#appLoading").waitFor({ state: "hidden" });
-    await page.locator("#sidebarProfileOpen").waitFor({ state: "visible" });
+    await page.locator("#accountMenuButton").waitFor({ state: "visible" });
     let updatePayload = null;
     await page.route("**/api/auth/profile", async route => {
       updatePayload = route.request().postDataJSON();
@@ -579,8 +593,8 @@ test("saving a display name updates the profile and every existing account surfa
         })
       });
     });
-    await page.locator("#sidebarProfileOpen").click();
-    await page.locator(".profile-edit-button").click();
+    await page.locator("#accountMenuButton").click();
+    await page.locator('[data-account-action="edit"]').click();
     await page.locator("#profileDialog").waitFor({ state: "visible" });
     await page.locator("#profileDisplayName").fill("Ayoub Updated");
     await page.locator("#profileSave").click();
@@ -588,8 +602,11 @@ test("saving a display name updates the profile and every existing account surfa
     assert.deepEqual(updatePayload, { displayName: "Ayoub Updated", picture: null });
     assert.match(await page.locator("#sidebarProfileName").textContent(), /Ayoub Updated/);
     assert.equal(await page.locator("#accountMenuName").textContent(), "Ayoub Updated");
-    assert.equal(await page.locator("#accountPanelTitle").textContent(), "Your profile");
-    assert.match(await page.locator(".profile-view-identity h3").textContent(), /Ayoub Updated/);
+    assert.equal(await page.locator("#sidebarProfileEmail").textContent(), "ci@example.test");
+    await page.locator("#accountMenuButton").click();
+    assert.equal(await page.locator("#accountMenuName").textContent(), "Ayoub Updated");
+    assert.equal(await page.locator("#accountMenuEmail").textContent(), "ci@example.test");
+    assert.equal(await page.locator(".profile-view-hero, .profile-view-details").count(), 0);
     assert.equal(page.__pageErrors.filter(error => /ReferenceError|TypeError|Uncaught/i.test(error)).length, 0,
       "uncaught JavaScript exceptions: " + page.__pageErrors.join("; "));
   } finally {
@@ -599,17 +616,16 @@ test("saving a display name updates the profile and every existing account surfa
   }
 });
 
-
 test("profile editor presents a polished responsive layout and validates oversized photos", async () => {
   const server = await startStaticServer();
   const browser = await chromium.launch({ headless: true });
   const address = server.address();
   let page;
   try {
-    page = await preparePage(browser, address, { width: 1280, height: 850 }, "dark");
+    page = await preparePage(browser, address, { width: 1280, height: 850 }, "dark", true);
     await revealHomeFixture(page);
-    await page.locator("#sidebarProfileOpen").click();
-    await page.locator(".profile-edit-button").click();
+    await page.locator("#accountMenuButton").click();
+    await page.locator('[data-account-action="edit"]').click();
     await page.locator("#profileDialog").waitFor({ state: "visible" });
 
     assert.equal(await page.locator("#profileDialogTitle").textContent(), "Edit profile");
@@ -651,7 +667,6 @@ test("profile editor presents a polished responsive layout and validates oversiz
     await new Promise(resolve => server.close(resolve));
   }
 });
-
 
 test("Image Studio edits a local image and attaches the edited result directly to the composer",async()=>{
  const server=await startStaticServer(),browser=await chromium.launch({headless:true}),address=server.address();let page;
@@ -1075,10 +1090,9 @@ test("failed avatar images fall back to orange initials on desktop and mobile ac
     if(viewport.width<=680){await page.locator("#sidebarToggle").click();await page.waitForFunction(()=>document.querySelector(".app-shell").classList.contains("mobile-sidebar-open"));}
     await page.locator("#sidebarAvatar .profile-initials").waitFor({state:"visible"});
     await page.locator("#accountMenuButton").click();await page.locator("#accountMenuAvatar .profile-initials").waitFor({state:"visible"});
-    await page.locator("#sidebarProfileOpen").click();await page.locator(".profile-view-avatar .profile-initials").waitFor({state:"visible"});
-    const state=await page.evaluate(()=>({sidebar:getComputedStyle(document.querySelector("#sidebarAvatar")).backgroundColor,menu:getComputedStyle(document.querySelector("#accountMenuAvatar")).backgroundColor,profile:getComputedStyle(document.querySelector(".profile-view-avatar")).backgroundColor,sidebarText:document.querySelector("#sidebarAvatar").textContent.trim(),menuText:document.querySelector("#accountMenuAvatar").textContent.trim(),profileText:document.querySelector(".profile-view-avatar").textContent.trim()}));
-    assert.match(state.sidebar,/rgba?\(/);assert.match(state.menu,/rgba?\(/);assert.match(state.profile,/rgba?\(/);
-    assert.equal(state.sidebarText,"A");assert.equal(state.menuText,"A");assert.equal(state.profileText,"A");
+    const state=await page.evaluate(()=>({sidebar:getComputedStyle(document.querySelector("#sidebarAvatar")).backgroundColor,menu:getComputedStyle(document.querySelector("#accountMenuAvatar")).backgroundColor,sidebarText:document.querySelector("#sidebarAvatar").textContent.trim(),menuText:document.querySelector("#accountMenuAvatar").textContent.trim()}));
+    assert.match(state.sidebar,/rgba?\(/);assert.match(state.menu,/rgba?\(/);
+    assert.equal(state.sidebarText,"A");assert.equal(state.menuText,"A");
     assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
    }finally{await page.close();}
   }
@@ -1090,23 +1104,37 @@ test("profile photo selection opens keyboard and touch cropper and uploads a 512
  try{
   page=await preparePage(browser,server.address(),{width:390,height:844},"dark",true);await revealHomeFixture(page);
   await page.locator("#sidebarToggle").click();await page.waitForFunction(()=>document.querySelector(".app-shell").classList.contains("mobile-sidebar-open"));
-  await page.locator("#sidebarProfileOpen").click();await page.locator(".profile-edit-button").click();await page.locator("#profileDialog").waitFor({state:"visible"});
+  await page.locator("#accountMenuButton").click();await page.locator('[data-account-action="edit"]').click();await page.locator("#profileDialog").waitFor({state:"visible"});
   await page.locator("#profilePhotoInput").setInputFiles({name:"portrait.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGP4z8DA8J8BAAf/Af8Bf4mnAAAAAElFTkSuQmCC","base64")});
   await page.locator("#profileCropDialog").waitFor({state:"visible"});
   await page.screenshot({path:path.join(screenshotDir,"mobile-profile-crop-390x844.png")});
   await page.locator("#profileCropCanvas").focus();await page.locator("#profileCropCanvas").press("ArrowRight");await page.locator("#profileCropCanvas").press("Shift+Equal");
   assert.ok(Number(await page.locator("#profileCropZoom").inputValue())>1,"keyboard plus should zoom the crop");
   await page.locator("#profileCropReset").click();assert.equal(await page.locator("#profileCropZoom").inputValue(),"1");
+  const canvas=page.locator("#profileCropCanvas");
+  const beforeTouch=await canvas.evaluate(node=>node.toDataURL());
+  const bounds=await canvas.boundingBox();
+  const cdp=await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});
+  await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:bounds.x+bounds.width/2,y:bounds.y+bounds.height/2,id:1}]});
+  await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:bounds.x+bounds.width/2+36,y:bounds.y+bounds.height/2+18,id:1}]});
+  await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  await page.waitForTimeout(80);
+  const afterTouch=await canvas.evaluate(node=>node.toDataURL());
+  assert.notEqual(afterTouch,beforeTouch,"touch dragging must reposition the crop preview");
+  await cdp.detach();
+  await page.locator("#profileCropReset").click();
   await page.locator("#profileCropSave").click();await page.locator("#profileCropDialog").waitFor({state:"hidden"});
   const preview=await page.locator("#profilePhotoPreview").evaluate(async img=>{await img.decode();return {width:img.naturalWidth,height:img.naturalHeight,src:img.src.slice(0,30)}});
   assert.equal(preview.width,512);assert.equal(preview.height,512);assert.match(preview.src,/^data:image\/webp/);
   await page.route("**/api/auth/profile",async route=>{uploaded=route.request().postDataJSON();await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({user:{id:"ci-user-1",email:"ci@example.test",displayName:"CI User",picture:uploaded.picture}})});});
   await page.locator("#profileSave").click();await page.locator("#profileDialog").waitFor({state:"hidden"});
   assert.ok(uploaded?.picture?.startsWith("data:image/webp;base64,"));assert.ok(uploaded.picture.length<=220000);
-  await page.locator("#sidebarAvatar img").waitFor({state:"visible"});await page.locator(".profile-view-avatar img").waitFor({state:"visible"});
-  const dims=await page.locator(".profile-view-avatar img").evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]});
-  await page.locator("#accountPanelClose").click();await page.locator("#accountMenuButton").click();await page.locator("#accountMenuAvatar img").waitFor({state:"visible"});
-  assert.deepEqual(dims,[512,512]);assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
+  await page.locator("#sidebarAvatar img").waitFor({state:"visible"});
+  const dims=await page.locator("#sidebarAvatar img").evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]});
+  await page.locator("#accountMenuButton").click();await page.locator("#accountMenuAvatar img").waitFor({state:"visible"});
+  const menuDims=await page.locator("#accountMenuAvatar img").evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]});
+  assert.deepEqual(dims,[512,512]);assert.deepEqual(menuDims,[512,512]);assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
  }finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
 });
 
@@ -1861,13 +1889,17 @@ test("account pill popover, help submenu, colours, keyboard and mobile sheet",as
      const pill=page.locator("#accountMenuButton");
      await pill.waitFor({state:"visible"});
      assert.equal(await page.locator("#profileDialogTitle").textContent(),"Edit profile");
-     assert.equal(await page.locator(".profile-view-hero").count(),0);
+     assert.equal(await page.locator(".profile-view-hero, .profile-view-details, .profile-edit-button").count(),0);
+     assert.equal(await page.locator('[data-account-action="profile"]').count(),0);
+     await page.screenshot({path:path.join(screenshotDir,"account-pill-closed-"+theme+"-"+viewport.width+"x"+viewport.height+".png")});
      await pill.click();
      await page.locator("#accountMenu.is-open").waitFor({state:"visible"});
      const metrics=await page.evaluate(()=>{
       const menu=document.querySelector("#accountMenu"),pill=document.querySelector("#accountMenuButton"),m=menu.getBoundingClientRect(),p=pill.getBoundingClientRect(),s=getComputedStyle(menu);
-      return {menu:{top:m.top,bottom:m.bottom,left:m.left,right:m.right},pill:{top:p.top,bottom:p.bottom,left:p.left,right:p.right},bg:s.backgroundColor,border:s.borderTopColor,text:s.color,duration:s.animationDuration,overflow:document.documentElement.scrollWidth-innerWidth};
+      return {menu:{top:m.top,bottom:m.bottom,left:m.left,right:m.right},pill:{top:p.top,bottom:p.bottom,left:p.left,right:p.right},bg:s.backgroundColor,border:s.borderTopColor,text:s.color,duration:s.animationDuration,overflow:document.documentElement.scrollWidth-innerWidth,identity:document.querySelector("#accountMenuName").textContent,email:document.querySelector("#accountMenuEmail").textContent,labels:[...menu.querySelectorAll(':scope > button[role="menuitem"]')].filter(item=>item.dataset.accountAction!=="account").map(item=>({action:item.dataset.accountAction,label:item.querySelector("span:not(.account-menu-identity)")?.textContent?.trim()}))};
      });
+     await page.screenshot({path:path.join(screenshotDir,"account-menu-diagnostic-"+theme+"-"+viewport.width+"x"+viewport.height+".png")});
+     console.log("[account menu diagnostic]",JSON.stringify({viewport,theme,metrics}));
      assert.ok(metrics.menu.left>=0&&metrics.menu.right<=viewport.width+1,JSON.stringify(metrics));
      assert.ok(metrics.menu.top>=0&&metrics.menu.bottom<=viewport.height+1,JSON.stringify(metrics));
      if(viewport.width>680)assert.ok(metrics.menu.bottom<=metrics.pill.top+1||metrics.menu.top>=metrics.pill.bottom-1,JSON.stringify(metrics));
@@ -1875,11 +1907,10 @@ test("account pill popover, help submenu, colours, keyboard and mobile sheet",as
      assert.equal(metrics.border,theme==="dark"?"rgb(47, 51, 54)":"rgb(207, 217, 222)");
      assert.equal(metrics.text,theme==="dark"?"rgb(231, 233, 234)":"rgb(15, 20, 25)");
      assert.equal(await page.locator("#accountMenu [data-account-action=personalization]").count(),0);
-     const labels=await page.locator("#accountMenu > button[role=menuitem] span:not(.account-menu-logout-label)").allTextContents();
-     assert.deepEqual(labels.map(x=>x.trim()).filter(Boolean),["Your account","Settings","Edit profile","Memory","Usage","Help","Log out CI User","Delete account"]);
+     assert.deepEqual(metrics.labels.map(item=>item.label),["Settings","Edit profile","Memory","Usage","Help","Log out CI User","Delete account"]);
      assert.equal(await page.locator("#accountMenu").getByText(/Language|Upgrade plan/).count(),0);
      if(viewport.width===390){
-      const rowHeight=await page.locator("#accountMenu > button[role=menuitem]").first().evaluate(n=>n.getBoundingClientRect().height);
+      const rowHeight=await page.locator('#accountMenu > button[role="menuitem"][data-account-action="settings"]').evaluate(n=>n.getBoundingClientRect().height);
       assert.ok(rowHeight>=48,rowHeight);
       await page.screenshot({path:path.join(screenshotDir,"account-menu-open-"+theme+"-390x844.png")});
       await page.locator("#accountMenuBackdrop").click();
@@ -1911,3 +1942,4 @@ test("account pill popover, help submenu, colours, keyboard and mobile sheet",as
   }
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 });
+

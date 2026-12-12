@@ -2746,7 +2746,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     document.querySelector("#accountMenuEmail").title=email;
     document.querySelector("#accountMenuAvatar").replaceChildren();
     renderAccountMenuAvatar(user||{displayName:"P"});
-    document.querySelector(".account-menu-logout-label").textContent="Log out "+(email?"@"+email.split("@")[0]:"");
+    document.querySelector(".account-menu-logout-label").textContent="Log out "+name;
   }
   function positionAccountMenu(){
     if(window.matchMedia("(max-width: 680px)").matches)return;
