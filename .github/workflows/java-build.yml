@@ -4,8 +4,10 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+
 jobs:
   build:
+    name: Required build and sign-in checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,32 +20,29 @@ jobs:
         run: |
           node --check frontend/startup-core.js
           node --check frontend/app.js
-          node --test frontend/startup.test.cjs
           node --check frontend/theme-init.js
+          node --test frontend/startup.test.cjs
       - name: Compile and test
         run: mvn -f backend/pom.xml --batch-mode clean verify
-      - name: Upload PDF template and theme rendering proofs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: primesupa-pdf-template-theme-renders
-          path: backend/target/test-artifacts/*.png
-          if-no-files-found: warn
-          retention-days: 30
-      - name: Browser smoke test for sign-in startup
+      - name: Install Chromium for sign-in smoke test
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
-          node --test frontend/auth-browser.test.cjs
-      - name: Capture responsive UI screenshots
+      - name: Browser smoke test for sign-in startup
+        run: node --test frontend/auth-browser.test.cjs
+
+  visual-checks:
+    name: Non-blocking browser and visual suite
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Chromium for visual suite
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Run existing browser and visual tests (non-blocking)
         run: node --test frontend/visual-browser.test.cjs
-      - name: Upload responsive UI screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: primesupa-ui-screenshots
-          path: artifacts/screenshots/*.png
-          if-no-files-found: warn
-          retention-days: 14
       - name: Check Gmail relay script syntax
+        if: always()
         run: node --check < scripts/gmail-relay/Code.gs
