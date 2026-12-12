@@ -1242,7 +1242,6 @@ body{font-family:var(--font-ui);font-size:var(--type-14);background:var(--color-
 .new-chat kbd{font-size:var(--type-12)}
 .side-link{min-height:var(--space-10);gap:var(--space-3);padding:0 var(--space-3);border-radius:var(--radius-control)}
 .side-prompt{height:var(--space-10);gap:var(--space-3);font-size:var(--type-14)}
-.sidebar-bottom .profile{min-height:var(--space-12);margin-top:var(--space-2);padding:var(--space-2) var(--space-3);border-radius:var(--radius-control)}
 .profile-name{font-size:var(--type-14)}
 .profile-name small{font-size:var(--type-12)}
 .topbar{height:var(--space-12);flex-basis:var(--space-12)}
@@ -1547,7 +1546,6 @@ html,body{max-width:100%;overflow-x:hidden;overscroll-behavior-x:none}
  body.mobile-drawer-open .mobile-drawer-backdrop{opacity:1;visibility:visible}
  .sidebar .new-chat,.sidebar .side-link,.sidebar .side-prompt{min-height:44px}
  .sidebar-history{min-height:0;flex:1;overflow:hidden}.chat-history{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
- .sidebar-bottom{flex:0 0 auto}.profile{min-height:52px}
  .chat-dialog,.profile-dialog,.file-editor{align-items:end;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
  .chat-dialog-panel,.profile-dialog-panel,.file-editor-dialog{width:100%;max-width:100%;max-height:calc(100dvh - env(safe-area-inset-top) - 16px);overflow-y:auto;overscroll-behavior:contain;border-radius:20px 20px 14px 14px}
  .file-editor-dialog{max-height:calc(100dvh - 16px)}.text-file-editor{min-height:180px;max-height:42dvh}
