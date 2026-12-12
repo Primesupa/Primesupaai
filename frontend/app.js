@@ -2227,6 +2227,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   const profileNameInput=document.querySelector("#profileDisplayName"),profileError=document.querySelector("#profileError");
   const profileEmailValue=document.querySelector("#profileEmailValue"),profileRemovePhoto=document.querySelector("#profileRemovePhoto");
   const accountMenu=document.querySelector("#accountMenu"),accountMenuButton=document.querySelector("#accountMenuButton");
+  const accountMenuBackdrop=document.querySelector("#accountMenuBackdrop"),accountHelpMenu=document.querySelector("#accountHelpMenu");
   const accountPanel=document.querySelector("#accountPanel"),accountPanelContent=document.querySelector("#accountPanelContent");
   const accountPanelTitle=document.querySelector("#accountPanelTitle"),accountPanelKicker=document.querySelector("#accountPanelKicker");
   const photoInput=document.querySelector("#profilePhotoInput"),photoPreview=document.querySelector("#profilePhotoPreview");
@@ -2486,21 +2487,16 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       document.querySelector("#greeting").textContent="Welcome back, "+firstName+".";
       document.querySelector(".welcome-subtitle").textContent="What would you like to work on today?";
     }
-    document.querySelector("#sidebarProfileName").childNodes[0].textContent=(user.displayName||"Your account")+" ";
-    document.querySelector("#sidebarProfileEmail").textContent=user.email;
-    renderSidebarAvatar(user);
-    document.querySelector("#accountMenuName").textContent=user.displayName||"Your account";
-    document.querySelector("#accountMenuEmail").textContent=user.email;
-    renderAccountMenuAvatar(user);
+    renderSidebarAvatar(user);updateAccountPill(user);
   }
   window.addEventListener("primesupa:session-expired",()=>{
     if(!activeUser)return;
     persistDraft();
     activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();
-    document.querySelector("#accountMenu")?.setAttribute("hidden","");
+    document.querySelector("#accountMenu")?.setAttribute("hidden","");document.querySelector("#accountMenuBackdrop")?.setAttribute("hidden","");document.querySelector("#accountHelpMenu")?.setAttribute("hidden","");
     document.querySelector("#accountPanel")?.setAttribute("hidden","");
     document.querySelector("#profileDialog")?.setAttribute("hidden","");
-    document.querySelector("#accountMenuButton")?.setAttribute("aria-expanded","false");
+    document.querySelector("#accountMenuButton")?.setAttribute("aria-expanded","false");document.querySelector("#accountMenuButton")?.classList.remove("is-open");document.body.classList.remove("account-sheet-open");
     document.querySelector("#accountMenuBackdrop")?.setAttribute("hidden","");
     document.body.classList.remove("account-menu-open","account-panel-open","profile-dialog-open");
     document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);
@@ -2735,8 +2731,123 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       hideAppLoading();
     }
   }
-  function closeAccountMenu(){accountMenu.hidden=true;accountMenuButton.setAttribute("aria-expanded","false");}
+  let accountMenuCloseTimer=null,accountMenuOpener=null,accountMenuTypeahead="",accountMenuTypeaheadTimer=null;
+  const accountMenuItems=()=>[...accountMenu.querySelectorAll(':scope > button[role="menuitem"]')].filter(item=>!item.hidden);
+  function updateAccountPill(user=activeUser){
+    const name=user?.displayName||"Your account",email=user?.email||"";
+    const nameNode=document.querySelector("#sidebarProfileName"),emailNode=document.querySelector("#sidebarProfileEmail");
+    if(nameNode){const small=nameNode.querySelector("small");nameNode.replaceChildren(document.createTextNode(name));if(small)nameNode.append(small);nameNode.title=name;}
+    if(emailNode){emailNode.textContent=email||"Sign in to your account";emailNode.title=email||"";}
+    accountMenuButton.setAttribute("aria-label",user?"Account menu for "+name:"Sign in");
+    accountMenuButton.classList.toggle("is-guest",!user);
+    document.querySelector("#accountMenuName").textContent=name;
+    document.querySelector("#accountMenuName").title=name;
+    document.querySelector("#accountMenuEmail").textContent=email;
+    document.querySelector("#accountMenuEmail").title=email;
+    document.querySelector("#accountMenuAvatar").replaceChildren();
+    renderAccountMenuAvatar(user||{displayName:"P"});
+    document.querySelector(".account-menu-logout-label").textContent="Log out "+(email?"@"+email.split("@")[0]:"");
+  }
+  function positionAccountMenu(){
+    if(window.matchMedia("(max-width: 680px)").matches)return;
+    const pill=accountMenuButton.getBoundingClientRect(),width=Math.min(320,Math.max(280,pill.width));
+    accountMenu.style.width=width+"px";
+    const menu=accountMenu.getBoundingClientRect(),height=menu.height||Math.min(440,window.innerHeight-24);
+    let left=pill.width<150?pill.right+8:pill.left;
+    left=Math.max(8,Math.min(window.innerWidth-width-8,left));
+    let top=pill.top-height-8;
+    if(top<8)top=pill.bottom+8;
+    top=Math.max(8,Math.min(window.innerHeight-height-8,top));
+    accountMenu.style.left=left+"px";accountMenu.style.top=top+"px";
+    accountHelpMenu.style.left="";accountHelpMenu.style.top="";
+    const help=accountMenu.querySelector('[data-account-action="help"]');
+    if(help){const r=help.getBoundingClientRect(),subWidth=250;let x=left+width+8;if(x+subWidth>innerWidth-8)x=left-subWidth-8;accountHelpMenu.style.left=x+"px";accountHelpMenu.style.top=Math.max(8,Math.min(innerHeight-220,r.top-8))+"px";}
+  }
+  function closeHelpMenu(){accountHelpMenu.hidden=true;accountMenu.querySelector('[data-account-action="help"]')?.setAttribute("aria-expanded","false");}
+  function closeAccountMenu(restoreFocus=false){
+    closeHelpMenu();
+    if(accountMenuCloseTimer)clearTimeout(accountMenuCloseTimer);
+    if(accountMenu.hidden)return;
+    accountMenu.classList.remove("is-open");accountMenu.classList.add("is-closing");
+    accountMenuButton.setAttribute("aria-expanded","false");accountMenuButton.classList.remove("is-open");
+    accountMenuBackdrop.hidden=true;
+    accountMenuCloseTimer=setTimeout(()=>{accountMenu.hidden=true;accountMenu.classList.remove("is-closing");},window.matchMedia("(max-width: 680px)").matches?110:110);
+    if(restoreFocus)accountMenuButton.focus();
+  }
+  function openAccountMenu(){
+    if(!activeUser){screen.hidden=false;return;}
+    if(accountMenuCloseTimer)clearTimeout(accountMenuCloseTimer);
+    accountMenuOpener=accountMenuButton;updateAccountPill(activeUser);
+    accountMenu.hidden=false;accountMenu.classList.remove("is-closing");accountMenuBackdrop.hidden=!window.matchMedia("(max-width: 680px)").matches;
+    accountMenuButton.setAttribute("aria-expanded","true");accountMenuButton.classList.add("is-open");
+    if(window.matchMedia("(max-width: 680px)").matches)document.body.classList.add("account-sheet-open");
+    requestAnimationFrame(()=>{positionAccountMenu();accountMenu.classList.add("is-open");accountMenu.querySelector('[data-account-action="account"]')?.focus();});
+  }
+  function openSettingsSection(section,focusTarget){
+    closeAccountMenu();openAccountPanel(section==="memory"?"memory":"settings");
+    if(focusTarget)requestAnimationFrame(()=>{
+      const target=[...accountPanelContent.querySelectorAll("h4,button,input")].find(node=>focusTarget==="usage"?node.textContent?.trim()==="Usage today":node.textContent?.includes("Delete account permanently"));
+      target?.scrollIntoView({block:"center"});target?.focus?.();
+    });
+  }
+  function runAccountAction(action){
+    if(action==="help"){accountHelpMenu.hidden=false;accountMenu.querySelector('[data-account-action="help"]')?.setAttribute("aria-expanded","true");positionAccountMenu();return;}
+    if(action==="settings"||action==="account"){closeAccountMenu();openAccountPanel("settings");return;}
+    if(action==="edit"){closeAccountMenu();openProfileEditor();return;}
+    if(action==="memory"){openSettingsSection("memory");return;}
+    if(action==="usage"){openSettingsSection("usage","usage");return;}
+    if(action==="delete"){openSettingsSection("settings","delete");return;}
+    if(action==="logout"){
+      const logout=async()=>{closeAccountMenu();try{await authRequest("/api/auth/logout");activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);updateAccountPill(null);}catch(error){alert(error.message);}};
+      closeAccountMenu();
+      if(input.value.trim())openChatDialog({title:"Log out with an unsent message?",description:"You have text in the composer that has not been sent. Log out anyway?",confirmLabel:"Log out",danger:false,onConfirm:logout});
+      else logout();
+    }
+  }
+  function focusMenuItem(index){
+    const items=accountMenuItems();if(!items.length)return;
+    items[(index+items.length)%items.length].focus();
+  }
+  accountMenuButton.addEventListener("click",()=>accountMenu.hidden?openAccountMenu():closeAccountMenu(true));
+  accountMenu.addEventListener("click",event=>{
+    const item=event.target.closest('[data-account-action]');
+    if(item)runAccountAction(item.dataset.accountAction);
+  });
+  accountHelpMenu.addEventListener("click",event=>{
+    const item=event.target.closest("[data-help-action]");
+    if(!item)return;
+    closeAccountMenu();
+    if(item.dataset.helpAction==="shortcuts")openChatDialog({title:"Keyboard shortcuts",description:"Ctrl/⌘ + K — Open search\nCtrl/⌘ + Shift + , — Open Settings\nEnter — Send message\nShift + Enter — New line\nEsc — Close the current menu or dialog",confirmLabel:"Close",onConfirm:()=>{}});
+  });
+  accountMenuBackdrop.addEventListener("click",()=>closeAccountMenu(true));
+  document.addEventListener("click",event=>{if(!accountMenu.hidden&&!event.target.closest("#accountMenu")&&!event.target.closest("#accountMenuButton")&&!event.target.closest("#accountHelpMenu"))closeAccountMenu();});
+  document.addEventListener("keydown",event=>{
+    if(accountMenu.hidden){
+      if((event.ctrlKey||event.metaKey)&&event.shiftKey&&event.code==="Comma"){
+        const target=event.target,tag=target?.tagName?.toLowerCase();
+        if(tag==="input"||tag==="textarea"||target?.isContentEditable||target?.closest?.("#chatForm"))return;
+        event.preventDefault();event.stopPropagation();openAccountPanel("settings");
+      }
+      return;
+    }
+    const items=accountMenuItems(),index=items.indexOf(document.activeElement);
+    if(event.key==="Escape"){event.preventDefault();event.stopPropagation();if(!accountHelpMenu.hidden)closeHelpMenu();else closeAccountMenu(true);}
+    else if(event.key==="Tab"){closeAccountMenu(false);}
+    else if(event.key==="ArrowDown"){event.preventDefault();focusMenuItem(index+1);}
+    else if(event.key==="ArrowUp"){event.preventDefault();focusMenuItem(index<=0?items.length-1:index-1);}
+    else if(event.key==="Home"){event.preventDefault();focusMenuItem(0);}
+    else if(event.key==="End"){event.preventDefault();focusMenuItem(items.length-1);}
+    else if(event.key==="ArrowRight"&&document.activeElement?.dataset.accountAction==="help"){event.preventDefault();runAccountAction("help");accountHelpMenu.querySelector('[role="menuitem"]')?.focus();}
+    else if(event.key==="ArrowLeft"&&!accountHelpMenu.hidden){event.preventDefault();closeHelpMenu();accountMenu.querySelector('[data-account-action="help"]')?.focus();}
+    else if(event.key.length===1&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
+      accountMenuTypeahead+=event.key.toLowerCase();clearTimeout(accountMenuTypeaheadTimer);accountMenuTypeaheadTimer=setTimeout(()=>accountMenuTypeahead="",650);
+      const match=items.find(item=>(item.textContent||"").trim().toLowerCase().startsWith(accountMenuTypeahead));match?.focus();
+    }
+  },true);
+  window.addEventListener("resize",()=>{if(!accountMenu.hidden)positionAccountMenu();});
+  window.addEventListener("hashchange",()=>closeAccountMenu(false));window.addEventListener("popstate",()=>closeAccountMenu(false));
   function openProfileEditor(){
+    if(!activeUser)return;
     pendingPicture=activeUser?.picture||null;
     profileNameInput.value=activeUser?.displayName||"";
     profileEmailValue.value=activeUser?.email||"";
@@ -2750,8 +2861,8 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   }
   function openAccountPanel(section){
     closeAccountMenu();accountPanel.hidden=false;accountPanelContent.replaceChildren();
-    accountPanelTitle.textContent=section==="profile"?"Your profile":({personalization:"Personalization",memory:"Memory",settings:"Settings",help:"Help",terms:"Terms & Privacy"}[section]||"Account");
-    accountPanelKicker.textContent=section==="profile"?"PRIMESUPA · PROFILE":"PRIMESUPA · "+section.toUpperCase();
+    accountPanelTitle.textContent=({personalization:"Personalization",memory:"Memory",settings:"Settings",help:"Help",terms:"Terms & Privacy"}[section]||"Settings");
+    accountPanelKicker.textContent="PRIMESUPA · "+section.toUpperCase();
     requestAnimationFrame(()=>accountPanel.querySelector("#accountPanelClose")?.focus());
     const add=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;accountPanelContent.append(el);return el;};
     const sections={
@@ -2761,26 +2872,6 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       help:["Help","Get help using your Primesupa account and workspace.","Contact & support","For account or technical issues, email the Fleurbyte support team at hello.fleurbyte@gmail.com."],
       terms:["Terms & Privacy","Review the service terms, privacy notice, AI limitations, acceptable-use rules and Fleurbyte intellectual-property information.","Fleurbyte Engine","Primesupa is powered by Fleurbyte Engine, the AI service layer developed by the Fleurbyte team."]
     };
-    if(section==="profile"){
-      const user=activeUser||{};
-      const hero=add("div","profile-view-hero");
-      const avatar=document.createElement("div");avatar.className="profile-view-avatar";
-      renderAvatar(avatar,user.picture,(user.displayName||user.email||"P").trim().charAt(0).toUpperCase());
-      const identity=document.createElement("div");identity.className="profile-view-identity";
-      const name=document.createElement("h3");name.textContent=user.displayName||"Your account";
-      const email=document.createElement("p");email.textContent=user.email||"No email address available";
-      identity.append(name,email);hero.append(avatar,identity);
-      const edit=add("button","profile-edit-button","Edit profile");edit.type="button";edit.addEventListener("click",()=>{accountPanel.hidden=true;openProfileEditor();});
-      add("h4","profile-view-section-title","Profile information");
-      const details=add("div","profile-view-details");
-      for(const [label,value] of [["Display name",user.displayName||"Not set"],["Email address",user.email||"Not available"]]){
-        const row=document.createElement("div");row.className="profile-view-detail";
-        const key=document.createElement("span");key.textContent=label;
-        const val=document.createElement("strong");val.textContent=value;
-        row.append(key,val);details.append(row);
-      }
-      return;
-    }
     const data=sections[section]||sections.settings;add("h3","",data[0]);add("p","account-panel-description",data[1]);
     if(section==="memory"){
       const list=add("div","memory-list");
@@ -2902,15 +2993,6 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       }
     }
   }
-  document.querySelector("#sidebarProfileOpen").addEventListener("click",()=>openAccountPanel("profile"));
-  accountMenuButton.addEventListener("click",()=>{accountMenu.hidden=!accountMenu.hidden;accountMenuButton.setAttribute("aria-expanded",String(!accountMenu.hidden));});
-  accountMenu.addEventListener("click",async event=>{const action=event.target.closest("[data-account-action]")?.dataset.accountAction;if(!action)return;
-    if(action==="logout"){closeAccountMenu();try{await authRequest("/api/auth/logout");activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);}catch(error){alert(error.message);}return;}
-    openAccountPanel(action);
-  });
-  document.addEventListener("click",event=>{if(!event.target.closest("#accountMenu")&&!event.target.closest("#accountMenuButton"))closeAccountMenu();});
-  document.querySelector("#accountPanelClose").addEventListener("click",()=>accountPanel.hidden=true);
-  document.querySelector("#accountPanelBackdrop").addEventListener("click",()=>accountPanel.hidden=true);
   function clampCropOffset(){
     if(!cropSourceImage)return;
     const size=cropCanvas.width,scale=Math.max(size/cropSourceImage.width,size/cropSourceImage.height)*cropZoom;
@@ -3047,9 +3129,6 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       const sidebarName=document.querySelector("#sidebarProfileName");
       const sidebarAvatar=document.querySelector("#sidebarAvatar");
       const sidebarEmail=document.querySelector("#sidebarProfileEmail");
-      const menuName=document.querySelector("#accountMenuName");
-      const menuEmail=document.querySelector("#accountMenuEmail");
-      const menuAvatar=document.querySelector("#accountMenuAvatar");
       if(sidebarName){
         const small=sidebarName.querySelector("small");
         sidebarName.replaceChildren(document.createTextNode(displayName+" "));
@@ -3057,12 +3136,10 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       }
       if(sidebarAvatar)renderSidebarAvatar(activeUser);
       if(sidebarEmail)sidebarEmail.textContent=activeUser.email||"";
-      if(menuName)menuName.textContent=displayName;
-      if(menuEmail)menuEmail.textContent=activeUser.email||"";
-      if(menuAvatar)renderAccountMenuAvatar(activeUser);
+      updateAccountPill(activeUser);
       pendingPicture=activeUser.picture||null;
       closeProfileEditor();
-      openAccountPanel("profile");
+
     }catch(error){
       if(profileError)profileError.textContent=error.message||"Your profile could not be updated. Please try again.";
     }finally{

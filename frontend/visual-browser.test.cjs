@@ -1848,3 +1848,66 @@ test("composer accepts a real PDF header, shows a removable file card and reject
   assert.ok(size.width<=size.inner+1,JSON.stringify(size));
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 });
+
+test("account pill popover, help submenu, colours, keyboard and mobile sheet",async()=>{
+ fs.mkdirSync(screenshotDir,{recursive:true});
+ const server=await startStaticServer(),browser=await chromium.launch({headless:true}),address=server.address();
+ try{
+  for(const viewport of [{width:1440,height:900},{width:1157,height:687},{width:390,height:844}]){
+   for(const theme of ["dark","light"]){
+    const page=await preparePage(browser,address,viewport,theme,true);
+    try{
+     await revealHomeFixture(page);
+     const pill=page.locator("#accountMenuButton");
+     await pill.waitFor({state:"visible"});
+     assert.equal(await page.locator("#profileDialogTitle").textContent(),"Edit profile");
+     assert.equal(await page.locator(".profile-view-hero").count(),0);
+     await pill.click();
+     await page.locator("#accountMenu.is-open").waitFor({state:"visible"});
+     const metrics=await page.evaluate(()=>{
+      const menu=document.querySelector("#accountMenu"),pill=document.querySelector("#accountMenuButton"),m=menu.getBoundingClientRect(),p=pill.getBoundingClientRect(),s=getComputedStyle(menu);
+      return {menu:{top:m.top,bottom:m.bottom,left:m.left,right:m.right},pill:{top:p.top,bottom:p.bottom,left:p.left,right:p.right},bg:s.backgroundColor,border:s.borderTopColor,text:s.color,duration:s.animationDuration,overflow:document.documentElement.scrollWidth-innerWidth};
+     });
+     assert.ok(metrics.menu.left>=0&&metrics.menu.right<=viewport.width+1,JSON.stringify(metrics));
+     assert.ok(metrics.menu.top>=0&&metrics.menu.bottom<=viewport.height+1,JSON.stringify(metrics));
+     if(viewport.width>680)assert.ok(metrics.menu.bottom<=metrics.pill.top+1||metrics.menu.top>=metrics.pill.bottom-1,JSON.stringify(metrics));
+     assert.equal(metrics.bg,theme==="dark"?"rgb(11, 14, 18)":"rgb(255, 255, 255)");
+     assert.equal(metrics.border,theme==="dark"?"rgb(47, 51, 54)":"rgb(207, 217, 222)");
+     assert.equal(metrics.text,theme==="dark"?"rgb(231, 233, 234)":"rgb(15, 20, 25)");
+     assert.equal(await page.locator("#accountMenu [data-account-action=personalization]").count(),0);
+     const labels=await page.locator("#accountMenu > button[role=menuitem] span:not(.account-menu-logout-label)").allTextContents();
+     assert.deepEqual(labels.map(x=>x.trim()).filter(Boolean),["Your account","Settings","Edit profile","Memory","Usage","Help","Log out CI User","Delete account"]);
+     assert.equal(await page.locator("#accountMenu").getByText(/Language|Upgrade plan/).count(),0);
+     if(viewport.width===390){
+      const rowHeight=await page.locator("#accountMenu > button[role=menuitem]").first().evaluate(n=>n.getBoundingClientRect().height);
+      assert.ok(rowHeight>=48,rowHeight);
+      await page.screenshot({path:path.join(screenshotDir,"account-menu-open-"+theme+"-390x844.png")});
+      await page.locator("#accountMenuBackdrop").click();
+      await page.locator("#accountMenu").waitFor({state:"hidden"});
+      await pill.click();await page.locator("#accountMenu.is-open").waitFor();
+      await page.keyboard.press("Escape");await page.locator("#accountMenu").waitFor({state:"hidden"});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+     }else{
+      await page.screenshot({path:path.join(screenshotDir,"account-menu-open-"+theme+"-"+viewport.width+"x"+viewport.height+".png")});
+      await page.locator('[data-account-action="help"]').focus();await page.keyboard.press("ArrowRight");
+      await page.locator("#accountHelpMenu").waitFor({state:"visible"});
+      await page.screenshot({path:path.join(screenshotDir,"account-menu-help-"+theme+"-"+viewport.width+"x"+viewport.height+".png")});
+      await page.keyboard.press("ArrowLeft");await page.keyboard.press("Escape");
+      await page.locator("#accountMenu").waitFor({state:"hidden"});
+      await pill.focus();await page.keyboard.press("Enter");await page.locator("#accountMenu.is-open").waitFor();
+      await page.keyboard.press("Escape");await page.locator("#accountMenu").waitFor({state:"hidden"});
+     }
+     await page.emulateMedia({reducedMotion:"reduce"});
+     const reduced=await page.locator("#accountMenu").evaluate(n=>getComputedStyle(n).animationDuration);
+     assert.equal(reduced,"0s");
+     if(viewport.width===1440){
+      await pill.click();await page.locator("#accountMenu.is-open").waitFor();
+      await page.locator('[data-account-action="delete"]').hover();
+      await page.screenshot({path:path.join(screenshotDir,"account-menu-delete-hover-"+theme+"-1440x900.png")});
+     }
+     assert.deepEqual(page.__pageErrors,[]);
+    }finally{await page.close();}
+   }
+  }
+ }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
+});

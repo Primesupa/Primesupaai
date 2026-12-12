@@ -2788,3 +2788,101 @@ body.pdf-preview-open{overflow:hidden}
 .service-status-banner button{flex:0 0 28px;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:20px;cursor:pointer}
 .service-status-banner button:hover{background:var(--color-surface-hover)}
 @media(max-width:600px){.service-status-banner{top:max(8px,env(safe-area-inset-top));width:calc(100vw - 16px);font-size:12px}}
+
+/* Unified X-inspired account surface: one editable token group. */
+:root{
+ --menu-surface:#0B0E12;
+ --menu-border:#2F3336;
+ --menu-item-hover:rgba(231,233,234,.08);
+ --menu-text:#E7E9EA;
+ --menu-text-muted:#8A9198;
+ --menu-shadow:0 0 0 1px rgba(255,255,255,.04),0 8px 32px rgba(0,0,0,.65),0 0 18px rgba(255,255,255,.06);
+ --menu-danger:#F4212E;
+}
+:root[data-theme="light"]{
+ --menu-surface:#FFFFFF;
+ --menu-border:#CFD9DE;
+ --menu-item-hover:rgba(15,20,25,.06);
+ --menu-text:#0F1419;
+ --menu-text-muted:#536471;
+ --menu-shadow:0 8px 28px rgba(15,20,25,.18);
+ --menu-danger:#D4121E;
+}
+.account-pill{
+ box-sizing:border-box;width:100%;min-width:0;min-height:60px;padding:8px 10px;display:flex;align-items:center;gap:10px;
+ border:0;border-radius:999px;background:transparent;color:var(--menu-text);text-align:left;cursor:pointer;
+ transition:background-color 120ms ease,box-shadow 120ms ease;
+}
+.account-pill:hover{background:var(--menu-item-hover)}
+.account-pill:active{background:color-mix(in srgb,var(--menu-text) 14%,transparent)}
+.account-pill:focus-visible{outline:2px solid #F6821F;outline-offset:2px}
+.account-pill-avatar,.account-menu-avatar{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:rgba(246,130,31,.16);color:#F6821F;font-size:14px;font-weight:750}
+.account-pill-avatar img,.account-menu-avatar img{width:100%;height:100%;object-fit:cover}
+.account-pill-copy{min-width:0;flex:1;display:grid;gap:3px;color:var(--menu-text);font-size:15px;font-weight:750;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.account-pill-copy small{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--menu-text-muted);font-size:13px;font-weight:400}
+.account-pill-more{width:20px;height:20px;flex:0 0 20px;fill:currentColor;color:var(--menu-text)}
+.account-pill.is-open{background:var(--menu-item-hover)}
+.account-menu-backdrop{display:none}
+.account-menu,.account-help-menu{
+ box-sizing:border-box;position:fixed;z-index:4100;width:min(320px,calc(100vw - 16px));max-height:min(80vh,620px);overflow-y:auto;overscroll-behavior:contain;
+ padding:4px;border:1px solid var(--menu-border);border-radius:16px;background:var(--menu-surface);color:var(--menu-text);
+ box-shadow:var(--menu-shadow);opacity:0;transform:scale(.96);transform-origin:bottom left;
+}
+.account-menu[hidden],.account-help-menu[hidden]{display:none!important}
+.account-menu.is-open{animation:accountMenuOpen 160ms cubic-bezier(.2,.8,.2,1) both}
+.account-menu.is-closing{animation:accountMenuClose 110ms cubic-bezier(.2,.8,.2,1) both}
+@keyframes accountMenuOpen{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+@keyframes accountMenuClose{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.96)}}
+.account-menu>button,.account-help-menu>button,.account-help-menu>a{
+ box-sizing:border-box;width:100%;min-height:44px;padding:0 12px;display:flex;align-items:center;gap:14px;border:0;border-radius:10px;
+ background:transparent;color:var(--menu-text);font:500 14px/1.2 var(--font-ui);text-align:left;text-decoration:none;cursor:pointer;
+ transition:background-color 120ms ease,opacity 160ms ease,transform 160ms ease;
+}
+.account-menu.is-open>button,.account-menu.is-open>.account-menu-separator{animation:accountItemIn 160ms cubic-bezier(.2,.8,.2,1) both}
+.account-menu.is-open>button:nth-of-type(1){animation-delay:0ms}
+.account-menu.is-open>button:nth-of-type(2){animation-delay:15ms}
+.account-menu.is-open>button:nth-of-type(3){animation-delay:30ms}
+.account-menu.is-open>button:nth-of-type(4){animation-delay:45ms}
+.account-menu.is-open>button:nth-of-type(5){animation-delay:60ms}
+.account-menu.is-open>button:nth-of-type(6){animation-delay:75ms}
+.account-menu.is-open>button:nth-of-type(7){animation-delay:90ms}
+@keyframes accountItemIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.account-menu>button:hover,.account-help-menu>button:hover,.account-help-menu>a:hover{background:var(--menu-item-hover)}
+.account-menu>button:focus-visible,.account-help-menu>button:focus-visible,.account-help-menu>a:focus-visible{outline:2px solid #F6821F;outline-offset:-2px}
+.account-menu>button>svg,.account-help-menu>button>svg,.account-help-menu>a>svg{width:20px;height:20px;flex:0 0 20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.account-menu>button>span,.account-help-menu>button>span,.account-help-menu>a>span{min-width:0;flex:1}
+.account-menu-heading{min-height:60px!important;gap:12px!important}
+.account-menu-heading .account-menu-avatar{width:40px;height:40px;flex-basis:40px}
+.account-menu-identity{min-width:0;flex:1;display:grid;gap:4px}
+.account-menu-identity b,.account-menu-identity small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-menu-identity b{font-size:14px;font-weight:750}
+.account-menu-identity small{font-size:12px;color:var(--menu-text-muted)}
+.account-menu .account-menu-check{width:19px;height:19px;flex-basis:19px;stroke:#F6821F;stroke-width:2.2;fill:none}
+.account-menu-separator{height:1px;margin:4px 8px;background:var(--menu-border)}
+.account-menu-shortcut{margin-left:auto;padding:3px 6px;border:1px solid var(--menu-border);border-radius:5px;color:var(--menu-text-muted);font:11px var(--font-ui);white-space:nowrap}
+.account-menu-chevron{margin-left:auto;width:17px!important;height:17px!important;flex-basis:17px!important;color:var(--menu-text-muted)}
+.account-menu .account-menu-logout-label{flex:1}
+.account-menu .account-menu-danger{color:var(--menu-danger)}
+.account-menu .account-menu-danger:hover{background:color-mix(in srgb,var(--menu-danger) 10%,transparent)}
+.account-help-menu{z-index:4101;width:250px;max-height:300px;transform-origin:left center}
+.account-help-menu>button,.account-help-menu>a{min-height:44px}
+body.sidebar-collapsed .account-pill{justify-content:center;padding:8px}
+body.sidebar-collapsed .account-pill-copy,body.sidebar-collapsed .account-pill-more{display:none}
+body.sidebar-collapsed .account-pill{width:56px;margin-inline:auto}
+@media(max-width:680px){
+ .account-pill{min-height:60px}
+ .account-menu-backdrop:not([hidden]){display:block;position:fixed;z-index:4098;inset:0;border:0;background:rgba(0,0,0,.46);backdrop-filter:blur(2px)}
+ .account-menu,.account-help-menu{position:fixed;z-index:4100;left:0!important;right:0!important;top:auto!important;bottom:0!important;width:100%;max-height:min(82dvh,720px);padding:10px 12px calc(14px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;border-bottom:0;transform:translateY(100%);transform-origin:bottom center}
+ .account-menu.is-open{animation:accountSheetOpen 220ms cubic-bezier(.2,.8,.2,1) both}
+ .account-menu.is-closing{animation:accountSheetClose 110ms cubic-bezier(.2,.8,.2,1) both}
+ @keyframes accountSheetOpen{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:translateY(0)}}
+ @keyframes accountSheetClose{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(100%)}}
+ .account-menu:before{content:"";display:block;width:38px;height:4px;margin:0 auto 12px;border-radius:99px;background:var(--menu-text-muted);opacity:.55}
+ .account-menu>button,.account-help-menu>button,.account-help-menu>a{min-height:48px;font-size:15px}
+ .account-help-menu{z-index:4102;bottom:0!important;left:0!important;right:0!important;width:100%;max-height:82dvh;border-radius:20px 20px 0 0;transform:none}
+ .account-help-menu:before{content:"Help";display:block;padding:12px 12px 16px;font-weight:750}
+ body.account-sheet-open{overflow:hidden}
+}
+@media(prefers-reduced-motion:reduce){
+ .account-menu,.account-menu.is-open,.account-menu.is-closing,.account-menu>button,.account-help-menu,.account-pill{animation:none!important;transition:none!important;opacity:1;transform:none}
+}
