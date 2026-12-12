@@ -2922,6 +2922,60 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
         finally{save.disabled=false;}
       });
       const photoButton=add("button","settings-secondary","Change profile photo",card);photoButton.type="button";photoButton.addEventListener("click",()=>{closeAccountPanel(false);openProfileEditor();});
+      const sessionsCard=add("section","settings-card");
+      add("h3","","Active sessions",sessionsCard);
+      add("p","settings-description","Review devices signed in to your account and sign out sessions you no longer recognise.",sessionsCard);
+      const sessionStatus=add("p","settings-status","Loading active sessions…",sessionsCard);sessionStatus.setAttribute("role","status");sessionStatus.setAttribute("aria-live","polite");
+      const sessionList=add("div","settings-session-list",undefined,sessionsCard);
+      const signOutLocally=()=>{
+        clearLocalAccountData(activeUser?.id);activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();input.value="";draftStorageKey=null;
+        closeAccountPanel(false);document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);updateAccountPill(null);
+      };
+      const refreshSessions=async()=>{
+        sessionStatus.textContent="Loading active sessions…";
+        try{
+          const response=await fetch("/api/auth/sessions",{credentials:"same-origin",cache:"no-store"});
+          const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||"Your sessions couldn't be loaded.");
+          const sessions=Array.isArray(result.sessions)?result.sessions:[];sessionList.replaceChildren();
+          sessionStatus.textContent=sessions.length?sessions.length+" active session"+(sessions.length===1?"":"s"):"No active sessions found.";
+          sessions.forEach(session=>{
+            const row=add("div","settings-session-row",undefined,sessionList);
+            const copy=add("div","settings-session-copy",undefined,row);
+            add("strong","",session.device||"Unknown device",copy);
+            add("small","",(session.current?"This device · ":"")+(session.lastActiveAt?"Last active "+new Date(session.lastActiveAt).toLocaleString():""),copy);
+            const revoke=add("button","settings-secondary",session.current?"Sign out":"Revoke",row);revoke.type="button";
+            revoke.addEventListener("click",()=>openChatDialog({
+              title:session.current?"Sign out this device?":"Revoke this session?",
+              description:session.current?"You will be signed out of Primesupa on this device.":"This device will be signed out of your Primesupa account.",
+              confirmLabel:session.current?"Sign out":"Revoke session",danger:true,
+              onConfirm:async()=>{
+                revoke.disabled=true;
+                try{
+                  const deleted=await fetch("/api/auth/sessions/"+encodeURIComponent(session.id),{method:"DELETE",credentials:"same-origin",headers:{"X-CSRF-Token":csrfToken,"X-Requested-With":"XMLHttpRequest"}});
+                  const payload=await deleted.json().catch(()=>({}));if(!deleted.ok)throw new Error(payload.error||"That session couldn't be revoked.");
+                  if(payload.current)signOutLocally();else await refreshSessions();
+                }catch(error){sessionStatus.textContent=error.message||"That session couldn't be revoked.";revoke.disabled=false;}
+              }
+            }));
+          });
+        }catch(error){sessionList.replaceChildren();sessionStatus.textContent=error.message||"Your sessions couldn't be loaded. Please try again.";}
+      };
+      const refreshSessionButton=add("button","settings-secondary","Refresh sessions",sessionsCard);refreshSessionButton.type="button";refreshSessionButton.addEventListener("click",refreshSessions);
+      const revokeAll=add("button","settings-danger-button","Sign out all sessions",sessionsCard);revokeAll.type="button";
+      revokeAll.addEventListener("click",()=>openChatDialog({
+        title:"Sign out all sessions?",
+        description:"All active sessions, including this device, will be signed out. You will need to sign in again.",
+        confirmLabel:"Sign out all sessions",danger:true,
+        onConfirm:async()=>{
+          revokeAll.disabled=true;
+          try{
+            const response=await fetch("/api/auth/sessions",{method:"DELETE",credentials:"same-origin",headers:{"X-CSRF-Token":csrfToken,"X-Requested-With":"XMLHttpRequest"}});
+            const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||"Your sessions couldn't be revoked.");
+            signOutLocally();
+          }catch(error){sessionStatus.textContent=error.message||"Your sessions couldn't be revoked.";revokeAll.disabled=false;}
+        }
+      }));
+      refreshSessions();
       add("h3","settings-subheading","Danger zone");
       const danger=add("section","settings-danger-card");
       add("strong","","Delete account",danger);
