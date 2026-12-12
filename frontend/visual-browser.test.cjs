@@ -1129,6 +1129,7 @@ test("profile photo selection opens keyboard and touch cropper and uploads a 512
   assert.equal(preview.width,512);assert.equal(preview.height,512);assert.match(preview.src,/^data:image\/webp/);
   await page.route("**/api/auth/profile",async route=>{uploaded=route.request().postDataJSON();await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({user:{id:"ci-user-1",email:"ci@example.test",displayName:"CI User",picture:uploaded.picture}})});});
   await page.locator("#profileSave").click();await page.locator("#profileDialog").waitFor({state:"hidden"});
+  await openMobileDrawerIfNeeded(page);
   assert.ok(uploaded?.picture?.startsWith("data:image/webp;base64,"));assert.ok(uploaded.picture.length<=220000);
   await page.locator("#sidebarAvatar img").waitFor({state:"visible"});
   const dims=await page.locator("#sidebarAvatar img").evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]});
@@ -1877,6 +1878,17 @@ test("composer accepts a real PDF header, shows a removable file card and reject
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 });
 
+async function openMobileDrawerIfNeeded(page) {
+  if (await page.evaluate(() => window.matchMedia("(max-width: 680px)").matches)) {
+    const isOpen = await page.evaluate(() => document.querySelector(".app-shell")?.classList.contains("mobile-sidebar-open"));
+    if (!isOpen) {
+      await page.locator("#sidebarToggle").click();
+      await page.waitForFunction(() => document.querySelector(".app-shell")?.classList.contains("mobile-sidebar-open"));
+    }
+    await page.locator("#mainSidebar").waitFor({ state: "visible" });
+  }
+}
+
 test("account pill popover, help submenu, colours, keyboard and mobile sheet",async()=>{
  fs.mkdirSync(screenshotDir,{recursive:true});
  const server=await startStaticServer(),browser=await chromium.launch({headless:true}),address=server.address();
@@ -1886,6 +1898,7 @@ test("account pill popover, help submenu, colours, keyboard and mobile sheet",as
     const page=await preparePage(browser,address,viewport,theme,true);
     try{
      await revealHomeFixture(page);
+     await openMobileDrawerIfNeeded(page);
      const pill=page.locator("#accountMenuButton");
      await pill.waitFor({state:"visible"});
      assert.equal(await page.locator("#profileDialogTitle").textContent(),"Edit profile");

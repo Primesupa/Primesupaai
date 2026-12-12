@@ -2993,6 +2993,14 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       }
     }
   }
+  function closeAccountPanel(restoreFocus=true){
+    if(accountPanel.hidden)return;
+    accountPanel.hidden=true;
+    document.body.classList.remove("account-panel-open");
+    if(restoreFocus&&activeUser)requestAnimationFrame(()=>accountMenuButton?.focus());
+  }
+  document.querySelector("#accountPanelClose")?.addEventListener("click",()=>closeAccountPanel(true));
+  document.querySelector("#accountPanelBackdrop")?.addEventListener("click",()=>closeAccountPanel(true));
   function clampCropOffset(){
     if(!cropSourceImage)return;
     const size=cropCanvas.width,scale=Math.max(size/cropSourceImage.width,size/cropSourceImage.height)*cropZoom;
