@@ -23,24 +23,25 @@ class LegalDocumentIntegrityTest {
         assertTrue(Files.isRegularFile(serverError));
         String termsHtml = Files.readString(terms);
         String privacyHtml = Files.readString(privacy);
-        assertTrue(termsHtml.contains("data-last-updated>7 December 2026</span>"));
-        assertTrue(privacyHtml.contains("data-last-updated>7 December 2026</span>"));
+        assertTrue(termsHtml.contains("data-last-updated>13 December 2026</span>"));
+        assertTrue(privacyHtml.contains("data-last-updated>13 December 2026</span>"));
         String sourceText = Files.readString(source);
-        assertTrue(sourceText.contains("Effective date: 7 December 2026"));
+        assertTrue(sourceText.contains("Effective date: 13 December 2026"));
         assertTrue(sourceText.contains("three per rolling 24-hour period"));
         assertTrue(sourceText.contains("Signed-in chat history is stored in the configured account database"));
         assertFalse(sourceText.contains("no self-service account deletion"));
         assertFalse(sourceText.contains("not a durable server-side chat archive"));
         assertTrue(privacyHtml.contains("export account data as JSON"));
+        assertTrue(privacyHtml.contains("Diagram text you ask Primesupa to render is sent to the Kroki rendering service."));
         assertFalse(privacyHtml.contains("A data export feature is not available"));
         assertTrue(termsHtml.contains("export eligible account data as JSON"));
         String providerScript = Files.readString(providers);
         for (String provider : java.util.List.of("Google Gemini API", "Google Sign-In", "Cloudflare Workers AI",
-                "Cloudflare Turnstile", "MongoDB Atlas", "Render", "Tavily", "Google Fonts", "jsDelivr", "Unsplash")) {
+                "Cloudflare Turnstile", "MongoDB Atlas", "Render", "Tavily", "Kroki (kroki.io)", "Google Fonts", "jsDelivr", "Unsplash")) {
             assertTrue(providerScript.contains(provider), "Privacy provider list is missing " + provider);
         }
-        assertEquals("2e230e3fcc585d956d4f9dd28522295d7481d0ad1e1ac73a1695d86ad0eba217", ChatServer.sha256(terms));
-        assertEquals("e9aac306ac212b7a9e3fc7b39e042f2814020262f28363eb54c27d33a636b678", ChatServer.sha256(privacy));
+        assertEquals("e027a96c437068cac2fa8c90445e8a51c3ff7dd7b9529d417b067d2d657221b5", ChatServer.sha256(terms));
+        assertEquals("361740bfed0f85818354d846f66919916704b52085f32ab54f0b8ef7eeb8d178", ChatServer.sha256(privacy));
         String notFoundHtml = Files.readString(notFound);
         String serverErrorHtml = Files.readString(serverError);
         assertTrue(notFoundHtml.contains("404") && notFoundHtml.contains("Return to Primesupa"));

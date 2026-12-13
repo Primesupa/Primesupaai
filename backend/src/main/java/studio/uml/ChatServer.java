@@ -516,7 +516,7 @@ public final class ChatServer {
                 .put("databaseReady", databaseReady);
             send(x, 200, JSON.writeValueAsString(health), "application/json");
         });
-        registerContext(server,"/api/public-config", x -> { if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return; } ObjectNode config = JSON.createObjectNode().put("lastUpdated", "7 December 2026");
+        registerContext(server,"/api/public-config", x -> { if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return; } ObjectNode config = JSON.createObjectNode().put("lastUpdated", "13 December 2026");
             try {
                 config.put("termsSha256", sha256(frontend.resolve("terms.html")));
                 config.put("privacySha256", sha256(frontend.resolve("privacy.html")));
