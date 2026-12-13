@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 /** Asynchronous, bounded conversation-title generation; never part of the chat response path. */
 public final class ChatTitleService {
     public interface Store {
+        boolean canGenerateTitle(String ownerId, String chatId, int maximumAttempts);
         boolean claimTitleGeneration(String ownerId, String chatId, int maximumAttempts);
         void completeTitleGeneration(String ownerId, String chatId, String title, String source, boolean exhausted);
         void failTitleGeneration(String ownerId, String chatId);
@@ -20,7 +21,7 @@ public final class ChatTitleService {
     private static final long WINDOW_MILLIS = 60L * 60L * 1000L;
     private static final ConcurrentHashMap<String, ArrayDeque<Long>> REQUESTS = new ConcurrentHashMap<>();
     private static final Pattern SECRET = Pattern.compile(
-        "(?is)(-----BEGIN [A-Z ]*PRIVATE KEY-----|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{20,}|eyJ[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{10,}|\\bBearer\\s+[A-Za-z0-9._~+/-]{16,}|\\b(?:api[_ -]?key|access[_ -]?token|refresh[_ -]?token|secret|password)\\s*[:=]\\s*[^\\s]{12,})");
+        "(?is)(-----BEGIN [A-Z ]*PRIVATE KEY-----|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_-]{20,}\\.[A-Za-z0-9_-]{10,}|\\bBearer\\s+[A-Za-z0-9._~+/-]{16,}|\\b(?:api[_ -]?key|access[_ -]?token|refresh[_ -]?token|secret|password)\\s*[:=]\\s*[^\\s]{12,})");
     private static final Pattern GENERIC = Pattern.compile(
         "(?iu)^(?:new chat|new conversation|conversation|chat|hello|hi|hey|untitled|untitled chat)[.!? ]*$");
     private final Store store;
@@ -38,10 +39,11 @@ public final class ChatTitleService {
         if (ownerId == null || ownerId.isBlank() || chatId == null || chatId.isBlank()) return;
         String user = safeSnippet(firstUserMessage), reply = safeSnippet(firstAssistantReply);
         if (user.isBlank() || reply.isBlank()) return;
-        if (containsSecret(user) || fileAnalysis || looksLikeFileAnalysis(user)) {
+        if (containsSecret(user) || containsSecret(reply) || fileAnalysis || looksLikeFileAnalysis(user)) {
             store.skipTitleGeneration(ownerId, chatId);
             return;
         }
+        if (!store.canGenerateTitle(ownerId, chatId, 2)) return;
         if (!allowRequest(ownerId, System.currentTimeMillis())) return;
         if (!store.claimTitleGeneration(ownerId, chatId, 2)) return;
         try {
@@ -71,8 +73,8 @@ public final class ChatTitleService {
 
     public static TitlePrompt buildPrompt(String firstUserMessage, String firstAssistantReply) {
         String system = "Write a title for this conversation in at most 6 words, in the same language as the user's message (English, French, Arabic, Darija and so on). No quotes, no trailing punctuation, no emoji, no markdown, no 'Title:' prefix. Name the topic, not the greeting. Return only the title.";
-        return new TitlePrompt(system, "First user message:\\n" + safeSnippet(firstUserMessage)
-            + "\\n\\nFirst assistant reply:\\n" + safeSnippet(firstAssistantReply));
+        return new TitlePrompt(system, "First user message:\n" + safeSnippet(firstUserMessage)
+            + "\n\nFirst assistant reply:\n" + safeSnippet(firstAssistantReply));
     }
 
     public static String sanitizeTitle(String raw, String fallback) {
@@ -85,7 +87,7 @@ public final class ChatTitleService {
         if (raw == null) return "";
         String clean = raw.replaceAll("(?is)<[^>]*>", " ")
             .replaceAll("[\\r\\n\\t]+", " ")
-            .replaceAll("[*_#`~>]", " ")
+            .replaceAll("[*_#`~>]", " ").replace("[", " ").replace("]", " ").replace("(", " ").replace(")", " ")
             .replaceAll("\\s+", " ").trim();
         for (int i = 0; i < 2 && clean.length() >= 2; i++) {
             char first = clean.charAt(0), last = clean.charAt(clean.length() - 1);
@@ -99,7 +101,16 @@ public final class ChatTitleService {
         return clean;
     }
 
+    public static String cleanUserTitle(String value) {
+        if (value == null) return "";
+        String clean = value.replaceAll("(?is)<[^>]*>", " ")
+            .replaceAll("[\\r\\n\\t]+", " ").replaceAll("\\s+", " ").trim();
+        if (clean.length() > 60) clean = limitAtWord(clean, 60);
+        return clean;
+    }
+
     public static String summarizeFallback(String firstMessage) {
+        if (containsSecret(firstMessage)) return "New chat";
         String clean = sanitizeFallback(firstMessage);
         if (clean.isBlank() || GENERIC.matcher(clean).matches()) return "New chat";
         String[] words = clean.split("\\s+");

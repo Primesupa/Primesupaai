@@ -22,7 +22,7 @@ class ChatTitleServiceTest {
 
     @Test void sanitiserCleansQuotesMarkdownPrefixNewlinesAndHtml() {
         assertEquals("Library system design",
-            ChatTitleService.sanitizeTitle("  \"**Title: Library system design**\"\\n", "fallback"));
+            ChatTitleService.sanitizeTitle("  \"**Title: Library system design**\"\n", "fallback"));
         assertEquals("Secure API architecture",
             ChatTitleService.sanitizeTitle("<b>Title:</b> `Secure API architecture`", "fallback"));
         assertFalse(ChatTitleService.sanitizeTitle("<script>alert(1)</script>", "Library modelling").contains("<"));
@@ -77,9 +77,20 @@ class ChatTitleServiceTest {
         assertTrue(ChatTitleService.allowRequest("limited-owner", 3_601_001L));
     }
 
+    @Test void chatListIncludesStoredAiTitleAndSource() {
+        var item = ChatServer.conversationListItem(new org.bson.Document("_id", "chat-id")
+            .append("title", "Library system design").append("titleSource", "ai")
+            .append("lastActivityAt", new java.util.Date(1000L)).append("mode", "general"));
+        assertEquals("Library system design", item.path("title").asText());
+        assertEquals("ai", item.path("titleSource").asText());
+    }
+
     private static final class InMemoryStore implements ChatTitleService.Store {
         String source="auto-first-message", title="Build a library management system";
         int attempts, skipped; boolean inProgress;
+        public boolean canGenerateTitle(String owner,String chat,int max) {
+            return !"user".equals(source) && !"ai".equals(source) && !inProgress && attempts<max;
+        }
         public boolean claimTitleGeneration(String owner,String chat,int max) {
             if ("user".equals(source)||"ai".equals(source)||inProgress||attempts>=max)return false;
             attempts++;inProgress=true;return true;

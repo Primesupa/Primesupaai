@@ -3002,3 +3002,7 @@ body:has(.legal-shell) .legal-shell {
     scroll-padding-bottom:calc(var(--composer-reserve,140px) + var(--mobile-keyboard-offset,0px));
   }
 }
+
+.history-title.title-arrived{animation:chat-title-arrive .22s ease-out}
+@keyframes chat-title-arrive{from{opacity:.35}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.history-title.title-arrived{animation:none}}

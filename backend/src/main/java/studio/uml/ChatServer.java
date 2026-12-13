@@ -263,6 +263,8 @@ public final class ChatServer {
     }
     private HttpServer httpServer;
     private java.util.concurrent.ExecutorService httpExecutor;
+    private final java.util.concurrent.ExecutorService titleExecutor;
+    private final ChatTitleService titleService;
 
     public ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend) {
         this(llm, workspace, frontend, "");
@@ -316,6 +318,13 @@ public final class ChatServer {
                SessionRepository sessionRepository) {
         this.llm = llm;
         this.database = database == null ? MongoDatabaseService.disabled() : database;
+        this.titleExecutor = java.util.concurrent.Executors.newFixedThreadPool(2, runnable -> {
+            Thread thread = new Thread(runnable, "conversation-title");
+            thread.setDaemon(true);
+            return thread;
+        });
+        this.titleService = new ChatTitleService(this.database,
+            prompt -> this.llm.generateConversationTitle(prompt), titleExecutor);
         this.authService = authService;
         this.chatRepository = chatRepository == null ? new ChatRepository() {
             @Override public boolean isReady() { return ChatServer.this.database.isSchemaReady(); }
@@ -523,6 +532,7 @@ public final class ChatServer {
     void stop() {
         if (httpServer != null) httpServer.stop(0);
         if (httpExecutor != null) httpExecutor.shutdownNow();
+        if (titleExecutor != null) titleExecutor.shutdownNow();
     }
 
 
@@ -1115,19 +1125,25 @@ public final class ChatServer {
             if ("GET".equals(method)) {
                 if (suffix.isBlank()) {
                     var items = JSON.createArrayNode();
-                    for (org.bson.Document chat : database.listConversations(user.id())) {
-                        items.add(JSON.createObjectNode().put("id", chat.getString("_id"))
-                            .put("title", chat.getString("title"))
-                            .put("updatedAt", dateMillis(chat.get("lastActivityAt")))
-                            .put("mode", normalizeAssistantMode(chat.getString("mode"))));
-                    }
+                    for (org.bson.Document chat : database.listConversations(user.id())) items.add(conversationListItem(chat));
                     send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().set("chats", items)), "application/json");
+                    return;
+                }
+                if (suffix.endsWith("/title")) {
+                    String titleChatId = suffix.substring(0, suffix.length() - "/title".length());
+                    org.bson.Document titleChat = database.findConversation(user.id(), titleChatId);
+                    if (titleChat == null) { send(x, 404, "{\"error\":\"Chat not found.\"}", "application/json"); return; }
+                    send(x, 200, JSON.writeValueAsString(JSON.createObjectNode()
+                        .put("id", titleChatId).put("title", titleChat.getString("title"))
+                        .put("titleSource", titleChat.getString("titleSource") == null ? "auto-first-message" : titleChat.getString("titleSource"))),
+                        "application/json");
                     return;
                 }
                 var messages = JSON.createArrayNode();
                 org.bson.Document chat = database.findConversation(user.id(), suffix);
                 if (chat == null) { send(x, 404, "{\"error\":\"Chat not found.\"}", "application/json"); return; }
-                for (org.bson.Document message : database.findConversationMessages(user.id(), suffix)) {
+                java.util.List<org.bson.Document> storedMessages = database.findConversationMessages(user.id(), suffix);
+                for (org.bson.Document message : storedMessages) {
                     ObjectNode item = JSON.createObjectNode().put("role", message.getString("role"))
                         .put("content", message.getString("content"))
                         .put("messageId", message.getString("_id"))
@@ -1158,9 +1174,28 @@ public final class ChatServer {
                     }
                     messages.add(item);
                 }
+                ObjectNode detail = JSON.createObjectNode().put("id", suffix).put("title", chat.getString("title"))
+                    .put("titleSource", chat.getString("titleSource") == null ? "auto-first-message" : chat.getString("titleSource"))
+                    .put("mode", normalizeAssistantMode(chat.getString("mode"))).set("history", messages);
+                send(x, 200, JSON.writeValueAsString(detail), "application/json");
+                scheduleLegacyTitleBackfill(user.id(), chat, storedMessages);
+                return;
+            }
+            if ("PATCH".equals(method) && suffix.endsWith("/title")) {
+                if (!sameOrigin(x) || !validCsrf(x)) {
+                    send(x, 403, "{\"error\":\"Request verification failed.\"}", "application/json"); return;
+                }
+                String titleChatId = suffix.substring(0, suffix.length() - "/title".length());
+                byte[] titleBody = x.getRequestBody().readNBytes(4097);
+                if (titleBody.length > 4096) { send(x, 413, "{\"error\":\"Title is too long.\"}", "application/json"); return; }
+                JsonNode titleInput = JSON.readTree(titleBody);
+                String cleanTitle = ChatTitleService.cleanUserTitle(titleInput.path("title").asText(""));
+                if (cleanTitle.isBlank()) { send(x, 400, "{\"error\":\"Enter a conversation title.\"}", "application/json"); return; }
+                if (!database.updateConversationTitleByUser(user.id(), titleChatId, cleanTitle)) {
+                    send(x, 404, "{\"error\":\"Chat not found.\"}", "application/json"); return;
+                }
                 send(x, 200, JSON.writeValueAsString(JSON.createObjectNode()
-                    .put("id", suffix).put("title", chat.getString("title"))
-                    .put("mode", normalizeAssistantMode(chat.getString("mode"))).set("history", messages)), "application/json");
+                    .put("title", cleanTitle).put("titleSource", "user")), "application/json");
                 return;
             }
             if (!"POST".equals(method) && !"PUT".equals(method) && !"DELETE".equals(method)) {
@@ -1185,8 +1220,9 @@ public final class ChatServer {
             if (body.length > 5_000_000) { send(x, 413, "{\"error\":\"Chat is too large.\"}", "application/json"); return; }
             JsonNode input = JSON.readTree(body);
             if ("POST".equals(method)) {
-                String title = input.path("title").asText("New chat").strip();
-                title = title.isBlank() ? "New chat" : title.substring(0, Math.min(80, title.length()));
+                String requestedTitle = input.path("title").asText("New chat").strip();
+                String title = ChatTitleService.summarizeFallback(requestedTitle);
+                if (title.isBlank()) title = "New chat";
                 String mode = normalizeAssistantMode(input.path("mode").asText("general"));
                 String branchFrom = input.path("branchFrom").asText("").strip();
                 String id;
@@ -1196,9 +1232,14 @@ public final class ChatServer {
                 } else {
                     id = java.util.UUID.randomUUID().toString();
                     database.createConversation(new org.bson.Document("_id", id).append("ownerId", user.id())
-                        .append("title", title).append("mode", mode));
+                        .append("title", title).append("titleSource", "auto-first-message")
+                        .append("titleAttempts", 0).append("mode", mode));
                 }
-                send(x, 201, JSON.writeValueAsString(JSON.createObjectNode().put("id", id)), "application/json");
+                org.bson.Document createdChat = database.findConversation(user.id(), id);
+                send(x, 201, JSON.writeValueAsString(JSON.createObjectNode().put("id", id)
+                    .put("title", createdChat == null ? title : createdChat.getString("title"))
+                    .put("titleSource", createdChat == null || createdChat.getString("titleSource") == null
+                        ? "auto-first-message" : createdChat.getString("titleSource"))), "application/json");
                 return;
             }
             if (!suffix.matches("[a-fA-F0-9-]{36}")) {
@@ -1366,9 +1407,13 @@ public final class ChatServer {
                 if (throughMessageId.equals(source.getString("_id"))) { found = true; break; }
             }
             if (!found) throw new SecurityException("Source message not found.");
+            String sourceTitle = java.util.Optional.ofNullable(database.findConversation(ownerId, sourceChatId).getString("title")).orElse("chat");
+            String branchTitle = ("Branch of " + sourceTitle).strip();
+            if (branchTitle.length() > 60) branchTitle = branchTitle.substring(0, 60).stripTrailing();
             database.createConversation(new org.bson.Document("_id", newChatId).append("ownerId", ownerId)
-                .append("title", title).append("mode", mode));
-            database.replaceConversationMessages(ownerId, newChatId, copiedMessages, title);
+                .append("title", branchTitle).append("titleSource", "auto-first-message")
+                .append("titleAttempts", 0).append("branchPending", true).append("mode", mode));
+            database.replaceConversationMessages(ownerId, newChatId, copiedMessages, branchTitle);
             return newChatId;
         } catch (RuntimeException failure) {
             database.deleteConversationImages(ownerId, newChatId);
@@ -1620,6 +1665,175 @@ public final class ChatServer {
         }
     }
 
+    private static String currentMessageIdForTitle(JsonNode input) {
+        return input == null ? "" : input.path("userMessageId").asText("");
+    }
+
+    private record TitleExchange(String userMessage, String assistantReply, String userMessageId,
+                                 boolean fileAnalysis) {}
+
+    private void scheduleConversationTitle(String ownerId, String chatId, JsonNode history,
+                                           String currentMessage, String currentReply,
+                                           java.util.List<JsonNode> currentAttachments, String currentMessageId) {
+        if (ownerId == null || chatId == null || !database.isConfigured() || !database.isSchemaReady()) return;
+        try {
+            org.bson.Document chat = database.findConversation(ownerId, chatId);
+            if (chat == null || "user".equals(chat.getString("titleSource")) || "ai".equals(chat.getString("titleSource"))) return;
+            boolean branchPending = Boolean.TRUE.equals(chat.getBoolean("branchPending"));
+            String seedId = chat.getString("titleSeedMessageId");
+            TitleExchange exchange;
+            if (branchPending) {
+                exchange = new TitleExchange(currentMessage, currentReply, currentMessageId,
+                    hasFileAnalysisAttachment(currentAttachments));
+                if (currentMessageId != null && !currentMessageId.isBlank()) {
+                    database.setConversationTitleSeed(ownerId, chatId, currentMessageId, true);
+                }
+            } else {
+                exchange = findTitleExchange(history, seedId);
+                if (exchange == null && seedId != null && !seedId.isBlank()) {
+                    exchange = findStoredTitleExchange(database.findConversationMessages(ownerId, chatId), seedId);
+                }
+                if (exchange == null && currentMessageId != null && !currentMessageId.isBlank()
+                    && currentMessageId.equals(seedId)) {
+                    exchange = new TitleExchange(currentMessage, currentReply, currentMessageId,
+                        hasFileAnalysisAttachment(currentAttachments));
+                }
+                if (exchange == null && seedId != null && !seedId.isBlank()) {
+                    java.util.List<org.bson.Document> stored = database.findConversationMessages(ownerId, chatId);
+                    boolean seedHasCompletedReply = findStoredTitleExchange(stored, seedId) != null;
+                    if (!seedHasCompletedReply) {
+                        exchange = new TitleExchange(currentMessage, currentReply, currentMessageId,
+                            hasFileAnalysisAttachment(currentAttachments));
+                        if (currentMessageId != null && !currentMessageId.isBlank()) {
+                            database.setConversationTitleSeed(ownerId, chatId, currentMessageId, false);
+                        }
+                    }
+                }
+                if (exchange == null && (seedId == null || seedId.isBlank())
+                    && (history == null || !history.isArray() || history.isEmpty())) {
+                    exchange = new TitleExchange(currentMessage, currentReply, currentMessageId,
+                        hasFileAnalysisAttachment(currentAttachments));
+                    if (currentMessageId != null && !currentMessageId.isBlank()) {
+                        database.setConversationTitleSeed(ownerId, chatId, currentMessageId, false);
+                    }
+                }
+            }
+            if (exchange == null) return;
+            titleService.schedule(ownerId, chatId, exchange.userMessage(), exchange.assistantReply(),
+                ChatTitleService.summarizeFallback(exchange.userMessage()), exchange.fileAnalysis());
+        } catch (Exception failure) {
+            System.out.println("Conversation title scheduling status=deferred latency_ms=0.");
+        }
+    }
+
+    private static TitleExchange findTitleExchange(JsonNode history, String seedMessageId) {
+        if (history == null || !history.isArray()) return null;
+        int userIndex = -1;
+        for (int i = 0; i < history.size(); i++) {
+            JsonNode item = history.get(i);
+            if (!"user".equals(item.path("role").asText(""))) continue;
+            if (seedMessageId == null || seedMessageId.isBlank()
+                || seedMessageId.equals(item.path("messageId").asText(""))) { userIndex = i; break; }
+        }
+        if (userIndex < 0) return null;
+        JsonNode user = history.get(userIndex);
+        for (int i = userIndex + 1; i < history.size(); i++) {
+            JsonNode item = history.get(i);
+            if ("assistant".equals(item.path("role").asText(""))) {
+                return new TitleExchange(user.path("content").asText(""), item.path("content").asText(""),
+                    user.path("messageId").asText(""), hasFileAnalysisAttachment(user));
+            }
+            if ("user".equals(item.path("role").asText(""))) break;
+        }
+        return null;
+    }
+
+    private static TitleExchange findStoredTitleExchange(java.util.List<org.bson.Document> history, String seedMessageId) {
+        if (history == null) return null;
+        for (int i = 0; i < history.size(); i++) {
+            org.bson.Document user = history.get(i);
+            if (!"user".equals(user.getString("role")) || !seedMessageId.equals(user.getString("_id"))) continue;
+            for (int j = i + 1; j < history.size(); j++) {
+                org.bson.Document assistant = history.get(j);
+                if ("assistant".equals(assistant.getString("role"))) {
+                    boolean file = false;
+                    Object raw = user.get("attachments");
+                    if (raw instanceof java.util.List<?> list) for (Object item : list) {
+                        if (item instanceof org.bson.Document attachment) {
+                            String mime = attachment.getString("mimeType");
+                            if (mime != null && (mime.equals("application/pdf") || mime.startsWith("text/"))) file = true;
+                        }
+                    }
+                    return new TitleExchange(user.getString("content"), assistant.getString("content"), seedMessageId, file);
+                }
+                if ("user".equals(assistant.getString("role"))) break;
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasFileAnalysisAttachment(java.util.List<JsonNode> attachments) {
+        if (attachments == null) return false;
+        for (JsonNode attachment : attachments) {
+            String mime = attachment.path("mimeType").asText("").toLowerCase(java.util.Locale.ROOT);
+            if ("application/pdf".equals(mime) || mime.startsWith("text/")
+                || java.util.Set.of("application/json", "application/xml", "application/javascript").contains(mime)) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasFileAnalysisAttachment(JsonNode userMessage) {
+        if (userMessage == null) return false;
+        if (userMessage.path("attachment").isObject()
+            && hasFileAnalysisAttachment(java.util.List.of(userMessage.path("attachment")))) return true;
+        JsonNode attachments = userMessage.path("attachments");
+        if (attachments.isArray()) {
+            java.util.List<JsonNode> list = new java.util.ArrayList<>();
+            attachments.forEach(list::add);
+            return hasFileAnalysisAttachment(list);
+        }
+        return false;
+    }
+
+    private void scheduleLegacyTitleBackfill(String ownerId, org.bson.Document chat,
+                                             java.util.List<org.bson.Document> storedMessages) {
+        if (chat == null || chat.getString("titleSource") != null || storedMessages == null) return;
+        String title = chat.getString("title"), firstUser = null, firstReply = null, seedId = null;
+        boolean fileAnalysis = false;
+        for (int i = 0; i < storedMessages.size(); i++) {
+            org.bson.Document item = storedMessages.get(i);
+            if (!"user".equals(item.getString("role"))) continue;
+            firstUser = item.getString("content"); seedId = item.getString("_id");
+            Object raw = item.get("attachments");
+            if (raw instanceof java.util.List<?> list) for (Object attachment : list) {
+                if (attachment instanceof org.bson.Document doc) {
+                    String mime = doc.getString("mimeType");
+                    if (mime != null && (mime.equals("application/pdf") || mime.startsWith("text/"))) fileAnalysis = true;
+                }
+            }
+            for (int j = i + 1; j < storedMessages.size(); j++) {
+                org.bson.Document next = storedMessages.get(j);
+                if ("assistant".equals(next.getString("role"))) { firstReply = next.getString("content"); break; }
+                if ("user".equals(next.getString("role"))) break;
+            }
+            break;
+        }
+        if (firstUser == null || firstReply == null || title == null) return;
+        String oldStart = firstUser.strip().substring(0, Math.min(42, firstUser.strip().length()));
+        if (!title.equals(oldStart)) return;
+        if (seedId != null) database.setConversationTitleSeed(ownerId, chat.getString("_id"), seedId, false);
+        titleService.schedule(ownerId, chat.getString("_id"), firstUser, firstReply,
+            ChatTitleService.summarizeFallback(firstUser), fileAnalysis);
+    }
+
+    static ObjectNode conversationListItem(org.bson.Document chat) {
+        return JSON.createObjectNode().put("id", chat.getString("_id"))
+            .put("title", chat.getString("title"))
+            .put("titleSource", chat.getString("titleSource") == null ? "auto-first-message" : chat.getString("titleSource"))
+            .put("updatedAt", dateMillis(chat.get("lastActivityAt")))
+            .put("mode", normalizeAssistantMode(chat.getString("mode")));
+    }
+
     private void chat(HttpExchange x) throws IOException {
         if (!"POST".equalsIgnoreCase(x.getRequestMethod())) {
             send(x, 405, "{\"error\":\"POST required\"}", "application/json");
@@ -1666,18 +1880,37 @@ public final class ChatServer {
                 }
                 chatId = requestedChatId;
             } else if (signedIn != null) {
-                String title = message.strip().substring(0, Math.min(42, message.strip().length()));
+                String title = ChatTitleService.summarizeFallback(message);
                 chatId = java.util.UUID.randomUUID().toString();
+                String seedMessageId = input.path("userMessageId").asText(java.util.UUID.randomUUID().toString());
                 chatRepository.create(new org.bson.Document("_id", chatId).append("ownerId", signedIn.id())
-                    .append("title", title.isBlank() ? "New chat" : title)
+                    .append("title", title).append("titleSource", "auto-first-message")
+                    .append("titleAttempts", 0).append("titleSeedMessageId", seedMessageId)
                     .append("mode", normalizeAssistantMode(input.path("mode").asText("general"))));
+                if (database.isConfigured() && database.isSchemaReady()
+                    && (ChatTitleService.containsSecret(message) || ChatTitleService.looksLikeFileAnalysis(message))) {
+                    database.skipTitleGeneration(signedIn.id(), chatId);
+                }
             }
             String identityReply = AssistantIdentity.responseFor(message);
             if (identityReply != null) {
                 ObjectNode identity = JSON.createObjectNode().put("reply", identityReply);
                 if (chatId != null) identity.put("chatId", chatId);
                 if (signedIn != null) identity.set("user", userJson(signedIn));
+                if (chatId != null) {
+                    org.bson.Document chat = chatRepository.find(signedIn.id(), chatId);
+                    if (chat != null) identity.put("title", chat.getString("title"))
+                        .put("titleSource", chat.getString("titleSource") == null ? "auto-first-message" : chat.getString("titleSource"));
+                }
                 send(x, 200, JSON.writeValueAsString(identity), "application/json");
+                if (signedIn != null && chatId != null) {
+                    String seed = input.path("userMessageId").asText("");
+                    if (database.isConfigured() && database.isSchemaReady() && !seed.isBlank()) {
+                        database.setConversationTitleSeed(signedIn.id(), chatId, seed, false);
+                    }
+                    scheduleConversationTitle(signedIn.id(), chatId, history, message, identityReply,
+                        collectChatAttachments(input), seed);
+                }
                 return;
             }
             java.util.List<JsonNode> attachments = collectChatAttachments(input);
@@ -1721,6 +1954,18 @@ public final class ChatServer {
                 }
             } catch (IllegalArgumentException invalidAttachment) {
                 send(x, 400, "{\"error\":\"One or more attachments are invalid or unsupported.\"}", "application/json"); return;
+            }
+            if (signedIn != null && chatId != null && database.isConfigured() && database.isSchemaReady()) {
+                org.bson.Document titleMeta = database.findConversation(signedIn.id(), chatId);
+                String seedId = titleMeta == null ? null : titleMeta.getString("titleSeedMessageId");
+                boolean firstTitleTurn = titleMeta != null && (Boolean.TRUE.equals(titleMeta.getBoolean("branchPending"))
+                    || (currentMessageIdForTitle(input).equals(seedId))
+                    || ((seedId == null || seedId.isBlank()) && (history == null || !history.isArray() || history.isEmpty())
+                        && titleMeta.getInteger("titleAttempts", 0) == 0));
+                if (firstTitleTurn && (ChatTitleService.containsSecret(message)
+                    || ChatTitleService.looksLikeFileAnalysis(message) || hasFileAnalysisAttachment(attachments))) {
+                    database.skipTitleGeneration(signedIn.id(), chatId);
+                }
             }
             StringBuilder guardContext = new StringBuilder(message).append(attachmentContext);
             if (isShortFollowUp(message) && history.isArray()) {
@@ -1780,7 +2025,13 @@ public final class ChatServer {
             }
             stage = "response";
             ObjectNode out = JSON.createObjectNode().put("reply", answer);
-            if (chatId != null) out.put("chatId", chatId);
+            if (chatId != null) {
+                out.put("chatId", chatId);
+                org.bson.Document chat = signedIn == null ? null : chatRepository.find(signedIn.id(), chatId);
+                out.put("title", chat == null ? ChatTitleService.summarizeFallback(message) : chat.getString("title"));
+                out.put("titleSource", chat == null || chat.getString("titleSource") == null
+                    ? "auto-first-message" : chat.getString("titleSource"));
+            }
             if (signedIn != null) out.set("user", userJson(signedIn));
             if (saved != null) out.put("savedFile", saved);
             if (!requestTools.researchSources().isEmpty()) out.set("researchSources", requestTools.researchSources());
@@ -1792,6 +2043,13 @@ public final class ChatServer {
             if (requestTools.imageError() != null) out.put("imageError", requestTools.imageError());
             if (requestTools.generatedPdf() != null) out.set("pdf", requestTools.generatedPdf());
             send(x, 200, JSON.writeValueAsString(out), "application/json");
+            if (signedIn != null && chatId != null) {
+                String seed = input.path("userMessageId").asText("");
+                org.bson.Document chat = chatRepository.find(signedIn.id(), chatId);
+                boolean branchPending = chat != null && Boolean.TRUE.equals(chat.getBoolean("branchPending"));
+                if (branchPending && !seed.isBlank()) database.setConversationTitleSeed(signedIn.id(), chatId, seed, true);
+                scheduleConversationTitle(signedIn.id(), chatId, history, message, answer, attachments, seed);
+            }
         } catch (Exception e) {
             String diagnostic = e.getMessage() == null ? "" : e.getMessage();
             String userMessage;

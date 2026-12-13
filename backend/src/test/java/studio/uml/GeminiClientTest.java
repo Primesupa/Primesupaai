@@ -337,4 +337,34 @@ class GeminiClientTest {
             server.stop(0);
         }
     }
+
+    @Test
+    void conversationTitleUsesSmallToolFreeConfiguredModelRequest() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        ObjectMapper json = new ObjectMapper();
+        List<String> requests = new CopyOnWriteArrayList<>();
+        server.createContext("/v1beta/models/gemini-test:generateContent", exchange -> {
+            requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] body = "{\\"candidates\\":[{\\"content\\":{\\"role\\":\\"model\\",\\"parts\\":[{\\"text\\":\\"Library management design\\"}]}}]}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/models/";
+            GeminiClient client = new GeminiClient("test-key", "gemini-test", HttpClient.newHttpClient(), endpoint);
+            var prompt = ChatTitleService.buildPrompt("Créer un système de bibliothèque", "Nous pouvons modéliser les livres et les prêts.");
+            assertEquals("Library management design", client.generateConversationTitle(prompt));
+            var body = json.readTree(requests.get(0));
+            assertFalse(body.has("tools"));
+            assertEquals(20, body.path("generationConfig").path("maxOutputTokens").asInt());
+            assertEquals(0.1, body.path("generationConfig").path("temperature").asDouble(), 0.0001);
+            assertTrue(body.path("systemInstruction").toString().contains("same language as the user's message"));
+            assertTrue(body.path("contents").toString().contains("Créer un système de bibliothèque"));
+        } finally {
+            server.stop(0);
+        }
+    }
 }

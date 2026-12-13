@@ -628,7 +628,7 @@ async function branchMessageInNewChat(article) {
     const index = conversationHistory.findIndex(item => item.messageId === id);
     if (index < 0) throw new Error("This message is not available to branch.");
     const branchHistory = conversationHistory.slice(0, index + 1);
-    const title = summarizeConversationTitle(branchHistory) || "Branched conversation";
+    const title = "Branch of " + (activeChatTitle || "chat");
     stopAssistantSpeech();
     const created = await chatApi("/api/chats", "POST", {
       title, mode: activeChatMode, branchFrom: activeChatId, throughMessageId: id
@@ -637,10 +637,10 @@ async function branchMessageInNewChat(article) {
     const copied = (Array.isArray(branch.history) ? branch.history : []).map(item => ({
       ...item, messageId: item.messageId || crypto.randomUUID(), timestamp: item.timestamp || Date.now()
     }));
-    activeChatId = created.id; activeChatTitle = branch.title || title;
+    activeChatId = created.id; activeChatTitle = branch.title || created.title || title; activeChatTitleSource = branch.titleSource || created.titleSource || "auto-first-message"; document.title = activeChatTitle + " · Primesupa";
     activeChatMode = branch.mode === "american" ? "american" : "general";
     conversationHistory = copied;
-    savedChats = [{ id: created.id, title: activeChatTitle, mode: activeChatMode, history: copied,
+    savedChats = [{ id: created.id, title: activeChatTitle, titleSource: activeChatTitleSource, mode: activeChatMode, history: copied,
       updatedAt: Date.now(), pinned: false, archived: false, serverCreated: true },
       ...savedChats.filter(chat => chat.id !== created.id)].slice(0, 13);
     messages.replaceChildren();
@@ -1075,10 +1075,10 @@ async function submit(text, attachmentOverride = null) {
   setBusy(true);
   try {
     if (activeUser && !activeChatId && hasPdf) {
-      const created = await chatApi("/api/chats", "POST", { title: messageText.slice(0, 42) || "New chat", mode: activeChatMode });
+      const created = await chatApi("/api/chats", "POST", { title: messageText, mode: activeChatMode });
       if (created?.id) {
-        activeChatId = created.id; activeChatTitle = messageText.slice(0, 42) || "New chat";
-        savedChats = [{id:created.id,title:activeChatTitle,mode:activeChatMode,history:[],updatedAt:Date.now(),serverCreated:true}, ...savedChats].slice(0,13);
+        activeChatId = created.id; activeChatTitle = created.title || summarizeConversationTitle([{role:"user",content:messageText}]); activeChatTitleSource = created.titleSource || "auto-first-message";
+        savedChats = [{id:created.id,title:activeChatTitle,titleSource:activeChatTitleSource,mode:activeChatMode,history:[],updatedAt:Date.now(),serverCreated:true}, ...savedChats].slice(0,13);
       } else throw new Error("Save this chat before attaching a PDF.");
     }
     if (hasPdf) {
@@ -1101,7 +1101,7 @@ async function submit(text, attachmentOverride = null) {
     const response = await fetch("/api/chat", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: messageText, mode: activeChatMode, history: conversationHistory.slice(-16), attachments, ...(activeChatId ? { chatId: activeChatId } : {}) }),
+      body: JSON.stringify({ message: messageText, userMessageId, mode: activeChatMode, history: conversationHistory.slice(-16), attachments, ...(activeChatId ? { chatId: activeChatId } : {}) }),
       signal: AbortSignal.timeout(100000)
     });
     const data = await response.json().catch(() => ({}));
@@ -1109,10 +1109,12 @@ async function submit(text, attachmentOverride = null) {
     if(data.user&&activeUser){activeUser=data.user;const accountName=document.querySelector(".auth-account-name");if(accountName){accountName.textContent=activeUser.displayName||activeUser.email;accountName.title=activeUser.email;}}
     if(data.chatId&&activeUser){
       activeChatId=data.chatId;
-      if(!savedChats.some(chat=>chat.id===data.chatId)){
-        activeChatTitle=messageText.slice(0,42)||"New chat";
-        savedChats=[{id:data.chatId,title:activeChatTitle,mode:activeChatMode,history:[],updatedAt:Date.now(),serverCreated:true},...savedChats].slice(0,13);
-      }
+      activeChatTitle=data.title||activeChatTitle||"New chat";
+      activeChatTitleSource=data.titleSource||"auto-first-message";
+      const known=savedChats.find(chat=>chat.id===data.chatId);
+      if(known){known.title=activeChatTitle;known.titleSource=activeChatTitleSource;known.serverCreated=true;}
+      else savedChats=[{id:data.chatId,title:activeChatTitle,titleSource:activeChatTitleSource,mode:activeChatMode,history:[],updatedAt:Date.now(),serverCreated:true},...savedChats].slice(0,13);
+      document.title=activeChatTitle+" · Primesupa";
     }
     if(data.imageToolCalled){
       pending.querySelector(".thinking")?.remove();
@@ -1140,6 +1142,7 @@ async function submit(text, attachmentOverride = null) {
         ...(data.pdf ? { pdf: data.pdf } : {}) });
     if (conversationHistory.length > 16) conversationHistory = conversationHistory.slice(-16);
     persistCurrentChat();
+    if(activeChatId&&activeChatTitleSource!=="user"&&activeChatTitleSource!=="ai") pollChatTitle(activeChatId);
   } catch (error) {
     pending.remove();
     persistDraft(messageText);
@@ -1353,6 +1356,7 @@ let activeStoreKey = CHAT_STORE_KEY;
 let savedChats = [];
 let activeChatId = null;
 let activeChatTitle = "New chat";
+let activeChatTitleSource = "auto-first-message";
 let activeChatMode = "general";
 const modePickerTrigger = document.querySelector("#modePickerTrigger");
 const modePicker = document.querySelector("#modePicker");
@@ -1529,21 +1533,67 @@ function summarizeConversationTitle(history) {
   phrase = phrase.charAt(0).toUpperCase() + phrase.slice(1);
   return phrase.length > 38 ? phrase.slice(0, 35).trimEnd() + "…" : phrase;
 }
+function applyGeneratedChatTitle(chatId, title) {
+  const clean = String(title || "").trim();
+  if (!clean) return;
+  const chat = savedChats.find(item => item.id === chatId);
+  if (!chat || chat.titleSource === "user") return;
+  chat.title = clean; chat.titleSource = "ai";
+  const row = Array.from(historyHost?.querySelectorAll(".history-row") || [])
+    .find(item => item.dataset.chatId === chatId);
+  if (row) {
+    const button = row.querySelector(".history-item"), label = row.querySelector(".history-title");
+    if (button) button.title = clean;
+    if (label) {
+      label.title = clean; label.classList.remove("title-arrived");
+      label.textContent = clean;
+      requestAnimationFrame(() => label.classList.add("title-arrived"));
+    }
+  }
+  if (activeChatId === chatId) {
+    activeChatTitle = clean; activeChatTitleSource = "ai";
+    document.title = clean + " · Primesupa";
+    document.querySelectorAll("[data-active-chat-title],#activeChatTitle,#conversationTitle").forEach(node => { node.textContent = clean; node.title = clean; });
+  }
+  commandResults?.querySelectorAll('[data-command-action="chat:'+chatId+'"] .command-result-title')
+    .forEach(node => { node.textContent = clean; node.title = clean; });
+  saveChatCollection();
+}
+async function pollChatTitle(chatId, attempts = 6) {
+  if (!serverChatReady || !chatId) return;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    const local = savedChats.find(item => item.id === chatId);
+    if (!local || local.titleSource === "user" || local.titleSource === "ai") return;
+    try {
+      const result = await chatApi("/api/chats/" + encodeURIComponent(chatId) + "/title");
+      if (result.titleSource === "user") {
+        local.title = result.title; local.titleSource = "user";
+        if (activeChatId === chatId) { activeChatTitle = result.title; activeChatTitleSource = "user"; document.title = result.title + " · Primesupa"; }
+        saveChatCollection(); return;
+      }
+      if (result.titleSource === "ai") { applyGeneratedChatTitle(chatId, result.title); return; }
+    } catch (_) { return; }
+  }
+}
+
 function persistCurrentChat() {
   if (!conversationHistory.length && !activeChatId) return;
-  const firstUser = conversationHistory.find(item => item.role === "user");
-  const originalFirstMessage = String(firstUser?.content || "").trim().slice(0, 42);
-  const isAutoTitle = !activeChatTitle || activeChatTitle === "New chat" || activeChatTitle === originalFirstMessage;
-  const title = isAutoTitle ? summarizeConversationTitle(conversationHistory) : activeChatTitle;
   const existing = savedChats.find(item => item.id === activeChatId);
+  if (existing && (existing.titleSource === "user" || existing.titleSource === "ai")) {
+    activeChatTitle = existing.title; activeChatTitleSource = existing.titleSource;
+  }
+  const title = activeChatTitle && (activeChatTitle !== "New chat" || Boolean(activeChatId))
+    ? activeChatTitle : summarizeConversationTitle(conversationHistory);
+  const titleSource = activeChatTitleSource || existing?.titleSource || "auto-first-message";
   const history = conversationHistory.slice(-100).map(item => ({
     ...item, messageId: item.messageId || crypto.randomUUID(), timestamp: item.timestamp || Date.now()
   }));
   conversationHistory = history;
-  const record = { id: activeChatId || crypto.randomUUID(), title, mode: activeChatMode, history,
+  const record = { id: activeChatId || crypto.randomUUID(), title, titleSource, mode: activeChatMode, history,
     updatedAt: Date.now(), pinned: existing?.pinned || false, archived: existing?.archived || false,
     serverCreated: existing?.serverCreated || false };
-  activeChatId = record.id; activeChatTitle = title;
+  activeChatId = record.id; activeChatTitle = title; activeChatTitleSource = titleSource;
   savedChats = [record, ...savedChats.filter(item => item.id !== record.id)].slice(0, 13);
   saveChatCollection(); renderChatHistory();
   chatSyncQueue = chatSyncQueue.then(async () => {
@@ -1552,10 +1602,17 @@ function persistCurrentChat() {
     if (!record.serverCreated) {
       const localId = record.id; const created = await chatApi("/api/chats", "POST", { title, mode: record.mode });
       if (activeChatId === localId) activeChatId = created.id;
-      record.id = created.id; record.serverCreated = true;
+      record.id = created.id; record.title = created.title || record.title;
+      record.titleSource = created.titleSource || record.titleSource; record.serverCreated = true;
+      if (activeChatId === created.id) {
+        activeChatTitle = record.title; activeChatTitleSource = record.titleSource;
+        document.title = activeChatTitle + " · Primesupa";
+      }
     }
-    await chatApi("/api/chats/" + encodeURIComponent(record.id), "PUT", { title, mode: record.mode, history: record.history });
-    saveChatCollection(); renderChatHistory();
+    await chatApi("/api/chats/" + encodeURIComponent(record.id), "PUT", {
+      title: record.title, titleSource: record.titleSource, mode: record.mode, history: record.history
+    });
+    saveChatCollection();
   }).catch(error => console.warn("Chat sync unavailable:", error.message));
 }
 function exportChat(chat) {
@@ -1574,11 +1631,12 @@ function closeHistoryMenus(except) {
 }
 function createHistoryRow(chat) {
   const row = document.createElement("div");
+  row.dataset.chatId = chat.id;
   row.className = "history-row" + (chat.id === activeChatId ? " active" : "") + (chat.pinned ? " is-pinned" : "");
   const open = document.createElement("button");
   open.type = "button"; open.className = "history-item"; open.title = chat.title || "New chat";
   const copy = document.createElement("span"); copy.className = "history-item-copy";
-  const label = document.createElement("span"); label.className = "history-title"; label.textContent = chat.title || "New chat";
+  const label = document.createElement("span"); label.className = "history-title"; label.textContent = chat.title || "New chat"; label.title = chat.title || "New chat";
   const date = document.createElement("small"); date.className = "history-date";
   date.textContent = new Intl.DateTimeFormat(undefined,{month:"short",day:"numeric"}).format(new Date(chat.updatedAt || Date.now()));
   copy.append(label,date);open.append(copy);
@@ -1613,8 +1671,15 @@ function createHistoryRow(chat) {
       confirmLabel: "Save name",
       onConfirm: clean => {
         chat.title = clean;
-        if (chat.id === activeChatId) activeChatTitle = clean;
+        chat.titleSource = "user";
+        if (chat.id === activeChatId) {
+          activeChatTitle = clean; activeChatTitleSource = "user"; document.title = clean + " · Primesupa";
+        }
         saveChatCollection(); renderChatHistory();
+        if (serverChatReady && chat.serverCreated) {
+          chatApi("/api/chats/" + encodeURIComponent(chat.id) + "/title", "PATCH", { title: clean })
+            .catch(error => console.warn("Could not save renamed chat title:", error.message));
+        }
       }
     });
   });
@@ -1631,7 +1696,7 @@ function createHistoryRow(chat) {
         try {
           if (serverChatReady) await chatApi("/api/chats/" + encodeURIComponent(chat.id), "DELETE");
           savedChats = savedChats.filter(item => item.id !== chat.id);
-          if (activeChatId === chat.id) { activeChatId = null; activeChatTitle = "New chat"; conversationHistory = []; messages.replaceChildren(); showWelcome(); }
+          if (activeChatId === chat.id) { activeChatId = null; activeChatTitle = "New chat"; activeChatTitleSource = "auto-first-message"; document.title = "Primesupa — AI assistant"; conversationHistory = []; messages.replaceChildren(); showWelcome(); }
           saveChatCollection(); renderChatHistory();
         } catch (error) { alert(error.message); }
       }
@@ -1697,6 +1762,8 @@ async function openSavedChat(id) {
   try { if (serverChatReady) { const stored = await chatApi("/api/chats/" + encodeURIComponent(id)); chat = { ...chat, ...stored }; savedChats = savedChats.map(item => item.id === id ? chat : item); } }
   catch (error) { console.warn("Could not load chat:", error.message); return; }
   activeChatId = chat.id; activeChatTitle = chat.title || "New chat";
+  activeChatTitleSource = chat.titleSource || "auto-first-message";
+  document.title = activeChatTitle + " · Primesupa";
   setChatMode(chat.mode, false);
   stopAssistantSpeech();
   conversationHistory = Array.isArray(chat.history) ? chat.history.slice(-100).map(item => ({
@@ -1710,6 +1777,7 @@ async function openSavedChat(id) {
   if (conversationHistory.length) { showConversation(); messages.scrollTop = messages.scrollHeight; } else showWelcome();
   refreshAssistantToolbarStates();
   renderChatHistory();
+  if (activeChatTitleSource !== "user" && activeChatTitleSource !== "ai") pollChatTitle(chat.id);
 }
 
 const commandPalette=document.querySelector("#commandPalette");
@@ -1796,6 +1864,7 @@ function appendCommandResult(item,index){
   const button=document.createElement("button");
   button.type="button";
   button.className="command-result"+(index===commandActiveIndex?" active":"");
+  button.dataset.commandAction=item.action;
   button.setAttribute("role","option");
   button.setAttribute("aria-selected",String(index===commandActiveIndex));
   const icon=document.createElement("span");
@@ -1924,7 +1993,7 @@ document.querySelector("#newChat").addEventListener("click", () => {
   if (sending) return;
   stopAssistantSpeech();
   messages.classList.remove("is-generating");
-  messages.replaceChildren(); conversationHistory = []; activeChatId = null; activeChatTitle = "New chat"; setChatMode("general", false);
+  messages.replaceChildren(); conversationHistory = []; activeChatId = null; activeChatTitle = "New chat"; activeChatTitleSource = "auto-first-message"; document.title = "Primesupa — AI assistant"; setChatMode("general", false);
   showWelcome(); input.value = ""; clearDraft(); resizeInput(); updateSendButtonState(); renderChatHistory(); input.focus();
 });
 
@@ -2626,7 +2695,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     activeUser=user;
     draftStorageKey=DRAFT_STORE_KEY+":"+user.id;
     restoreDraft();
-    activeStoreKey=CHAT_STORE_KEY+":"+user.id;savedChats=[];activeChatId=null;activeChatTitle="New chat";activeChatMode="general";
+    activeStoreKey=CHAT_STORE_KEY+":"+user.id;savedChats=[];activeChatId=null;activeChatTitle="New chat";activeChatTitleSource="auto-first-message";activeChatMode="general";document.title="Primesupa — AI assistant";
     const firstName=(user.displayName||"there").trim().split(/\s+/)[0];
     document.querySelector("#greeting").textContent="Welcome back, "+firstName+".";
     conversationHistory=[];messages.replaceChildren();showWelcome();chatBootstrapPromise=Promise.resolve();screen.hidden=true;

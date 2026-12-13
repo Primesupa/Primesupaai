@@ -392,11 +392,22 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
         }
     }
 
+    @Override public boolean canGenerateTitle(String ownerId, String conversationId, int maximumAttempts) {
+        Document chat = findConversation(ownerId, conversationId);
+        if (chat == null || "user".equals(chat.getString("titleSource")) || "ai".equals(chat.getString("titleSource"))) return false;
+        if (chat.getInteger("titleAttempts", 0) >= maximumAttempts) return false;
+        if (Boolean.TRUE.equals(chat.getBoolean("titleGenerationInProgress"))) {
+            Object started = chat.get("titleGenerationStartedAt");
+            if (started instanceof java.util.Date date && System.currentTimeMillis() - date.getTime() < 15_000L) return false;
+        }
+        return true;
+    }
+
     @Override public boolean claimTitleGeneration(String ownerId, String conversationId, int maximumAttempts) {
         java.util.Date now = new java.util.Date();
         var filter = Filters.and(Filters.eq("_id", conversationId), Filters.eq("ownerId", ownerId),
             Filters.nin("titleSource", java.util.List.of("user", "ai")),
-            Filters.lt("titleAttempts", maximumAttempts),
+            Filters.or(Filters.exists("titleAttempts", false), Filters.lt("titleAttempts", maximumAttempts)),
             Filters.or(Filters.ne("titleGenerationInProgress", true),
                 Filters.lt("titleGenerationStartedAt", new java.util.Date(now.getTime() - 15_000L))));
         var update = Updates.combine(Updates.inc("titleAttempts", 1),
