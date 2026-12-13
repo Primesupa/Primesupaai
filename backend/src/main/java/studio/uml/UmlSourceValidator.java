@@ -16,7 +16,7 @@ public final class UmlSourceValidator {
         "(?im)^\\s*usecase\\s+(?:\"[^\"]+\"|[\\w.$:-]+)(?:\\s+as\\s+([\\w.$:-]+))?\\b");
     private static final Pattern USE_CASE_RELATION = Pattern.compile(
         "(?im)^\\s*([\\w.$:-]+)\\s+(\\.\\.>|\\.\\.\\|>)\\s+([\\w.$:-]+)\\s*:\\s*<<\\s*(include|extend)\\s*>>");
-    private static final Pattern IMPORT = Pattern.compile("(?im)^\\s*!(?:include(?:url)?|import)\\b");
+    private static final Pattern IMPORT = Pattern.compile("(?im)^\\s*!\\s*(?:include|import)[\\w-]*(?=\\s|$|\\(|\\[)");
     private static final Pattern RELATION_LABEL = Pattern.compile("(?i)<<\\s*(include|extend)\\s*>>");
 
     public record Result(boolean valid, List<String> errors, List<String> warnings) { }

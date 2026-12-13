@@ -49,6 +49,24 @@ class UmlSourceValidatorTest {
         assertFalse(result.valid());
         assertTrue(result.errors().stream().anyMatch(e -> e.contains("dashed PlantUML relationship")));
     }
+    @Test void rejectsEveryPlantUmlIncludeAndImportDirectiveVariant() {
+        for (String directive : java.util.List.of(
+                "!include", "!include_once", "!include_many", "!includeurl",
+                "!includeurl_once", "!includesub", "!includedef", "!import")) {
+            String source = "@startuml\\n  " + directive + " remote-file.puml\\n@enduml";
+            var result = validator.validate(source);
+            assertFalse(result.valid(), "directive must be rejected: " + directive);
+            assertTrue(result.errors().stream().anyMatch(error -> error.contains("include and import")),
+                "expected include/import rejection for " + directive);
+        }
+    }
+
+    @Test void includeDirectiveMatchingIsCaseInsensitiveAndAllowsWhitespaceAfterBang() {
+        var result = validator.validate("@startuml\\n  !   INCLUDEURL_ONCE remote-file.puml\\n@enduml");
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream().anyMatch(error -> error.contains("include and import")));
+    }
+
     @Test void reportsStaticValidationLimitEvenWhenChecksPass() {
         String source = """
             @startuml

@@ -14,8 +14,19 @@ import java.util.Locale;
 public final class UmlDiagramRenderer {
     private static final int MAX_SOURCE = 100_000;
     private static final int MAX_OUTPUT = 4_000_000;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8))
-        .followRedirects(HttpClient.Redirect.NEVER).build();
+    private final HttpClient http;
+    private final URI endpointBase;
+
+    public UmlDiagramRenderer() {
+        this(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8))
+            .followRedirects(HttpClient.Redirect.NEVER).build(),
+            URI.create("https://kroki.io/plantuml/"));
+    }
+
+    UmlDiagramRenderer(HttpClient http, URI endpointBase) {
+        this.http = java.util.Objects.requireNonNull(http);
+        this.endpointBase = java.util.Objects.requireNonNull(endpointBase);
+    }
 
     public static String validateSource(String source) {
         if (source == null || source.isBlank()) throw new IllegalArgumentException("Diagram source is empty.");
@@ -37,7 +48,7 @@ public final class UmlDiagramRenderer {
         String output = format == null ? "svg" : format.toLowerCase(Locale.ROOT);
         if (!output.equals("svg") && !output.equals("png")) throw new IllegalArgumentException("Choose SVG or PNG format.");
         String contentType = output.equals("svg") ? "image/svg+xml" : "image/png";
-        HttpRequest request = HttpRequest.newBuilder(URI.create("https://kroki.io/plantuml/" + output))
+        HttpRequest request = HttpRequest.newBuilder(endpointBase.resolve(output))
             .timeout(Duration.ofSeconds(30)).header("Content-Type", "text/plain; charset=utf-8")
             .header("Accept", contentType).POST(HttpRequest.BodyPublishers.ofString(clean, StandardCharsets.UTF_8)).build();
         HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
