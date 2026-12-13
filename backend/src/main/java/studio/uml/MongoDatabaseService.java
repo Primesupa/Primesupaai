@@ -356,11 +356,13 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
                 .sort(Sorts.ascending("lastActivityAt")).skip(13).into(new java.util.ArrayList<>());
             for (Document expired : oldest) {
                 String expiredId = expired.getString("_id");
-                collection("messages").deleteMany(Filters.and(Filters.eq("ownerId", ownerId),
-                    Filters.eq("conversationId", expiredId)));
-                collection("images").deleteMany(imagesForChatFilter(ownerId, expiredId));
-                collection("conversations").deleteOne(Filters.and(Filters.eq("_id", expiredId),
-                    Filters.eq("ownerId", ownerId)));
+                pruneExpiredConversation(ownerId, expiredId,
+                    () -> collection("messages").deleteMany(Filters.and(Filters.eq("ownerId", ownerId),
+                        Filters.eq("conversationId", expiredId))),
+                    () -> collection("images").deleteMany(imagesForChatFilter(ownerId, expiredId)),
+                    () -> deleteConversationPdfs(ownerId, expiredId),
+                    () -> collection("conversations").deleteOne(Filters.and(Filters.eq("_id", expiredId),
+                        Filters.eq("ownerId", ownerId))));
             }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
@@ -639,6 +641,16 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
         if (ownerId == null || ownerId.isBlank() || pdfId == null || pdfId.isBlank()) throw new IllegalArgumentException("Invalid PDF quota record.");
         collection("pdf_generation_quota").insertOne(new Document("ownerId", ownerId).append("pdfId", pdfId).append("createdAt", new java.util.Date()));
     }
+    static void pruneExpiredConversation(String ownerId, String conversationId,
+                                         Runnable deleteMessages, Runnable deleteImages,
+                                         Runnable deletePdfs, Runnable deleteConversation) {
+        if (ownerId == null || ownerId.isBlank() || conversationId == null || conversationId.isBlank()) return;
+        deleteMessages.run();
+        deleteImages.run();
+        deletePdfs.run();
+        deleteConversation.run();
+    }
+
     static org.bson.conversions.Bson pdfConversationFilter(String ownerId, String conversationId) {
         return Filters.and(Filters.eq("ownerId", ownerId), Filters.eq("conversationId", conversationId));
     }

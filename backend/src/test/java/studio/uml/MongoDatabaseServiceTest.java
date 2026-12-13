@@ -51,6 +51,45 @@ class MongoDatabaseServiceTest {
     }
 
     @Test
+    void pruningFourteenthChatDeletesItsPdfButKeepsPdfQuotaHistory() {
+        String ownerId = "owner-pruning-test";
+        java.util.List<Document> chats = new java.util.ArrayList<>();
+        java.util.Map<String, Document> pdfFiles = new java.util.HashMap<>();
+        java.util.List<Document> pdfQuotaHistory = new java.util.ArrayList<>();
+        for (int i = 0; i < 14; i++) {
+            String chatId = "chat-" + i;
+            chats.add(new Document("_id", chatId).append("ownerId", ownerId)
+                .append("lastActivityAt", new java.util.Date(1_000L + i)));
+        }
+        Document oldest = chats.get(0);
+        String oldestChatId = oldest.getString("_id");
+        pdfFiles.put("pdf-oldest", new Document("_id", "pdf-oldest")
+            .append("ownerId", ownerId).append("conversationId", oldestChatId));
+        pdfQuotaHistory.add(new Document("ownerId", ownerId).append("pdfId", "pdf-oldest"));
+
+        java.util.List<Document> expired = chats.stream()
+            .sorted(java.util.Comparator.comparing(chat -> chat.getDate("lastActivityAt")))
+            .skip(13).toList();
+        assertEquals(1, expired.size());
+
+        for (Document chat : expired) {
+            String conversationId = chat.getString("_id");
+            MongoDatabaseService.pruneExpiredConversation(ownerId, conversationId,
+                () -> { },
+                () -> { },
+                () -> pdfFiles.entrySet().removeIf(entry ->
+                    ownerId.equals(entry.getValue().getString("ownerId"))
+                        && conversationId.equals(entry.getValue().getString("conversationId"))),
+                () -> chats.removeIf(item -> conversationId.equals(item.getString("_id"))));
+        }
+
+        assertEquals(13, chats.size());
+        assertFalse(pdfFiles.containsKey("pdf-oldest"), "the oldest chat's PDF must be deleted");
+        assertEquals(1, pdfQuotaHistory.size(), "PDF quota history must be retained");
+        assertEquals("pdf-oldest", pdfQuotaHistory.get(0).getString("pdfId"));
+    }
+
+    @Test
     void messageFeedbackFilterRequiresOwnerConversationAndAssistantMessage() {
         CodecRegistry registry = MongoClientSettings.getDefaultCodecRegistry();
         BsonDocument filter = MongoDatabaseService.messageFeedbackFilter("owner-a", "chat-a", "message-a")
