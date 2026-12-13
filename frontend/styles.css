@@ -32,7 +32,7 @@
   --composer-line-height:40px;--composer-max-height:192px;
   --space-auth-gap:12px;--radius-auth-control:var(--radius-control);
   --focus-ring:0 0 0 3px rgba(245,245,245,.22);
-  --bg:var(--color-background);--sidebar:#080808;--surface:var(--color-surface);--surface-hover:var(--color-surface-hover);--surface-soft:#252421;
+  --bg:var(--color-background);--sidebar:#1c1b19;--surface:var(--color-surface);--surface-hover:var(--color-surface-hover);--surface-soft:#252421;
   --border:var(--color-border);--text:var(--color-text-primary);--muted:var(--color-text-secondary);--subtle:var(--color-text-muted);
   --accent:var(--color-accent);--accent-soft:rgba(245,245,245,.09);--shadow:0 12px 32px rgba(0,0,0,.48);
 }
