@@ -2985,3 +2985,20 @@ body:has(.legal-shell) .legal-shell {
 .auth-switch button{color:var(--accent-text);background:transparent;border:0;padding:0;font:600 13px var(--font-ui);line-height:inherit;cursor:pointer}
 .auth-switch button:disabled{color:var(--auth-secondary);opacity:.55;cursor:not-allowed;text-decoration:none}
 .auth-switch button:not(:disabled):hover{text-decoration:underline;text-underline-offset:2px}
+
+
+/* Keep the final reply and mobile home content above the lifted composer and keyboard. */
+@media(max-width:680px){
+  .messages{
+    padding-bottom:calc(22px + var(--composer-reserve,140px) + var(--mobile-keyboard-offset,0px))!important;
+    scroll-padding-bottom:calc(22px + var(--composer-reserve,140px) + var(--mobile-keyboard-offset,0px));
+  }
+  .welcome{
+    min-height:0;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    padding-bottom:calc(var(--composer-reserve,140px) + var(--mobile-keyboard-offset,0px))!important;
+    scroll-padding-bottom:calc(var(--composer-reserve,140px) + var(--mobile-keyboard-offset,0px));
+  }
+}

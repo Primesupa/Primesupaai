@@ -767,11 +767,14 @@ function createMessageToolbar(article, text, options = {}) {
   return toolbar;
 }
 
-function isNearMessageBottom() {
-  return messages.scrollHeight - messages.clientHeight - messages.scrollTop < 180;
+function isNearMessageBottom(threshold = 180) {
+  return messages.scrollHeight - messages.clientHeight - messages.scrollTop < threshold;
 }
 function scrollMessagesToBottom(behavior = "smooth") {
-  requestAnimationFrame(() => messages.scrollTo({ top: messages.scrollHeight, behavior }));
+  requestAnimationFrame(() => {
+    if (behavior === "instant") messages.scrollTop = messages.scrollHeight;
+    else messages.scrollTo({ top: messages.scrollHeight, behavior });
+  });
 }
 function addMessage(role, text, savedFile, saveRequested = false, imageAttachment = null, memoryUpdated = false, autoScroll = true, researchSources = null, imageIds = [], imageAltText = "", messageOptions = {}) {
   const followLatest = autoScroll && isNearMessageBottom();
@@ -1202,10 +1205,22 @@ function clearDraft() {
   }
   draftStatus.hidden = true;
 }
+let lastComposerReserve = null;
 function syncComposerReserve() {
-  if (!window.matchMedia("(max-width:680px)").matches) { root.style.removeProperty("--composer-reserve"); return; }
+  if (!window.matchMedia("(max-width:680px)").matches) {
+    root.style.removeProperty("--composer-reserve");
+    lastComposerReserve = null;
+    return;
+  }
   const height = Math.ceil(composerArea.getBoundingClientRect().height + 24);
-  root.style.setProperty("--composer-reserve", height + "px");
+  if (height !== lastComposerReserve) {
+    const keepLatestVisible = isNearMessageBottom(80);
+    lastComposerReserve = height;
+    root.style.setProperty("--composer-reserve", height + "px");
+    if (keepLatestVisible) scrollMessagesToBottom("instant");
+  } else {
+    root.style.setProperty("--composer-reserve", height + "px");
+  }
 }
 if (typeof ResizeObserver === "function") {
   const composerObserver = new ResizeObserver(syncComposerReserve);
@@ -1277,8 +1292,51 @@ const mobileCloseButton=document.querySelector("#sidebarClose");
 document.querySelector(".mobile-drawer-backdrop")?.addEventListener("click",()=>setSidebarState(false,false));
 mobileCloseButton?.addEventListener("click",()=>setSidebarState(false,false));
 document.addEventListener("keydown",event=>{if(event.key==="Escape"&&appShell?.classList.contains("mobile-sidebar-open"))setSidebarState(false,false);});
-function syncMobileViewport(){const vv=window.visualViewport;if(!vv||!matchMedia("(max-width:680px)").matches){document.documentElement.style.setProperty("--mobile-keyboard-offset","0px");return;}const keyboard=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);document.documentElement.style.setProperty("--mobile-keyboard-offset",keyboard+"px");}
-window.visualViewport?.addEventListener("resize",syncMobileViewport);window.visualViewport?.addEventListener("scroll",syncMobileViewport);window.addEventListener("resize",syncMobileViewport);syncMobileViewport();
+let lastMobileKeyboardOffset = 0;
+function syncMobileViewport(){
+  const vv=window.visualViewport;
+  const mobile=window.matchMedia("(max-width:680px)").matches;
+  const keyboard=mobile&&vv?Math.max(0,window.innerHeight-vv.height-vv.offsetTop):0;
+  const nextOffset=Math.round(keyboard);
+  const changed=Math.abs(nextOffset-lastMobileKeyboardOffset)>1;
+  const keepLatestVisible=changed&&isNearMessageBottom(80);
+  lastMobileKeyboardOffset=nextOffset;
+  document.documentElement.style.setProperty("--mobile-keyboard-offset",nextOffset+"px");
+  syncComposerReserve();
+  if(keepLatestVisible)scrollMessagesToBottom("instant");
+}
+window.visualViewport?.addEventListener("resize",syncMobileViewport);
+window.visualViewport?.addEventListener("scroll",syncMobileViewport);
+window.addEventListener("resize",syncMobileViewport);
+syncMobileViewport();
+
+function afterMobileKeyboard(target, callback){
+  if(!window.matchMedia("(max-width:680px)").matches){callback();return;}
+  let finished=false;
+  let fallback=0;
+  const finish=()=>{
+    if(finished)return;
+    finished=true;
+    window.clearTimeout(fallback);
+    window.visualViewport?.removeEventListener("resize",finish);
+    if(document.activeElement===target)callback();
+  };
+  window.visualViewport?.addEventListener("resize",finish,{once:true});
+  fallback=window.setTimeout(finish,400);
+}
+input.addEventListener("focus",()=>{
+  if(!window.matchMedia("(max-width:680px)").matches)return;
+  const keepLatestVisible=isNearMessageBottom(80);
+  afterMobileKeyboard(input,()=>{
+    if(keepLatestVisible)scrollMessagesToBottom("instant");
+  });
+});
+document.addEventListener("focusin",event=>{
+  const target=event.target;
+  if(!window.matchMedia("(max-width:680px)").matches||target===input)return;
+  if(!(target instanceof HTMLElement)||!target.matches('input:not([type="hidden"]),textarea,select,[contenteditable="true"]'))return;
+  afterMobileKeyboard(target,()=>target.scrollIntoView({block:"center",behavior:"auto"}));
+});
 document.querySelectorAll("[data-prompt]").forEach(button => {
   button.addEventListener("click", () => submit(button.dataset.prompt));
 });
