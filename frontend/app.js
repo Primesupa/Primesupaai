@@ -2741,7 +2741,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       hideAppLoading();
     }
   }
-  let accountMenuCloseTimer=null,accountMenuTypeahead="",accountMenuTypeaheadTimer=null,accountSheetTouchStart=null;
+  let accountMenuCloseTimer=null,accountMenuTypeahead="",accountMenuTypeaheadTimer=null,accountSheetTouchStart=null,accountHelpTouchStart=null;
   accountMenu.inert=true;accountHelpMenu.inert=true;
   const accountMenuItems=()=>[...accountMenu.querySelectorAll(':scope > button[role="menuitem"]')].filter(item=>!item.hidden);
   function updateAccountPill(user=activeUser){
@@ -2818,6 +2818,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(item)runAccountAction(item.dataset.accountAction);
   });
   accountHelpMenu.addEventListener("click",event=>{
+    if(event.target.closest("[data-help-back]")){closeHelpMenu();accountMenu.querySelector('[data-account-action="help"]')?.focus();return;}
     const item=event.target.closest("[data-help-action]");
     if(!item){if(event.target.closest("a[href]"))closeAccountMenu(false);return;}
     closeAccountMenu();
@@ -2826,6 +2827,8 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   accountMenuBackdrop.addEventListener("click",()=>closeAccountMenu(true));
   accountMenu.addEventListener("touchstart",event=>{const touch=event.touches[0];accountSheetTouchStart=touch&&accountMenu.scrollTop<=0?{x:touch.clientX,y:touch.clientY}:null;},{passive:true});
   accountMenu.addEventListener("touchend",event=>{const touch=event.changedTouches[0],start=accountSheetTouchStart;accountSheetTouchStart=null;if(window.matchMedia("(max-width:680px)").matches&&start&&touch&&touch.clientY-start.y>90&&Math.abs(touch.clientX-start.x)<55&&accountMenu.scrollTop<=0)closeAccountMenu(true);},{passive:true});
+  accountHelpMenu.addEventListener("touchstart",event=>{const touch=event.touches[0];accountHelpTouchStart=touch&&accountHelpMenu.scrollTop<=0?{x:touch.clientX,y:touch.clientY}:null;},{passive:true});
+  accountHelpMenu.addEventListener("touchend",event=>{const touch=event.changedTouches[0],start=accountHelpTouchStart;accountHelpTouchStart=null;if(window.matchMedia("(max-width:680px)").matches&&start&&touch&&touch.clientY-start.y>90&&Math.abs(touch.clientX-start.x)<55&&accountHelpMenu.scrollTop<=0){closeHelpMenu();accountMenu.querySelector('[data-account-action="help"]')?.focus();}},{passive:true});
   document.addEventListener("click",event=>{if(!accountMenu.hidden&&!event.target.closest("#accountMenu")&&!event.target.closest("#accountMenuButton")&&!event.target.closest("#accountHelpMenu"))closeAccountMenu();});
   document.addEventListener("keydown",event=>{
     if(accountMenu.hidden){
@@ -3054,7 +3057,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
         exportButton.disabled=true;status.textContent="Preparing your data export…";
         try{const response=await fetch("/api/data-export",{method:"POST",credentials:"same-origin",headers:{"X-CSRF-Token":csrfToken,"X-Requested-With":"XMLHttpRequest"}});
           if(!response.ok){const result=await response.json().catch(()=>({}));throw new Error(result.error||"Your data could not be exported. Please try again.");}
-          const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="primesupa-data-export.json";document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);status.textContent="Your data export has been downloaded.";
+          const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="primesupa-data-export.json";document.body.append(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent="Your data export has been downloaded.";
         }catch(error){status.textContent=error.message||"Your data could not be exported. Please try again.";}finally{exportButton.disabled=false;}
       });
     }else if(section==="usage"){
