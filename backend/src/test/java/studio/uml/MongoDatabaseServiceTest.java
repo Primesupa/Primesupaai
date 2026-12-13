@@ -68,7 +68,7 @@ class MongoDatabaseServiceTest {
         pdfQuotaHistory.add(new Document("ownerId", ownerId).append("pdfId", "pdf-oldest"));
 
         java.util.List<Document> expired = chats.stream()
-            .sorted(java.util.Comparator.comparing(chat -> chat.getDate("lastActivityAt")))
+            .sorted(java.util.Comparator.comparing((Document chat) -> chat.getDate("lastActivityAt")).reversed())
             .skip(13).toList();
         assertEquals(1, expired.size());
 

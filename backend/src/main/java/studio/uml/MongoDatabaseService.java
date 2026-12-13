@@ -353,7 +353,7 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
             conversation.put("lastActivityAt", now);
             collection("conversations").insertOne(conversation);
             java.util.List<Document> oldest = collection("conversations").find(Filters.eq("ownerId", ownerId))
-                .sort(Sorts.ascending("lastActivityAt")).skip(13).into(new java.util.ArrayList<>());
+                .sort(Sorts.descending("lastActivityAt")).skip(13).into(new java.util.ArrayList<>());
             for (Document expired : oldest) {
                 String expiredId = expired.getString("_id");
                 pruneExpiredConversation(ownerId, expiredId,
