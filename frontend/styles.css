@@ -2859,3 +2859,28 @@ body.sidebar-collapsed .account-pill{width:56px;margin-inline:auto}
   .sidebar { padding:14px 12px 10px; }
   .sidebar-history { margin-top:18px; }
 }
+
+/* Standalone legal documents override the app shell's fixed-viewport scroll lock.
+   Keep the approved legal copy byte-for-byte unchanged. */
+html:has(.legal-shell) {
+  height:auto;
+  min-height:100%;
+  overflow-x:hidden;
+  overflow-y:auto;
+}
+body:has(.legal-shell) {
+  height:auto;
+  min-height:100vh;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;
+}
+body:has(.legal-shell) .legal-shell {
+  min-height:100vh;
+}
+@media(max-width:600px) {
+  body:has(.legal-shell) .legal-shell {
+    padding-bottom:calc(48px + env(safe-area-inset-bottom));
+  }
+}
