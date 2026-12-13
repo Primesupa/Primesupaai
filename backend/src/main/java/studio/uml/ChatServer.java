@@ -465,8 +465,30 @@ public final class ChatServer {
         }
     }
 
-    private static void registerContext(HttpServer server, String path,
-                                        com.sun.net.httpserver.HttpHandler handler) {
+    static java.util.concurrent.ThreadPoolExecutor createHttpExecutor(int threadCount, int queueCapacity) {
+        if (threadCount < 1 || queueCapacity < 1) throw new IllegalArgumentException("HTTP executor bounds must be positive.");
+        return new java.util.concurrent.ThreadPoolExecutor(
+            threadCount, threadCount, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+            new java.util.concurrent.ArrayBlockingQueue<>(queueCapacity),
+            runnable -> {
+                Thread thread = new Thread(runnable, "primesupa-http");
+                thread.setDaemon(true);
+                return thread;
+            },
+            (task, executor) -> {
+                if (executor.isShutdown()) return;
+                HTTP_OVERLOADED.set(Boolean.TRUE);
+                try {
+                    // The overload filter responds immediately without running application work.
+                    task.run();
+                } finally {
+                    HTTP_OVERLOADED.remove();
+                }
+            });
+    }
+
+    static void registerContext(HttpServer server, String path,
+                                com.sun.net.httpserver.HttpHandler handler) {
         com.sun.net.httpserver.HttpContext context = server.createContext(path, handler);
         context.getFilters().add(new com.sun.net.httpserver.Filter() {
             @Override public String description() { return "Bounded HTTP overload response"; }
@@ -527,24 +549,7 @@ public final class ChatServer {
         registerContext(server,"/api/usage", this::usage);
         registerContext(server,"/api/memories", this::memories);
         registerContext(server,"/", this::staticFiles);
-        this.httpExecutor = new java.util.concurrent.ThreadPoolExecutor(
-            12, 12, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
-            new java.util.concurrent.ArrayBlockingQueue<>(64),
-            runnable -> {
-                Thread thread = new Thread(runnable, "primesupa-http");
-                thread.setDaemon(true);
-                return thread;
-            },
-            (task, executor) -> {
-                if (executor.isShutdown()) return;
-                HTTP_OVERLOADED.set(Boolean.TRUE);
-                try {
-                    // The overload filter responds immediately without running application work.
-                    task.run();
-                } finally {
-                    HTTP_OVERLOADED.remove();
-                }
-            });
+        this.httpExecutor = createHttpExecutor(12, 64);
         server.setExecutor(httpExecutor);
         server.start();
         System.out.println("Primesupa running on port " + port);

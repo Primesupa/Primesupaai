@@ -7,7 +7,13 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ThreadPoolExecutor;
 import org.junit.jupiter.api.Test;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
 
 class ChatServerSecurityTest {
     private static final String OWNER_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -73,6 +79,63 @@ class ChatServerSecurityTest {
             } finally {
                 server.stop();
             }
+        }
+    }
+
+    @Test
+    void httpExecutorUsesTwelveWorkersAndSixtyFourQueuedRequests() {
+        ThreadPoolExecutor executor = ChatServer.createHttpExecutor(12, 64);
+        try {
+            assertEquals(12, executor.getCorePoolSize());
+            assertEquals(12, executor.getMaximumPoolSize());
+            assertInstanceOf(java.util.concurrent.ArrayBlockingQueue.class, executor.getQueue());
+            assertEquals(64, executor.getQueue().remainingCapacity());
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void saturatedHttpExecutorReturns503InsteadOfDroppingTheExchange() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        ThreadPoolExecutor executor = ChatServer.createHttpExecutor(1, 1);
+        CountDownLatch firstEntered = new CountDownLatch(1);
+        CountDownLatch releaseFirst = new CountDownLatch(1);
+        ChatServer.registerContext(server, "/busy", exchange -> {
+            firstEntered.countDown();
+            try {
+                releaseFirst.await(5, TimeUnit.SECONDS);
+                byte[] body = "ok".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, body.length);
+                try (var output = exchange.getResponseBody()) { output.write(body); }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                exchange.close();
+            }
+        });
+        server.setExecutor(executor);
+        server.start();
+        try {
+            URI uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/busy");
+            HttpClient client = HttpClient.newHttpClient();
+            HttpRequest request = HttpRequest.newBuilder(uri).GET().build();
+            CompletableFuture<HttpResponse<String>> first = client.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+            assertTrue(firstEntered.await(5, TimeUnit.SECONDS));
+            CompletableFuture<HttpResponse<String>> second = client.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (executor.getQueue().size() != 1 && System.nanoTime() < deadline) Thread.sleep(5);
+            assertEquals(1, executor.getQueue().size(), "second exchange should occupy the bounded queue");
+            HttpResponse<String> rejected = client.send(request, HttpResponse.BodyHandlers.ofString());
+            assertEquals(503, rejected.statusCode());
+            assertEquals("1", rejected.headers().firstValue("Retry-After").orElse(""));
+            assertTrue(rejected.body().contains("Server busy, please retry"));
+            releaseFirst.countDown();
+            assertEquals(200, first.get(5, TimeUnit.SECONDS).statusCode());
+            assertEquals(200, second.get(5, TimeUnit.SECONDS).statusCode());
+        } finally {
+            releaseFirst.countDown();
+            server.stop(0);
+            executor.shutdownNow();
         }
     }
 
