@@ -31,7 +31,11 @@ The product is designed to help people understand a problem, explore options and
 
 ## Screenshots
 
-The live application is available at [uml-studio-6lko.onrender.com](https://uml-studio-6lko.onrender.com). Product screenshots are intentionally kept separate from source-code diagrams; add current, maintainer-approved captures under `docs/screenshots/` when publishing a release so the README always reflects the deployed interface.
+The following capture shows the deployed Primesupa workspace. It is included as a real product screenshot (not a mockup); account contact details have been obscured.
+
+![Primesupa workspace home](docs/screenshots/workspace-home.webp)
+
+The live application is available at [uml-studio-6lko.onrender.com](https://uml-studio-6lko.onrender.com).
 
 ## Architecture
 
