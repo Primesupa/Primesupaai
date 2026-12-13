@@ -53,7 +53,11 @@ class UmlSourceValidatorTest {
         for (String directive : java.util.List.of(
                 "!include", "!include_once", "!include_many", "!includeurl",
                 "!includeurl_once", "!includesub", "!includedef", "!import")) {
-            String source = "@startuml\\n  " + directive + " remote-file.puml\\n@enduml";
+            String source = """
+                @startuml
+                  %s remote-file.puml
+                @enduml
+                """.formatted(directive);
             var result = validator.validate(source);
             assertFalse(result.valid(), "directive must be rejected: " + directive);
             assertTrue(result.errors().stream().anyMatch(error -> error.contains("include and import")),
@@ -62,7 +66,11 @@ class UmlSourceValidatorTest {
     }
 
     @Test void includeDirectiveMatchingIsCaseInsensitiveAndAllowsWhitespaceAfterBang() {
-        var result = validator.validate("@startuml\\n  !   INCLUDEURL_ONCE remote-file.puml\\n@enduml");
+        var result = validator.validate("""
+            @startuml
+              !   INCLUDEURL_ONCE remote-file.puml
+            @enduml
+            """);
         assertFalse(result.valid());
         assertTrue(result.errors().stream().anyMatch(error -> error.contains("include and import")));
     }
