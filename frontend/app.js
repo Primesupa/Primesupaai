@@ -1095,7 +1095,7 @@ async function submit(text, attachmentOverride = null) {
     }
     const response = await fetch("/api/chat", {
       method: "POST", credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": window.primesupaCsrfToken || "", "X-Requested-With": "XMLHttpRequest" },
       body: JSON.stringify({ message: messageText, userMessageId, mode: activeChatMode, history: conversationHistory.slice(-16), attachments, ...(activeChatId ? { chatId: activeChatId } : {}) }),
       signal: AbortSignal.timeout(100000)
     });

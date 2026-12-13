@@ -226,6 +226,8 @@ public final class ChatServer {
     private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Long>> DATA_EXPORT_WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
     private final ChatRepository chatRepository;
     private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Long>> FEEDBACK_WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final ThreadLocal<Boolean> HTTP_OVERLOADED = new ThreadLocal<>();
+    private final ChatRequestLimiter chatRequestLimiter = new ChatRequestLimiter();
     interface FeedbackRepository {
         boolean isReady();
         AuthService.User authenticate(String rawToken);
@@ -471,22 +473,9 @@ public final class ChatServer {
                 send(x, 405, "{\"error\":\"GET required\"}", "application/json");
                 return;
             }
-            boolean databaseConnected = database.isConfigured() && database.isSchemaReady() && database.ping();
-            String databaseState = !database.isConfigured() ? "unavailable"
-                : !database.isSchemaReady() ? "starting" : databaseConnected ? "ready" : "unavailable";
+            boolean databaseReady = database.isConfigured() && database.isSchemaReady() && database.ping();
             ObjectNode health = JSON.createObjectNode().put("ok", true).put("service", "primesupa")
-                .put("webResearchConfigured", webResearch.isConfigured())
-                .put("webResearchMode", webResearch.accessMode())
-                .put("databaseConfigured", database.isConfigured())
-                .put("databaseConnected", databaseConnected)
-                .put("databaseSchemaReady", database.isSchemaReady())
-                .put("database", databaseState)
-                .put("modelProvider", "Google Gemini")
-                .put("modelConfigured", llm.isConfigured())
-                .put("model", llm.modelName())
-                .put("emailVerificationConfigured", authService != null && authService.emailVerificationConfigured());
-            health.putArray("tools").add("search_web").add("calculate")
-                .add("convert_units").add("get_current_time").add("plantuml-save").add("plantuml-render");
+                .put("databaseReady", databaseReady);
             send(x, 200, JSON.writeValueAsString(health), "application/json");
         });
         server.createContext("/api/public-config", x -> { if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return; } ObjectNode config = JSON.createObjectNode().put("lastUpdated", "7 December 2026");
@@ -522,7 +511,37 @@ public final class ChatServer {
         server.createContext("/api/usage", this::usage);
         server.createContext("/api/memories", this::memories);
         server.createContext("/", this::staticFiles);
-        this.httpExecutor = java.util.concurrent.Executors.newFixedThreadPool(12);
+        this.httpExecutor = new java.util.concurrent.ThreadPoolExecutor(
+            12, 12, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+            new java.util.concurrent.ArrayBlockingQueue<>(64),
+            runnable -> {
+                Thread thread = new Thread(runnable, "primesupa-http");
+                thread.setDaemon(true);
+                return thread;
+            },
+            (task, executor) -> {
+                if (executor.isShutdown()) return;
+                HTTP_OVERLOADED.set(Boolean.TRUE);
+                try {
+                    // The overload filter responds immediately without running application work.
+                    task.run();
+                } finally {
+                    HTTP_OVERLOADED.remove();
+                }
+            });
+        for (com.sun.net.httpserver.HttpContext context : server.getContexts()) {
+            context.getFilters().add(new com.sun.net.httpserver.Filter() {
+                @Override public String description() { return "Bounded HTTP overload response"; }
+                @Override public void doFilter(HttpExchange exchange, Chain chain) throws IOException {
+                    if (Boolean.TRUE.equals(HTTP_OVERLOADED.get())) {
+                        exchange.getResponseHeaders().set("Retry-After", "1");
+                        send(exchange, 503, "{\"error\":\"Server busy, please retry\"}", "application/json");
+                        return;
+                    }
+                    chain.doFilter(exchange);
+                }
+            });
+        }
         server.setExecutor(httpExecutor);
         server.start();
         System.out.println("Primesupa running on port " + port);
@@ -1850,7 +1869,12 @@ public final class ChatServer {
             send(x, 405, "{\"error\":\"POST required\"}", "application/json");
             return;
         }
+        if (!sameOrigin(x) || !validCsrf(x)) {
+            send(x, 403, "{\"error\":\"Request verification failed. Refresh and try again.\"}", "application/json");
+            return;
+        }
         AuthService.User signedIn = null;
+        ChatRequestLimiter.Permit chatPermit = null;
         String stage = "authentication";
         try {
             if (authService != null) {
@@ -1863,6 +1887,14 @@ public final class ChatServer {
                     send(x, 401, "{\"error\":\"Please sign in to continue.\"}", "application/json");
                     return;
                 }
+                ChatRequestLimiter.Attempt attempt = chatRequestLimiter.acquire(
+                    signedIn.id(), System.currentTimeMillis());
+                if (!attempt.allowed()) {
+                    x.getResponseHeaders().set("Retry-After", Long.toString(attempt.retryAfterSeconds()));
+                    send(x, 429, "{\"error\":\"You're sending messages too quickly. Please wait a moment and try again.\"}", "application/json");
+                    return;
+                }
+                chatPermit = attempt.permit();
             }
             stage = "request_parse";
             byte[] requestBody = x.getRequestBody().readNBytes(5_000_001);
@@ -2097,6 +2129,8 @@ public final class ChatServer {
             send(x, 502, JSON.writeValueAsString(JSON.createObjectNode()
                 .put("error", userMessage).put("retryable", true)),
                 "application/json");
+        } finally {
+            if (chatPermit != null) chatPermit.close();
         }
     }
 

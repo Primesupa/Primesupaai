@@ -61,7 +61,10 @@ class ChatServerChatCreationTest {
         try {
             URI uri = URI.create("http://127.0.0.1:" + server.boundPort() + "/api/chat");
             HttpRequest request = HttpRequest.newBuilder(uri)
-                .header("Cookie", "primesupa_session=owner-session")
+                .header("Cookie", "primesupa_session=owner-session; primesupa_csrf=chat-create-csrf")
+                .header("Origin", "http://127.0.0.1:" + server.boundPort())
+                .header("X-CSRF-Token", "chat-create-csrf")
+                .header("X-Requested-With", "XMLHttpRequest")
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString("{\"message\":\"génère-moi une image d'un chat\",\"mode\":\"general\",\"history\":[]}"))
                 .build();
