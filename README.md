@@ -1,68 +1,143 @@
-# Primesupa — AI assistant with a UML speciality
+<div align="center">
 
-Primesupa is a general-purpose AI chat application backed by Google Gemini. It can answer everyday questions and help with maths, programming, writing and study tasks, with deeper curated guidance for UML, object-oriented programming, software engineering and PlantUML modelling.
+# Primesupa
 
-## Current capabilities
-- Responsive chat interface with dark and light themes.
-- KaTeX-powered inline and display mathematics for readable educational answers.
-- Integrated miniPaint Image Studio for layered browser-based image editing; export and attach edited images back to a conversation.
-- Curated Open Source Society University computer-science learning roadmap for structured self-study guidance.
-- Google Gemini API integration using `gemini-3.5-flash-lite` on the free tier; no paid-provider fallback is configured.
-- General-purpose conversation; ordinary questions are not blocked by a UML-only keyword filter.
-- Product identity: Primesupa introduces itself as Primesupa and presents Fleurbyte Engine as its public AI technology/application layer, developed and maintained by the Fleurbyte team. Model/API/provider identity questions receive a deterministic Fleurbyte Engine response; the engine is not claimed to be a separately trained foundation model. Technical provider integrations remain documented for developers and in the Privacy Notice.
-- Beginner-friendly teaching instructions with English/French support and guidance for common Arabic/French technical vocabulary.
-- Curated UML, OOP, requirements, behavioural diagrams, PlantUML, programming/debugging, general learning and critical-thinking notes loaded from `knowledge/*.md` at server startup.
-- Product identity and creator information are provided to Gemini as trusted application context.
-- Safe deterministic calculator for basic arithmetic expressions.
-- Allow-listed unit converter for common distance, mass and temperature conversions.
-- PlantUML generation and validated saving of complete `.puml` blocks to the configured workspace.
-- Gemini-selected Tavily web research: Gemini decides when live or externally verifiable information is needed.
-- Optional Cloudflare Workers AI image generation through the allow-listed `generate_image` function tool. It is offered only for authenticated, saved chats when both Cloudflare credentials are configured.
-- Native Gemini function calling with a bounded multi-step agent loop, allow-listed tool registry, tool-result feedback, source citations and untrusted-content handling.
-- Follow-up conversations can refer to the preceding research summary and citations through chat history.
-- UML use-case, class, sequence, activity and state-machine reference examples.
-- No arbitrary shell execution exposed by the web application.
+**A thoughtful AI workspace with a UML speciality.**
 
-## Image generation
-- Optional Cloudflare Workers AI image generation using `@cf/black-forest-labs/flux-1-schnell`.
-- Configure `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` on the server to enable it. Create a Workers AI API token in the Cloudflare dashboard, or grant a custom token both `Workers AI - Read` and `Workers AI - Edit` permissions. `IMAGE_DAILY_CAP` is an application safety cap (default 100), not a provider allowance. The feature remains disabled when either Cloudflare variable is missing.
-- Generated images are stored in owner and chat scoped MongoDB documents and served only to the authenticated owner. No image bytes or provider credentials are stored in chat messages or sent to the browser as base64.
-- Image generation has per-user hourly and daily limits and request safety checks.
-- Cloudflare Workers AI currently documents a free allowance of 10,000 Neurons per day, not a published fixed image count. `IMAGE_DAILY_CAP` is Primesupa's independent application safety cap.
+Chat · Learn · Research · Create diagrams · Work with images and PDFs
 
-## Tools currently available
+[Open Primesupa](https://uml-studio-6lko.onrender.com) · [Source repository](https://github.com/Primesupa/Ai-Agent)
 
-Gemini receives function declarations and decides which tools to use for each request:
+</div>
 
-1. `search_web` — searches the public web through Tavily and returns bounded, labelled sources for Gemini to synthesize.
-2. `calculate` — evaluates safe arithmetic expressions without executing code.
-3. `convert_units` — converts supported physical measurements.
-4. `get_current_time` — retrieves the current time for an IANA time zone.
-5. `generate_image` — optionally creates an image through Cloudflare Workers AI when configured. It is exposed only for signed-in users in an owned chat.
-6. PlantUML workspace saving — validates and saves complete PlantUML blocks returned by Gemini.
+---
 
-Tool calls execute server-side through an allow-listed registry. Results are sent back to Gemini for another reasoning turn. The loop is limited to six tool rounds and eight tool calls per request. Arbitrary shell, SQL and unrestricted filesystem access are not exposed. Web search attempts keyless access when `TAVILY_API_KEY` is absent; the key enables authenticated usage.
+## Overview
 
-## Legal and privacy
-The public [Terms of Service & Privacy Notice](frontend/terms.html) explains acceptable use, AI limitations, Fleurbyte intellectual property, account data, conversation handling and third-party processors. The legal document is a project-specific draft and requires verified operator contact/legal details and qualified review before commercial publication.
+Primesupa is a general-purpose AI assistant backed by Google Gemini, with deeper curated guidance for UML, object-oriented programming, software engineering and PlantUML modelling. It combines a responsive chat workspace with image editing, generated images, PDF workflows, web research and account-backed conversation history.
 
-## Run locally
-1. Copy `.env.example` to `.env` and set `GEMINI_API_KEY`; set `TAVILY_API_KEY` to enable web research.
-2. Build and test: `mvn --batch-mode -f backend/pom.xml verify`.
-3. Run: `mvn --batch-mode -f backend/pom.xml exec:java`.
-4. Open http://localhost:8080.
+The product is designed to help people understand a problem, explore options and produce useful technical artifacts—not to replace verification or professional judgement.
 
-## Repository structure
-- `backend/` — Java API, Google Gemini client, identity handler, calculator, unit converter, domain compatibility guard and PlantUML workspace writer.
-- `frontend/` — static browser chat application.
-- `knowledge/` — curated UML, OOP, requirements, general learning, programming and reasoning notes injected into the assistant context.
-- `workspace/` — generated UML artifacts at runtime.
-- `examples/address-book/` — editable PlantUML course examples.
-- `docs/` — architecture, security, requirements and integration notes.
-- `teacher-materials/` — notes about the supplied course archives.
+## Product highlights
+
+| Workspace | What it does |
+|---|---|
+| **AI chat** | General questions, study help, writing, programming and reasoning with persistent conversations. |
+| **UML Studio** | Create and review use-case, class, sequence, activity and state-machine diagrams; preview and export PlantUML. |
+| **Image Studio** | Edit images in the browser, then export and attach the result to a conversation. |
+| **Research** | Search the public web through the configured provider and present source previews and citations. |
+| **Files and PDFs** | Upload supported PDFs, request document generation and retrieve generated files from an authenticated session. |
+| **Personal workspace** | Account settings, chat history, theme preferences, data export and account controls. |
+
+## Screenshots
+
+The live application is available at [uml-studio-6lko.onrender.com](https://uml-studio-6lko.onrender.com). Product screenshots are intentionally kept separate from source-code diagrams; add current, maintainer-approved captures under `docs/screenshots/` when publishing a release so the README always reflects the deployed interface.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[Browser workspace] -->|HTTPS / JSON| S[Java ChatServer]
+  S --> A[Authentication and session services]
+  S --> G[Gemini client]
+  G --> T[Allow-listed tool registry]
+  T --> W[Web research]
+  T --> C[Calculator and unit conversion]
+  T --> I[Optional image generation]
+  S --> D[(MongoDB)]
+  S --> P[PlantUML workspace and renderer]
+  S --> F[PDF generation and file storage]
+```
+
+### Request lifecycle
+
+1. The browser sends the current prompt, bounded recent history and supported attachments to the Java API.
+2. The server validates the request, checks the authenticated session and applies request/domain safeguards.
+3. The Gemini client receives the prompt, curated knowledge and allow-listed function declarations.
+4. When a tool is needed, the server validates and executes it, then returns bounded tool results to Gemini.
+5. The response and eligible metadata are persisted to the owner-scoped conversation store and returned to the browser.
+
+### Repository layout
+
+| Path | Responsibility |
+|---|---|
+| `backend/` | Java API, Gemini integration, authentication, tools, storage, PlantUML and PDF services. |
+| `frontend/` | Static browser application, workspace UI, styles and legal pages. |
+| `knowledge/` | Curated UML, OOP, software engineering, programming and learning context. |
+| `docs/` | Architecture, security, product decisions and implementation notes. |
+| `examples/` | Editable PlantUML learning examples. |
+| `workspace/` | Runtime UML artifacts; keep generated/private data out of source control. |
+
+## Technology
+
+- **Backend:** Java 17, Maven, built-in HTTP server and MongoDB integration.
+- **AI:** Google Gemini API with bounded function calling.
+- **Frontend:** HTML, CSS and vanilla JavaScript; no frontend framework build step.
+- **Diagrams:** PlantUML source validation, rendering and export.
+- **Deployment:** Docker on Render, automatically deployed from `main`.
+- **Quality gate:** Java compile and tests, JavaScript syntax checks, and sign-in startup smoke tests.
+
+## Local development
+
+### Requirements
+
+- Java 17
+- Maven
+- Node.js (for the frontend syntax/startup checks)
+- MongoDB connection and a Google Gemini API key
+
+### Setup
+
+1. Clone the repository.
+2. Copy `.env.example` to `.env`.
+3. Configure at least `GEMINI_API_KEY` and the required database settings.
+4. Build and test:
+
+   ```bash
+   mvn --batch-mode -f backend/pom.xml clean verify
+   ```
+
+5. Start the application:
+
+   ```bash
+   mvn --batch-mode -f backend/pom.xml exec:java
+   ```
+
+6. Open [http://localhost:8080](http://localhost:8080).
+
+Optional integrations are disabled unless their server-side environment variables are configured. See `.env.example` and the feature notes below.
+
+## Configuration
+
+- `GEMINI_API_KEY` — required for Gemini-backed assistant responses.
+- `TAVILY_API_KEY` — enables authenticated web research; availability also depends on the provider.
+- `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` — enable optional image generation.
+- `IMAGE_DAILY_CAP` — application-level image-generation safety cap.
+
+Keep all credentials in server-side environment variables. Never add real secrets to the repository, browser bundle, README or CI logs.
+
+## Security and privacy
+
+- Authenticated conversations and generated files are scoped to their owner.
+- Tool execution is allow-listed and bounded; arbitrary shell execution is not exposed.
+- Generated artifacts must remain inside the configured workspace or owner-scoped storage.
+- Provider credentials stay on the server.
+- Review the [Privacy Policy](https://uml-studio-6lko.onrender.com/privacy) and [Terms of Service](https://uml-studio-6lko.onrender.com/terms) for the current application disclosures.
 
 ## Important limitations
-This is a compact single-process AI application powered by Gemini; it is not a separately trained or fine-tuned foundation model. The knowledge notes and system instructions improve consistency but do not guarantee correctness. Gemini free-tier models have variable availability, context limits and rate limits. When the free quota is exhausted, requests fail clearly; the app does not switch to paid models. The DevHarness-inspired tool-calling loop is implemented with bounded Gemini function calling. Workspace read/list tools, context compaction, sub-agent delegation and broader integrations remain future work. Web research attempts keyless access when `TAVILY_API_KEY` is absent; availability and limits depend on the search provider. The current automated unit suite runs during the Docker build. The miniPaint editor is loaded from its official upstream GitHub Pages host and requires an internet connection; users must export an edited image before attaching it back to Primesupa. KaTeX assets are loaded from a pinned jsDelivr release. Full DOCX/XLSX/PDF editing is not yet integrated.
 
-## Security
-Never commit API keys or private environment files. Do not expose arbitrary shell execution to the public web application. Generated artifacts must remain inside the configured workspace. Account-backed chat, image and memory records are owner-scoped and require an authenticated session. Keep all provider credentials in server-side environment variables, never in the frontend or repository.
+Primesupa is an application powered by Gemini; it is not a separately trained or fine-tuned foundation model. Curated knowledge and system instructions improve consistency but cannot guarantee correctness. AI-generated diagrams, code, citations, calculations and documents must be reviewed before use.
+
+Provider availability, free-tier quotas, model context limits and external service policies can change. Optional integrations remain unavailable when their server-side configuration is missing. The Image Studio editor and KaTeX stylesheet currently load from their documented upstream hosts and require an internet connection.
+
+## Contributing and release process
+
+- Production changes are made directly on `main` using forward-only commits.
+- Do not amend commits, force-push or deploy an unverified partial change.
+- Before pushing, inspect the current workflow and latest CI logs.
+- The required GitHub Actions gate runs frontend syntax checks, the sign-in startup smoke test and the complete Maven verification suite.
+- Render deploys from `main` after the configured checks pass.
+
+## License
+
+No open-source license is currently declared. Unless a license is added by the repository owner, the source remains subject to applicable copyright law and is not automatically licensed for reuse.

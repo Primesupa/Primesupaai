@@ -627,8 +627,8 @@ async function branchMessageInNewChat(article) {
     const id = article.dataset.messageId;
     const index = conversationHistory.findIndex(item => item.messageId === id);
     if (index < 0) throw new Error("This message is not available to branch.");
-    const first = conversationHistory.slice(0, index + 1).find(item => item.role === "user");
-    const title = (first?.content || "Branched chat").slice(0, 42);
+    const branchHistory = conversationHistory.slice(0, index + 1);
+    const title = summarizeConversationTitle(branchHistory) || "Branched conversation";
     stopAssistantSpeech();
     const created = await chatApi("/api/chats", "POST", {
       title, mode: activeChatMode, branchFrom: activeChatId, throughMessageId: id
@@ -1447,10 +1447,36 @@ retryChatHistory?.addEventListener("click", async () => {
   catch (error) { showChatHistoryError(); }
   finally { if (retryChatHistory) retryChatHistory.disabled = false; }
 });
+function summarizeConversationTitle(history) {
+  const ignored = /^(hi|hello|hey|hiya|yo|thanks|thank you|ok|okay|test|good morning|good evening|good afternoon)[.!?\s]*$/i;
+  const stop = new Set("a an the and or but for to of in on at by with from about into over under is are was were be been being do does did can could would should will what why how when where who which i me my we our you your please help make create build design draw generate explain fix debug solve write show tell give".split(" "));
+  const messages = (Array.isArray(history) ? history : [])
+    .filter(item => item && item.role === "user")
+    .map(item => String(item.content || "").replace(/\[[^\]]*\]\([^)]*\)/g, " ").replace(/https?:\/\/\S+/g, " ").replace(/```[\s\S]*?```/g, " code ").replace(/\s+/g, " ").trim())
+    .filter(value => value.length > 8 && !ignored.test(value));
+  const source = messages.find(value => value.length > 12) || messages[0] || "";
+  if (!source) return "New conversation";
+  let phrase = source.replace(/[?!.,;:]+$/g, "").trim();
+  let match = phrase.match(/^(?:what is|what are|who is|who are)\s+(.+)$/i);
+  if (match) phrase = match[1] + " explained";
+  else if ((match = phrase.match(/^how (?:do i|to|can i|does)\s+(.+)$/i))) phrase = "How to " + match[1];
+  else if ((match = phrase.match(/^(?:please\s+)?(?:create|make|build|design|draw|generate)\s+(?:me\s+)?(?:a|an|the)?\s*(.+)$/i))) phrase = match[1];
+  else if ((match = phrase.match(/^(?:please\s+)?(?:fix|debug|solve)\s+(?:the\s+)?(.+)$/i))) phrase = "Fix " + match[1];
+  const words = phrase.split(/\s+/).filter(Boolean);
+  if (words.length > 7) {
+    const meaningful = words.filter(word => !stop.has(word.toLowerCase()));
+    phrase = meaningful.length >= 2 ? meaningful.slice(0, 6).join(" ") : words.slice(0, 7).join(" ");
+  }
+  phrase = phrase.replace(/\b(uml|api|pdf|css|html|javascript|github|render|gemini)\b/gi, word => word.toUpperCase());
+  phrase = phrase.charAt(0).toUpperCase() + phrase.slice(1);
+  return phrase.length > 38 ? phrase.slice(0, 35).trimEnd() + "…" : phrase;
+}
 function persistCurrentChat() {
   if (!conversationHistory.length && !activeChatId) return;
   const firstUser = conversationHistory.find(item => item.role === "user");
-  const title = activeChatTitle === "New chat" ? (firstUser?.content || "New chat").slice(0, 42) : activeChatTitle;
+  const originalFirstMessage = String(firstUser?.content || "").trim().slice(0, 42);
+  const isAutoTitle = !activeChatTitle || activeChatTitle === "New chat" || activeChatTitle === originalFirstMessage;
+  const title = isAutoTitle ? summarizeConversationTitle(conversationHistory) : activeChatTitle;
   const existing = savedChats.find(item => item.id === activeChatId);
   const history = conversationHistory.slice(-100).map(item => ({
     ...item, messageId: item.messageId || crypto.randomUUID(), timestamp: item.timestamp || Date.now()

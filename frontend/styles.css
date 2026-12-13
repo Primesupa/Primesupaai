@@ -1,18 +1,18 @@
 /* PRIMESUPA DESIGN SYSTEM — semantic tokens shared by auth and workspace. */
 :root {
   color-scheme: dark;
-  --color-background:#000000;
-  --color-surface:#111111;
-  --color-surface-raised:#191919;
-  --color-surface-hover:#202020;
-  --color-border:#303030;
-  --color-border-strong:#454545;
+  --color-background:#171615;
+  --color-surface:#201f1d;
+  --color-surface-raised:#292825;
+  --color-surface-hover:#33312e;
+  --color-border:#3b3935;
+  --color-border-strong:#55524c;
   --color-text-primary:#f5f5f5;
-  --color-text-secondary:#c4c4c4;
-  --color-text-muted:#a3a3a3;
+  --color-text-secondary:#d0cdc6;
+  --color-text-muted:#aaa69e;
   --color-accent:#f5f5f5;
   --color-danger:#ff9b9b;
-  --color-success:#b7e4c7;--color-overlay:rgba(0,0,0,.72);
+  --color-success:#b7e4c7;--color-overlay:rgba(0,0,0,.62);
   --font-ui:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   --font-display:"Newsreader",Georgia,"Times New Roman",serif;
   --type-12:12px;--type-14:14px;--type-16:16px;--type-20:20px;--type-28:28px;--type-48:48px;
@@ -32,7 +32,7 @@
   --composer-line-height:40px;--composer-max-height:192px;
   --space-auth-gap:12px;--radius-auth-control:var(--radius-control);
   --focus-ring:0 0 0 3px rgba(245,245,245,.22);
-  --bg:var(--color-background);--sidebar:#080808;--surface:var(--color-surface);--surface-hover:var(--color-surface-hover);--surface-soft:#151515;
+  --bg:var(--color-background);--sidebar:#080808;--surface:var(--color-surface);--surface-hover:var(--color-surface-hover);--surface-soft:#252421;
   --border:var(--color-border);--text:var(--color-text-primary);--muted:var(--color-text-secondary);--subtle:var(--color-text-muted);
   --accent:var(--color-accent);--accent-soft:rgba(245,245,245,.09);--shadow:0 12px 32px rgba(0,0,0,.48);
 }
@@ -2831,3 +2831,31 @@ body.sidebar-collapsed .account-pill{width:56px;margin-inline:auto}
 .settings-session-copy strong{font-size:13px;font-weight:650;color:var(--menu-text)}
 .settings-session-copy small{font-size:11px;color:var(--menu-text-muted)}
 .settings-session-row .settings-secondary{flex:0 0 auto}
+
+/* Sidebar identity and navigation refinements. Keep the brand mark within its
+   intended icon box; SVG intrinsic dimensions must never dictate sidebar width. */
+.brand-symbol {
+  display:block;
+  width:34px;
+  height:34px;
+  flex:0 0 34px;
+  object-fit:contain;
+  padding:0;
+  background:transparent;
+}
+.sidebar-header { min-height:42px; }
+.brand { min-width:0; overflow:hidden; }
+.brand-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sidebar-history { min-height:0; }
+.chat-history { min-height:0; overscroll-behavior:contain; }
+.history-row { min-height:40px; }
+.history-row .history-item { min-height:40px; }
+.history-row .history-title { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.history-row .history-date { display:block; margin-top:2px; color:var(--subtle); font-size:10px; line-height:1.2; }
+:root[data-theme="dark"] .history-row.active,
+:root[data-theme="dark"] .history-row:hover { background:#302e2a; }
+@media(max-width:680px) {
+  .brand-symbol { width:30px; height:30px; flex-basis:30px; }
+  .sidebar { padding:14px 12px 10px; }
+  .sidebar-history { margin-top:18px; }
+}
