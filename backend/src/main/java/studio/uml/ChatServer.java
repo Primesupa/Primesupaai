@@ -810,7 +810,9 @@ public final class ChatServer {
             send(x, 405, "{\"error\":\"POST required\"}", "application/json"); return;
         }
         if (authService == null || !database.isConfigured() || !database.isSchemaReady()) {
-            send(x, 503, "{\"error\":\"Account service is unavailable.\"}", "application/json"); return;
+            send(x, 503, JSON.writeValueAsString(JSON.createObjectNode()
+                .put("code", "AUTH_STARTING")
+                .put("error", "Primesupa is starting up. Please try again shortly.")), "application/json"); return;
         }
         try {
             if (!sameOrigin(x) || !validCsrf(x)) {
