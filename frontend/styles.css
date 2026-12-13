@@ -2980,3 +2980,8 @@ body:has(.legal-shell) .legal-shell {
 .auth-consent a:hover{text-decoration:underline;text-underline-offset:2px}
 .auth-startup-status{color:var(--auth-secondary)}
 .auth-startup-spinner{border-color:var(--auth-card-border);border-top-color:var(--accent-text)}
+
+/* Account creation is a real secondary link action once auth config is ready. */
+.auth-switch button{color:var(--accent-text);background:transparent;border:0;padding:0;font:600 13px var(--font-ui);line-height:inherit;cursor:pointer}
+.auth-switch button:disabled{color:var(--auth-secondary);opacity:.55;cursor:not-allowed;text-decoration:none}
+.auth-switch button:not(:disabled):hover{text-decoration:underline;text-underline-offset:2px}
