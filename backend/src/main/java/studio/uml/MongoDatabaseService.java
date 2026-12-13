@@ -442,6 +442,12 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
                 Updates.unset("titleGenerationInProgress"), Updates.unset("titleGenerationStartedAt")));
     }
 
+    public void setConversationFallbackTitle(String ownerId, String conversationId, String title) {
+        collection("conversations").updateOne(Filters.and(Filters.eq("_id", conversationId),
+            Filters.eq("ownerId", ownerId), Filters.nin("titleSource", java.util.List.of("user", "ai"))),
+            Updates.combine(Updates.set("title", title), Updates.set("titleSource", "auto-first-message")));
+    }
+
     public boolean updateConversationTitleByUser(String ownerId, String conversationId, String title) {
         return collection("conversations").updateOne(Filters.and(Filters.eq("_id", conversationId),
             Filters.eq("ownerId", ownerId)), Updates.combine(Updates.set("title", title),

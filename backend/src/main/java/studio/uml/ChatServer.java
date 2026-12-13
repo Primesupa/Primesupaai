@@ -1669,6 +1669,16 @@ public final class ChatServer {
         return input == null ? "" : input.path("userMessageId").asText("");
     }
 
+    private void prepareBranchTitleForFirstMessage(String ownerId, String chatId,
+                                                    String messageId, String message) {
+        if (ownerId == null || chatId == null || messageId == null || messageId.isBlank()
+            || !database.isConfigured() || !database.isSchemaReady()) return;
+        org.bson.Document chat = database.findConversation(ownerId, chatId);
+        if (chat == null || !Boolean.TRUE.equals(chat.getBoolean("branchPending"))) return;
+        database.setConversationTitleSeed(ownerId, chatId, messageId, true);
+        database.setConversationFallbackTitle(ownerId, chatId, ChatTitleService.summarizeFallback(message));
+    }
+
     private record TitleExchange(String userMessage, String assistantReply, String userMessageId,
                                  boolean fileAnalysis) {}
 
@@ -1821,9 +1831,10 @@ public final class ChatServer {
         if (firstUser == null || firstReply == null || title == null) return;
         String oldStart = firstUser.strip().substring(0, Math.min(42, firstUser.strip().length()));
         if (!title.equals(oldStart)) return;
+        String fallback = ChatTitleService.summarizeFallback(firstUser);
         if (seedId != null) database.setConversationTitleSeed(ownerId, chat.getString("_id"), seedId, false);
-        titleService.schedule(ownerId, chat.getString("_id"), firstUser, firstReply,
-            ChatTitleService.summarizeFallback(firstUser), fileAnalysis);
+        database.setConversationFallbackTitle(ownerId, chat.getString("_id"), fallback);
+        titleService.schedule(ownerId, chat.getString("_id"), firstUser, firstReply, fallback, fileAnalysis);
     }
 
     static ObjectNode conversationListItem(org.bson.Document chat) {
@@ -1894,6 +1905,10 @@ public final class ChatServer {
             }
             String identityReply = AssistantIdentity.responseFor(message);
             if (identityReply != null) {
+                if (signedIn != null && chatId != null) {
+                    prepareBranchTitleForFirstMessage(signedIn.id(), chatId,
+                        input.path("userMessageId").asText(""), message);
+                }
                 ObjectNode identity = JSON.createObjectNode().put("reply", identityReply);
                 if (chatId != null) identity.put("chatId", chatId);
                 if (signedIn != null) identity.set("user", userJson(signedIn));
@@ -1906,7 +1921,10 @@ public final class ChatServer {
                 if (signedIn != null && chatId != null) {
                     String seed = input.path("userMessageId").asText("");
                     if (database.isConfigured() && database.isSchemaReady() && !seed.isBlank()) {
-                        database.setConversationTitleSeed(signedIn.id(), chatId, seed, false);
+                        org.bson.Document titleMeta = database.findConversation(signedIn.id(), chatId);
+                        if (titleMeta == null || !Boolean.TRUE.equals(titleMeta.getBoolean("branchPending"))) {
+                            database.setConversationTitleSeed(signedIn.id(), chatId, seed, false);
+                        }
                     }
                     scheduleConversationTitle(signedIn.id(), chatId, history, message, identityReply,
                         collectChatAttachments(input), seed);
@@ -2024,6 +2042,10 @@ public final class ChatServer {
                 }
             }
             stage = "response";
+            if (signedIn != null && chatId != null) {
+                prepareBranchTitleForFirstMessage(signedIn.id(), chatId,
+                    input.path("userMessageId").asText(""), message);
+            }
             ObjectNode out = JSON.createObjectNode().put("reply", answer);
             if (chatId != null) {
                 out.put("chatId", chatId);
@@ -2046,8 +2068,10 @@ public final class ChatServer {
             if (signedIn != null && chatId != null) {
                 String seed = input.path("userMessageId").asText("");
                 org.bson.Document chat = chatRepository.find(signedIn.id(), chatId);
-                boolean branchPending = chat != null && Boolean.TRUE.equals(chat.getBoolean("branchPending"));
-                if (branchPending && !seed.isBlank()) database.setConversationTitleSeed(signedIn.id(), chatId, seed, true);
+                if (chat != null && (chat.getString("titleSeedMessageId") == null
+                    || chat.getString("titleSeedMessageId").isBlank()) && !seed.isBlank()) {
+                    database.setConversationTitleSeed(signedIn.id(), chatId, seed, false);
+                }
                 scheduleConversationTitle(signedIn.id(), chatId, history, message, answer, attachments, seed);
             }
         } catch (Exception e) {
