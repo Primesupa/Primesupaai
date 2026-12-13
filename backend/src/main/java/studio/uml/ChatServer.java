@@ -462,12 +462,16 @@ public final class ChatServer {
                 send(x, 405, "{\"error\":\"GET required\"}", "application/json");
                 return;
             }
+            boolean databaseConnected = database.isConfigured() && database.isSchemaReady() && database.ping();
+            String databaseState = !database.isConfigured() ? "unavailable"
+                : !database.isSchemaReady() ? "starting" : databaseConnected ? "ready" : "unavailable";
             ObjectNode health = JSON.createObjectNode().put("ok", true).put("service", "primesupa")
                 .put("webResearchConfigured", webResearch.isConfigured())
                 .put("webResearchMode", webResearch.accessMode())
                 .put("databaseConfigured", database.isConfigured())
-                .put("databaseConnected", database.isConfigured() && database.isSchemaReady() && database.ping())
+                .put("databaseConnected", databaseConnected)
                 .put("databaseSchemaReady", database.isSchemaReady())
+                .put("database", databaseState)
                 .put("modelProvider", "Google Gemini")
                 .put("modelConfigured", llm.isConfigured())
                 .put("model", llm.modelName())
@@ -571,23 +575,33 @@ public final class ChatServer {
         if (!"GET".equalsIgnoreCase(x.getRequestMethod())) {
             send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return;
         }
-        if (authService == null || !database.isConfigured() || !database.isSchemaReady()) {
-            send(x, 503, "{\"error\":\"Authentication storage is unavailable.\"}", "application/json"); return;
+        boolean ready = authService != null && database.isConfigured() && database.isSchemaReady();
+        String csrf = "";
+        if (ready) {
+            byte[] bytes = new byte[24];
+            new java.security.SecureRandom().nextBytes(bytes);
+            csrf = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+            x.getResponseHeaders().add("Set-Cookie", "primesupa_csrf=" + csrf + "; Path=/; SameSite=Lax"
+                + (isHttps(x) ? "; Secure" : ""));
         }
-        byte[] bytes = new byte[24];
-        new java.security.SecureRandom().nextBytes(bytes);
-        String csrf = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        x.getResponseHeaders().add("Set-Cookie", "primesupa_csrf=" + csrf + "; Path=/; SameSite=Lax"
-            + (isHttps(x) ? "; Secure" : ""));
-        ObjectNode config = JSON.createObjectNode().put("googleEnabled", authService.googleConfigured())
-            .put("googleClientId", authService.googleConfigured() ? googleClientIdForClient() : "")
-            .put("captchaEnabled", authService.captchaEnabled())
-            .put("turnstileSiteKey", authService.turnstileSiteKey())
-            .put("emailVerificationEnabled", authService.emailVerificationConfigured())
-            .put("csrfToken", csrf);
+        ObjectNode config = authConfigPayload(authService, ready, csrf);
         send(x, 200, JSON.writeValueAsString(config), "application/json");
     }
 
+
+    static ObjectNode authConfigPayload(AuthService authService, boolean ready, String csrf) {
+        boolean googleEnabled = authService != null && authService.googleConfigured();
+        boolean captchaEnabled = authService != null && authService.captchaEnabled();
+        ObjectNode config = JSON.createObjectNode()
+            .put("ready", ready)
+            .put("googleEnabled", googleEnabled)
+            .put("googleClientId", authService == null ? "" : authService.googleClientId())
+            .put("captchaEnabled", captchaEnabled)
+            .put("turnstileSiteKey", authService == null ? "" : authService.turnstileSiteKey())
+            .put("emailVerificationEnabled", authService != null && authService.emailVerificationConfigured());
+        if (ready && csrf != null && !csrf.isBlank()) config.put("csrfToken", csrf);
+        return config;
+    }
 
     private String googleClientIdForClient() {
         return authService == null ? "" : authService.googleClientId();
@@ -728,7 +742,9 @@ public final class ChatServer {
             send(x, 405, "{\"error\":\"POST required\"}", "application/json"); return;
         }
         if (authService == null || !database.isConfigured() || !database.isSchemaReady()) {
-            send(x, 503, "{\"error\":\"Authentication storage is unavailable.\"}", "application/json"); return;
+            send(x, 503, JSON.writeValueAsString(JSON.createObjectNode()
+                .put("code", "AUTH_STARTING")
+                .put("error", "Primesupa is starting up. Please try again shortly.")), "application/json"); return;
         }
         try {
             if (!sameOrigin(x) || !validCsrf(x)) {

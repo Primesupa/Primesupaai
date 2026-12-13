@@ -260,11 +260,16 @@
             <h2 id="authHeading">Sign in to Primesupa</h2>
             <p class="auth-intro" id="authIntro">Continue to your workspace.</p>
           </div>
-          <div id="googleSignIn" class="google-signin"><button type="button" class="google-custom-button" disabled aria-label="Continue with Google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.74 7.18l7.65 5.94c4.47-4.13 7.13-10.2 7.13-17.59Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.86l-7.65-5.94c-2.13 1.43-4.88 2.27-8.25 2.27-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg><span>Continue with Google</span></button></div>
+          <div id="googleSignIn" class="google-signin" hidden><button type="button" class="google-custom-button" disabled aria-label="Continue with Google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.74 7.18l7.65 5.94c4.47-4.13 7.13-10.2 7.13-17.59Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.86l-7.65-5.94c-2.13 1.43-4.88 2.27-8.25 2.27-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg><span>Continue with Google</span></button></div>
           <p id="googleError" class="google-error" role="alert" aria-live="polite"></p>
           <p id="googleUnavailable" class="google-unavailable" role="status" aria-live="polite" hidden>Google sign-in is unavailable right now. You can continue with email.</p>
-          <div id="authDivider" class="auth-divider"><span>OR</span></div>
-          <form id="authForm" class="auth-form">
+          <div id="authDivider" class="auth-divider" hidden><span>OR</span></div>
+          <div id="authStartupStatus" class="auth-startup-status" role="status" aria-live="polite">
+            <span class="auth-startup-spinner" aria-hidden="true"></span>
+            <p id="authStartupMessage">Primesupa is starting up. This usually takes under a minute.</p>
+            <button id="authStartupRetry" class="auth-startup-retry" type="button" hidden>Retry</button>
+          </div>
+          <form id="authForm" class="auth-form" hidden>
             <div id="authNameWrap" class="auth-field" hidden>
               <label for="authName">Your name</label>
               <input id="authName" type="text" maxlength="80" autocomplete="name" placeholder="Your name">
@@ -299,7 +304,7 @@
             <p id="authError" class="auth-error" role="alert" aria-live="polite"></p>
             <button id="authSubmit" class="auth-submit" type="submit">Continue with email</button>
           </form>
-          <p class="auth-consent">By continuing you agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">Terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</p>
+          <p class="auth-consent" hidden>By continuing you agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">Terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</p>
           <section id="authVerifyPanel" class="auth-flow-panel" hidden>
             <form id="authVerifyForm" class="auth-form">
               <label for="authVerifyCode">Six-digit verification code</label>
@@ -331,9 +336,9 @@
             </form>
             <button id="backFromResetButton" class="auth-inline-link" type="button">Back to sign in</button>
           </section>
-          <p class="auth-legal">By continuing, you agree to Primesupa's <a href="/terms.html" target="_blank" rel="noopener noreferrer">Terms of Service &amp; Privacy Notice</a>.</p>
+
         </div>
-        <p class="auth-switch"><span id="authSwitchText">New to Primesupa?</span> <button id="authSwitch" type="button">Create an account</button></p>
+        <p class="auth-switch" hidden><span id="authSwitchText">New to Primesupa?</span> <button id="authSwitch" type="button" disabled>Create an account</button></p>
       </section>
       <figure class="auth-visual">
         <img src="https://images.unsplash.com/photo-1759884247160-27b8465544b6?auto=format&amp;fit=crop&amp;fm=jpg&amp;q=85&amp;w=1400" alt="Two colleagues collaborating in front of a whiteboard covered with notes and ideas" loading="lazy" decoding="async">

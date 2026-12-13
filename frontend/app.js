@@ -2346,7 +2346,16 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       passwordInput.required=true;forgotButton.hidden=true;captchaMount.hidden=false;
       submitButton.disabled=true;submitButton.textContent="Verifying…";
       if(turnstileAvailable)scheduleTurnstileRender();
-      else captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
+      else if(config?.captchaEnabled&&config.turnstileSiteKey){
+        captchaStatus.textContent=turnstileLoadFailed
+          ?"Security check couldn't load. Turn off your ad blocker for this site or refresh."
+          :"Loading security check…";
+        if(!turnstileLoadFailed)loadTurnstile().catch(()=>{
+          turnstileLoadFailed=true;
+          captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
+          captchaRetry.hidden=false;submitButton.disabled=true;
+        });
+      }else captchaStatus.textContent="Security verification is not configured. Please try again later.";
       googleHost.hidden=true;divider.hidden=true;googleUnavailable.hidden=true;googleError.textContent="";
     }else{
       showEmailStep();

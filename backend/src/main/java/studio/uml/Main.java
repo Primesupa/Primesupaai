@@ -30,20 +30,9 @@ public final class Main {
         Runtime.getRuntime().addShutdownHook(new Thread(database::close));
         if (database.isConfigured()) {
             Thread schemaInitializer = new Thread(() -> {
-                while (!database.isSchemaReady()) {
-                    try {
-                        database.initializeSchema();
-                        System.out.println("MongoDB schema indexes are ready.");
-                    } catch (Exception error) {
-                        System.err.println("MongoDB schema setup delayed; retrying (" 
-                            + error.getClass().getSimpleName() + ").");
-                        try { Thread.sleep(10_000L); }
-                        catch (InterruptedException interrupted) {
-                            Thread.currentThread().interrupt();
-                            return;
-                        }
-                    }
-                }
+                SchemaInitializationRetry.runUntilReady(database::isSchemaReady, database::initializeSchema,
+                    Thread::sleep, error -> System.err.println("MongoDB schema setup delayed; retrying ("
+                        + error.getClass().getSimpleName() + ")."));
             }, "mongodb-schema-initializer");
             schemaInitializer.setDaemon(true);
             schemaInitializer.start();
