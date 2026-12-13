@@ -125,7 +125,7 @@ test("account sheet actions synchronously clear overlays before opening the sett
   assert.ok(closeMenu.includes("accountMenu.hidden=true"));
   assert.ok(!closeMenu.includes("setTimeout("));
   assert.ok(closeOverlays.includes("setSidebarState(false,false,false)"));
-  assert.ok(closeOverlays.includes("accountMenuBackdrop.hidden=true"));
+  assert.ok(closeMenu.includes("accountMenuBackdrop.hidden=true"));
   assert.ok(closeOverlays.includes('remove("mobile-drawer-open","account-menu-open","account-sheet-open")'));
   assert.ok(closeOverlays.includes('document.body.style.overflow=""'));
   for (const action of ["settings", "edit", "memory", "usage", "delete"]) {
