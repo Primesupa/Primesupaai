@@ -2741,7 +2741,8 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       hideAppLoading();
     }
   }
-  let accountMenuCloseTimer=null,accountMenuTypeahead="",accountMenuTypeaheadTimer=null;
+  let accountMenuCloseTimer=null,accountMenuTypeahead="",accountMenuTypeaheadTimer=null,accountSheetTouchStart=null;
+  accountMenu.inert=true;accountHelpMenu.inert=true;
   const accountMenuItems=()=>[...accountMenu.querySelectorAll(':scope > button[role="menuitem"]')].filter(item=>!item.hidden);
   function updateAccountPill(user=activeUser){
     const name=user?.displayName||"Your account",email=user?.email||"";
@@ -2769,11 +2770,12 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     const help=accountMenu.querySelector('[data-account-action="help"]');
     if(help){const r=help.getBoundingClientRect(),subWidth=250;let x=left+width+8;if(x+subWidth>innerWidth-8)x=left-subWidth-8;accountHelpMenu.style.left=x+"px";accountHelpMenu.style.top=Math.max(8,Math.min(innerHeight-220,r.top-8))+"px";}
   }
-  function closeHelpMenu(){accountHelpMenu.hidden=true;accountMenu.querySelector('[data-account-action="help"]')?.setAttribute("aria-expanded","false");}
+  function closeHelpMenu(){accountHelpMenu.hidden=true;accountHelpMenu.inert=true;accountMenu.querySelector('[data-account-action="help"]')?.setAttribute("aria-expanded","false");}
   function closeAccountMenu(restoreFocus=false){
     closeHelpMenu();
     if(accountMenuCloseTimer)clearTimeout(accountMenuCloseTimer);
     if(accountMenu.hidden)return;
+    accountMenu.inert=true;accountHelpMenu.inert=true;
     accountMenu.classList.remove("is-open");accountMenu.classList.add("is-closing");
     accountMenuButton.setAttribute("aria-expanded","false");accountMenuButton.classList.remove("is-open");
     accountMenuBackdrop.hidden=true;
@@ -2785,6 +2787,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(!activeUser){screen.hidden=false;return;}
     if(accountMenuCloseTimer)clearTimeout(accountMenuCloseTimer);
     updateAccountPill(activeUser);
+    accountMenu.inert=false;accountHelpMenu.inert=true;
     accountMenu.hidden=false;accountMenu.classList.remove("is-closing");accountMenuBackdrop.hidden=!window.matchMedia("(max-width: 680px)").matches;
     accountMenuButton.setAttribute("aria-expanded","true");accountMenuButton.classList.add("is-open");
     if(window.matchMedia("(max-width: 680px)").matches)document.body.classList.add("account-sheet-open");
@@ -2792,7 +2795,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   }
   function openSettingsSection(section,focusTarget){openAccountPanel(section||"account",{focusTarget:focusTarget==="delete"?"delete":undefined,mobileView:true});}
   function runAccountAction(action){
-    if(action==="help"){accountHelpMenu.hidden=false;accountMenu.querySelector('[data-account-action="help"]')?.setAttribute("aria-expanded","true");positionAccountMenu();requestAnimationFrame(()=>accountHelpMenu.querySelector('[role="menuitem"]')?.focus());return;}
+    if(action==="help"){accountHelpMenu.inert=false;accountHelpMenu.hidden=false;accountMenu.querySelector('[data-account-action="help"]')?.setAttribute("aria-expanded","true");positionAccountMenu();requestAnimationFrame(()=>accountHelpMenu.querySelector('[role="menuitem"]')?.focus());return;}
     if(action==="settings"||action==="account"){closeAccountMenu();openAccountPanel("account",{mobileView:false});return;}
     if(action==="edit"){closeAccountMenu();openAccountPanel("account",{focusTarget:"name"});return;}
     if(action==="memory"){openSettingsSection("memory");return;}
@@ -2805,8 +2808,8 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       else logout();
     }
   }
-  function focusMenuItem(index){
-    const items=accountMenuItems();if(!items.length)return;
+  function focusMenuItem(index,items=accountMenuItems()){
+    if(!items.length)return;
     items[(index+items.length)%items.length].focus();
   }
   accountMenuButton.addEventListener("click",()=>accountMenu.hidden?openAccountMenu():closeAccountMenu(true));
@@ -2821,6 +2824,8 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(item.dataset.helpAction==="shortcuts")openChatDialog({title:"Keyboard shortcuts",description:"Ctrl/⌘ + K — Open search\nCtrl/⌘ + Shift + , — Open Settings\nEnter — Send message\nShift + Enter — New line\nEsc — Close the current menu or dialog",confirmLabel:"Close",onConfirm:()=>{},returnFocus:accountMenuButton}); else if(item.dataset.helpAction==="about")openChatDialog({title:"About Primesupa",description:"Primesupa is an AI assistant developed by Fleurbyte, with conversation, file tools and UML-focused software design support.",confirmLabel:"Close",onConfirm:()=>{},returnFocus:accountMenuButton});
   });
   accountMenuBackdrop.addEventListener("click",()=>closeAccountMenu(true));
+  accountMenu.addEventListener("touchstart",event=>{const touch=event.touches[0];accountSheetTouchStart=touch&&accountMenu.scrollTop<=0?{x:touch.clientX,y:touch.clientY}:null;},{passive:true});
+  accountMenu.addEventListener("touchend",event=>{const touch=event.changedTouches[0],start=accountSheetTouchStart;accountSheetTouchStart=null;if(window.matchMedia("(max-width:680px)").matches&&start&&touch&&touch.clientY-start.y>90&&Math.abs(touch.clientX-start.x)<55&&accountMenu.scrollTop<=0)closeAccountMenu(true);},{passive:true});
   document.addEventListener("click",event=>{if(!accountMenu.hidden&&!event.target.closest("#accountMenu")&&!event.target.closest("#accountMenuButton")&&!event.target.closest("#accountHelpMenu"))closeAccountMenu();});
   document.addEventListener("keydown",event=>{
     if(accountMenu.hidden){
@@ -2831,16 +2836,28 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       }
       return;
     }
-    const items=accountMenuItems(),index=items.indexOf(document.activeElement);
-    if(event.key==="Escape"){event.preventDefault();event.stopPropagation();if(!accountHelpMenu.hidden){closeHelpMenu();accountMenu.querySelector('[data-account-action="help"]')?.focus();}else closeAccountMenu(true);}
-    else if(event.key==="Tab"){closeAccountMenu(false);}
-    else if(event.key==="ArrowDown"){event.preventDefault();focusMenuItem(index+1);}
-    else if(event.key==="ArrowUp"){event.preventDefault();focusMenuItem(index<=0?items.length-1:index-1);}
-    else if(event.key==="Home"){event.preventDefault();focusMenuItem(0);}
-    else if(event.key==="End"){event.preventDefault();focusMenuItem(items.length-1);}
-    else if(event.key==="ArrowRight"&&document.activeElement?.dataset.accountAction==="help"){event.preventDefault();runAccountAction("help");accountHelpMenu.querySelector('[role="menuitem"]')?.focus();}
-    else if(event.key==="ArrowLeft"&&!accountHelpMenu.hidden){event.preventDefault();closeHelpMenu();accountMenu.querySelector('[data-account-action="help"]')?.focus();}
-    else if(event.key.length===1&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
+    const inHelp=!accountHelpMenu.hidden&&accountHelpMenu.contains(document.activeElement);
+    const items=inHelp?[...accountHelpMenu.querySelectorAll(':scope > [role="menuitem"]')]:accountMenuItems();
+    const index=items.indexOf(document.activeElement);
+    if(event.key==="Escape"){
+      event.preventDefault();event.stopPropagation();
+      if(!accountHelpMenu.hidden){closeHelpMenu();accountMenu.querySelector('[data-account-action="help"]')?.focus();}
+      else closeAccountMenu(true);
+    }else if(event.key==="Tab"){
+      closeAccountMenu(false);
+    }else if(event.key==="ArrowDown"){
+      event.preventDefault();focusMenuItem(index+1,items);
+    }else if(event.key==="ArrowUp"){
+      event.preventDefault();focusMenuItem(index<=0?items.length-1:index-1,items);
+    }else if(event.key==="Home"){
+      event.preventDefault();focusMenuItem(0,items);
+    }else if(event.key==="End"){
+      event.preventDefault();focusMenuItem(items.length-1,items);
+    }else if(event.key==="ArrowRight"&&!inHelp&&document.activeElement?.dataset.accountAction==="help"){
+      event.preventDefault();runAccountAction("help");
+    }else if(event.key==="ArrowLeft"&&inHelp){
+      event.preventDefault();closeHelpMenu();accountMenu.querySelector('[data-account-action="help"]')?.focus();
+    }else if(event.key.length===1&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
       accountMenuTypeahead+=event.key.toLowerCase();clearTimeout(accountMenuTypeaheadTimer);accountMenuTypeaheadTimer=setTimeout(()=>accountMenuTypeahead="",650);
       const match=items.find(item=>(item.textContent||"").trim().toLowerCase().startsWith(accountMenuTypeahead));match?.focus();
     }
@@ -2853,8 +2870,10 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     else if(!match&&!accountPanel.hidden)closeAccountPanel(false);
   });
   window.addEventListener("popstate",()=>closeAccountMenu(false));
-  function openProfileEditor(){
+  let profileEditorReturnFocus=null;
+  function openProfileEditor(returnFocus=document.activeElement){
     if(!activeUser)return;
+    profileEditorReturnFocus=returnFocus;
     pendingPicture=activeUser?.picture||null;
     profileNameInput.value=activeUser?.displayName||"";
     profileEmailValue.value=activeUser?.email||"";
@@ -2917,7 +2936,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
         catch(error){profileStatus.textContent=error.message||"Your profile could not be updated. Please try again.";}
         finally{save.disabled=false;}
       });
-      const photoButton=add("button","settings-secondary","Change profile photo",card);photoButton.type="button";photoButton.addEventListener("click",()=>{closeAccountPanel(false);openProfileEditor();});
+      const photoButton=add("button","settings-secondary","Change profile photo",card);photoButton.type="button";photoButton.addEventListener("click",()=>{closeAccountPanel(false);openProfileEditor(accountMenuButton);});
       const sessionsCard=add("section","settings-card");
       add("h3","","Active sessions",sessionsCard);
       add("p","settings-description","Review devices signed in to your account and sign out sessions you no longer recognise.",sessionsCard);
@@ -3205,7 +3224,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   });
 
   profileRemovePhoto.addEventListener("click",()=>{pendingPicture=null;photoPreview.onerror=null;photoPreview.src="/brand-mark.svg";profileRemovePhoto.hidden=true;photoInput.value="";profileError.textContent="";});
-  function closeProfileEditor(){profileDialog.hidden=true;document.body.classList.remove("profile-dialog-open");}
+  function closeProfileEditor(){profileDialog.hidden=true;document.body.classList.remove("profile-dialog-open");const target=profileEditorReturnFocus;profileEditorReturnFocus=null;if(target?.isConnected&&!target.closest("[hidden]"))requestAnimationFrame(()=>target.focus());}
   document.querySelector("#profileEditorClose").addEventListener("click",closeProfileEditor);
   profileForm.addEventListener("submit",async event=>{
     event.preventDefault();
