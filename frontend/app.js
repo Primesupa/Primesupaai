@@ -72,18 +72,13 @@ function applyTheme(theme, persist = true) {
   const selected = theme === "light" ? "light" : "dark";
   root.dataset.theme = selected;
   const themeColor = document.querySelector('meta[name="theme-color"]');
-  if (themeColor) themeColor.content = selected === "dark" ? "#1f1e1d" : "#fafaf9";
+  if (themeColor) themeColor.content = selected === "dark" ? "#000000" : "#fafaf9";
   themeToggle.setAttribute("aria-label", selected === "dark" ? "Switch to light mode" : "Switch to dark mode");
   if (persist) { try { localStorage.setItem("primesupa-theme", selected); } catch (_) {} }
 }
 let savedTheme = null;
 try { savedTheme = localStorage.getItem("primesupa-theme"); } catch (_) {}
-applyTheme(savedTheme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"), Boolean(savedTheme));
-const systemThemeQuery = matchMedia("(prefers-color-scheme: light)");
-systemThemeQuery.addEventListener?.("change", event => {
-  let preference = null; try { preference = localStorage.getItem("primesupa-theme"); } catch (_) {}
-  if (!preference) applyTheme(event.matches ? "light" : "dark", false);
-});
+applyTheme(savedTheme || "dark", !savedTheme);
 themeToggle.addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark", true));
 
 const routeLinks = document.querySelectorAll(".side-link[href]");
