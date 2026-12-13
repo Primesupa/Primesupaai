@@ -2812,6 +2812,14 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(!items.length)return;
     items[(index+items.length)%items.length].focus();
   }
+  function focusOutsideAccountMenu(backward){
+    const selector='a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    const focusable=[...document.querySelectorAll(selector)].filter(node=>node.getClientRects().length&&!node.closest("#accountMenu,#accountHelpMenu,#accountMenuBackdrop,[hidden],[inert]"));
+    const index=focusable.indexOf(accountMenuButton);
+    const target=focusable[index+(backward?-1:1)];
+    closeAccountMenu(false);
+    (target||accountMenuButton).focus();
+  }
   accountMenuButton.addEventListener("click",()=>accountMenu.hidden?openAccountMenu():closeAccountMenu(true));
   accountMenu.addEventListener("click",event=>{
     const item=event.target.closest('[data-account-action]');
@@ -2847,7 +2855,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       if(!accountHelpMenu.hidden){closeHelpMenu();accountMenu.querySelector('[data-account-action="help"]')?.focus();}
       else closeAccountMenu(true);
     }else if(event.key==="Tab"){
-      closeAccountMenu(false);
+      event.preventDefault();focusOutsideAccountMenu(event.shiftKey);
     }else if(event.key==="ArrowDown"){
       event.preventDefault();focusMenuItem(index+1,items);
     }else if(event.key==="ArrowUp"){
