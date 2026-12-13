@@ -465,10 +465,26 @@ public final class ChatServer {
         }
     }
 
+    private static void registerContext(HttpServer server, String path,
+                                        com.sun.net.httpserver.HttpHandler handler) {
+        com.sun.net.httpserver.HttpContext context = server.createContext(path, handler);
+        context.getFilters().add(new com.sun.net.httpserver.Filter() {
+            @Override public String description() { return "Bounded HTTP overload response"; }
+            @Override public void doFilter(HttpExchange exchange, Chain chain) throws IOException {
+                if (Boolean.TRUE.equals(HTTP_OVERLOADED.get())) {
+                    exchange.getResponseHeaders().set("Retry-After", "1");
+                    send(exchange, 503, "{\"error\":\"Server busy, please retry\"}", "application/json");
+                    return;
+                }
+                chain.doFilter(exchange);
+            }
+        });
+    }
+
     public void start(int port) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 0);
         this.httpServer = server;
-        server.createContext("/api/health", x -> {
+        registerContext(server,"/api/health", x -> {
             if (!"GET".equalsIgnoreCase(x.getRequestMethod()) && !"HEAD".equalsIgnoreCase(x.getRequestMethod())) {
                 send(x, 405, "{\"error\":\"GET required\"}", "application/json");
                 return;
@@ -478,39 +494,39 @@ public final class ChatServer {
                 .put("databaseReady", databaseReady);
             send(x, 200, JSON.writeValueAsString(health), "application/json");
         });
-        server.createContext("/api/public-config", x -> { if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return; } ObjectNode config = JSON.createObjectNode().put("lastUpdated", "7 December 2026");
+        registerContext(server,"/api/public-config", x -> { if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return; } ObjectNode config = JSON.createObjectNode().put("lastUpdated", "7 December 2026");
             try {
                 config.put("termsSha256", sha256(frontend.resolve("terms.html")));
                 config.put("privacySha256", sha256(frontend.resolve("privacy.html")));
             } catch (Exception integrityFailure) {
                 System.err.println("Legal document integrity metadata unavailable.");
             } String contact = System.getenv().getOrDefault("CONTACT_EMAIL", "").strip(); if (!contact.isBlank() && contact.length() <= 254 && contact.matches("(?i)^[A-Z0-9._%+\\-]+@[A-Z0-9.\\-]+\\.[A-Z]{2,}$")) config.put("contactEmail", contact); send(x, 200, JSON.writeValueAsString(config), "application/json"); });
-        server.createContext("/api/auth/config", this::authConfig);
-        server.createContext("/api/auth/me", this::authMe);
-        server.createContext("/api/auth/profile", this::authProfile);
-        server.createContext("/api/auth/register", x -> authAction(x, "register"));
-        server.createContext("/api/auth/verify-email", x -> authEmailAction(x, "verify-email"));
-        server.createContext("/api/auth/resend-verification", x -> authEmailAction(x, "resend-verification"));
-        server.createContext("/api/auth/password-reset/request", x -> authEmailAction(x, "password-reset-request"));
-        server.createContext("/api/auth/password-reset/confirm", x -> authEmailAction(x, "password-reset-confirm"));
-        server.createContext("/api/auth/login", x -> authAction(x, "login"));
-        server.createContext("/api/auth/google", x -> authAction(x, "google"));
-        server.createContext("/api/auth/google/code", x -> authAction(x, "google-code"));
-        server.createContext("/api/auth/logout", x -> authAction(x, "logout"));
-        server.createContext("/api/auth/account", this::deleteAccount);
-        server.createContext("/api/auth/sessions", this::authSessions);
-        server.createContext("/api/chat", this::chat);
-        server.createContext("/api/images", this::getImage);
-        server.createContext("/api/files", this::files);
-        server.createContext("/api/transcribe", this::transcribe);
-        server.createContext("/api/uml/render", this::renderUml);
-        server.createContext("/api/chats", this::chats);
-        server.createContext("/api/chat-export-pdf", this::exportChatPdf);
-        server.createContext("/api/message-feedback", this::messageFeedback);
-        server.createContext("/api/data-export", this::exportData);
-        server.createContext("/api/usage", this::usage);
-        server.createContext("/api/memories", this::memories);
-        server.createContext("/", this::staticFiles);
+        registerContext(server,"/api/auth/config", this::authConfig);
+        registerContext(server,"/api/auth/me", this::authMe);
+        registerContext(server,"/api/auth/profile", this::authProfile);
+        registerContext(server,"/api/auth/register", x -> authAction(x, "register"));
+        registerContext(server,"/api/auth/verify-email", x -> authEmailAction(x, "verify-email"));
+        registerContext(server,"/api/auth/resend-verification", x -> authEmailAction(x, "resend-verification"));
+        registerContext(server,"/api/auth/password-reset/request", x -> authEmailAction(x, "password-reset-request"));
+        registerContext(server,"/api/auth/password-reset/confirm", x -> authEmailAction(x, "password-reset-confirm"));
+        registerContext(server,"/api/auth/login", x -> authAction(x, "login"));
+        registerContext(server,"/api/auth/google", x -> authAction(x, "google"));
+        registerContext(server,"/api/auth/google/code", x -> authAction(x, "google-code"));
+        registerContext(server,"/api/auth/logout", x -> authAction(x, "logout"));
+        registerContext(server,"/api/auth/account", this::deleteAccount);
+        registerContext(server,"/api/auth/sessions", this::authSessions);
+        registerContext(server,"/api/chat", this::chat);
+        registerContext(server,"/api/images", this::getImage);
+        registerContext(server,"/api/files", this::files);
+        registerContext(server,"/api/transcribe", this::transcribe);
+        registerContext(server,"/api/uml/render", this::renderUml);
+        registerContext(server,"/api/chats", this::chats);
+        registerContext(server,"/api/chat-export-pdf", this::exportChatPdf);
+        registerContext(server,"/api/message-feedback", this::messageFeedback);
+        registerContext(server,"/api/data-export", this::exportData);
+        registerContext(server,"/api/usage", this::usage);
+        registerContext(server,"/api/memories", this::memories);
+        registerContext(server,"/", this::staticFiles);
         this.httpExecutor = new java.util.concurrent.ThreadPoolExecutor(
             12, 12, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
             new java.util.concurrent.ArrayBlockingQueue<>(64),
@@ -529,19 +545,6 @@ public final class ChatServer {
                     HTTP_OVERLOADED.remove();
                 }
             });
-        for (com.sun.net.httpserver.HttpContext context : server.getContexts()) {
-            context.getFilters().add(new com.sun.net.httpserver.Filter() {
-                @Override public String description() { return "Bounded HTTP overload response"; }
-                @Override public void doFilter(HttpExchange exchange, Chain chain) throws IOException {
-                    if (Boolean.TRUE.equals(HTTP_OVERLOADED.get())) {
-                        exchange.getResponseHeaders().set("Retry-After", "1");
-                        send(exchange, 503, "{\"error\":\"Server busy, please retry\"}", "application/json");
-                        return;
-                    }
-                    chain.doFilter(exchange);
-                }
-            });
-        }
         server.setExecutor(httpExecutor);
         server.start();
         System.out.println("Primesupa running on port " + port);
