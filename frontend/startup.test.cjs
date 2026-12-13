@@ -97,12 +97,17 @@ test("legal documents use standalone, normally scrolling styles", () => {
   const privacy = fs.readFileSync(path.join(__dirname, "privacy.html"), "utf8");
   const terms = fs.readFileSync(path.join(__dirname, "terms.html"), "utf8");
   const legalCss = fs.readFileSync(path.join(__dirname, "legal.css"), "utf8");
+  const legalTheme = fs.readFileSync(path.join(__dirname, "legal-theme.js"), "utf8");
   for (const html of [privacy, terms]) {
     assert.ok(!html.includes('href="/styles.css"'));
-    assert.ok(html.includes('href="/legal.css"'));
-    assert.ok(html.includes('src="/legal-theme.js"'));
+    assert.match(html, /href="\/legal\.css(?:\?[^"]*)?"/);
+    assert.match(html, /src="\/legal-theme\.js(?:\?[^"]*)?"/);
+    assert.ok(html.includes('<meta name="theme-color" content="#000000">'));
     assert.ok(html.includes("Back to Primesupa"));
   }
+  assert.ok(legalCss.includes("--color-background:#000000"));
+  assert.ok(legalCss.includes("--color-surface:#000000"));
+  assert.ok(legalTheme.includes('theme === "dark" ? "#000000" : "#fafaf9"'));
   assert.ok(!legalCss.includes("overflow:hidden"));
   assert.ok(!legalCss.includes("html{height:"));
   assert.ok(!legalCss.includes("body{height:"));
