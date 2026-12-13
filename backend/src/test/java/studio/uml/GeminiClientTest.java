@@ -345,7 +345,10 @@ class GeminiClientTest {
         List<String> requests = new CopyOnWriteArrayList<>();
         server.createContext("/v1beta/models/gemini-test:generateContent", exchange -> {
             requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-            byte[] body = "{\\"candidates\\":[{\\"content\\":{\\"role\\":\\"model\\",\\"parts\\":[{\\"text\\":\\"Library management design\\"}]}}]}".getBytes(StandardCharsets.UTF_8);
+            var responseBody = json.createObjectNode();
+            responseBody.putArray("candidates").addObject().putObject("content").put("role", "model")
+                .putArray("parts").addObject().put("text", "Library management design");
+            byte[] body = json.writeValueAsBytes(responseBody);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, body.length);
             exchange.getResponseBody().write(body);
