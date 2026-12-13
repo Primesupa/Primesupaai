@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit;
  * indexes required by the account-scoped persistence layer.
  * The URI is read only from the server environment and is never logged or returned.
  */
-public final class MongoDatabaseService implements AutoCloseable {
+public final class MongoDatabaseService implements AutoCloseable, ChatTitleService.Store {
     private final MongoClient client;
     private final String databaseName;
     private final boolean configured;
@@ -381,9 +381,72 @@ public final class MongoDatabaseService implements AutoCloseable {
             Filters.eq("conversationId", conversationId)));
         if (messages != null && !messages.isEmpty()) collection("messages").insertMany(messages);
         java.util.Date now = new java.util.Date();
-        conversations.updateOne(Filters.and(Filters.eq("_id", conversationId), Filters.eq("ownerId", ownerId)),
-            Updates.combine(Updates.set("title", title), Updates.set("updatedAt", now),
-                Updates.set("lastActivityAt", now)));
+        var ownerFilter = Filters.and(Filters.eq("_id", conversationId), Filters.eq("ownerId", ownerId));
+        conversations.updateOne(ownerFilter, Updates.combine(
+            Updates.set("updatedAt", now), Updates.set("lastActivityAt", now)));
+        if (!"user".equals(owned.getString("titleSource")) && !"ai".equals(owned.getString("titleSource"))) {
+            conversations.updateOne(Filters.and(ownerFilter,
+                Filters.nin("titleSource", java.util.List.of("user", "ai"))),
+                Updates.combine(Updates.set("title", title),
+                    Updates.set("titleSource", "auto-first-message")));
+        }
+    }
+
+    @Override public boolean claimTitleGeneration(String ownerId, String conversationId, int maximumAttempts) {
+        java.util.Date now = new java.util.Date();
+        var filter = Filters.and(Filters.eq("_id", conversationId), Filters.eq("ownerId", ownerId),
+            Filters.nin("titleSource", java.util.List.of("user", "ai")),
+            Filters.lt("titleAttempts", maximumAttempts),
+            Filters.or(Filters.ne("titleGenerationInProgress", true),
+                Filters.lt("titleGenerationStartedAt", new java.util.Date(now.getTime() - 15_000L))));
+        var update = Updates.combine(Updates.inc("titleAttempts", 1),
+            Updates.set("titleGenerationInProgress", true), Updates.set("titleGenerationStartedAt", now));
+        return collection("conversations").updateOne(filter, update).getModifiedCount() == 1;
+    }
+
+    @Override public void completeTitleGeneration(String ownerId, String conversationId, String title,
+                                                   String source, boolean exhausted) {
+        var updates = new java.util.ArrayList<org.bson.conversions.Bson>();
+        updates.add(Updates.set("title", title));
+        updates.add(Updates.set("titleSource", source));
+        updates.add(Updates.unset("titleGenerationInProgress"));
+        updates.add(Updates.unset("titleGenerationStartedAt"));
+        if (exhausted) updates.add(Updates.set("titleAttempts", 2));
+        collection("conversations").updateOne(Filters.and(Filters.eq("_id", conversationId),
+            Filters.eq("ownerId", ownerId), Filters.nin("titleSource", java.util.List.of("user", "ai"))),
+            Updates.combine(updates));
+    }
+
+    @Override public void failTitleGeneration(String ownerId, String conversationId) {
+        collection("conversations").updateOne(Filters.and(Filters.eq("_id", conversationId),
+            Filters.eq("ownerId", ownerId), Filters.ne("titleSource", "user")),
+            Updates.combine(Updates.unset("titleGenerationInProgress"),
+                Updates.unset("titleGenerationStartedAt")));
+    }
+
+    @Override public void skipTitleGeneration(String ownerId, String conversationId) {
+        collection("conversations").updateOne(Filters.and(Filters.eq("_id", conversationId),
+            Filters.eq("ownerId", ownerId), Filters.nin("titleSource", java.util.List.of("user", "ai"))),
+            Updates.combine(Updates.set("titleAttempts", 2),
+                Updates.unset("titleGenerationInProgress"), Updates.unset("titleGenerationStartedAt")));
+    }
+
+    public boolean updateConversationTitleByUser(String ownerId, String conversationId, String title) {
+        return collection("conversations").updateOne(Filters.and(Filters.eq("_id", conversationId),
+            Filters.eq("ownerId", ownerId)), Updates.combine(Updates.set("title", title),
+                Updates.set("titleSource", "user"), Updates.set("titleAttempts", 2),
+                Updates.unset("titleGenerationInProgress"), Updates.unset("titleGenerationStartedAt")))
+            .getMatchedCount() == 1;
+    }
+
+    public void setConversationTitleSeed(String ownerId, String conversationId, String messageId,
+                                         boolean clearBranchPending) {
+        var updates = new java.util.ArrayList<org.bson.conversions.Bson>();
+        updates.add(Updates.set("titleSeedMessageId", messageId));
+        if (clearBranchPending) updates.add(Updates.set("branchPending", false));
+        collection("conversations").updateOne(Filters.and(Filters.eq("_id", conversationId),
+            Filters.eq("ownerId", ownerId), Filters.nin("titleSource", java.util.List.of("user", "ai"))),
+            Updates.combine(updates));
     }
 
     public void updateConversationMode(String ownerId, String conversationId, String mode) {

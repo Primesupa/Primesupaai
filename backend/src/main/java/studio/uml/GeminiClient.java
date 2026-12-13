@@ -169,6 +169,30 @@ public final class GeminiClient {
         return false;
     }
 
+    /** A tiny, tool-free title request using the already verified configured Gemini model. */
+    public String generateConversationTitle(ChatTitleService.TitlePrompt prompt) throws Exception {
+        if (key.isBlank()) throw new IllegalStateException("GEMINI_NOT_CONFIGURED");
+        ObjectNode body = JSON.createObjectNode();
+        body.putObject("systemInstruction").putArray("parts").addObject()
+            .put("text", prompt.systemInstruction());
+        body.putArray("contents").addObject().put("role", "user")
+            .putArray("parts").addObject().put("text", prompt.userContent());
+        body.putObject("generationConfig").put("temperature", 0.1).put("maxOutputTokens", 20);
+        HttpRequest request = HttpRequest.newBuilder(URI.create(endpointBase + model + ":generateContent"))
+            .timeout(Duration.ofSeconds(6)).header("x-goog-api-key", key)
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw providerError(response.statusCode(), response.body());
+        }
+        JsonNode candidate = JSON.readTree(response.body()).path("candidates").path(0).path("content");
+        if (!candidate.isObject() || !candidate.path("parts").isArray()) {
+            throw new IllegalStateException("GEMINI_EMPTY_RESPONSE");
+        }
+        return extractText(candidate);
+    }
+
     public String complete(String systemPrompt, JsonNode history, String userText,
                            String imageData, AgentToolRegistry tools) throws Exception {
         return completeWithAttachments(systemPrompt, history, userText,
