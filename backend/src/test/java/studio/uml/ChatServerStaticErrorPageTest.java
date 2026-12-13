@@ -47,4 +47,27 @@ class ChatServerStaticErrorPageTest {
             }
         }
     }
+    @Test
+    void standaloneLegalStylesheetIsServedWithSameOriginStylePolicy() throws Exception {
+        Path frontend = Files.createTempDirectory("primesupa-legal-static");
+        Files.writeString(frontend.resolve("legal.css"), "body{color:#fff}");
+        ChatServer server = new ChatServer(null, null, frontend, "", MongoDatabaseService.disabled());
+        server.start(0);
+        try {
+            HttpClient client = HttpClient.newHttpClient();
+            URI base = URI.create("http://127.0.0.1:" + server.boundPort());
+            HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder(base.resolve("/legal.css")).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, response.statusCode());
+            assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("text/css"));
+            assertTrue(response.headers().firstValue("Content-Security-Policy").orElse("").contains("style-src 'self'"));
+            assertEquals("body{color:#fff}", response.body());
+        } finally {
+            server.stop();
+            try (Stream<Path> paths = Files.walk(frontend)) {
+                for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
+            }
+        }
+    }
 }

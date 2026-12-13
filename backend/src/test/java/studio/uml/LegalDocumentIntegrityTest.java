@@ -39,8 +39,8 @@ class LegalDocumentIntegrityTest {
                 "Cloudflare Turnstile", "MongoDB Atlas", "Render", "Tavily", "Google Fonts", "jsDelivr", "Unsplash")) {
             assertTrue(providerScript.contains(provider), "Privacy provider list is missing " + provider);
         }
-        assertEquals("63860d58b7e2761e1b4557cdd393682690f1ce49fb3a491dc35acbf8eec1d2ed", ChatServer.sha256(terms));
-        assertEquals("a292adc83c7e330a51005c0638109ca756e17b572454d9c7dca5ea48d3b49ec1", ChatServer.sha256(privacy));
+        assertEquals("ebd591c96d60e8fe374f6e8ce8694a7ec532aae7667181195a70eabe51ca4a5e", ChatServer.sha256(terms));
+        assertEquals("e72e4791ed047f991d3c540f9f81779e3b482f3fb90e095ff2a71cf854cd51cd", ChatServer.sha256(privacy));
         String notFoundHtml = Files.readString(notFound);
         String serverErrorHtml = Files.readString(serverError);
         assertTrue(notFoundHtml.contains("404") && notFoundHtml.contains("Return to Primesupa"));

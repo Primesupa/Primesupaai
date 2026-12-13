@@ -1,0 +1,22 @@
+/* Standalone legal-document theme and typography. Independent of the app workspace layout. */
+:root{color-scheme:dark;--color-background:#171615;--color-surface:#201f1d;--color-border:#3b3935;--color-border-strong:#55524c;--color-text-primary:#f5f5f5;--color-text-secondary:#d0cdc6;--color-text-muted:#aaa69e;--color-accent:#f5f5f5;--font-ui:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--bg:var(--color-background);--text:var(--color-text-primary);--muted:var(--color-text-secondary);--border:var(--color-border);--border-strong:var(--color-border-strong)}
+:root[data-theme="light"]{color-scheme:light;--color-background:#fafaf8;--color-surface:#fff;--color-border:#deded9;--color-border-strong:#b8b8b1;--color-text-primary:#111;--color-text-secondary:#444;--color-text-muted:#626262;--color-accent:#171717;--bg:var(--color-background);--text:var(--color-text-primary);--muted:var(--color-text-secondary);--border:var(--color-border);--border-strong:var(--color-border-strong)}
+*{box-sizing:border-box}
+html{background:var(--bg);color:var(--text)}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.75 var(--font-ui);-webkit-font-smoothing:antialiased}
+a{color:var(--color-accent);text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--color-accent);outline-offset:4px;border-radius:3px}
+.legal-shell{width:min(820px,calc(100% - 32px));margin:0 auto;padding:36px 0 64px;color:var(--text);font:15px/1.75 var(--font-ui)}
+.legal-head{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid var(--border);padding-bottom:18px}
+.legal-brand{color:inherit;text-decoration:none;font-weight:750;letter-spacing:.08em}
+.legal-nav{display:flex;align-items:center;justify-content:flex-end;gap:16px;flex-wrap:wrap}
+.legal-nav a{font-size:13px}.legal-back{font-weight:650}
+.legal-shell h1{font-size:clamp(32px,6vw,46px);line-height:1.12;margin:38px 0 12px;letter-spacing:-.025em}
+.legal-shell h2{font-size:21px;line-height:1.3;margin:28px 0 8px}
+.legal-shell p,.legal-shell li{color:var(--muted)}.legal-shell a:hover{opacity:.78}
+.legal-toc{display:flex;flex-wrap:wrap;gap:8px 18px;padding:14px 0;border-bottom:1px solid var(--border)}
+.legal-toc a{font-size:13px}
+.legal-section{padding:4px 0 12px;border-bottom:1px solid var(--border);scroll-margin-top:20px}
+.legal-note{border-left:3px solid var(--border-strong);padding:10px 14px}
+.legal-foot{margin-top:32px;padding-top:18px;border-top:1px solid var(--border);font-size:13px;color:var(--muted)}
+@media(max-width:600px){.legal-shell{padding-top:22px}.legal-head{align-items:flex-start}.legal-nav{gap:8px 12px}}

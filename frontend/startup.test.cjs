@@ -90,3 +90,54 @@ test("chat history empty state does not reference an undeclared search query", (
   assert.match(app, /empty\.textContent = "Your recent chats will appear here"/);
   assert.doesNotMatch(app, /empty\.textContent = query \?/);
 });
+
+test("legal documents use standalone, normally scrolling styles", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const privacy = fs.readFileSync(path.join(__dirname, "privacy.html"), "utf8");
+  const terms = fs.readFileSync(path.join(__dirname, "terms.html"), "utf8");
+  const legalCss = fs.readFileSync(path.join(__dirname, "legal.css"), "utf8");
+  for (const html of [privacy, terms]) {
+    assert.ok(!html.includes('href="/styles.css"'));
+    assert.ok(html.includes('href="/legal.css"'));
+    assert.ok(html.includes('src="/legal-theme.js"'));
+    assert.ok(html.includes("Back to Primesupa"));
+  }
+  assert.ok(!legalCss.includes("overflow:hidden"));
+  assert.ok(!legalCss.includes("html{height:"));
+  assert.ok(!legalCss.includes("body{height:"));
+  assert.ok(!legalCss.includes("position:fixed"));
+  assert.ok(legalCss.includes(':root[data-theme="light"]'));
+  assert.ok(legalCss.includes(":focus-visible"));
+});
+
+test("account sheet actions synchronously clear overlays before opening the settings panel", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+  const styles = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const closeMenu = app.slice(app.indexOf("function closeAccountMenu("), app.indexOf("function closeAccountOverlays("));
+  const closeOverlays = app.slice(app.indexOf("function closeAccountOverlays("), app.indexOf("function openAccountMenu("));
+  const actions = app.slice(app.indexOf("function runAccountAction("), app.indexOf("function focusMenuItem("));
+  const openPanel = app.slice(app.indexOf("function openAccountPanel("), app.indexOf("function closeSettingsSectionView("));
+  const closePanel = app.slice(app.indexOf("function closeAccountPanel("), app.indexOf('document.querySelector("#accountPanelClose")'));
+  const syncNavigation = app.slice(app.indexOf("function syncSettingsNavigation("), app.indexOf("function settingsAdd("));
+  assert.ok(closeMenu.includes("accountMenu.hidden=true"));
+  assert.ok(!closeMenu.includes("setTimeout("));
+  assert.ok(closeOverlays.includes("setSidebarState(false,false,false)"));
+  assert.ok(closeOverlays.includes("accountMenuBackdrop.hidden=true"));
+  assert.ok(closeOverlays.includes('remove("mobile-drawer-open","account-menu-open","account-sheet-open")'));
+  assert.ok(closeOverlays.includes('document.body.style.overflow=""'));
+  for (const action of ["settings", "edit", "memory", "usage", "delete"]) {
+    assert.ok(actions.includes('action==="'+action+'"'), "missing account action: "+action);
+  }
+  assert.ok(actions.includes("openAccountPanel("));
+  assert.ok(!actions.includes("closeAccountMenu();openAccountPanel"));
+  assert.ok(openPanel.indexOf("closeAccountOverlays();") < openPanel.indexOf("accountPanel.hidden=false"));
+  assert.ok(syncNavigation.includes('settingsDialog.classList.toggle("mobile-section-view",settingsSectionView)'));
+  assert.ok(closePanel.includes("accountPanel.hidden=true"));
+  assert.ok(closePanel.includes("closeAccountOverlays()"));
+  assert.ok(closePanel.includes('settingsDialog.classList.remove("mobile-section-view")'));
+  assert.ok(styles.includes(".account-panel .settings-dialog.mobile-section-view .settings-content{display:block}"));
+  assert.ok(styles.includes(".app-shell.mobile-sidebar-open + .mobile-drawer-backdrop"));
+});

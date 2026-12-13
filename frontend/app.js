@@ -2318,7 +2318,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   document.body.append(accountMenuBackdrop,accountMenu,accountHelpMenu);
   const accountMenuShortcut=document.querySelector(".account-menu-shortcut");
   if(accountMenuShortcut){const isMac=/Mac|iPhone|iPad/.test(navigator.platform||"");accountMenuShortcut.textContent=isMac?"⌘⇧,":"Ctrl+Shift+,";}
-  const accountPanel=document.querySelector("#accountPanel"),accountPanelContent=document.querySelector("#settingsContent");
+  const accountPanel=document.querySelector("#accountPanel"),accountPanelContent=document.querySelector("#settingsContent"),settingsDialog=accountPanel.querySelector(".settings-dialog");
   const accountPanelTitle=document.querySelector("#settingsTitle"),settingsNav=document.querySelector("#settingsNav");
   const settingsSearch=document.querySelector("#settingsSearch"),settingsMobileBack=document.querySelector("#settingsMobileBack");
   let settingsPreviousHash="",settingsSectionView=false;
@@ -2909,14 +2909,23 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   function closeAccountMenu(restoreFocus=false){
     closeHelpMenu();
     if(accountMenuCloseTimer)clearTimeout(accountMenuCloseTimer);
-    if(accountMenu.hidden)return;
+    accountMenuCloseTimer=null;
     accountMenu.inert=true;accountHelpMenu.inert=true;
-    accountMenu.classList.remove("is-open");accountMenu.classList.add("is-closing");
+    accountMenu.hidden=true;
+    accountMenu.classList.remove("is-open","is-closing");
     accountMenuButton.setAttribute("aria-expanded","false");accountMenuButton.classList.remove("is-open");
     accountMenuBackdrop.hidden=true;
     document.body.classList.remove("account-sheet-open");
-    accountMenuCloseTimer=setTimeout(()=>{accountMenu.hidden=true;accountMenu.classList.remove("is-closing");},window.matchMedia("(max-width: 680px)").matches?110:110);
     if(restoreFocus)accountMenuButton.focus();
+  }
+  function closeAccountOverlays(){
+    closeAccountMenu(false);
+    const drawerOpen=Boolean(appShell?.classList.contains("mobile-sidebar-open")||document.body.classList.contains("mobile-drawer-open"));
+    if(drawerOpen)setSidebarState(false,false,false);
+    appShell?.classList.remove("mobile-sidebar-open");
+    document.body.classList.remove("mobile-drawer-open","account-menu-open","account-sheet-open");
+    document.querySelector(".mobile-drawer-backdrop")?.classList.remove("is-open");
+    document.body.style.overflow="";
   }
   function openAccountMenu(){
     if(!activeUser){screen.hidden=false;return;}
@@ -2931,8 +2940,8 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   function openSettingsSection(section,focusTarget){openAccountPanel(section||"account",{focusTarget:focusTarget==="delete"?"delete":undefined,mobileView:true});}
   function runAccountAction(action){
     if(action==="help"){accountHelpMenu.inert=false;accountHelpMenu.hidden=false;accountMenu.querySelector('[data-account-action="help"]')?.setAttribute("aria-expanded","true");positionAccountMenu();requestAnimationFrame(()=>accountHelpMenu.querySelector('[role="menuitem"]')?.focus());return;}
-    if(action==="settings"||action==="account"){closeAccountMenu();openAccountPanel("account",{mobileView:false});return;}
-    if(action==="edit"){closeAccountMenu();openAccountPanel("account",{focusTarget:"name"});return;}
+    if(action==="settings"||action==="account"){openAccountPanel("account",{mobileView:false});return;}
+    if(action==="edit"){openAccountPanel("account",{focusTarget:"name"});return;}
     if(action==="memory"){openSettingsSection("memory");return;}
     if(action==="usage"){openSettingsSection("usage","usage");return;}
     if(action==="delete"){openAccountPanel("account",{focusTarget:"delete"});return;}
@@ -3044,7 +3053,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     });
     accountPanelTitle.textContent=settingsSections.find(item=>item[0]===section)?.[1]||"Settings";
     settingsMobileBack.hidden=!settingsSectionView;
-    accountPanel.classList.toggle("mobile-section-view",settingsSectionView);
+    settingsDialog.classList.toggle("mobile-section-view",settingsSectionView);
   }
   function settingsAdd(tag,cls,textValue,parent=accountPanelContent){
     const node=document.createElement(tag);if(cls)node.className=cls;if(textValue!==undefined)node.textContent=textValue;parent.append(node);return node;
@@ -3219,7 +3228,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     }
   }
   function openAccountPanel(section="account",options={}){
-    closeAccountMenu();
+    closeAccountOverlays();
     if(accountPanel.hidden){settingsPreviousHash=window.location.hash.startsWith("#settings/")?window.location.pathname:window.location.hash;}
     accountPanel.hidden=false;document.body.classList.add("account-panel-open");
     const valid=settingsSections.some(item=>item[0]===section)?section:"account";
@@ -3229,7 +3238,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     requestAnimationFrame(()=>{if(options.focusTarget==="name")accountPanelContent.querySelector("#settingsDisplayName")?.focus();else if(options.focusTarget==="delete")accountPanelContent.querySelector(".settings-delete-input")?.focus();else if(window.matchMedia("(max-width:680px)").matches&&!settingsSectionView)settingsSearch.focus();else accountPanelContent.focus();});
   }
   function closeSettingsSectionView(){
-    settingsSectionView=false;accountPanel.classList.remove("mobile-section-view");settingsMobileBack.hidden=true;
+    settingsSectionView=false;settingsDialog.classList.remove("mobile-section-view");settingsMobileBack.hidden=true;
     settingsSearch.value="";settingsNav.querySelectorAll("[data-settings-section]").forEach(button=>button.hidden=false);
     accountPanelTitle.textContent="Settings";history.replaceState(null,"","#settings");requestAnimationFrame(()=>settingsSearch.focus());
   }
@@ -3246,10 +3255,16 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     settingsNav.querySelectorAll("[data-settings-section]").forEach(button=>{button.hidden=Boolean(query)&&!button.textContent.toLowerCase().includes(query);});
   });
   function closeAccountPanel(restoreFocus=true){
-    if(accountPanel.hidden)return;
-    accountPanel.hidden=true;document.body.classList.remove("account-panel-open");accountPanel.classList.remove("mobile-section-view");
-    if(window.location.hash.startsWith("#settings/"))history.replaceState(null,"",settingsPreviousHash||window.location.pathname);
-    if(restoreFocus&&activeUser)requestAnimationFrame(()=>accountMenuButton?.focus());
+    const wasOpen=!accountPanel.hidden;
+    accountPanel.hidden=true;
+    document.body.classList.remove("account-panel-open");
+    settingsDialog.classList.remove("mobile-section-view");
+    closeAccountOverlays();
+    if(wasOpen&&window.location.hash.startsWith("#settings/"))history.replaceState(null,"",settingsPreviousHash||window.location.pathname);
+    if(wasOpen&&restoreFocus&&activeUser)requestAnimationFrame(()=>{
+      const target=window.matchMedia("(max-width:680px)").matches?sidebarToggle:accountMenuButton;
+      target?.focus();
+    });
   }
   document.querySelector("#accountPanelClose")?.addEventListener("click",()=>closeAccountPanel(true));
   document.querySelector("#accountPanelBackdrop")?.addEventListener("click",()=>closeAccountPanel(true));
