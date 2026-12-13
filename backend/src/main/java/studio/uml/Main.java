@@ -33,6 +33,7 @@ public final class Main {
                 SchemaInitializationRetry.runUntilReady(database::isSchemaReady, database::initializeSchema,
                     Thread::sleep, error -> System.err.println("MongoDB schema setup delayed; retrying ("
                         + error.getClass().getSimpleName() + ")."));
+                if (database.isSchemaReady()) System.out.println("MongoDB schema indexes are ready.");
             }, "mongodb-schema-initializer");
             schemaInitializer.setDaemon(true);
             schemaInitializer.start();

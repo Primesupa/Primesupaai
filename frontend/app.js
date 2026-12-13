@@ -2269,6 +2269,52 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   const cropContext=cropCanvas.getContext("2d"),cropZoomInput=document.querySelector("#profileCropZoom");
   let cropSourceImage=null,cropObjectUrl="",cropZoom=1,cropOffsetX=0,cropOffsetY=0,cropPointers=new Map(),cropPinchDistance=0,cropPinchZoom=1,cropDragPoint=null;
   let config=null,csrfToken="",registerMode=false,captchaToken="",pendingPicture=null,googleAvailable=false,googleConfigured=false,googleCodeClient=null,googleBusy=false,turnstileAvailable=false,turnstileLoadPromise=null;
+  let authConfigReady=false;
+  const authStartupStatus=document.querySelector("#authStartupStatus");
+  const authStartupMessage=document.querySelector("#authStartupMessage");
+  const authStartupRetry=document.querySelector("#authStartupRetry");
+  const authConsent=document.querySelector(".auth-consent");
+  function setAuthStartupWaiting(waiting,showRetry=false){
+    if(authStartupStatus)authStartupStatus.hidden=!waiting;
+    if(authStartupMessage)authStartupMessage.textContent=showRetry
+      ?"Still not available. Try again":"Primesupa is starting up. This usually takes under a minute.";
+    if(authStartupRetry)authStartupRetry.hidden=!showRetry;
+    if(authConsent)authConsent.hidden=waiting;
+    if(form)form.hidden=waiting;
+    if(switchRow)switchRow.hidden=waiting;
+    if(submitButton)submitButton.disabled=waiting||!authConfigReady;
+    if(switchButton)switchButton.disabled=waiting||!authConfigReady;
+    if(googleHost)googleHost.hidden=waiting||registerMode||pendingGoogle;
+    if(divider)divider.hidden=waiting||registerMode||pendingGoogle;
+    if(googleUnavailable&&waiting)googleUnavailable.hidden=true;
+    if(googleError&&waiting)googleError.textContent="";
+  }
+  function delay(ms){return new Promise(resolve=>window.setTimeout(resolve,ms));}
+  async function fetchAuthConfigWithRetry(){
+    setAuthStartupWaiting(true,false);
+    while(true){
+      const deadline=Date.now()+60000;
+      let payload=null;
+      while(Date.now()<deadline){
+        const requestStarted=Date.now();
+        try{
+          const response=await fetch("/api/auth/config",{credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(2500)});
+          payload=await response.json().catch(()=>({}));
+          if(response.ok&&payload.ready===true&&payload.csrfToken)break;
+        }catch(_){}
+        const retryDelay=Math.max(0,3000-(Date.now()-requestStarted));
+        if(Date.now()+retryDelay<deadline)await delay(retryDelay);
+      }
+      if(payload?.ready===true&&payload.csrfToken){
+        authConfigReady=true;
+        setAuthStartupWaiting(false);
+        return payload;
+      }
+      setAuthStartupWaiting(true,true);
+      await new Promise(resolve=>{if(authStartupRetry)authStartupRetry.addEventListener("click",resolve,{once:true});});
+      setAuthStartupWaiting(true,false);
+    }
+  }
   function showAuthLoading(title,message){
     if(authLoadingTitle)authLoadingTitle.textContent=title;
     if(authLoadingMessage)authLoadingMessage.textContent=message;
@@ -2294,9 +2340,11 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       if(emailStep||captchaMount.hidden)return;
       if(turnstileAvailable)renderTurnstileWidget();
       else loadTurnstile().catch(()=>{
-        turnstileLoadFailed=true;
-        captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
-        captchaRetry.hidden=false;submitButton.disabled=true;
+        turnstileLoadFailed=Boolean(config?.captchaEnabled&&config.turnstileSiteKey);
+        captchaStatus.textContent=turnstileLoadFailed
+          ?"Security check couldn't load. Turn off your ad blocker for this site or refresh."
+          :"Security verification is not configured. Please try again later.";
+        captchaRetry.hidden=!turnstileLoadFailed;submitButton.disabled=true;
       });
     },290));
   }
@@ -2306,9 +2354,9 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       resetCaptcha();
       emailField.hidden=false;emailSummary.hidden=true;passwordField.hidden=true;
       passwordInput.required=false;forgotButton.hidden=true;captchaMount.hidden=true;captchaRetry.hidden=true;
-      submitButton.textContent="Continue with email";submitButton.disabled=false;
-      googleHost.hidden=registerMode||pendingGoogle;
-      divider.hidden=registerMode||pendingGoogle;
+      submitButton.textContent="Continue with email";submitButton.disabled=!authConfigReady;
+      googleHost.hidden=registerMode||pendingGoogle||!authConfigReady;
+      divider.hidden=registerMode||pendingGoogle||!authConfigReady;
       googleUnavailable.hidden=registerMode||!config||googleAvailable||googleConfigured;
       errorBox.textContent="";googleError.textContent="";
     });
@@ -2320,7 +2368,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       passwordField.hidden=false;passwordInput.required=true;forgotButton.hidden=registerMode;
       captchaMount.hidden=false;captchaRetry.hidden=!turnstileLoadFailed;
       submitButton.textContent="Verifying…";submitButton.disabled=true;
-      if(!captchaStatus.textContent&&!turnstileAvailable)captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
+      if(!captchaStatus.textContent&&!turnstileAvailable&&turnstileLoadFailed)captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
       googleHost.hidden=true;
       divider.hidden=true;googleUnavailable.hidden=true;
       errorBox.textContent="";
@@ -2336,11 +2384,11 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     passwordInput.autocomplete=register?"new-password":"current-password";
     passwordInput.minLength=register?12:1;
     switchText.textContent=register?"Already have an account?":"New to Primesupa?";
-    switchButton.textContent=register?"Sign in":"Create an account";errorBox.textContent="";
+    switchButton.textContent=register?"Sign in":"Create an account";switchButton.disabled=!authConfigReady;errorBox.textContent="";
     emailError.textContent="";passwordError.textContent="";
-    form.hidden=false;verifyPanel.hidden=true;resetPanel.hidden=true;
+    form.hidden=!authConfigReady;verifyPanel.hidden=true;resetPanel.hidden=true;
     passwordToggle.setAttribute("aria-label","Show password");passwordToggle.setAttribute("aria-pressed","false");
-    passwordInput.type="password";switchButton.hidden=false;if(switchRow)switchRow.hidden=false;resendExistingButton.hidden=true;
+    passwordInput.type="password";switchButton.hidden=false;if(switchRow)switchRow.hidden=!authConfigReady;resendExistingButton.hidden=true;
     if(register){
       emailStep=false;emailField.hidden=false;emailSummary.hidden=true;passwordField.hidden=false;
       passwordInput.required=true;forgotButton.hidden=true;captchaMount.hidden=false;
@@ -2441,7 +2489,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   async function loadTurnstile(){
     if(turnstileAvailable)return;
     if(!config?.captchaEnabled||!config.turnstileSiteKey)
-      throw new Error("Security check couldn't load. Turn off your ad blocker for this site or refresh.");
+      throw new Error("Security verification is not configured. Please try again later.");
     if(turnstileLoadPromise)return turnstileLoadPromise;
     turnstileLoadPromise=(async()=>{
       await loadExternalScript("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit","cloudflare-turnstile-api",false,8000);
@@ -2663,12 +2711,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       emailInput.addEventListener("invalid",()=>{emailError.textContent="Enter a valid email address.";});
       passwordInput.addEventListener("invalid",()=>{passwordError.textContent=registerMode?"Use at least 12 characters.":"Enter your password.";});
 
-      const configResponse=await Startup.fetchWithRetry(fetch,"/api/auth/config",{
-        credentials:"same-origin",cache:"no-store"
-      },10000,5,1000);
-      const payload=await configResponse.json().catch(()=>({}));
-      if(!configResponse.ok)throw new Error(payload.error||"Account service is temporarily unavailable.");
-      config=payload;
+      config=await fetchAuthConfigWithRetry();
       csrfToken=config.csrfToken||"";
       window.primesupaCsrfToken=csrfToken;
       if(!csrfToken)throw new Error("Secure sign-in could not initialise. Please refresh the page.");
@@ -2683,7 +2726,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
         });
       }else{
         turnstileLoadFailed=false;
-        captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
+        captchaStatus.textContent="Security verification is not configured. Please try again later.";
         captchaRetry.hidden=true;
       }
 
@@ -2763,14 +2806,13 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
           return;
         }
       }catch(_){}
-      config=null;csrfToken="";googleAvailable=false;googleCodeClient=null;
       screen.hidden=false;
-      errorBox.textContent=error.message||"Account setup is temporarily unavailable. Please refresh and try again.";
-      captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
-      captchaRetry.hidden=true;googleHost.hidden=false;divider.hidden=!emailStep;googleError.textContent="";
-      const button=googleHost.querySelector("button");
-      if(button){button.disabled=true;button.querySelector("span")?.replaceChildren(document.createTextNode("Google sign-in unavailable"));}
-      googleUnavailable.hidden=true;googleError.textContent="Google sign-in could not initialise. Please try again or continue with email.";submitButton.disabled=!emailStep;
+      if(!authConfigReady){
+        setAuthStartupWaiting(true,true);
+      }else{
+        errorBox.textContent=error.message||"Account setup is temporarily unavailable. Please try again.";
+        submitButton.disabled=true;
+      }
     }finally{
       window.clearTimeout(wakeTimer);
       hideAppLoading();
