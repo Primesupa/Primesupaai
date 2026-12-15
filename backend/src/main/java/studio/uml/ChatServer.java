@@ -2219,9 +2219,7 @@ public final class ChatServer {
                 + ":" + frame.getLineNumber();
             System.err.println("Chat request failed: stage=" + stage + " type="
                 + e.getClass().getSimpleName() + " code=" + safeCode + " at=" + location + ".");
-            send(x, 502, JSON.writeValueAsString(JSON.createObjectNode()
-                .put("error", userMessage).put("retryable", true)),
-                "application/json");
+            send(x, 502, JSON.writeValueAsString(chatFailurePayload(userMessage)), "application/json");
         } finally {
             if (chatPermit != null) chatPermit.close();
         }
@@ -2439,6 +2437,13 @@ public final class ChatServer {
             x.sendResponseHeaders(200, bytes.length);
             try (var output = x.getResponseBody()) { output.write(bytes); }
         }
+    }
+
+    static ObjectNode chatFailurePayload(String userMessage) {
+        String message = userMessage == null || userMessage.isBlank()
+            ? "Primesupa is temporarily unavailable. Please try again." : userMessage;
+        return JSON.createObjectNode().put("error", message)
+            .put("message", message).put("errorCode", "UPSTREAM_ERROR").put("retryable", true);
     }
 
     static ObjectNode structuredErrorPayload(int status, String body) throws IOException {
