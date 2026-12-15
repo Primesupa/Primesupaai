@@ -1,0 +1,34 @@
+@startuml
+title Address Book — Conceptual Domain Model
+class AddressBook {
+  -fileName: String
+  -modified: Boolean
+  +addContact(contact: Contact): void
+  +updateContact(contact: Contact): void
+  +removeContact(contact: Contact): void
+  +sortBySurname(): void
+  +sortByPostalCode(): void
+  +save(): void
+  +saveAs(fileName: String): void
+}
+class Contact {
+  -firstName: String
+  -lastName: String
+  -street: String
+  -postalCode: String
+  -city: String
+  +mailingLabel(): String
+}
+class AddressBookApplication {
+  -currentBook: AddressBook
+  +createBook(): AddressBook
+  +openBook(fileName: String): AddressBook
+  +closeBook(): void
+  +printMailingLabels(): void
+}
+AddressBookApplication "1" --> "0..1" AddressBook : current book
+AddressBook "1" *-- "0..*" Contact : owns
+note right of AddressBookApplication
+  At most one book is open at a time.
+end note
+@enduml

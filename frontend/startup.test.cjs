@@ -1,0 +1,148 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const Startup = require("./startup-core.js");
+
+test("malformed legacy localStorage chats are skipped without throwing", () => {
+  const chats = Startup.normalizeLegacyChats(JSON.stringify([
+    null,
+    "old-format",
+    { title: "missing history" },
+    { title: "bad messages", history: [null, {}, { role: "system", content: "bad" }] },
+    { title: "valid old chat", history: [
+      { role: "user", content: "Hello" },
+      { role: "assistant", content: "Hi" },
+      { role: "invalid", content: "skip" }
+    ] }
+  ]));
+  assert.equal(chats.length, 1);
+  assert.equal(chats[0].title, "valid old chat");
+  assert.deepEqual(chats[0].history.map(message => message.role), ["user", "assistant"]);
+});
+
+test("a failed conversations endpoint opens the app and hides the loader", async () => {
+  const calls = [];
+  const result = await Startup.runStartup({
+    checkSession: async () => ({ id: "user-1" }),
+    showApp: user => calls.push(["app", user.id]),
+    loadChats: async () => { assert.ok(calls.some(call => call[0] === "hide-loader"), "loader is hidden before chat history loads"); throw new Error("503"); },
+    showChatError: () => calls.push(["chat-error"]),
+    showSignIn: () => calls.push(["sign-in"]),
+    hideLoader: () => calls.push(["hide-loader"])
+  });
+  assert.equal(result, "chat-error");
+  assert.deepEqual(calls, [["app", "user-1"], ["hide-loader"], ["chat-error"]]);
+});
+
+test("a conversations endpoint timeout opens the app and hides the loader", async () => {
+  const calls = [];
+  const result = await Startup.runStartup({
+    timeoutMs: 15,
+    checkSession: async () => ({ id: "user-1" }),
+    showApp: () => calls.push("app"),
+    loadChats: () => { assert.ok(calls.includes("hide-loader"), "loader is hidden before the request can time out"); return new Promise(() => {}); },
+    showChatError: error => calls.push(error.message),
+    showSignIn: () => calls.push("sign-in"),
+    hideLoader: () => calls.push("hide-loader")
+  });
+  assert.equal(result, "chat-error");
+  assert.deepEqual(calls, ["app", "hide-loader", "Chat loading timed out."]);
+});
+
+test("an invalid session shows sign-in and hides the loader without loading chats", async () => {
+  const calls = [];
+  const result = await Startup.runStartup({
+    checkSession: async () => null,
+    showApp: () => calls.push("app"),
+    loadChats: () => calls.push("chats"),
+    showChatError: () => calls.push("chat-error"),
+    showSignIn: () => calls.push("sign-in"),
+    hideLoader: () => calls.push("hide-loader")
+  });
+  assert.equal(result, "signed-out");
+  assert.deepEqual(calls, ["sign-in", "hide-loader"]);
+});
+
+test("fetchWithTimeout aborts a stalled startup request", async () => {
+  let aborted = false;
+  await assert.rejects(Startup.fetchWithTimeout((_url, options) => new Promise((_, reject) => {
+    options.signal.addEventListener("abort", () => { aborted = true; reject(new Error("aborted")); });
+  }), "/api/chats", {}, 10), /aborted/);
+  assert.equal(aborted, true);
+});
+
+
+test("transient server startup responses are retried without exceeding per-request timeout", async () => {
+  let calls = 0;
+  const response = await Startup.fetchWithRetry(async (_url, options) => {
+    assert.ok(options.signal instanceof AbortSignal);
+    calls++;
+    return { status: calls < 3 ? 503 : 200 };
+  }, "/api/auth/config", {}, 10, 4, 1);
+  assert.equal(response.status, 200);
+  assert.equal(calls, 3);
+});
+
+
+test("chat history empty state does not reference an undeclared search query", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+  assert.match(app, /empty\.textContent = "Your recent chats will appear here"/);
+  assert.doesNotMatch(app, /empty\.textContent = query \?/);
+});
+
+test("legal documents use standalone, normally scrolling styles", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const privacy = fs.readFileSync(path.join(__dirname, "privacy.html"), "utf8");
+  const terms = fs.readFileSync(path.join(__dirname, "terms.html"), "utf8");
+  const legalCss = fs.readFileSync(path.join(__dirname, "legal.css"), "utf8");
+  const legalTheme = fs.readFileSync(path.join(__dirname, "legal-theme.js"), "utf8");
+  for (const html of [privacy, terms]) {
+    assert.ok(!html.includes('href="/styles.css"'));
+    assert.match(html, /href="\/legal\.css(?:\?[^"]*)?"/);
+    assert.match(html, /src="\/legal-theme\.js(?:\?[^"]*)?"/);
+    assert.ok(html.includes('<meta name="theme-color" content="#000000">'));
+    assert.ok(html.includes("Back to Primesupa"));
+  }
+  assert.ok(legalCss.includes("--color-background:#000000"));
+  assert.ok(legalCss.includes("--color-surface:#000000"));
+  assert.ok(legalTheme.includes('theme === "dark" ? "#000000" : "#fafaf9"'));
+  assert.ok(!legalCss.includes("overflow:hidden"));
+  assert.ok(!legalCss.includes("html{height:"));
+  assert.ok(!legalCss.includes("body{height:"));
+  assert.ok(!legalCss.includes("position:fixed"));
+  assert.ok(legalCss.includes(':root[data-theme="light"]'));
+  assert.ok(legalCss.includes(":focus-visible"));
+});
+
+test("account sheet actions synchronously clear overlays before opening the settings panel", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+  const styles = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+  const closeMenu = app.slice(app.indexOf("function closeAccountMenu("), app.indexOf("function closeAccountOverlays("));
+  const closeOverlays = app.slice(app.indexOf("function closeAccountOverlays("), app.indexOf("function openAccountMenu("));
+  const actions = app.slice(app.indexOf("function runAccountAction("), app.indexOf("function focusMenuItem("));
+  const openPanel = app.slice(app.indexOf("function openAccountPanel("), app.indexOf("function closeSettingsSectionView("));
+  const closePanel = app.slice(app.indexOf("function closeAccountPanel("), app.indexOf('document.querySelector("#accountPanelClose")'));
+  const syncNavigation = app.slice(app.indexOf("function syncSettingsNavigation("), app.indexOf("function settingsAdd("));
+  assert.ok(closeMenu.includes("accountMenu.hidden=true"));
+  assert.ok(!closeMenu.includes("setTimeout("));
+  assert.ok(closeOverlays.includes("setSidebarState(false,false,false)"));
+  assert.ok(closeMenu.includes("accountMenuBackdrop.hidden=true"));
+  assert.ok(closeOverlays.includes('remove("mobile-drawer-open","account-menu-open","account-sheet-open")'));
+  assert.ok(closeOverlays.includes('document.body.style.overflow=""'));
+  for (const action of ["settings", "edit", "memory", "usage", "delete"]) {
+    assert.ok(actions.includes('action==="'+action+'"'), "missing account action: "+action);
+  }
+  assert.ok(actions.includes("openAccountPanel("));
+  assert.ok(!actions.includes("closeAccountMenu();openAccountPanel"));
+  assert.ok(openPanel.indexOf("closeAccountOverlays();") < openPanel.indexOf("accountPanel.hidden=false"));
+  assert.ok(syncNavigation.includes('settingsDialog.classList.toggle("mobile-section-view",settingsSectionView)'));
+  assert.ok(closePanel.includes("accountPanel.hidden=true"));
+  assert.ok(closePanel.includes("closeAccountOverlays()"));
+  assert.ok(closePanel.includes('settingsDialog.classList.remove("mobile-section-view")'));
+  assert.ok(styles.includes(".account-panel .settings-dialog.mobile-section-view .settings-content{display:block}"));
+  assert.ok(styles.includes(".app-shell.mobile-sidebar-open + .mobile-drawer-backdrop"));
+});

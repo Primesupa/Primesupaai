@@ -1,0 +1,25 @@
+@startuml
+title Save Address Book — System Sequence
+actor User
+participant "Address Book UI" as UI
+participant "AddressBookController" as Controller
+participant "AddressBookRepository" as Repository
+User -> UI: save()
+UI -> Controller: saveActiveBook()
+Controller -> Controller: checkActiveBook()
+alt no active book
+  Controller --> UI: showNoBookOpen()
+else active book exists
+  alt current filename exists
+    Controller -> Repository: save(book, currentFilename)
+  else first save / Save As
+    Controller --> UI: requestFilename()
+    User -> UI: chooseFilename(path)
+    UI -> Controller: saveAs(path)
+    Controller -> Repository: save(book, path)
+  end
+  Repository --> Controller: success
+  Controller -> Controller: markUnmodified()
+  Controller --> UI: showSaved()
+end
+@enduml

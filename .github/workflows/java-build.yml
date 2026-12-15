@@ -1,0 +1,30 @@
+name: Java build
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Required build, Java tests and sign-in startup smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Check frontend JavaScript syntax
+        run: |
+          node --check frontend/startup-core.js
+          node --check frontend/app.js
+          node --check frontend/theme-init.js
+      - name: Sign-in startup smoke test
+        run: node --test frontend/startup.test.cjs
+      - name: Compile and test
+        run: mvn -f backend/pom.xml --batch-mode clean verify

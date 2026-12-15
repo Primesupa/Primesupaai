@@ -1,0 +1,21 @@
+@startuml
+title Save Address Book — Activity
+start
+if (Address book open?) then (yes)
+  if (Has unsaved changes?) then (yes)
+    :Choose Save or Save As;
+    if (Filename known?) then (yes)
+      :Write address book to current file;
+    else (no)
+      :Ask for destination filename;
+      :Write address book to destination;
+    endif
+    :Mark book as unchanged;
+  else (no)
+    :No action required;
+  endif
+else (no)
+  :Show "No address book is open";
+endif
+stop
+@enduml

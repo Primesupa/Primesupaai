@@ -1,0 +1,121 @@
+package studio.uml;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class AuthServiceTest {
+    @Test
+    void passwordPolicyRequiresTwelveToOneHundredTwentyEightCharacters() {
+        assertDoesNotThrow(() -> AuthService.validatePassword("correct-horse-12"));
+        assertThrows(AuthService.AuthException.class, () -> AuthService.validatePassword("short"));
+        assertThrows(AuthService.AuthException.class, () -> AuthService.validatePassword("x".repeat(129)));
+        assertThrows(AuthService.AuthException.class, () -> AuthService.validatePassword(null));
+    }
+
+    @Test
+    void emailIsTrimmedAndNormalizedBeforeStorage() {
+        assertEquals("ayoub+test@example.com", AuthService.normalizeEmail("  Ayoub+Test@Example.COM  "));
+        assertThrows(AuthService.AuthException.class, () -> AuthService.normalizeEmail("not-an-email"));
+    }
+
+    @Test
+    void displayNameRemovesMarkupAndControlCharacters() {
+        assertEquals("Ayoub", AuthService.cleanName("<Ayoub>" + (char) 0, "ayoub@example.com"));
+        assertEquals("ayoub", AuthService.cleanName(" ", "ayoub@example.com"));
+    }
+
+    @Test
+    void googleRequiresCredentialsAndTurnstileRequiresBothKeys() {
+        try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
+            AuthService withoutKeys = new AuthService(database, "", EmailService.disabled(), "otp-secret", "", "");
+            AuthService withKeys = new AuthService(database, "", EmailService.disabled(), "otp-secret",
+                "1x00000000000000000000AA", "1x0000000000000000000000000000000AA");
+            assertFalse(withoutKeys.googleConfigured());
+            assertFalse(withoutKeys.captchaEnabled());
+            assertTrue(withKeys.captchaEnabled());
+            assertFalse(withKeys.emailVerificationConfigured());
+        }
+    }
+
+    @Test
+    void googleOAuthCodeFlowRequiresBothClientIdAndServerSecret() {
+        try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
+            AuthService withoutSecret = new AuthService(database, "client-id", EmailService.disabled(),
+                "otp-secret", "", "", "");
+            assertFalse(withoutSecret.googleConfigured());
+            AuthService.AuthException error = assertThrows(AuthService.AuthException.class,
+                () -> withoutSecret.googleCodeLogin("code", "https://uml-studio-6lko.onrender.com", "127.0.0.1"));
+            assertTrue(error.getMessage().contains("GOOGLE_CLIENT_SECRET"));
+        }
+    }
+
+    @Test
+    void googleIdentityVerificationDoesNotRequireTurnstile() {
+        try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
+            AuthService auth = new AuthService(database, "", EmailService.disabled(), "otp-secret", "", "");
+            AuthService.AuthException error = assertThrows(AuthService.AuthException.class,
+                () -> auth.googleLogin("unused", "127.0.0.1", "localhost"));
+            assertEquals("Google sign-in is not configured yet.", error.getMessage());
+        }
+    }
+
+
+    @Test
+    void googleOnlyAccountsUseGoogleRecoveryNoticeInsteadOfPasswordReset() {
+        org.bson.Document googleOnly = new org.bson.Document("emailVerified", true)
+            .append("authProviders", java.util.List.of("google"));
+        org.bson.Document passwordAccount = new org.bson.Document("emailVerified", true)
+            .append("authProviders", java.util.List.of("google", "password"))
+            .append("passwordHash", "stored-hash");
+        org.bson.Document unverified = new org.bson.Document("emailVerified", false)
+            .append("authProviders", java.util.List.of("google"));
+
+        assertTrue(AuthService.isGoogleOnlyAccount(googleOnly));
+        assertFalse(AuthService.isGoogleOnlyAccount(passwordAccount));
+        assertFalse(AuthService.isGoogleOnlyAccount(unverified));
+        assertFalse(AuthService.isGoogleOnlyAccount(null));
+    }
+
+    @Test
+    void turnstileRejectsMissingTokensBeforeCallingCloudflare() {
+        try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
+            AuthService auth = new AuthService(database, "", EmailService.disabled(), "otp-secret",
+                "1x00000000000000000000AA", "1x0000000000000000000000000000000AA");
+            assertThrows(AuthService.AuthException.class, () -> auth.validateCaptcha("", "127.0.0.1", "localhost"));
+            assertThrows(AuthService.AuthException.class,
+                () -> auth.validateCaptcha("x".repeat(2049), "127.0.0.1", "localhost"));
+        }
+    }
+
+    @Test
+    void officialTurnstileTestKeyPairsPassAndFailSiteverify() {
+        try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
+            AuthService alwaysPass = new AuthService(database, "", EmailService.disabled(), "otp-secret",
+                "1x00000000000000000000AA", "1x0000000000000000000000000000000AA");
+            AuthService alwaysFail = new AuthService(database, "", EmailService.disabled(), "otp-secret",
+                "2x00000000000000000000AB", "2x0000000000000000000000000000000AA");
+
+            assertDoesNotThrow(() -> alwaysPass.validateCaptcha("XXXX.DUMMY.TOKEN.XXXX", "127.0.0.1", "localhost"));
+            assertThrows(AuthService.AuthException.class,
+                () -> alwaysFail.validateCaptcha("XXXX.DUMMY.TOKEN.XXXX", "127.0.0.1", "localhost"));
+        }
+    }
+
+    @Test
+    void rateLimiterBlocksTheThirteenthAttemptInAWindow() {
+        try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
+            AuthService auth = new AuthService(database, "");
+            for (int i = 0; i < 12; i++) auth.enforceRateLimit("test-ip");
+            assertThrows(AuthService.RateLimitException.class, () -> auth.enforceRateLimit("test-ip"));
+        }
+    }
+
+    @Test
+    void verificationDigestIsContextBoundAndDoesNotStoreTheCode() {
+        String digest = AuthService.otpDigest("stable-secret", "user@example.com", "verify", "123456");
+        assertEquals(digest, AuthService.otpDigest("stable-secret", "user@example.com", "verify", "123456"));
+        assertNotEquals(digest, AuthService.otpDigest("stable-secret", "user@example.com", "reset", "123456"));
+        assertNotEquals(digest, AuthService.otpDigest("stable-secret", "other@example.com", "verify", "123456"));
+        assertNotEquals(digest, AuthService.otpDigest("different-secret", "user@example.com", "verify", "123456"));
+    }
+}

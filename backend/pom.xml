@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>studio.uml</groupId><artifactId>uml-studio</artifactId><version>1.0.0</version>
+  <properties><maven.compiler.release>17</maven.compiler.release><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>
+  <dependencies>
+    <dependency><groupId>io.github.openhtmltopdf</groupId><artifactId>openhtmltopdf-pdfbox</artifactId><version>1.1.126</version></dependency>
+    <dependency><groupId>io.github.openhtmltopdf</groupId><artifactId>openhtmltopdf-rtl-support</artifactId><version>1.1.126</version></dependency>
+    <dependency><groupId>com.fasterxml.jackson.core</groupId><artifactId>jackson-databind</artifactId><version>2.17.2</version></dependency>
+    <dependency><groupId>org.mongodb</groupId><artifactId>mongodb-driver-sync</artifactId><version>5.15.0</version></dependency>
+    <dependency><groupId>com.google.api-client</groupId><artifactId>google-api-client</artifactId><version>2.9.2</version></dependency>
+    <dependency><groupId>com.sun.mail</groupId><artifactId>jakarta.mail</artifactId><version>2.0.1</version></dependency>
+    <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.10.3</version><scope>test</scope></dependency>
+  </dependencies>
+  <build><plugins>
+    <plugin>
+      <groupId>org.apache.maven.plugins</groupId><artifactId>maven-antrun-plugin</artifactId><version>3.1.0</version>
+      <executions><execution><id>download-verified-noto-fonts</id><phase>generate-resources</phase><goals><goal>run</goal></goals>
+        <configuration><target>
+          <mkdir dir="\${project.build.directory}/noto-download"/>
+          <mkdir dir="\${project.build.outputDirectory}/fonts"/>
+          <get src="https://github.com/notofonts/latin-greek-cyrillic/releases/download/NotoSans-v2.015/NotoSans-v2.015.zip" dest="\${project.build.directory}/noto-download/noto-sans.zip" skipexisting="true" quiet="true"/>
+          <checksum file="\${project.build.directory}/noto-download/noto-sans.zip" algorithm="SHA-256" property="noto.sans.sha256"/>
+          <length file="\${project.build.directory}/noto-download/noto-sans.zip" property="noto.sans.length"/>
+          <length file="\${project.build.directory}/noto-download/noto-sans.zip" property="noto.sans.length"/>
+          <echo message="Noto Sans archive SHA-256=${noto.sans.sha256}; bytes=${noto.sans.length}"/>
+          <condition property="noto.sans.verified"><equals arg1="${noto.sans.sha256}" arg2="0c34df072a3fa7efbb7cbf34950e1f971a4447cffe365d3a359e2d4089b958f5"/></condition>
+          <fail unless="noto.sans.verified" message="Noto Sans v2.015 SHA-256 verification failed."/>
+          <get src="https://github.com/notofonts/arabic/releases/download/NotoSansArabic-v2.013/NotoSansArabic-v2.013.zip" dest="\${project.build.directory}/noto-download/noto-sans-arabic.zip" skipexisting="true" quiet="true"/>
+          <checksum file="\${project.build.directory}/noto-download/noto-sans-arabic.zip" algorithm="SHA-256" property="noto.arabic.sha256"/>
+          <length file="\${project.build.directory}/noto-download/noto-sans-arabic.zip" property="noto.arabic.length"/>
+          <echo message="Noto Sans Arabic archive SHA-256=${noto.arabic.sha256}; bytes=${noto.arabic.length}"/>
+          <condition property="noto.arabic.verified"><equals arg1="${noto.arabic.sha256}" arg2="1301aceaea84c501cf2e6dcfb3182e2328c8eae5725817fcb239672bda7154f1"/></condition>
+          <fail unless="noto.arabic.verified" message="Noto Sans Arabic v2.013 SHA-256 verification failed."/>
+          <unzip src="\${project.build.directory}/noto-download/noto-sans.zip" dest="\${project.build.directory}/noto-download/latin"/>
+          <unzip src="\${project.build.directory}/noto-download/noto-sans-arabic.zip" dest="\${project.build.directory}/noto-download/arabic"/>
+          <copy todir="\${project.build.outputDirectory}/fonts" flatten="true">
+            <fileset dir="\${project.build.directory}/noto-download/latin"><include name="**/NotoSans-Regular.ttf"/><include name="**/NotoSans-Bold.ttf"/><include name="**/NotoSans-Italic.ttf"/></fileset>
+            <fileset dir="\${project.build.directory}/noto-download/arabic"><include name="**/NotoSansArabic-Regular.ttf"/><include name="**/NotoSansArabic-Bold.ttf"/></fileset>
+          </copy>
+          <checksum file="\${project.build.outputDirectory}/fonts/NotoSans-Regular.ttf" algorithm="SHA-256" property="font.noto.regular.sha256"/>
+          <checksum file="\${project.build.outputDirectory}/fonts/NotoSans-Bold.ttf" algorithm="SHA-256" property="font.noto.bold.sha256"/>
+          <checksum file="\${project.build.outputDirectory}/fonts/NotoSans-Italic.ttf" algorithm="SHA-256" property="font.noto.italic.sha256"/>
+          <checksum file="\${project.build.outputDirectory}/fonts/NotoSansArabic-Regular.ttf" algorithm="SHA-256" property="font.noto.arabic.regular.sha256"/>
+          <checksum file="\${project.build.outputDirectory}/fonts/NotoSansArabic-Bold.ttf" algorithm="SHA-256" property="font.noto.arabic.bold.sha256"/>
+          <echo message="NotoSans-Regular.ttf SHA-256=${font.noto.regular.sha256}"/>
+          <echo message="NotoSans-Bold.ttf SHA-256=${font.noto.bold.sha256}"/>
+          <echo message="NotoSans-Italic.ttf SHA-256=${font.noto.italic.sha256}"/>
+          <echo message="NotoSansArabic-Regular.ttf SHA-256=${font.noto.arabic.regular.sha256}"/>
+          <echo message="NotoSansArabic-Bold.ttf SHA-256=${font.noto.arabic.bold.sha256}"/>
+          <condition property="font.regular.verified"><equals arg1="${font.noto.regular.sha256}" arg2="f5f552c8c5edb61fe6efb824baf4d4de47b1a8689ab4925ff43f7bd6a4ebece5"/></condition>
+          <condition property="font.bold.verified"><equals arg1="${font.noto.bold.sha256}" arg2="3a08a47daa00cade516425c15c57615aef2fd418ec9811a7b9f465088f92cc05"/></condition>
+          <condition property="font.italic.verified"><equals arg1="${font.noto.italic.sha256}" arg2="126522ae1bb9cd92120287fc47dfc74ef981e73931d93e52c565fb7e09b2d74a"/></condition>
+          <condition property="font.arabic.regular.verified"><equals arg1="${font.noto.arabic.regular.sha256}" arg2="7ed3fe069312aceac454f17cf613a30f95271d6ed7ce58005ed4d016bd3823d7"/></condition>
+          <condition property="font.arabic.bold.verified"><equals arg1="${font.noto.arabic.bold.sha256}" arg2="5ccd1a8914f7c7e8aa8050f2c7c37b10fc5e855f06583c2a2248a436aad3fc0f"/></condition>
+          <fail unless="font.regular.verified" message="Noto Sans Regular font SHA-256 verification failed."/>
+          <fail unless="font.bold.verified" message="Noto Sans Bold font SHA-256 verification failed."/>
+          <fail unless="font.italic.verified" message="Noto Sans Italic font SHA-256 verification failed."/>
+          <fail unless="font.arabic.regular.verified" message="Noto Sans Arabic Regular font SHA-256 verification failed."/>
+          <fail unless="font.arabic.bold.verified" message="Noto Sans Arabic Bold font SHA-256 verification failed."/>
+          <available file="\${project.build.outputDirectory}/fonts/NotoSans-Regular.ttf" property="font.regular"/>
+          <available file="\${project.build.outputDirectory}/fonts/NotoSans-Bold.ttf" property="font.bold"/>
+          <available file="\${project.build.outputDirectory}/fonts/NotoSans-Italic.ttf" property="font.italic"/>
+          <available file="\${project.build.outputDirectory}/fonts/NotoSansArabic-Regular.ttf" property="font.arabic.regular"/>
+          <available file="\${project.build.outputDirectory}/fonts/NotoSansArabic-Bold.ttf" property="font.arabic.bold"/>
+          <fail unless="font.regular" message="Pinned Noto Sans Regular font missing from release archive."/>
+          <fail unless="font.bold" message="Pinned Noto Sans Bold font missing from release archive."/>
+          <fail unless="font.italic" message="Pinned Noto Sans Italic font missing from release archive."/>
+          <fail unless="font.arabic.regular" message="Pinned Noto Sans Arabic Regular font missing from release archive."/>
+          <fail unless="font.arabic.bold" message="Pinned Noto Sans Arabic Bold font missing from release archive."/>
+        </target></configuration>
+      </execution></executions>
+    </plugin>
+    <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version></plugin>
+    <plugin><groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId><version>3.3.0</version><configuration><mainClass>studio.uml.Main</mainClass></configuration></plugin>
+    <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.2.5</version></plugin>
+  </plugins></build>
+</project>

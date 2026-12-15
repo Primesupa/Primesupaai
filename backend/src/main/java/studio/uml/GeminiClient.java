@@ -1,0 +1,419 @@
+package studio.uml;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.io.IOException;
+import java.io.PipedInputStream;
+import java.io.PipedOutputStream;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.List;
+import java.time.Duration;
+
+/** Gemini transport plus a bounded native function-calling loop. */
+public final class GeminiClient {
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final int MAX_TOOL_ROUNDS = 6;
+    private static final int MAX_TOOL_CALLS = 8;
+    private final String key;
+    private volatile String model;
+    private final HttpClient http;
+    private final String endpointBase;
+
+    public GeminiClient(String key, String model) {
+        this(key, model, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build(),
+            "https://generativelanguage.googleapis.com/v1beta/models/");
+    }
+
+    GeminiClient(String key, String model, HttpClient http, String endpointBase) {
+        this.key = key == null ? "" : key.strip();
+        this.model = model == null || model.isBlank() ? "gemini-3.5-flash-lite" : model.strip();
+        this.http = java.util.Objects.requireNonNull(http);
+        this.endpointBase = java.util.Objects.requireNonNull(endpointBase);
+    }
+
+    public boolean isConfigured() { return !key.isBlank(); }
+
+    public String modelName() { return model; }
+
+    /**
+     * Verifies the configured model against Google's live ListModels API.
+     * If it is unavailable for generateContent, select a listed Flash model.
+     */
+    public String verifyModelAvailability() throws Exception {
+        if (key.isBlank()) return "not-configured";
+        int marker = endpointBase.lastIndexOf("/models/");
+        if (marker < 0) throw new IllegalStateException("GEMINI_MODEL_LIST_ENDPOINT_INVALID");
+        URI uri = URI.create(endpointBase.substring(0, marker) + "/models?pageSize=100");
+        HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(12))
+            .header("x-goog-api-key", key).GET().build();
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw new IllegalStateException("GEMINI_MODEL_LIST_HTTP_" + response.statusCode());
+        }
+        JsonNode models = JSON.readTree(response.body()).path("models");
+        if (!models.isArray()) throw new IllegalStateException("GEMINI_MODEL_LIST_INVALID");
+        String configuredName = model.startsWith("models/") ? model : "models/" + model;
+        for (JsonNode candidate : models) {
+            if (configuredName.equals(candidate.path("name").asText())
+                && supportsGenerateContent(candidate)) {
+                System.out.println("Gemini model verified: " + configuredName + " supports generateContent.");
+                return "available";
+            }
+        }
+
+        String selected = null;
+        String[] preferred = {
+            "models/gemini-3.1-flash-lite-preview",
+            "models/gemini-2.5-flash-lite",
+            "models/gemini-2.0-flash-lite",
+            "models/gemini-2.5-flash",
+            "models/gemini-2.0-flash"
+        };
+        for (String preferredName : preferred) {
+            for (JsonNode candidate : models) {
+                if (preferredName.equals(candidate.path("name").asText())
+                    && supportsGenerateContent(candidate)) {
+                    selected = preferredName;
+                    break;
+                }
+            }
+            if (selected != null) break;
+        }
+        if (selected == null) {
+            for (JsonNode candidate : models) {
+                String name = candidate.path("name").asText();
+                if (name.contains("flash") && supportsGenerateContent(candidate)) {
+                    selected = name;
+                    break;
+                }
+            }
+        }
+        if (selected == null) throw new IllegalStateException("GEMINI_NO_AVAILABLE_FLASH_MODEL");
+        model = selected.substring("models/".length());
+        System.err.println("Configured Gemini model is unavailable for generateContent; using verified model "
+            + selected + ".");
+        return "fallback-selected";
+    }
+
+    /** Sends a minimal, private, tool-free request to verify actual generation access. */
+    /** Exercises a real Gemini functionCall -> functionResponse -> final text round trip. */
+    public String verifyFunctionCalling() throws Exception {
+        if (key.isBlank()) return "not-configured";
+        AgentToolRegistry registry = new AgentToolRegistry(new CalculatorTool(),
+            new UnitConversionTool(), new WebResearchTool(""));
+        ArrayNode contents = buildContents(JSON.createArrayNode(),
+            "You must call the calculate tool with expression 2 + 2. Do not calculate it yourself. "
+                + "After receiving the tool result, reply with only the result.", null);
+        String system = "This is a backend function-calling verification. Follow the tool instruction exactly.";
+        JsonNode functionTurn = request(system, contents, registry, true);
+        ArrayNode responses = JSON.createArrayNode();
+        int calls = 0;
+        for (JsonNode part : functionTurn.path("parts")) {
+            JsonNode call = part.path("functionCall");
+            if (!call.isObject()) continue;
+            calls++;
+            String name = call.path("name").asText("");
+            if (!"calculate".equals(name)) throw new IllegalStateException("GEMINI_SMOKE_UNEXPECTED_TOOL");
+            ObjectNode result = registry.execute(name, call.path("args"));
+            if (result.has("error")) throw new IllegalStateException("GEMINI_SMOKE_TOOL_EXECUTION_FAILED");
+            ObjectNode responsePart = responses.addObject().putObject("functionResponse");
+            responsePart.put("name", name);
+            responsePart.set("response", result);
+        }
+        if (calls == 0) throw new IllegalStateException("GEMINI_SMOKE_FUNCTION_CALL_NOT_ISSUED");
+        contents.add(functionTurn.deepCopy());
+        contents.addObject().put("role", "user").set("parts", responses);
+        JsonNode finalTurn = request(system + " Return the tool result only; do not call another tool.",
+            contents, registry, false);
+        if (containsFunctionCall(finalTurn)) throw new IllegalStateException("GEMINI_SMOKE_FUNCTION_LOOP");
+        String answer = extractText(finalTurn);
+        if (!answer.contains("4")) throw new IllegalStateException("GEMINI_SMOKE_FUNCTION_RESULT_MISMATCH");
+        System.out.println("Gemini function-calling round-trip smoke test: passed.");
+        return answer;
+    }
+
+    public String verifyGenerateContent() throws Exception {
+        if (key.isBlank()) return "not-configured";
+        ObjectNode body = JSON.createObjectNode();
+        body.putObject("systemInstruction").putArray("parts").addObject()
+            .put("text", "You are performing a connectivity check. Reply with exactly OK.");
+        body.putArray("contents").addObject().put("role", "user")
+            .putArray("parts").addObject().put("text", "OK?");
+        HttpRequest request = HttpRequest.newBuilder(URI.create(endpointBase + model + ":generateContent"))
+            .timeout(Duration.ofSeconds(20)).header("x-goog-api-key", key)
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw providerError(response.statusCode(), response.body());
+        }
+        JsonNode candidate = JSON.readTree(response.body()).path("candidates").path(0).path("content");
+        String text = extractText(candidate);
+        System.out.println("Gemini generateContent smoke test: passed.");
+        return text;
+    }
+
+    private static boolean supportsGenerateContent(JsonNode model) {
+        for (JsonNode method : model.path("supportedGenerationMethods")) {
+            if ("generateContent".equals(method.asText())) return true;
+        }
+        return false;
+    }
+
+    /** A tiny, tool-free title request using the already verified configured Gemini model. */
+    public String generateConversationTitle(ChatTitleService.TitlePrompt prompt) throws Exception {
+        if (key.isBlank()) throw new IllegalStateException("GEMINI_NOT_CONFIGURED");
+        ObjectNode body = JSON.createObjectNode();
+        body.putObject("systemInstruction").putArray("parts").addObject()
+            .put("text", prompt.systemInstruction());
+        body.putArray("contents").addObject().put("role", "user")
+            .putArray("parts").addObject().put("text", prompt.userContent());
+        body.putObject("generationConfig").put("temperature", 0.1).put("maxOutputTokens", 20);
+        HttpRequest request = HttpRequest.newBuilder(URI.create(endpointBase + model + ":generateContent"))
+            .timeout(Duration.ofSeconds(6)).header("x-goog-api-key", key)
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw providerError(response.statusCode(), response.body());
+        }
+        JsonNode candidate = JSON.readTree(response.body()).path("candidates").path(0).path("content");
+        if (!candidate.isObject() || !candidate.path("parts").isArray()) {
+            throw new IllegalStateException("GEMINI_EMPTY_RESPONSE");
+        }
+        return extractText(candidate);
+    }
+
+    public String complete(String systemPrompt, JsonNode history, String userText,
+                           String imageData, AgentToolRegistry tools) throws Exception {
+        return completeWithAttachments(systemPrompt, history, userText,
+            imageData == null ? List.of() : List.of(imageData), tools);
+    }
+
+    public String completeWithAttachments(String systemPrompt, JsonNode history, String userText,
+                                          List<String> imageData, AgentToolRegistry tools) throws Exception {
+        if (key.isBlank()) throw new IllegalStateException("GEMINI_NOT_CONFIGURED");
+        ArrayNode contents = buildContentsWithImages(history, userText, imageData == null ? List.of() : imageData);
+        int executedCalls = 0;
+
+        for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
+            JsonNode candidateContent;
+            try {
+                candidateContent = request(systemPrompt, contents, tools, true);
+            } catch (IllegalStateException toolRequestError) {
+                String code = toolRequestError.getMessage() == null ? "" : toolRequestError.getMessage();
+                if (!code.startsWith("GEMINI_400")) throw toolRequestError;
+                // Tool declarations are optional capabilities: a schema/API rejection must not take chat offline.
+                System.err.println("Gemini tool request rejected (GEMINI_400); retrying this turn without tools.");
+                candidateContent = request(systemPrompt, contents, tools, false);
+            }
+            ArrayNode responses = JSON.createArrayNode();
+            int callsThisRound = 0;
+            for (JsonNode part : candidateContent.path("parts")) {
+                JsonNode call = part.path("functionCall");
+                if (!call.isObject()) continue;
+                callsThisRound++;
+                String name = call.path("name").asText("");
+                ObjectNode result;
+                if (executedCalls >= MAX_TOOL_CALLS) {
+                    result = JSON.createObjectNode().put("error",
+                        "The safe tool-call budget for this request has been reached. Summarize the results already available.");
+                } else {
+                    result = tools.execute(name, call.path("args"));
+                    executedCalls++;
+                }
+                ObjectNode responsePart = responses.addObject().putObject("functionResponse");
+                responsePart.put("name", name);
+                responsePart.set("response", result);
+            }
+
+            if (callsThisRound == 0) return extractText(candidateContent);
+            // Preserve the model's complete tool-call message, including Gemini thought signatures.
+            contents.add(candidateContent.deepCopy());
+            contents.addObject().put("role", "user").set("parts", responses);
+        }
+
+        // Give Gemini one final synthesis turn with tool use disabled after the bounded loop.
+        JsonNode finalContent = request(systemPrompt
+            + "\n\nThe tool-call budget has been reached. Do not request more tools; answer using the evidence already returned and clearly state any remaining limitation.",
+            contents, tools, false);
+        if (containsFunctionCall(finalContent)) {
+            throw new IllegalStateException("GEMINI_TOOL_LIMIT");
+        }
+        return extractText(finalContent);
+    }
+
+    private JsonNode request(String systemPrompt, ArrayNode contents,
+                             AgentToolRegistry tools, boolean allowTools) throws Exception {
+        ObjectNode body = JSON.createObjectNode();
+        body.putObject("systemInstruction").putArray("parts").addObject().put("text", systemPrompt);
+        // Keep model defaults: Gemini Flash-Lite ignores/rejects several custom sampling settings.
+        body.set("contents", contents.deepCopy());
+        if (allowTools) {
+            body.set("tools", tools.declarations());
+            body.putObject("toolConfig").putObject("functionCallingConfig").put("mode", "AUTO");
+        }
+
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(
+            endpointBase + model + ":generateContent"))
+            .timeout(Duration.ofSeconds(55))
+            .header("x-goog-api-key", key)
+            .header("Content-Type", "application/json");
+        HttpResponse<String> response = sendJsonStreaming(request, body);
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw providerError(response.statusCode(), response.body());
+        }
+        JsonNode root = JSON.readTree(response.body());
+        JsonNode candidate = root.path("candidates").path(0).path("content");
+        if (!candidate.isObject() || !candidate.path("parts").isArray()) {
+            throw new IllegalStateException("GEMINI_EMPTY_RESPONSE");
+        }
+        return candidate;
+    }
+
+    public String transcribeAudio(byte[] audio, String mimeType) throws Exception {
+        if (key.isBlank()) throw new IllegalStateException("GEMINI_NOT_CONFIGURED");
+        if (audio == null || audio.length == 0) throw new IllegalArgumentException("AUDIO_EMPTY");
+        String instruction = "Transcribe exactly what is said, in the language(s) spoken. The speaker may mix English, French, Darija/Arabic in one sentence; keep each word in the language it was spoken, using its normal script. Return only the transcript.";
+        ObjectNode body = JSON.createObjectNode();
+        ArrayNode contents = body.putArray("contents");
+        ArrayNode parts = contents.addObject().put("role", "user").putArray("parts");
+        parts.addObject().put("text", instruction);
+        parts.addObject().putObject("inlineData")
+            .put("mimeType", mimeType)
+            .put("data", java.util.Base64.getEncoder().encodeToString(audio));
+        HttpRequest request = HttpRequest.newBuilder(URI.create(endpointBase + model + ":generateContent"))
+            .timeout(Duration.ofSeconds(55))
+            .header("x-goog-api-key", key)
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw providerError(response.statusCode(), response.body());
+        }
+        JsonNode candidate = JSON.readTree(response.body()).path("candidates").path(0).path("content");
+        if (!candidate.isObject() || !candidate.path("parts").isArray()) {
+            throw new IllegalStateException("GEMINI_EMPTY_RESPONSE");
+        }
+        String transcript = extractText(candidate).strip();
+        if (transcript.isBlank()) throw new IllegalStateException("GEMINI_EMPTY_TRANSCRIPT");
+        return transcript;
+    }
+
+    private static ArrayNode buildContents(JsonNode history, String userText, String imageData) {
+        return buildContentsWithImages(history, userText, imageData == null ? List.of() : List.of(imageData));
+    }
+
+
+    private HttpResponse<String> sendJsonStreaming(HttpRequest.Builder builder, JsonNode body) throws IOException, InterruptedException {
+        PipedInputStream input = new PipedInputStream(64 * 1024);
+        PipedOutputStream output = new PipedOutputStream(input);
+        CompletableFuture<Void> writer = CompletableFuture.runAsync(() -> {
+            try (output) { JSON.writeValue(output, body); }
+            catch (IOException error) { throw new CompletionException(error); }
+        });
+        try {
+            HttpRequest request = builder.POST(HttpRequest.BodyPublishers.ofInputStream(() -> input)).build();
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            try { writer.get(1, TimeUnit.SECONDS); }
+            catch (TimeoutException | java.util.concurrent.ExecutionException earlyResponse) {
+                try { input.close(); } catch (IOException ignored) { }
+                writer.cancel(true);
+            }
+            return response;
+        } catch (CompletionException error) {
+            Throwable cause = error.getCause();
+            throw new IOException("Could not stream Gemini request JSON.", cause == null ? error : cause);
+        } finally {
+            try { input.close(); } catch (IOException ignored) { }
+            if (!writer.isDone()) writer.cancel(true);
+        }
+    }
+
+    private static ArrayNode buildContentsWithImages(JsonNode history, String userText, List<String> imageData) {
+        ArrayNode contents = JSON.createArrayNode();
+        if (history != null && history.isArray()) {
+            int start = Math.max(0, history.size() - 6);
+            int chars = 0;
+            String previousRole = "";
+            for (int i = start; i < history.size(); i++) {
+                JsonNode item = history.get(i);
+                String role = item.path("role").asText("");
+                String text = item.path("content").asText("");
+                if (!( "user".equals(role) || "assistant".equals(role)) || text.isBlank()
+                    || text.length() > 1400 || chars + text.length() > 5000) continue;
+                if (contents.isEmpty() && !"user".equals(role)) continue;
+                if (role.equals(previousRole)) continue;
+                ObjectNode turn = contents.addObject()
+                    .put("role", "assistant".equals(role) ? "model" : "user");
+                turn.putArray("parts").addObject().put("text", text);
+                previousRole = role;
+                chars += text.length();
+            }
+            // The new prompt is a user turn; discard an incomplete trailing user turn.
+            if (!contents.isEmpty() && "user".equals(previousRole)) contents.remove(contents.size() - 1);
+        }
+        ObjectNode current = contents.addObject().put("role", "user");
+        ArrayNode parts = current.putArray("parts");
+        parts.addObject().put("text", userText);
+        for (String image : imageData) {
+            if (image == null || image.isBlank()) continue;
+            int comma = image.indexOf(',');
+            if (comma < 0) throw new IllegalArgumentException("Invalid image attachment.");
+            String mime = image.substring(5, image.indexOf(';'));
+            if ("application/pdf".equals(mime)) {
+                parts.addObject().putObject("inline_data").put("mime_type", mime)
+                    .put("data", image.substring(comma + 1));
+            } else {
+                parts.addObject().putObject("inlineData").put("mimeType", mime)
+                    .put("data", image.substring(comma + 1));
+            }
+        }
+        return contents;
+    }
+
+    private static boolean containsFunctionCall(JsonNode content) {
+        for (JsonNode part : content.path("parts")) {
+            if (part.path("functionCall").isObject()) return true;
+        }
+        return false;
+    }
+
+    private static String extractText(JsonNode content) {
+        StringBuilder answer = new StringBuilder();
+        for (JsonNode part : content.path("parts")) {
+            if (part.hasNonNull("text")) answer.append(part.path("text").asText());
+        }
+        if (answer.isEmpty()) throw new IllegalStateException("GEMINI_EMPTY_RESPONSE");
+        return answer.toString();
+    }
+
+    private static IllegalStateException providerError(int status, String responseBody) {
+        String detail = switch (status) {
+            case 400 -> "GEMINI_400";
+            case 401, 403 -> "GEMINI_AUTH";
+            case 404 -> "GEMINI_404";
+            case 429 -> "GEMINI_FREE_LIMIT";
+            default -> status >= 500 ? "GEMINI_UNAVAILABLE" : "GEMINI_REQUEST_REJECTED";
+        };
+        // Keep only Google's short diagnostic message; never log the raw response or request body.
+        String message = "";
+        try {
+            message = JSON.readTree(responseBody).path("error").path("message").asText("");
+        } catch (Exception ignored) { }
+        message = message.replaceAll("[\\r\\n\\t]+", " ")
+            .replaceAll("AIza[0-9A-Za-z_-]{20,}", "[redacted-key]")
+            .replaceAll("(?i)(api[_ -]?key|authorization|bearer)\\s*[:=]\\s*[^ ,;]+", "$1=[redacted]");
+        if (message.length() > 400) message = message.substring(0, 400);
+        return new IllegalStateException(detail + (message.isBlank() ? "" : ": " + message));
+    }
+}

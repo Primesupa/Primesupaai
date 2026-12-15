@@ -1,0 +1,8 @@
+.git
+.github
+.vscode
+.env
+.env.*
+**/target
+workspace
+teacher-materials/**/*.zip

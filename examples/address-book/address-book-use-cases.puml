@@ -1,0 +1,32 @@
+@startuml
+left to right direction
+actor "Address Book User" as User
+rectangle "Address Book Application" {
+  usecase "Create address book" as Create
+  usecase "Open address book" as Open
+  usecase "Save address book" as Save
+  usecase "Save address book as" as SaveAs
+  usecase "Close address book" as Close
+  usecase "Manage contacts" as Contacts
+  usecase "Sort contacts" as Sort
+  usecase "Print mailing labels" as Labels
+  usecase "Save current changes" as SaveChanges
+}
+User --> Create
+User --> Open
+User --> Save
+User --> SaveAs
+User --> Close
+User --> Contacts
+User --> Sort
+User --> Labels
+SaveChanges ..> Open : <<extend>>
+SaveChanges ..> Close : <<extend>>
+note right of SaveChanges
+  Extension condition:
+  the current address book has unsaved changes
+end note
+note bottom of Open
+  Only one address book may be open at a time.
+end note
+@enduml
