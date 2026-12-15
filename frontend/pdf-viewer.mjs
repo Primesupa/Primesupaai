@@ -1,17 +1,15 @@
 import * as pdfjsLib from "/vendor/pdfjs/6.5.438/build/pdf.mjs";
 import { clampZoom, pageVisibilityWindow, shouldReleasePage, MAX_CONCURRENT_PDF_RENDERS } from "./pdf-viewer-state.mjs";
+import { $, resolveViewerElements } from "./pdf-viewer-dom.mjs";
 
 const VENDOR="/vendor/pdfjs/6.5.438/";
 pdfjsLib.GlobalWorkerOptions.workerSrc=VENDOR+"build/pdf.worker.mjs";
 const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
-export const $=(selector,root)=>{const element=root?.querySelector(selector);if(!element)throw new Error("PDF viewer element "+selector+" not found");return element;};
+
 const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onController}){
-  const scroll=$("#pdfViewerScroll",root),pagesHost=$("#pdfViewerPages",root),thumbs=$("#pdfViewerThumbnails",root);
-  const loading=$("#pdfViewerLoading",root),errorPanel=$("#pdfViewerError",root),progress=$("#pdfViewerProgress",root);
-  const pageInput=$("#pdfViewerPageInput",root),pageTotal=$("#pdfViewerPageTotal",root),live=$("#pdfViewerLive",root);
-  const controls=$("#pdfViewerControls",root),rail=$("#pdfViewerRail",root);
+  const {scroll,pagesHost,thumbs,loading,errorPanel,progress,pageInput,pageTotal,live,controls,rail}=resolveViewerElements(root);
   loading.hidden=false;progress.hidden=false;errorPanel.hidden=true;pagesHost.replaceChildren();thumbs.replaceChildren();
   const aborter=new AbortController(),renderQueue=[],renderTasks=new Map(),rendered=new Set(),thumbRendered=new Set();
   let pdf=null,loadingTask=null,closed=false,loadTimeoutId=null,activeRenders=0,currentPage=1,zoom=1,fitMode="width",pageInfo=[],intersection=null,thumbObserver=null,removalObserver=null,idleTimer=null,raf=0,lastTap=0,pinchStart=0,pinchZoom=1;
