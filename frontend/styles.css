@@ -2544,7 +2544,7 @@ img[src="/brand-mark.svg"]{object-fit:contain}
 @keyframes generation-aurora-drift{0%{transform:translate3d(-2%,1%,0) scale(.96);opacity:.66}100%{transform:translate3d(2%,-1%,0) scale(1.06);opacity:1}}
 @keyframes generation-shimmer{0%,55%{transform:translate3d(0,0,0) skewX(-18deg);opacity:0}65%{opacity:.7}100%{transform:translate3d(520%,0,0) skewX(-18deg);opacity:0}}
 @media(max-width:680px){.generation-loader{width:100%;border-radius:16px}.generation-loader-header{padding:12px 14px}.generation-loader-footer{padding:11px 14px 13px}}
-@media(prefers-reduced-motion:reduce){.generation-loader-aurora,.generation-loader-shimmer{animation:none!important}.generation-loader-status,.generation-loader-result{transition:opacity .18s ease-out,filter .18s ease-out,transform .18s ease-out}.generation-loader-result{filter:none;transform:none}.generation-loader-progress i{transition:none}}
+@media(prefers-reduced-motion:reduce){.generation-loader-aurora,.generation-loader-shimmer{animation:none!important}.generation-loader-status,.generation-loader-result{transition:opacity .18s ease-out,filter .18s ease-out,transform .18s ease-out}.generation-loader-result{filter:none;transform:none}.generation-loader-status.is-changing{transform:none}.generation-loader-progress i{transition:none}}
 /* Generated images */
 .generated-image-skeleton{width:min(100%,520px);display:grid;gap:12px;padding:12px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
 .generated-image-skeleton-art{width:100%;aspect-ratio:1/1;border-radius:11px;background:linear-gradient(100deg,var(--surface-soft) 20%,var(--surface-hover) 42%,var(--surface-soft) 64%);background-size:220% 100%;animation:image-skeleton-pulse 1.4s ease-in-out infinite}

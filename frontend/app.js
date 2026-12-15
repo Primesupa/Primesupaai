@@ -1177,6 +1177,7 @@ async function submit(text, attachmentOverride = null) {
         return;
       }
       preloadedImage = await preloadGeneratedImage(validImageIds[0], messageText);
+      if (imageGenerationPanel.signal.aborted) return;
     }
     const reply = normalizeAssistantText(data.imageError ? "Image creation failed: " + data.imageError : (data.pdf?.message || data.reply || "The assistant returned an empty response."));
     const assistantMessageId = crypto.randomUUID();
