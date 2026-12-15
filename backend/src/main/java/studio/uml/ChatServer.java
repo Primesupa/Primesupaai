@@ -2388,7 +2388,7 @@ public final class ChatServer {
             return;
         }
         String type = file.toString().endsWith(".css") ? "text/css"
-            : file.toString().endsWith(".js") ? "text/javascript"
+            : file.toString().endsWith(".mjs") || file.toString().endsWith(".js") ? "text/javascript"
             : file.toString().endsWith(".svg") ? "image/svg+xml"
             : file.toString().endsWith(".json") ? "application/json" : "text/html";
         try {

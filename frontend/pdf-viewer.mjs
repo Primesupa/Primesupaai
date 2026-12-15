@@ -12,6 +12,7 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
   const loading=$("#pdfViewerLoading",root),errorPanel=$("#pdfViewerError",root),progress=$("#pdfViewerProgress",root);
   const pageInput=$("#pdfViewerPageInput",root),pageTotal=$("#pdfViewerPageTotal",root),live=$("#pdfViewerLive",root);
   const controls=$("#pdfViewerControls",root),rail=$("#pdfViewerRail",root);
+  loading.hidden=false;progress.hidden=false;errorPanel.hidden=true;pagesHost.replaceChildren();thumbs.replaceChildren();
   const aborter=new AbortController(),renderQueue=[],renderTasks=new Map(),rendered=new Set(),thumbRendered=new Set();
   let pdf=null,loadingTask=null,closed=false,activeRenders=0,currentPage=1,zoom=1,fitMode="width",pageInfo=[],intersection=null,thumbObserver=null,removalObserver=null,idleTimer=null,raf=0,lastTap=0,pinchStart=0,pinchZoom=1;
   const cleanupObservers=()=>{intersection?.disconnect();thumbObserver?.disconnect();};
@@ -221,7 +222,17 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
   scroll.addEventListener("dblclick",onDoubleTap);
   scroll.addEventListener("touchstart",touchStart,{passive:true});scroll.addEventListener("touchmove",touchMove,{passive:true});scroll.addEventListener("touchend",touchEnd,{passive:true});
   document.addEventListener("keydown",keydown);modal.addEventListener("keydown",trap);window.addEventListener("resize",onResize);
+  let timeoutId;
+  const timeoutPromise=new Promise((_,reject)=>{
+    timeoutId=window.setTimeout(()=>{
+      const timeoutError=Object.assign(new Error("The PDF took more than 30 seconds to prepare. Retry or download the document."),{kind:"timeout"});
+      aborter.abort();
+      if(loadingTask)loadingTask.destroy().catch(()=>{});
+      reject(timeoutError);
+    },30000);
+  });
   try{
+    await Promise.race([(async()=>{
     const response=await fetch("/api/files/"+encodeURIComponent(id),{credentials:"same-origin",signal:aborter.signal});
     if(response.status===404||response.status===410)throw Object.assign(new Error("This PDF may have expired or is no longer available. You can still try downloading it."),{kind:"expired"});
     if(!response.ok)throw Object.assign(new Error("We couldn't retrieve this PDF. Check your connection and try again."),{kind:"network"});
@@ -242,15 +253,18 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
       const button=document.createElement("button");button.type="button";button.className="pdf-viewer-thumb";button.dataset.page=String(i);button.setAttribute("aria-label","Go to page "+i);button.append(Object.assign(document.createElement("div"),{className:"pdf-viewer-thumb-skeleton"}),Object.assign(document.createElement("span"),{textContent:String(i)}));button.addEventListener("click",()=>{scrollToPage(i);rail.classList.remove("is-mobile-open");});thumbs.append(button);
     }
     reveal();showControls();
+    })(),timeoutPromise]);
   }catch(err){
     if(closed||err?.name==="AbortError")return controller;
-    if(err?.kind==="network"&&err.message.includes("retrieve"))setError("Connection problem",err.message,true);
-    else if(err?.kind==="expired")setError("This PDF is no longer available",err.message,false);
-    else if(err?.name==="PasswordException")setError("This PDF is password-protected","This document needs a password. Download it and open it with a PDF reader.",false);
+    if(err?.kind==="timeout")setError("This PDF is taking too long",err.message,true);
+    else if(err?.kind==="network"&&err.message.includes("retrieve"))setError("Connection problem",err.message,true);
+    else if(err?.kind==="expired")setError("This PDF is no longer available",err.message,true);
+    else if(err?.name==="PasswordException")setError("This PDF is password-protected","This document needs a password. Download it and open it with a PDF reader.",true);
     else if(err?.kind==="network")setError("Connection problem",err.message,true);
-    else if(/worker|wasm|module/i.test(String(err?.message||""))&&onFallback){onFallback();return controller;}
-    else setError("This PDF could not be opened","The file may be damaged or use a feature this viewer cannot display. Try downloading it.",false);
-    console.warn("PDF document viewer error:",err);
+    else setError("This PDF could not be opened","The file may be damaged or use a feature this viewer cannot display. Try downloading it.",true);
+    console.error("PDF viewer initialization failed:",err);
+  }finally{
+    window.clearTimeout(timeoutId);
   }
   return controller;
 }

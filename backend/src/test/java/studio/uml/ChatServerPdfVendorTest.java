@@ -41,4 +41,26 @@ class ChatServerPdfVendorTest {
             }
         }
     }
+
+    @Test
+    void servesFrontendJavaScriptModulesWithJavaScriptMimeType() throws Exception {
+        Path frontend = Files.createTempDirectory("primesupa-static-module");
+        Files.writeString(frontend.resolve("pdf-viewer.mjs"), "export const viewerReady = true;");
+        ChatServer server = new ChatServer(null, null, frontend, "", MongoDatabaseService.disabled());
+        server.start(0);
+        try {
+            HttpClient client = HttpClient.newHttpClient();
+            URI module = URI.create("http://127.0.0.1:" + server.boundPort() + "/pdf-viewer.mjs");
+            HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder(module).GET().build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, response.statusCode());
+            assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("text/javascript"));
+            assertTrue(response.body().contains("viewerReady"));
+        } finally {
+            server.stop();
+            try (Stream<Path> paths = Files.walk(frontend)) {
+                for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
+            }
+        }
+    }
 }
