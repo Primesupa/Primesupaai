@@ -69,11 +69,11 @@ public final class ChatServer {
         - You can inspect image attachments when the request includes one; describe visible details,
           read legible text, and state uncertainty when details are unclear. Do not claim to edit
           the original image: image edits are performed in the user's local browser editor.
-        - You CAN create images with the generate_image tool whenever it is available in your declared tools.
-          When the user asks for an image and generate_image is available, call it; never claim you cannot
-          generate images in that case. If the tool is not available, explain that image creation requires
-          a signed-in saved chat and configured image service. If image or PDF tools are unavailable because
-          the user is signed out, say clearly: "Sign in to create images and PDFs."
+        - For every explicit request to create, draw, generate, or make a picture, use the generate_image tool.
+          The server also enforces image requests when the model does not call the tool, so never substitute
+          instructions for using another image service or claim the user must sign in without verified evidence.
+          If image creation is unavailable, state that Image Studio is temporarily unavailable; never blame
+          sign-in unless the server explicitly identifies an unauthenticated session.
         - Do not claim real-time web access, file access, code execution, image generation,
           reminders or external actions unless an available application tool actually did it.
         - Do not invent facts, citations, test results, tool results or completed actions.
@@ -2154,6 +2154,7 @@ public final class ChatServer {
                 new CalculatorTool(), new UnitConversionTool(), webResearch, database,
                 signedIn == null ? null : signedIn.id(), chatId, imageGeneration, message);
             String answer = llm.completeWithAttachments(activeSystemPrompt, history, messageWithAttachments, imageData, requestTools);
+            answer = ensureImageToolForExplicitRequest(message, answer, requestTools);
             String saved = null;
             Matcher matcher = Pattern.compile("```plantuml\\s*\\R([\\s\\S]*?)\\R```",
                 Pattern.CASE_INSENSITIVE).matcher(answer);
@@ -2249,6 +2250,26 @@ public final class ChatServer {
         if (message == null || message.length() > 160) return null;
         java.util.regex.Matcher matcher = Pattern.compile("(?i)^\\s*(?:please\\s+)?(?:call me|my name is|change my name to|i want to be called)\\s+(.{2,80}?)\\s*[.!]?\\s*$").matcher(message);
         return matcher.matches() ? AuthService.cleanName(matcher.group(1), "user@example.com") : null;
+    }
+
+    static boolean isImageCreationRequest(String message) {
+        if (message == null || message.isBlank() || message.length() > 12_000) return false;
+        boolean action = java.util.regex.Pattern.compile(
+            "(?iu)\\b(create|generate|draw|paint|make|render|design|illustrate|produce|cr[eé]e|g[eé]n[eè]re|dessine|fabrique|r[eé]alise)\\b|(?:أنشئ|اصنع|ارسم|ولّد)")
+            .matcher(message).find();
+        boolean subject = java.util.regex.Pattern.compile(
+            "(?iu)\\b(image|pic(?:ture)?s?|photo|photograph|illustration|drawing|sketch|painting|artwork|wallpaper|poster|avatar|logo|dessin|croquis|affiche)\\b|(?:صورة|تصميم|رسم)")
+            .matcher(message).find();
+        return action && subject;
+    }
+
+    static String ensureImageToolForExplicitRequest(String message, String answer, AgentToolRegistry tools) {
+        if (!isImageCreationRequest(message) || tools.imageToolCalled()) return answer;
+        ObjectNode arguments = JSON.createObjectNode().put("prompt", message);
+        tools.execute("generate_image", arguments);
+        if (!tools.generatedImageIds().isEmpty()) return "Here's the image you requested.";
+        if (tools.imageError() != null) return "I couldn't create the image this time. " + tools.imageError();
+        return answer;
     }
 
     private static boolean isShortFollowUp(String message) {

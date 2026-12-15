@@ -5,10 +5,10 @@
 window.PRIMESUPA_HELP_CONTENT = {
   collections: [
     {slug:"getting-started",icon:"✦",title:"Getting started",description:"The essentials for using Primesupa with confidence."},
-    {slug:"chat-modes",icon:"◌",title:"Chat and conversations",description:"Manage chats, modes, voice input and message actions."},
-    {slug:"images",icon:"▧",title:"Image Studio",description:"Create images, improve prompts, edit results and solve generation issues."},
+    {slug:"chat-modes",icon:"◌",title:"Chat and modes",description:"Start conversations and get more from replies."},
+    {slug:"images",icon:"▧",title:"Images",description:"Create, edit and use images in your chats."},
     {slug:"pdfs-files",icon:"▤",title:"PDFs and files",description:"Upload documents and create polished PDFs."},
-    {slug:"uml-diagrams",icon:"◇",title:"UML Studio",description:"Learn diagram types, model relationships and review complete UML views."},
+    {slug:"uml-diagrams",icon:"◇",title:"UML diagrams",description:"Plan systems and work with diagram previews."},
     {slug:"memory-personalization",icon:"✧",title:"Memory and personalization",description:"Manage remembered details and your preferences."},
     {slug:"account-security",icon:"⌑",title:"Account and security",description:"Sign in, recover access and manage sessions."},
     {slug:"privacy-data",icon:"◈",title:"Privacy and data",description:"Understand your data and control your account."},
@@ -148,134 +148,42 @@ window.PRIMESUPA_HELP_CONTENT = {
     {slug:"troubleshoot-common-issues",collection:"troubleshooting",title:"Troubleshoot common issues",summary:"A few checks for loading, uploads, voice and sign-in problems.",updated:"15 December 2026",blocks:[
       {type:"list",items:["If a page does not load, refresh it and check your connection.","If a file is rejected, check its type, size and page count.","If voice input fails, check microphone permission and try again.","If sign-in fails, confirm the account email and use the correct sign-in method.","If an action says a usage limit was reached, wait before retrying."]},
       {type:"paragraph",text:"If the problem continues, contact support with a short description, the page or feature involved and the approximate time it happened."}
-    ]},
-    {slug:"write-image-prompts",collection:"images",title:"Write a strong image prompt",summary:"Give Image Studio the subject, composition, style and details it needs.",updated:"15 December 2026",blocks:[
-      {type:"paragraph",text:"A useful image request describes what should appear and how the finished image should feel. Start with the main subject, then add the setting, composition, lighting, visual style and any details that must remain visible."},
-      {type:"heading",text:"A practical prompt structure"},
-      {type:"list",items:["Subject: identify the person, object, scene or idea that should be central.","Setting: describe the environment, time of day and atmosphere.","Composition: say whether the view is a close-up, portrait, wide scene or overhead view; describe placement and viewpoint.","Lighting and color: mention soft daylight, dramatic shadows, warm tones or a restrained palette.","Style and finish: describe the intended visual direction, level of realism and material detail.","Constraints: state what must be included, what should be avoided and the desired aspect ratio when relevant."]},
-      {type:"code",language:"text",code:"Create a cinematic editorial portrait of a lone traveler in a misty mountain village at dawn.\nComposition: medium-wide shot, subject on the right third, eye-level camera.\nLighting: soft cool morning light with warm window highlights.\nPalette: charcoal, muted blue and amber.\nFinish: realistic textures, subtle film grain, clean details."},
-      {type:"note",text:"Be specific about the important details, but avoid contradictory instructions. If the first result is close, request one focused change at a time."}
-    ]},
-    {slug:"troubleshoot-image-generation",collection:"images",title:"Troubleshoot image generation",summary:"What to check when an image request fails or takes longer than expected.",updated:"15 December 2026",blocks:[
-      {type:"steps",items:["Check whether the request clearly asks for an image and describes the intended result.","If the app reports a usage limit, wait for the applicable limit window before trying again.","If generation times out, keep the prompt and retry after checking that the connection is stable.","If the result does not match your idea, simplify the prompt and specify the most important visual details first.","If the problem continues, contact support and include the approximate time, the wording of the visible error and the browser you used."]},
-      {type:"paragraph",text:"A failed request does not mean the image has been created. Wait for the generated image to appear in the conversation before treating the task as complete."},
-      {type:"note",text:"Never include passwords, access tokens or private account details in an image prompt or support request."}
-    ]},
-    {slug:"organize-conversations",collection:"chat-modes",title:"Find and organize conversations",summary:"Use the chat list and search tools to return to previous work.",updated:"15 December 2026",blocks:[
-      {type:"paragraph",text:"Your recent conversations appear in the sidebar. Primesupa assigns a short title based on the conversation so you can recognize its topic without opening every chat."},
-      {type:"steps",items:["Open the sidebar to browse recent conversations.","Use the search and jump control to look for a conversation or an available app action.","Select a conversation to continue from its existing history.","Start a new chat when you want to keep a different task separate.","Use the conversation menu when you need to rename or delete an available chat action."]},
-      {type:"note",text:"The account chat history keeps up to the 13 most recent conversations. Export important information before older conversations are pruned."}
-    ]},
-    {slug:"use-case-diagram-guide",collection:"uml-diagrams",title:"Use-case diagrams: actors, goals and scope",summary:"Model what external roles want to achieve with the system.",updated:"15 December 2026",blocks:[
-      {type:"paragraph",text:"A use-case diagram is a scope map. It shows external actors, system goals and relationships between use cases. It is not a screen map or a step-by-step workflow."},
-      {type:"heading",text:"Build the diagram"},
-      {type:"steps",items:["Write the system purpose and draw a clearly labelled system boundary.","Identify external roles or systems that directly interact with the system. A stakeholder is not automatically an actor.","Name each use case as a meaningful verb phrase that expresses an actor goal.","Connect actors to the goals they participate in.","Add include only for behaviour that is required every time the base use case runs.","Add extend only for optional or conditional behaviour attached to a complete base use case; state the condition or extension point."]},
-      {type:"code",language:"plantuml",code:"@startuml\nleft to right direction\nactor Customer\nrectangle \"Online Store\" {\n  usecase \"Place order\" as Place\n  usecase \"Calculate total\" as Total\n  usecase \"Apply discount\" as Discount\n}\nCustomer --> Place\nPlace ..> Total : <<include>>\nDiscount ..> Place : <<extend>>\n@enduml"},
-      {type:"note",text:"The include arrow points from the including use case to the included use case. The extend arrow points from the extending use case to its base use case."}
-    ]},
-    {slug:"class-diagram-guide",collection:"uml-diagrams",title:"Class diagrams: structure and relationships",summary:"Show classes, attributes, operations, multiplicities and domain relationships.",updated:"15 December 2026",blocks:[
-      {type:"paragraph",text:"A class diagram describes the static structure of a model. Start with domain concepts that have identity, lifecycle, data or responsibility; do not turn every noun into a class."},
-      {type:"heading",text:"Class members and visibility"},
-      {type:"list",items:["Attributes describe data, for example -email: String.","Operations describe behaviour, for example +changeEmail(value: String): void.","Visibility symbols: + public, - private, # protected and ~ package.","Use interfaces and abstract classes when the model needs to express a contract or a non-instantiable general type."]},
-      {type:"heading",text:"Choose relationships carefully"},
-      {type:"list",items:["Association: a structural relationship between classifiers.","Dependency: one element uses or relies on another.","Generalisation: a genuine substitutable is-a relationship.","Aggregation: a weak whole-part relationship where parts can exist independently; use sparingly.","Composition: strong ownership where the part lifecycle belongs to the whole."]},
-      {type:"code",language:"plantuml",code:"@startuml\nclass Customer {\n  -customerId: String\n  -email: String\n  +changeEmail(value: String): void\n}\nclass Order {\n  -orderNumber: String\n  +cancel(): void\n}\nCustomer \"1\" -- \"0..*\" Order : places\n@enduml"},
-      {type:"note",text:"Multiplicity is written at each association end. Derive both ends from explicit business rules; ask when the rule is unknown instead of guessing."}
-    ]},
-    {slug:"sequence-diagram-guide",collection:"uml-diagrams",title:"Sequence diagrams: interactions over time",summary:"Explain one scenario through time-ordered messages between participants.",updated:"15 December 2026",blocks:[
-      {type:"paragraph",text:"A sequence diagram shows how an actor and collaborating participants exchange messages during one scenario. Participants are arranged across the top and time moves downward."},
-      {type:"list",items:["Choose one scenario and give it a clear name.","Identify the actor, application objects and external services involved.","Use messages with meaningful operation-like labels and plausible receivers.","Use alt for mutually exclusive branches, opt for optional behaviour, loop for repetition and par for genuine concurrency.","Keep the diagram consistent with class responsibilities and the use-case narrative."]},
-      {type:"code",language:"plantuml",code:"@startuml\nactor Customer\nparticipant WebApp\nparticipant OrderService\nCustomer -> WebApp: submitOrder()\nWebApp -> OrderService: createOrder()\nalt accepted\n  OrderService --> WebApp: confirmation\nelse rejected\n  OrderService --> WebApp: validationErrors\nend\n@enduml"},
-      {type:"note",text:"Do not use a sequence diagram to show every possible system behaviour at once. Create separate views for separate scenarios when that improves readability."}
-    ]},
-    {slug:"activity-diagram-guide",collection:"uml-diagrams",title:"Activity diagrams: workflows and decisions",summary:"Model actions, decisions, parallel work and responsibility lanes.",updated:"15 December 2026",blocks:[
-      {type:"paragraph",text:"An activity diagram models a workflow or process. It is useful when the order of work, decisions, alternative paths or concurrency matters."},
-      {type:"list",items:["Use an initial node to begin and a final node to end the activity.","Name actions with concise verb phrases.","Label decision branches with guards such as [approved] and [rejected].","Use merge nodes to bring alternative paths together.","Use fork and join only for work that genuinely happens concurrently.","Use swimlanes to show which role or part of the system is responsible."]},
-      {type:"code",language:"plantuml",code:"@startuml\nstart\n:Receive request;\n:Validate details;\nif (Valid?) then (yes)\n  :Process request;\n  :Send confirmation;\nelse (no)\n  :Show validation errors;\nendif\nstop\n@enduml"},
-      {type:"note",text:"A decision is not a decorative connector. Each branch should have a clear condition and a meaningful outcome."}
-    ]},
-    {slug:"state-machine-diagram-guide",collection:"uml-diagrams",title:"State-machine diagrams: lifecycles and events",summary:"Describe meaningful states and the events that move an entity between them.",updated:"15 December 2026",blocks:[
-      {type:"paragraph",text:"A state-machine diagram describes the lifecycle of one entity or classifier. A state is a meaningful condition that persists; a transition occurs in response to an event and may have a guard or effect."},
-      {type:"list",items:["Choose one entity with behaviour that depends on its current state.","Name persistent states, not one-off actions.","Label transitions with triggering events.","Add guards when a transition is valid only under a condition.","Use initial and final pseudostates to show lifecycle boundaries.","Check that each transition is allowed by the business rules."]},
-      {type:"code",language:"plantuml",code:"@startuml\n[*] --> Draft\nDraft --> Submitted : submit\nSubmitted --> Approved : approve [requirements met]\nSubmitted --> Rejected : reject\nRejected --> Draft : revise\nApproved --> [*]\n@enduml"},
-      {type:"note",text:"For example, Awaiting payment can be a state; Send payment reminder is an action. Do not confuse a process flow with an entity lifecycle."}
-    ]},
-    {slug:"architecture-diagram-guide",collection:"uml-diagrams",title:"Component, deployment and package diagrams",summary:"Choose the right architecture view for modules, runtime infrastructure or logical organization.",updated:"15 December 2026",blocks:[
-      {type:"heading",text:"Component diagrams"},
-      {type:"paragraph",text:"Use component diagrams to show software modules, their responsibilities, provided or required interfaces and dependencies. Do not equate every source file with a component."},
-      {type:"heading",text:"Deployment diagrams"},
-      {type:"paragraph",text:"Use deployment diagrams to show runtime nodes, devices or execution environments, deployed artifacts and communication paths. Include only known infrastructure; label assumptions clearly."},
-      {type:"heading",text:"Package diagrams"},
-      {type:"paragraph",text:"Use package diagrams to group model elements into logical namespaces and show dependencies. Avoid dependency cycles and keep the direction consistent with the intended architecture."},
-      {type:"note",text:"These diagrams answer different questions. A component diagram describes software structure, a deployment diagram describes where artifacts run, and a package diagram describes logical organization."}
-    ]},
-    {slug:"review-uml-diagrams",collection:"uml-diagrams",title:"Review and validate a UML model",summary:"Check correctness, consistency, readability and traceability before using a diagram.",updated:"15 December 2026",blocks:[
-      {type:"heading",text:"Semantic review checklist"},
-      {type:"list",items:["Every actor is external to the system boundary and represents a role that interacts with the system.","Use cases express user goals rather than buttons, screens or database operations.","Include and extend relationships have the correct direction and meaning.","Class attributes, operations and relationships represent actual domain responsibilities.","Multiplicity values follow explicit business rules.","Sequence messages have plausible senders and receivers.","Activity decisions have guards and fork/join nodes represent concurrency.","State transitions are triggered by valid events and respect the entity lifecycle.","Names and responsibilities remain consistent across all diagrams.","Unknown details are marked as assumptions rather than presented as facts."]},
-      {type:"paragraph",text:"A successful preview proves that the renderer accepted the diagram syntax. It does not prove that the model correctly represents the requirements. Review both the rendered diagram and the underlying rules."}
-    ]},
-    {slug:"use-case-narratives",collection:"uml-diagrams",title:"Write useful use-case narratives",summary:"Turn a user goal into a clear main scenario and meaningful alternative flows.",updated:"15 December 2026",blocks:[
-      {type:"paragraph",text:"A use-case narrative explains how an actor achieves a goal through observable interactions with the system. Use it when the diagram alone does not explain the rules, sequence or exceptions."},
-      {type:"heading",text:"Recommended narrative structure"},
-      {type:"list",items:["Name and goal: use a short verb phrase and describe the value the actor wants.","Primary actor and supporting actors: identify the external roles or systems involved.","Trigger: explain what starts the interaction.","Preconditions: list what must already be true before the use case begins.","Main success scenario: write numbered actor/system steps that lead to the successful result.","Alternative and exception flows: explain valid variations, failed conditions and where each flow rejoins or ends.","Postconditions: state what is true after success or a defined outcome.","Business rules and quality requirements: record constraints that affect the scenario."]},
-      {type:"note",text:"Keep implementation details out of the narrative unless they are an actual requirement. A use case describes a goal and observable behaviour, not a database query or a list of screens."}
-    ]},
-    {slug:"advanced-uml-diagrams",collection:"uml-diagrams",title:"Object, communication and advanced UML diagrams",summary:"Understand additional UML views and when they are useful.",updated:"15 December 2026",blocks:[
-      {type:"list",items:["Object diagrams show a snapshot of named instances and the links between them; they are useful for illustrating a concrete example of a class model.","Communication diagrams show collaborating objects, their links and numbered messages. Use one when object connections matter more than a vertical timeline.","Composite structure diagrams show the internal parts, ports and connectors of a classifier.","Interaction overview diagrams show high-level control flow between interaction fragments, often coordinating several sequence diagrams.","Timing diagrams show state or value changes along a time axis and can help describe real-time or protocol behaviour.","Profiles define UML extensions using stereotypes, tagged values and constraints. Use them only when a model genuinely needs a domain-specific extension."]},
-      {type:"note",text:"These are valid UML diagram families, but renderer syntax and feature coverage can vary. Check the current PlantUML reference and the actual preview before promising that a specific advanced notation will display correctly."}
-    ]},
-    {slug:"export-uml-diagrams",collection:"uml-diagrams",title:"Preview and export UML diagrams",summary:"Review a rendered diagram and choose the right output format.",updated:"15 December 2026",blocks:[
-      {type:"steps",items:["Ask Primesupa to create a diagram and provide the requirements or source model.","Review the preview for missing elements, clipped labels, confusing layout and incorrect relationships.","Use zoom controls to inspect details and fit the diagram to the preview area.","Choose PNG for a convenient image, SVG for scalable vector artwork when available, or the PlantUML source when you need to edit the diagram text.","Open the exported file and check it before adding it to a report or project."]},
-      {type:"note",text:"A successful preview confirms that the diagram source was accepted. It does not prove that the UML is semantically correct. Review the model against the requirements before relying on it."}
-    ]},
-    {slug:"manage-memory-summary",collection:"memory-personalization",title:"Review and update your Memory summary",summary:"Find remembered context and understand what it takes to remove information.",updated:"15 December 2026",blocks:[
-      {type:"steps",items:["Open the account menu and choose Settings.","Go to Personalization and open the Memory summary.","Review the information that appears in the summary.","Request an update when a detail is inaccurate or no longer useful.","To fully remove a detail, update the Memory summary and delete the original conversation and every other source that contains it, including archived chats or files."]},
-      {type:"note",text:"Memory is separate from chat history. Deleting a conversation alone does not necessarily remove information that exists in another source."}
-    ]},
-    {slug:"understand-usage",collection:"usage-limits",title:"Understand usage information and limits",summary:"Find usage information and know what to do when a feature limit is reached.",updated:"15 December 2026",blocks:[
-      {type:"paragraph",text:"Open Settings from the account menu and select Usage to review the usage information available to your account. Feature limits are enforced by the service and may apply over hourly or daily windows."},
-      {type:"list",items:["Image creation: up to 5 requests per hour and 15 per day.","PDF creation: up to 10 successful PDFs per hour and 30 per day.","PDF uploads: up to 3 PDFs in one message, 10 MB per PDF and 20 pages per PDF.","Data export: up to 3 requests in a rolling 24-hour period.","Chat history: up to 13 recent conversations are retained in the account history."]},
-      {type:"note",text:"Limits can change as the service evolves. If the app displays a current limit or reset message, follow the message shown in your account."}
-    ]},
-    {slug:"troubleshoot-pdf-uploads",collection:"pdfs-files",title:"Troubleshoot PDF uploads",summary:"Fix common problems with file size, page count, scanning and document readability.",updated:"15 December 2026",blocks:[
-      {type:"list",items:["Check that each PDF is no larger than 10 MB.","Attach no more than 3 PDFs to one message.","Check that each PDF contains no more than 20 pages and that the combined PDF upload size is within the stated limit.","If a scanned document is hard to read, provide a clearer scan with sharper text and better contrast.","If the document has unusual columns, tables or page layouts, ask about one page or section at a time.","Remove passwords and confidential information that is not needed for the task."]},
-      {type:"paragraph",text:"After attaching a file, check the attachment list before sending. If the upload fails again, contact support with the exact visible error and approximate time."}
-    ]},
+    ]}
   ],
   releaseNotes: [
-    {date:"2026-12-15",title:"A clearer Help Center",category:"Help Center",summary:"A more useful support library with searchable, step-by-step guides organized around the features and account tasks people use most.",items:[
-      "Browse 45 practical guides across chats, images, PDFs, UML, memory, account security and privacy.",
-      "Open each topic to browse every guide in that collection, search article titles, summaries and content, and find product updates in one place.",
-      "The account Help menu links directly to the Help Center, release notes and contact support. Category pages now show the complete article library, with reading-time estimates and clearer navigation.",
-      "Send a support request without signing in and receive a ticket ID; optional technical details can help us investigate. Guides include practical steps, checklists and UML examples where they help explain a task."
+    {date:"2026-12-15",title:"A clearer Help Center",items:[
+      "Browse 29 practical guides across chats, images, PDFs, UML, memory, account security and privacy.",
+      "Search article titles, summaries and content, and find product updates in one place.",
+      "The account Help menu links directly to the Help Center, release notes and contact support.",
+      "Send a support request without signing in and receive a ticket ID; optional technical details can help us investigate."
     ]},
-    {date:"2026-12-15",title:"More consistent usage limits",category:"Reliability",summary:"Usage allowances are enforced consistently across supported generation and account-data workflows.",items:[
+    {date:"2026-12-15",title:"More consistent usage limits",items:[
       "Usage reservations for image creation, PDF creation, PDF uploads and voice input are stored persistently.",
       "Limits are checked atomically so concurrent requests cannot bypass an account's allowance."
     ]},
-    {date:"2026-12-13",title:"A more reliable and secure workspace",category:"Workspace",summary:"Improvements to request handling, diagram input checks, conversation retention and the true-black dark appearance.",items:[
+    {date:"2026-12-13",title:"A more reliable and secure workspace",items:[
       "Chat requests and server work are more tightly bounded to protect reliability under load.",
       "Unsafe diagram directives are rejected before a preview request is sent.",
       "The app keeps the 13 newest conversations and removes associated private PDF files when older chats are pruned.",
       "The true-black dark appearance and standalone legal pages received further polish."
     ]},
-    {date:"2026-12-12",title:"A redesigned account menu and Settings",category:"Account experience",summary:"A cleaner account menu and a dedicated settings experience make account controls easier to find and manage.",items:[
+    {date:"2026-12-12",title:"A redesigned account menu and Settings",items:[
       "The account menu is now a floating, keyboard-accessible menu with a mobile sheet.",
       "Settings has dedicated sections for account details, appearance, personalization, memory, data controls, usage and privacy.",
       "Active sessions can be reviewed and revoked, including signing out on all devices."
     ]},
-    {date:"2026-12-07",title:"More control over your account and data",category:"Privacy and account",summary:"Account privacy tools make it easier to understand, export and manage information associated with your account.",items:[
+    {date:"2026-12-07",title:"More control over your account and data",items:[
       "Privacy Policy and Terms of Service are available as separate pages.",
       "You can export eligible account data as JSON and permanently delete your account.",
       "Usage information and clearer service error messages are available in the app."
     ]},
-    {date:"2026-12-06",title:"Images, PDFs and message tools",category:"Creative tools",summary:"Create and work with images and documents, then refine assistant responses with the available message actions.",items:[
+    {date:"2026-12-06",title:"Images, PDFs and message tools",items:[
       "Create images in a conversation and open them in a larger viewer with retry and image actions.",
       "Upload private PDFs, ask questions about their contents and download generated documents.",
       "Create structured PDFs with document layouts, themes and multilingual text support.",
       "Copy, regenerate, branch from and give feedback on assistant replies."
     ]},
-    {date:"2026-12-05",title:"Expanded UML help and chat modes",category:"UML and chat",summary:"More UML modeling guidance and conversation response styles help support both technical and everyday work.",items:[
+    {date:"2026-12-05",title:"Expanded UML help and chat modes",items:[
       "UML guidance and validation cover more diagram types and clearer model relationships.",
       "Diagram previews receive stronger input checks before processing.",
       "Choose the General assistant or American Era style for a conversation."

@@ -206,8 +206,10 @@ public final class AgentToolRegistry {
                 }
                 case "generate_image" -> {
                     imageToolCalled = true;
-                    if (imageGeneration == null || !imageGeneration.isEnabled() || ownerId == null || chatId == null)
-                        throw new IllegalArgumentException("Image creation is unavailable in this chat.");
+                    if (imageGeneration == null || !imageGeneration.isEnabled())
+                        throw new IllegalStateException("Image Studio is temporarily unavailable. Please try again later.");
+                    if (ownerId == null || ownerId.isBlank() || chatId == null || chatId.isBlank())
+                        throw new IllegalArgumentException("Sign in and open a saved chat to create images.");
                     String prompt = requiredText(args, "prompt", ImageGenerationService.MAX_PROMPT);
                     ImageGenerationService.ObjectNodeResult generated = imageGeneration.generate(ownerId, chatId, prompt, originalUserRequest);
                     generatedImageIds.add(generated.id());

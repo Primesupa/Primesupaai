@@ -81,8 +81,8 @@ class ImageGenerationServiceTest {
     @Test void mapsProviderErrorsRedactsSecretsAndReleasesQuotaForAllFailureStatuses() {
         int[] statuses = {401, 403, 404, 429, 500};
         String[] messages = {
-            "Image provider credentials are not authorised.",
-            "Image provider credentials are not authorised.",
+            "Image Studio is temporarily unavailable because its provider connection needs attention. Please try again later.",
+            "Image Studio is temporarily unavailable because its provider connection needs attention. Please try again later.",
             "Image provider account or model was not found.",
             "The image provider is busy or its free allowance is used up. Try again later.",
             "Image generation is temporarily unavailable. Please retry shortly."

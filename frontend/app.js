@@ -1049,7 +1049,7 @@ function isImageCreationRequest(value) {
   const request = String(value || "").trim();
   if (!request || request.length > 12000) return false;
   const action = /\b(create|generate|draw|paint|make|render|design|illustrate|produce)\b|\b(cr[eé]e|g[eé]n[eè]re|dessine|fabrique|r[eé]alise)\b|(?:أنشئ|اصنع|ارسم|ولّد)/i;
-  const subject = /\b(image|picture|photo|photograph|illustration|artwork|wallpaper|poster|avatar|logo)\b|\b(image|photo|illustration|affiche|fond\s+d['’]écran|logo)\b|(?:صورة|تصميم|رسم)/i;
+  const subject = /\b(image|pic(?:ture)?s?|photo|photograph|illustration|drawing|sketch|painting|artwork|wallpaper|poster|avatar|logo)\b|\b(image|photo|illustration|dessin|croquis|affiche|fond\s+d['’]écran|logo)\b|(?:صورة|تصميم|رسم)/i;
   return action.test(request) && subject.test(request);
 }
 

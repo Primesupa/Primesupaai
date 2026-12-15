@@ -13,6 +13,26 @@ import org.junit.jupiter.api.Test;
 
 class ChatServerImageTest {
     @Test
+    void recognizesCommonNaturalLanguageImageRequestsIncludingPic() {
+        assertTrue(ChatServer.isImageCreationRequest("can u generate me a pic of dinasor"));
+        assertTrue(ChatServer.isImageCreationRequest("Please draw a picture of a red fox"));
+        assertTrue(ChatServer.isImageCreationRequest("Crée une image d'un paysage"));
+        assertFalse(ChatServer.isImageCreationRequest("How do I generate a UML class diagram?"));
+        assertFalse(ChatServer.isImageCreationRequest("What makes a good image prompt?"));
+    }
+
+    @Test
+    void explicitlyRequestedImageIsInvokedEvenWhenGeminiSkipsTheTool() {
+        AgentToolRegistry tools = new AgentToolRegistry(
+            new CalculatorTool(), new UnitConversionTool(), new WebResearchTool(""));
+        String answer = ChatServer.ensureImageToolForExplicitRequest(
+            "can u generate me a pic of dinasor", "Sign in to create images and PDFs.", tools);
+        assertTrue(tools.imageToolCalled());
+        assertTrue(answer.contains("Image Studio is temporarily unavailable"));
+        assertFalse(answer.contains("Sign in"));
+    }
+
+    @Test
     void imageEndpointReturnsStoredBytesOnlyToAnAuthenticatedOwner() throws Exception {
         byte[] expected = new byte[] {0, 3, 9, 27, 64, (byte) 0xFE};
         String imageId = "11111111-1111-4111-8111-111111111111";

@@ -145,7 +145,7 @@ public final class ImageGenerationService {
 
     static String userMessageForStatus(int status) {
         return switch (status) {
-            case 401, 403 -> "Image provider credentials are not authorised.";
+            case 401, 403 -> "Image Studio is temporarily unavailable because its provider connection needs attention. Please try again later.";
             case 404 -> "Image provider account or model was not found.";
             case 429 -> "The image provider is busy or its free allowance is used up. Try again later.";
             default -> "Image generation is temporarily unavailable. Please retry shortly.";
