@@ -91,10 +91,10 @@ final class SupportTicketService {
 
     static Submission validate(JsonNode input, AuthService.User user, String userAgent, String appVersion) {
         if (input == null || !input.isObject()) throw new IllegalArgumentException("Enter your support request.");
-        String suppliedEmail = input.path("email").asText("");
-        if (containsLineBreak(suppliedEmail))
+        String rawEmail = input.path("email").asText("");
+        if (containsLineBreak(rawEmail))
             throw new IllegalArgumentException("Enter a valid email address.");
-        String email = user == null ? suppliedEmail.strip() : user.email();
+        String email = stripControls(user == null ? rawEmail : user.email(), false).strip();
         if (!validEmail(email)) throw new IllegalArgumentException("Enter a valid email address.");
 
         String suppliedSubject = input.path("subject").asText("");
@@ -109,7 +109,7 @@ final class SupportTicketService {
         if (message.length() < 20 || message.length() > 4000)
             throw new IllegalArgumentException("Message must be between 20 and 4000 characters.");
 
-        String category = input.path("category").asText("").strip();
+        String category = stripControls(input.path("category").asText(""), false).strip();
         if (!CATEGORIES.contains(category)) throw new IllegalArgumentException("Choose a valid support category.");
 
         String rawName = user == null ? input.path("name").asText("") : user.displayName();

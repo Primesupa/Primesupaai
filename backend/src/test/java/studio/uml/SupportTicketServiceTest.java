@@ -52,6 +52,14 @@ class SupportTicketServiceTest {
     }
 
     @Test
+    void emailAndCategoryStripNonLineBreakControlCharacters() {
+        ObjectNode input=request().put("email","alice\\u0000@example.test").put("category","Bug\\u0000 report");
+        var submission=SupportTicketService.validate(input,null,"Browser","1.0.0");
+        assertEquals("alice@example.test",submission.email());
+        assertEquals("Bug report",submission.category());
+    }
+
+    @Test
     void validationRejectsMissingFieldsAndUnsupportedCategories() {
         ObjectNode shortMessage=request().put("message","Too short");
         assertThrows(IllegalArgumentException.class,()->SupportTicketService.validate(shortMessage,null,"Browser","1.0.0"));
