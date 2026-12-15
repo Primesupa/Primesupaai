@@ -101,7 +101,7 @@ public final class UsageQuotaService {
         return switch (kind) {
             case IMAGE -> "You’ve reached your image limit. Please wait for the quota to reset.";
             case PDF -> "PDF limit reached: up to 10 successful PDFs per hour and 30 per day.";
-            case PDF_UPLOAD -> "The PDF upload limit has been reached. Please wait and retry.";
+            case PDF_UPLOAD -> "PDF upload limit reached. Please wait a minute and try again.";
             case TRANSCRIBE -> "Voice transcription is limited to 20 requests per minute. Please wait and retry.";
         };
     }

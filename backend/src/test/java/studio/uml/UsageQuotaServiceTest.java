@@ -156,6 +156,15 @@ class UsageQuotaServiceTest {
             ()->transcription.reserve(UsageQuotaService.Kind.TRANSCRIBE,"audio-owner",20,0,0));
     }
 
+    @Test void usagePanelCountsOnlyCommittedPdfReservations() {
+        MemoryStore store=new MemoryStore();long now=1_800_000_000_000L;
+        UsageQuotaService quota=service(store,now);
+        var pending=quota.reserve(UsageQuotaService.Kind.PDF,"usage-pdf-owner",10,30,0);
+        assertEquals(0,quota.pdfsGeneratedToday("usage-pdf-owner"));
+        quota.commit(pending);
+        assertEquals(1,quota.pdfsGeneratedToday("usage-pdf-owner"));
+    }
+
     @Test void globalImageDailyCapIsSharedAcrossDifferentOwners() {
         MemoryStore store=new MemoryStore();long now=1_800_000_000_000L;
         UsageQuotaService service=service(store,now);

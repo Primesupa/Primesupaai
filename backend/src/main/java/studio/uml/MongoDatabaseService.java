@@ -627,26 +627,6 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
         if (ownerId == null || id == null || !id.matches("[a-fA-F0-9-]{36}")) return null;
         return collection("pdf_files").find(pdfOwnerFilter(ownerId, id)).first();
     }
-    public boolean pdfQuotaAvailable(String ownerId, java.util.Date now) {
-        if (ownerId == null || ownerId.isBlank()) return false;
-        long hour = now.getTime() - 60L * 60L * 1000L;
-        long day = now.getTime() - 24L * 60L * 60L * 1000L;
-        long hourly = collection("pdf_generation_quota").countDocuments(Filters.and(Filters.eq("ownerId", ownerId), Filters.gte("createdAt", new java.util.Date(hour))));
-        long daily = collection("pdf_generation_quota").countDocuments(Filters.and(Filters.eq("ownerId", ownerId), Filters.gte("createdAt", new java.util.Date(day))));
-        return PdfQuotaPolicy.allowed(hourly, daily);
-    }
-    public long pdfsGeneratedToday(String ownerId, java.util.Date now) {
-        if (ownerId == null || ownerId.isBlank() || now == null) return 0;
-        java.time.Instant midnight = now.toInstant().atZone(java.time.ZoneOffset.UTC)
-            .toLocalDate().atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
-        return collection("pdf_generation_quota").countDocuments(Filters.and(
-            Filters.eq("ownerId", ownerId), Filters.gte("createdAt", java.util.Date.from(midnight))));
-    }
-
-    public void recordPdfGeneration(String ownerId, String pdfId) {
-        if (ownerId == null || ownerId.isBlank() || pdfId == null || pdfId.isBlank()) throw new IllegalArgumentException("Invalid PDF quota record.");
-        collection("pdf_generation_quota").insertOne(new Document("ownerId", ownerId).append("pdfId", pdfId).append("createdAt", new java.util.Date()));
-    }
     static void pruneExpiredConversation(String ownerId, String conversationId,
                                          Runnable deleteMessages, Runnable deleteImages,
                                          Runnable deletePdfs, Runnable deleteConversation) {
