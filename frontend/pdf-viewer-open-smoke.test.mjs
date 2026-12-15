@@ -16,6 +16,7 @@ test("selector helper argument order and missing-element diagnostics",async()=>{
  assert.throws(()=>$("#notThere",root),/PDF viewer element #notThere not found/);
 });
 test("viewer module smoke: imports and resolves its initial DOM elements",async()=>{
+ globalThis.window={matchMedia:()=>({matches:false})};
  const stubbed=source
   .replace(/^import \* as pdfjsLib from .*?;$/m,'const pdfjsLib={GlobalWorkerOptions:{}};')
   .replace(/^import \{ clampZoom, pageVisibilityWindow, shouldReleasePage, MAX_CONCURRENT_PDF_RENDERS \} from .*?;$/m,'const clampZoom=x=>x,pageVisibilityWindow=()=>({start:1,end:1}),shouldReleasePage=()=>false,MAX_CONCURRENT_PDF_RENDERS=2;')
