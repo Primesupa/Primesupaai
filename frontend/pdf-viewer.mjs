@@ -57,7 +57,7 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
   const pump=()=>{
     while(!closed&&activeRenders<MAX_CONCURRENT_PDF_RENDERS&&renderQueue.length){
       const job=renderQueue.shift();
-      if(!job.thumbnail&&shouldReleasePage(job.index,currentPage,3))continue;
+      if(!job.thumbnail&&shouldReleasePage(job.index,currentPage,1))continue;
       activeRenders++;
       (job.thumbnail?renderThumbnail(job.index):renderPage(job.index)).catch(err=>{if(!closed&&err?.name!=="RenderingCancelledException")setError("A page could not be rendered","This page could not be displayed. Try again or download the document.",true);}).finally(()=>{activeRenders--;pump();});
     }
