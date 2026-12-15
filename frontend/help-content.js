@@ -154,7 +154,8 @@ window.PRIMESUPA_HELP_CONTENT = {
     {date:"2026-12-15",title:"A clearer Help Center",items:[
       "Browse 29 practical guides across chats, images, PDFs, UML, memory, account security and privacy.",
       "Search article titles, summaries and content, and find product updates in one place.",
-      "The account Help menu links directly to the Help Center, release notes and contact support."
+      "The account Help menu links directly to the Help Center, release notes and contact support.",
+      "Send a support request without signing in and receive a ticket ID; optional technical details can help us investigate."
     ]},
     {date:"2026-12-15",title:"More consistent usage limits",items:[
       "Usage reservations for image creation, PDF creation, PDF uploads and voice input are stored persistently.",
