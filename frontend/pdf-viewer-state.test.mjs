@@ -13,6 +13,9 @@ test("visible page window includes the current page and bounded neighbors in a 3
   assert.deepEqual(pageVisibilityWindow(1,30),{start:1,end:2});
   assert.deepEqual(pageVisibilityWindow(30,30),{start:29,end:30});
   assert.deepEqual(pageVisibilityWindow(1,0),{start:0,end:0});
+  const retained=Array.from({length:30},(_,index)=>index+1).filter(page=>!shouldReleasePage(page,15,1));
+  assert.deepEqual(retained,[14,15,16]);
+  assert.equal(retained.length,3);
 });
 test("distant pages are released outside the three-page retention radius",()=>{
   assert.equal(shouldReleasePage(13,15,1),true);
