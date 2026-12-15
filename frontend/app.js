@@ -1867,13 +1867,14 @@ function openPdfPreview(id,title,fileName){
   pdfPreviewModal.hidden=false;document.body.classList.add("pdf-preview-open");
   const download=document.querySelector("#pdfPreviewDownload"),url="/api/files/"+encodeURIComponent(id);
   if(download)download.onclick=()=>triggerPdfDownload(id,fileName||"primesupa-document.pdf");
-  const touchDevice=window.matchMedia("(pointer: coarse)").matches;
-  pdfPreviewFrame.hidden=touchDevice;pdfPreviewFallback.hidden=!touchDevice;
+  pdfPreviewFallback.hidden=true;
+  pdfPreviewFrame.hidden=false;
+  pdfPreviewFrame.dataset.loaded="";
+  pdfPreviewFrame.onload=()=>{pdfPreviewFrame.dataset.loaded="true";window.clearTimeout(pdfPreviewTimer);pdfPreviewFallback.hidden=true;};
   pdfPreviewFrame.onerror=()=>{window.clearTimeout(pdfPreviewTimer);pdfPreviewFallback.hidden=false;};
-  if(!touchDevice){
-    pdfPreviewFrame.src=url+"?preview=1";
-    window.clearTimeout(pdfPreviewTimer);pdfPreviewTimer=window.setTimeout(()=>{if(pdfPreviewFallback.hidden)pdfPreviewFallback.hidden=false;},5000);
-  }else pdfPreviewFrame.removeAttribute("src");
+  window.clearTimeout(pdfPreviewTimer);
+  pdfPreviewTimer=window.setTimeout(()=>{if(pdfPreviewFrame.dataset.loaded!=="true")pdfPreviewFallback.hidden=false;},15000);
+  pdfPreviewFrame.src=url+"?preview=1";
   pdfPreviewModal.querySelector("[data-pdf-preview-close]")?.focus();
 }
 function closePdfPreview(){
