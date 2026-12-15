@@ -51,7 +51,7 @@ class ChatServerChatCreationTest {
         MongoDatabaseService database = MongoDatabaseService.disabled();
         AuthService auth = new AuthService(database, "");
         ImageGenerationService images = new ImageGenerationService("account", "token", "100", null,
-            HttpClient.newHttpClient(), ignored -> {});
+            HttpClient.newHttpClient(), ignored -> {}, new UsageQuotaService(new TestUsageQuotaStore()));
         GeminiClient client = new GeminiClient("test-key", "gemini-test", HttpClient.newHttpClient(),
             "http://127.0.0.1:" + gemini.getAddress().getPort() + "/v1beta/models/");
         WorkspaceService workspace = new WorkspaceService(Files.createTempDirectory("chat-create-test"));

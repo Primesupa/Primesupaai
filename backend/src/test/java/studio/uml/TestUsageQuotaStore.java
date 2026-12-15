@@ -21,8 +21,20 @@ final class TestUsageQuotaStore implements UsageQuotaService.Store {
             &&e.createdAt()>=dayStart&&active(e,now)).count();
         long globalCount=events.values().stream().filter(e->e.kind()==kind&&e.owner().equals("global")
             &&e.createdAt()>=midnight(now)&&active(e,now)).count();
-        if(shortCount>=shortLimit||(dailyLimit>0&&dailyCount>=dailyLimit)||(globalLimit>0&&globalCount>=globalLimit))
-            throw new UsageQuotaService.QuotaExceededException(UsageQuotaService.quotaMessage(kind));
+        if(shortCount>=shortLimit) {
+            String message=kind==UsageQuotaService.Kind.IMAGE
+                ? "You’ve reached your image limit for this hour. It resets in 60 minutes."
+                : UsageQuotaService.quotaMessage(kind);
+            throw new UsageQuotaService.QuotaExceededException(message);
+        }
+        if(dailyLimit>0&&dailyCount>=dailyLimit) {
+            String message=kind==UsageQuotaService.Kind.IMAGE
+                ? "You’ve reached your image limit for today. It resets at 00:00 UTC."
+                : UsageQuotaService.quotaMessage(kind);
+            throw new UsageQuotaService.QuotaExceededException(message);
+        }
+        if(globalLimit>0&&globalCount>=globalLimit)
+            throw new UsageQuotaService.QuotaExceededException("Image creation is at its daily capacity. It resets at 00:00 UTC.");
         var reservation=UsageQuotaService.newReservation(kind,owner);
         events.put(reservation.reservationId(),new Event(kind,owner,now,now+300_000L,false));
         if(kind==UsageQuotaService.Kind.IMAGE&&globalLimit>0)
