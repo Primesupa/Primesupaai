@@ -842,28 +842,28 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
   } else article.append(meta,body);
   if (role === "assistant" && Array.isArray(imageIds) && imageIds.length) {
     const gallery = document.createElement("div"); gallery.className = "generated-image-gallery";
-    let imageSkeleton = null;
-    if (messageOptions.imageToolCalled) {
-      imageSkeleton = document.createElement("div"); imageSkeleton.className = "generated-image-skeleton";
-      imageSkeleton.setAttribute("role","status"); imageSkeleton.setAttribute("aria-live","polite");
-      imageSkeleton.innerHTML = '<div class="generated-image-skeleton-art"></div><span>Creating your image…</span>';
-      gallery.append(imageSkeleton);
-    }
     imageIds.forEach((id, index) => {
       if (!/^[a-f0-9-]{36}$/i.test(id)) return;
       const card = document.createElement("section"); card.className = "generated-image-card";
       const image = messageOptions.preloadedImages?.[index] || document.createElement("img");
       const imageUrl = "/api/images/" + encodeURIComponent(id);
-      if (!messageOptions.preloadedImages?.[index]) image.src = imageUrl;
-      image.alt = String(imageAltText || text || "Generated image").slice(0, 600); image.loading = messageOptions.preloadedImages?.[index] ? "eager" : "lazy"; image.decoding = "async";
+      const isPreloaded = Boolean(messageOptions.preloadedImages?.[index]);
+      image.alt = String(imageAltText || text || "Generated image").slice(0, 600); image.loading = "eager"; image.decoding = "async";
+      if (image.naturalWidth > 0 && image.naturalHeight > 0) card.style.setProperty("--generated-image-ratio", image.naturalWidth + " / " + image.naturalHeight);
       image.tabIndex = 0; image.setAttribute("role", "button"); image.setAttribute("aria-label", "Open generated image");
+      const shimmer = document.createElement("div"); shimmer.className = "generated-image-shimmer"; shimmer.setAttribute("aria-hidden", "true");
       const loadError = document.createElement("div"); loadError.className = "generated-image-load-error"; loadError.hidden = true;
       const loadErrorText = document.createElement("span"); loadErrorText.textContent = "Image could not be loaded.";
       const reload = document.createElement("button"); reload.type = "button"; reload.textContent = "Retry";
-      reload.addEventListener("click", () => { loadError.hidden = true; image.hidden = false; image.src = imageUrl + "?retry=" + Date.now(); });
+      const updateLoadingState = ({ complete = false, failed = false } = {}) => { const presentation = window.PrimesupaGeneratedImageState.loadingPresentation({ complete, failed }); card.classList.toggle("is-image-loading", presentation.shimmer); shimmer.hidden = !presentation.shimmer; };
+      const settleImage = failed => { updateLoadingState({ complete: !failed, failed }); if (failed) { image.hidden = true; loadError.hidden = false; } else { image.hidden = false; loadError.hidden = true; if (image.naturalWidth > 0 && image.naturalHeight > 0) card.style.setProperty("--generated-image-ratio", image.naturalWidth + " / " + image.naturalHeight); } };
+      reload.addEventListener("click", () => { loadError.hidden = true; image.hidden = false; updateLoadingState({ complete: false }); image.src = imageUrl + "?retry=" + Date.now(); if (image.complete) settleImage(image.naturalWidth === 0); });
       loadError.append(loadErrorText, reload);
-      image.addEventListener("load", () => { imageSkeleton?.remove(); imageSkeleton = null; }, { once: true });
-      image.addEventListener("error", () => { image.hidden = true; loadError.hidden = false; imageSkeleton?.remove(); imageSkeleton = null; });
+      image.addEventListener("load", () => settleImage(false));
+      image.addEventListener("error", () => settleImage(true));
+      updateLoadingState({ complete: isPreloaded && image.complete, failed: false });
+      if (!isPreloaded) image.src = imageUrl;
+      if (image.complete) settleImage(image.naturalWidth === 0);
       const open = () => openGeneratedImage(image.src, image.alt);
       image.addEventListener("click", open); image.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });
       const promptText = String(imageAltText || text || "").slice(0, 600);
@@ -918,13 +918,13 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
       copyPrompt.addEventListener("click", () => copyMessageText(article, promptText));
       actions.append(copyPrompt);
       if (index === 0 && messageOptions.generationPanel) {
-        card.append(messageOptions.generationPanel.element, loadError, overlay, actions);
+        card.append(messageOptions.generationPanel.element, shimmer, image, loadError, overlay, actions);
         messageOptions.generationPanel.reveal(image, result => {
           card.insertBefore(result, loadError);
           messageOptions.generationPanel.element.remove();
           result.className = "";
         });
-      } else card.append(image, loadError, overlay, actions);
+      } else card.append(shimmer, image, loadError, overlay, actions);
       gallery.append(card);
     });
     if (gallery.childElementCount) article.append(gallery);
@@ -1180,6 +1180,7 @@ async function submit(text, attachmentOverride = null) {
       if (imageGenerationPanel.signal.aborted) return;
     }
     const reply = normalizeAssistantText(data.imageError ? "Image creation failed: " + data.imageError : (data.pdf?.message || data.reply || "The assistant returned an empty response."));
+    if (data.pdf) pending.querySelector(".pdf-creating-skeleton")?.remove();
     const assistantMessageId = crypto.randomUUID();
     const assistantMessage = addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated), true, data.researchSources || null, data.imageIds || [], messageText,
       { messageId: assistantMessageId, suppressToolbar: Boolean(data.imageError), pdf: data.pdf || null, imageToolCalled: Boolean(data.imageToolCalled),

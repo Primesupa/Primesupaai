@@ -27,6 +27,8 @@ jobs:
           node --check frontend/pdf-viewer-state.mjs
           node --test frontend/pdf-viewer-state.test.mjs
           node --check frontend/theme-init.js
+          node --check frontend/generated-image-state.js
+          node --test frontend/generated-image-state.test.cjs
           node --check frontend/generation-loader-state.js
           node --check frontend/generation-loader.js
           node --test frontend/generation-loader-state.test.cjs
