@@ -69,8 +69,32 @@
           <fail unless="font.arabic.regular" message="Pinned Noto Sans Arabic Regular font missing from release archive."/>
           <fail unless="font.arabic.bold" message="Pinned Noto Sans Arabic Bold font missing from release archive."/>
         </target></configuration>
-      </execution></executions>
-    </plugin>
+      </execution>
+      <execution><id>download-verified-pdfjs</id><phase>generate-resources</phase><goals><goal>run</goal></goals>
+        <configuration><target>
+          <mkdir dir="${project.build.directory}/pdfjs-download"/>
+          <get src="https://github.com/mozilla/pdf.js/releases/download/v6.5.438/pdfjs-6.5.438-dist.zip" dest="${project.build.directory}/pdfjs-download/pdfjs-6.5.438-dist.zip" skipexisting="true" quiet="true"/>
+          <checksum file="${project.build.directory}/pdfjs-download/pdfjs-6.5.438-dist.zip" algorithm="SHA-256" property="pdfjs.archive.sha256"/>
+          <length file="${project.build.directory}/pdfjs-download/pdfjs-6.5.438-dist.zip" property="pdfjs.archive.length"/>
+          <echo message="PDF.js 6.5.438 distribution SHA-256=${pdfjs.archive.sha256}; bytes=${pdfjs.archive.length}"/>
+          <condition property="pdfjs.archive.verified"><equals arg1="${pdfjs.archive.sha256}" arg2="fcbe9ba21d9911843e3502adc178a7f549a524a4055f887bedc942e5490c6ba1"/></condition>
+          <fail unless="pdfjs.archive.verified" message="PDF.js 6.5.438 distribution SHA-256 verification failed."/>
+          <unzip src="${project.build.directory}/pdfjs-download/pdfjs-6.5.438-dist.zip" dest="${project.build.directory}/pdfjs-download/unpacked"/>
+          <mkdir dir="${project.build.outputDirectory}/vendor/pdfjs/6.5.438"/>
+          <copy todir="${project.build.outputDirectory}/vendor/pdfjs/6.5.438">
+            <fileset dir="${project.build.directory}/pdfjs-download/unpacked">
+              <include name="LICENSE"/>
+              <include name="build/pdf.mjs"/>
+              <include name="build/pdf.worker.mjs"/>
+              <include name="web/cmaps/**"/>
+              <include name="web/standard_fonts/**"/>
+              <include name="web/wasm/**"/>
+            </fileset>
+          </copy>
+        </target></configuration>
+      </execution>
+    </executions>
+    <plugin>
     <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version></plugin>
     <plugin><groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId><version>3.3.0</version><configuration><mainClass>studio.uml.Main</mainClass></configuration></plugin>
     <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.2.5</version></plugin>

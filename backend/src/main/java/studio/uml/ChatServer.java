@@ -2373,6 +2373,10 @@ public final class ChatServer {
 
     private void staticFiles(HttpExchange x) throws IOException {
         String path = x.getRequestURI().getPath();
+        if (path.startsWith("/vendor/pdfjs/")) {
+            servePdfVendorFile(x, path);
+            return;
+        }
         if (path.equals("/privacy")) path = "/privacy.html";
         else if (path.equals("/terms")) path = "/terms.html";
         else if (path.equals("/help") || path.startsWith("/help/")) path = "/help.html";
@@ -2393,6 +2397,47 @@ public final class ChatServer {
             Path serverError = frontend.resolve("500.html");
             send(x, 500, Files.isRegularFile(serverError) ? Files.readString(serverError)
                 : "Primesupa is temporarily unavailable. Please try again.", "text/html");
+        }
+    }
+
+    private void servePdfVendorFile(HttpExchange x, String path) throws IOException {
+        final String prefix = "/vendor/pdfjs/";
+        String relative = path.substring(prefix.length());
+        if (!relative.startsWith("6.5.438/") || relative.contains("\\")
+            || relative.contains("//") || java.util.Arrays.asList(relative.split("/", -1)).contains("..")
+            || java.util.Arrays.asList(relative.split("/", -1)).contains(".")
+            || !relative.matches("[A-Za-z0-9._/-]+")) {
+            send(x, 404, "Not found", "text/plain");
+            return;
+        }
+        String resource = "/vendor/pdfjs/" + relative;
+        try (java.io.InputStream input = ChatServer.class.getResourceAsStream(resource)) {
+            if (input == null) {
+                send(x, 404, "Not found", "text/plain");
+                return;
+            }
+            byte[] bytes = input.readAllBytes();
+            String type = relative.endsWith(".mjs") ? "text/javascript"
+                : relative.endsWith(".wasm") ? "application/wasm"
+                : relative.endsWith(".map") ? "application/json"
+                : relative.endsWith(".txt") ? "text/plain" : "application/octet-stream";
+            var headers = x.getResponseHeaders();
+            headers.set("Content-Type", type + "; charset=utf-8");
+            headers.set("Cache-Control", "public, max-age=31536000, immutable");
+            headers.set("X-Content-Type-Options", "nosniff");
+            headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+            if ("HEAD".equalsIgnoreCase(x.getRequestMethod())) {
+                headers.set("Content-Length", Integer.toString(bytes.length));
+                x.sendResponseHeaders(200, -1);
+                x.close();
+                return;
+            }
+            if (!"GET".equalsIgnoreCase(x.getRequestMethod())) {
+                send(x, 405, "Method not allowed", "text/plain");
+                return;
+            }
+            x.sendResponseHeaders(200, bytes.length);
+            try (var output = x.getResponseBody()) { output.write(bytes); }
         }
     }
 
