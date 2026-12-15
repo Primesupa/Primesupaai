@@ -852,8 +852,10 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
     imageIds.forEach((id, index) => {
       if (!/^[a-f0-9-]{36}$/i.test(id)) return;
       const card = document.createElement("section"); card.className = "generated-image-card";
-      const image = document.createElement("img"); const imageUrl = "/api/images/" + encodeURIComponent(id); image.src = imageUrl;
-      image.alt = String(imageAltText || text || "Generated image").slice(0, 600); image.loading = "lazy"; image.decoding = "async";
+      const image = messageOptions.preloadedImages?.[index] || document.createElement("img");
+      const imageUrl = "/api/images/" + encodeURIComponent(id);
+      if (!messageOptions.preloadedImages?.[index]) image.src = imageUrl;
+      image.alt = String(imageAltText || text || "Generated image").slice(0, 600); image.loading = messageOptions.preloadedImages?.[index] ? "eager" : "lazy"; image.decoding = "async";
       image.tabIndex = 0; image.setAttribute("role", "button"); image.setAttribute("aria-label", "Open generated image");
       const loadError = document.createElement("div"); loadError.className = "generated-image-load-error"; loadError.hidden = true;
       const loadErrorText = document.createElement("span"); loadErrorText.textContent = "Image could not be loaded.";
@@ -915,7 +917,15 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
       const copyPrompt = document.createElement("button"); copyPrompt.type = "button"; copyPrompt.textContent = "Copy prompt";
       copyPrompt.addEventListener("click", () => copyMessageText(article, promptText));
       actions.append(copyPrompt);
-      card.append(image, loadError, overlay, actions); gallery.append(card);
+      if (index === 0 && messageOptions.generationPanel) {
+        card.append(messageOptions.generationPanel.element, loadError, overlay, actions);
+        messageOptions.generationPanel.reveal(image, result => {
+          card.insertBefore(result, loadError);
+          messageOptions.generationPanel.element.remove();
+          result.className = "";
+        });
+      } else card.append(image, loadError, overlay, actions);
+      gallery.append(card);
     });
     if (gallery.childElementCount) article.append(gallery);
   }
@@ -1053,13 +1063,16 @@ function isImageCreationRequest(value) {
   return action.test(request) && subject.test(request);
 }
 
-function createImageGenerationPanel() {
-  const panel = document.createElement("section");
-  panel.className = "generated-image-studio";
-  panel.setAttribute("role", "status");
-  panel.setAttribute("aria-live", "polite");
-  panel.innerHTML = `<div class="generated-image-studio-heading"><span class="generated-image-studio-mark" aria-hidden="true">✦</span><div><strong>I'm creating your image</strong><span>Primesupa Image Studio</span></div><span class="generated-image-studio-live"><i></i> WORKING</span></div><div class="generated-image-studio-art" aria-hidden="true"><span></span><span></span><span></span></div><div class="generated-image-studio-caption"><span class="generated-image-studio-caption-title">Bringing your idea to life</span><span class="generated-image-studio-caption-detail">Composing the details, light and atmosphere…</span></div>`;
-  return panel;
+function createImageGenerationPanel(prompt, onRetry) {
+  return window.PrimesupaGenerationLoader.create({ prompt, onRetry });
+}
+async function preloadGeneratedImage(id, altText) {
+  if (!/^[a-f0-9-]{36}$/i.test(id || "")) throw new Error("The generated image could not be loaded.");
+  const image = new Image(); image.alt = String(altText || "Generated image").slice(0, 600); image.decoding = "async";
+  image.src = "/api/images/" + encodeURIComponent(id);
+  if (typeof image.decode === "function") await image.decode();
+  else await new Promise((resolve, reject) => { image.addEventListener("load", resolve, { once: true }); image.addEventListener("error", () => reject(new Error("The generated image could not be loaded.")), { once: true }); });
+  return image;
 }
 async function submit(text, attachmentOverride = null) {
   const prompt = text.trim();
@@ -1078,12 +1091,19 @@ async function submit(text, attachmentOverride = null) {
   const pending = document.createElement("article");
   pending.className = "message assistant pending";
   const hasPdf = attachments.some(item=>item.mimeType==="application/pdf"||item.file instanceof File);
-  let imageGenerationPanel = isImageCreationRequest(messageText) && !hasPdf ? createImageGenerationPanel() : null;
+  const retryImageGeneration = () => {
+    const previous = pending.previousElementSibling;
+    if (previous?.classList.contains("user")) previous.remove();
+    pending.remove();
+    submit(messageText, attachments);
+  };
+  let imageGenerationPanel = isImageCreationRequest(messageText) && !hasPdf
+    ? createImageGenerationPanel(messageText, retryImageGeneration) : null;
   pending.innerHTML = '<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark.svg" alt=""><span>Primesupa</span><span class="thinking-label">Thinking</span></div><div class="thinking"><i></i><i></i><i></i><span>Thinking through your question…</span></div>';
   if (imageGenerationPanel) {
     pending.querySelector(".thinking")?.remove();
     pending.querySelector(".thinking-label").textContent = "Image Studio";
-    pending.append(imageGenerationPanel);
+    pending.append(imageGenerationPanel.element);
   }
   messages.append(pending);
   messages.classList.add("is-generating");
@@ -1119,7 +1139,7 @@ async function submit(text, attachmentOverride = null) {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-CSRF-Token": window.primesupaCsrfToken || "", "X-Requested-With": "XMLHttpRequest" },
       body: JSON.stringify({ message: messageText, userMessageId, mode: activeChatMode, history: conversationHistory.slice(-16), attachments, ...(activeChatId ? { chatId: activeChatId } : {}) }),
-      signal: AbortSignal.timeout(100000)
+      signal: imageGenerationPanel?.signal || AbortSignal.timeout(100000)
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "The request could not be completed.");
@@ -1137,19 +1157,33 @@ async function submit(text, attachmentOverride = null) {
       pending.querySelector(".thinking")?.remove();
       pending.querySelector(".thinking-label").textContent="Image Studio";
       if (!imageGenerationPanel) {
-        imageGenerationPanel = createImageGenerationPanel();
-        pending.append(imageGenerationPanel);
+        imageGenerationPanel = createImageGenerationPanel(messageText, retryImageGeneration);
+        pending.append(imageGenerationPanel.element);
       }
     }else if(data.pdfToolCalled){
       pending.querySelector(".thinking")?.remove();
       pending.querySelector(".thinking-label").textContent="Creating PDF";
       pending.insertAdjacentHTML("beforeend",'<div class="pdf-creating-skeleton" role="status" aria-live="polite"><div class="pdf-creating-skeleton-art"></div><span>Creating your PDF…</span></div>');
     }
+    if (data.imageError && imageGenerationPanel) {
+      imageGenerationPanel.fail("We couldn't create that image just now. Please try again.");
+      return;
+    }
+    const validImageIds = Array.isArray(data.imageIds) ? data.imageIds.filter(id => /^[a-f0-9-]{36}$/i.test(id || "")) : [];
+    let preloadedImage = null;
+    if (imageGenerationPanel && data.imageToolCalled) {
+      if (!validImageIds.length) {
+        imageGenerationPanel.fail("Primesupa couldn't return the finished image. Please try again.");
+        return;
+      }
+      preloadedImage = await preloadGeneratedImage(validImageIds[0], messageText);
+    }
     const reply = normalizeAssistantText(data.imageError ? "Image creation failed: " + data.imageError : (data.pdf?.message || data.reply || "The assistant returned an empty response."));
-    pending.remove();
     const assistantMessageId = crypto.randomUUID();
     const assistantMessage = addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated), true, data.researchSources || null, data.imageIds || [], messageText,
-      { messageId: assistantMessageId, suppressToolbar: Boolean(data.imageError), pdf: data.pdf || null, imageToolCalled: Boolean(data.imageToolCalled) });
+      { messageId: assistantMessageId, suppressToolbar: Boolean(data.imageError), pdf: data.pdf || null, imageToolCalled: Boolean(data.imageToolCalled),
+        generationPanel: imageGenerationPanel, preloadedImages: preloadedImage ? [preloadedImage] : [] });
+    pending.remove();
     if (data.imageError) {
       const retry = document.createElement("button"); retry.type = "button"; retry.className = "message-retry"; retry.textContent = "↻ Retry image";
       retry.addEventListener("click", () => { retry.disabled = true; const previous = assistantMessage.previousElementSibling; if (previous?.classList.contains("user")) previous.remove(); assistantMessage.remove(); submit(messageText, attachments); });
@@ -1164,6 +1198,12 @@ async function submit(text, attachmentOverride = null) {
     persistCurrentChat();
     if(activeChatId&&activeChatTitleSource!=="user"&&activeChatTitleSource!=="ai") pollChatTitle(activeChatId);
   } catch (error) {
+    if (imageGenerationPanel && !window.primesupaSessionExpired) {
+      imageGenerationPanel.fail(error?.name === "TimeoutError" || error?.name === "AbortError"
+        ? "The image request took too long. Please try again."
+        : "We couldn't finish creating that image. Please try again.");
+      return;
+    }
     pending.remove();
     persistDraft(messageText);
     if (window.primesupaSessionExpired) {

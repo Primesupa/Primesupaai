@@ -24,6 +24,9 @@ jobs:
           node --check frontend/startup-core.js
           node --check frontend/app.js
           node --check frontend/theme-init.js
+          node --check frontend/generation-loader-state.js
+          node --check frontend/generation-loader.js
+          node --test frontend/generation-loader-state.test.cjs
           node --check frontend/help.js
           node --check frontend/help-content.js
       - name: Sign-in startup smoke test
