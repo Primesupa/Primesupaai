@@ -1045,6 +1045,22 @@ function isExplicitSaveRequest(text) {
     || directFileAsk
     || /\b(make|create|generate)\b.{0,45}\b(a|an)\s+\.(txt|md|pdf|docx|csv|json)\b/i.test(request);
 }
+function isImageCreationRequest(value) {
+  const request = String(value || "").trim();
+  if (!request || request.length > 12000) return false;
+  const action = /\b(create|generate|draw|paint|make|render|design|illustrate|produce)\b|\b(cr[eé]e|g[eé]n[eè]re|dessine|fabrique|r[eé]alise)\b|(?:أنشئ|اصنع|ارسم|ولّد)/i;
+  const subject = /\b(image|picture|photo|photograph|illustration|artwork|wallpaper|poster|avatar|logo)\b|\b(image|photo|illustration|affiche|fond\s+d['’]écran|logo)\b|(?:صورة|تصميم|رسم)/i;
+  return action.test(request) && subject.test(request);
+}
+
+function createImageGenerationPanel() {
+  const panel = document.createElement("section");
+  panel.className = "generated-image-studio";
+  panel.setAttribute("role", "status");
+  panel.setAttribute("aria-live", "polite");
+  panel.innerHTML = '<div class="generated-image-studio-heading"><span class="generated-image-studio-mark" aria-hidden="true">✦</span><div><strong>I'm creating your image</strong><span>Primesupa Image Studio</span></div><span class="generated-image-studio-live"><i></i> WORKING</span></div><div class="generated-image-studio-art" aria-hidden="true"><span></span><span></span><span></span></div><div class="generated-image-studio-caption"><span class="generated-image-studio-caption-title">Bringing your idea to life</span><span class="generated-image-studio-caption-detail">Composing the details, light and atmosphere…</span></div>';
+  return panel;
+}
 async function submit(text, attachmentOverride = null) {
   const prompt = text.trim();
   let attachments = Array.isArray(attachmentOverride) ? attachmentOverride
@@ -1062,7 +1078,13 @@ async function submit(text, attachmentOverride = null) {
   const pending = document.createElement("article");
   pending.className = "message assistant pending";
   const hasPdf = attachments.some(item=>item.mimeType==="application/pdf"||item.file instanceof File);
+  let imageGenerationPanel = isImageCreationRequest(messageText) && !hasPdf ? createImageGenerationPanel() : null;
   pending.innerHTML = '<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark.svg" alt=""><span>Primesupa</span><span class="thinking-label">Thinking</span></div><div class="thinking"><i></i><i></i><i></i><span>Thinking through your question…</span></div>';
+  if (imageGenerationPanel) {
+    pending.querySelector(".thinking")?.remove();
+    pending.querySelector(".thinking-label").textContent = "Image Studio";
+    pending.append(imageGenerationPanel);
+  }
   messages.append(pending);
   messages.classList.add("is-generating");
   refreshAssistantToolbarStates();
@@ -1113,8 +1135,11 @@ async function submit(text, attachmentOverride = null) {
     }
     if(data.imageToolCalled){
       pending.querySelector(".thinking")?.remove();
-      pending.querySelector(".thinking-label").textContent="Creating image";
-      pending.insertAdjacentHTML("beforeend",'<div class="generated-image-skeleton" role="status" aria-live="polite"><div class="generated-image-skeleton-art"></div><span>Creating your image…</span></div>');
+      pending.querySelector(".thinking-label").textContent="Image Studio";
+      if (!imageGenerationPanel) {
+        imageGenerationPanel = createImageGenerationPanel();
+        pending.append(imageGenerationPanel);
+      }
     }else if(data.pdfToolCalled){
       pending.querySelector(".thinking")?.remove();
       pending.querySelector(".thinking-label").textContent="Creating PDF";

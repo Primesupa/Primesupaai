@@ -2510,6 +2510,31 @@ img[src="/brand-mark.svg"]{object-fit:contain}
   .composer-actions .mode-picker{position:fixed;left:auto;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));width:286px;max-width:calc(100vw - 24px);margin:0;border-radius:16px}
 }
 
+/* Primesupa Image Studio — lightweight, CSS-only generation animation */
+.generated-image-studio{width:min(100%,560px);overflow:hidden;border:1px solid rgba(255,255,255,.09);border-radius:20px;background:#0b0b0d;color:#f5f5f5;box-shadow:0 18px 48px rgba(0,0,0,.18);isolation:isolate}
+.generated-image-studio-heading{display:flex;align-items:center;gap:11px;padding:17px 18px 12px}
+.generated-image-studio-mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid rgba(190,160,255,.24);border-radius:11px;background:rgba(160,120,255,.11);color:#c6a9ff;font-size:19px}
+.generated-image-studio-heading>div{display:grid;gap:3px;min-width:0}
+.generated-image-studio-heading strong{font-size:14px;font-weight:650;letter-spacing:-.02em}
+.generated-image-studio-heading>div span{color:#85858d;font-size:11px;letter-spacing:.025em}
+.generated-image-studio-live{display:flex;align-items:center;gap:7px;margin-left:auto;color:#aaa1c2;font-size:9px;font-weight:700;letter-spacing:.13em}
+.generated-image-studio-live i{width:6px;height:6px;border-radius:50%;background:#b89aff;box-shadow:0 0 12px rgba(184,154,255,.8);animation:image-studio-pulse 1.6s ease-in-out infinite}
+.generated-image-studio-art{position:relative;min-height:190px;aspect-ratio:2.1/1;overflow:hidden;background:radial-gradient(ellipse at 48% 56%,rgba(75,67,92,.2),transparent 58%),#0b0b0d}
+.generated-image-studio-art:before{content:"";position:absolute;inset:-28%;background-image:radial-gradient(circle,rgba(161,132,255,.82) 1px,transparent 1.65px),radial-gradient(circle,rgba(71,205,202,.55) 1px,transparent 1.7px),radial-gradient(circle,rgba(255,133,173,.5) 1px,transparent 1.7px);background-size:12px 12px,15px 15px,19px 19px;background-position:0 0,5px 3px,8px 7px;mask-image:radial-gradient(ellipse at 48% 52%,#000 12%,rgba(0,0,0,.88) 35%,transparent 72%);opacity:.62;transform:rotate(-13deg) skewY(-8deg) scale(1.08);animation:image-studio-mesh 16s ease-in-out infinite alternate}
+.generated-image-studio-art:after{content:"";position:absolute;inset:-35%;background:conic-gradient(from 25deg at 50% 50%,transparent 0 18%,rgba(113,81,184,.16) 24%,transparent 34%,rgba(48,170,170,.13) 49%,transparent 61%,rgba(196,101,142,.12) 76%,transparent 88%);filter:blur(24px);animation:image-studio-glow 12s ease-in-out infinite alternate}
+.generated-image-studio-art>span{position:absolute;z-index:1;width:42%;height:34%;border-radius:50%;filter:blur(32px);opacity:.22;pointer-events:none}
+.generated-image-studio-art>span:nth-child(1){left:10%;top:20%;background:#7956d8}
+.generated-image-studio-art>span:nth-child(2){right:8%;top:35%;background:#2baca7}
+.generated-image-studio-art>span:nth-child(3){left:37%;bottom:-12%;background:#b15c83}
+.generated-image-studio-caption{display:grid;gap:5px;padding:13px 18px 17px;border-top:1px solid rgba(255,255,255,.055)}
+.generated-image-studio-caption-title{font-size:13px;font-weight:600;letter-spacing:-.01em}
+.generated-image-studio-caption-detail{color:#8e8e98;font-size:11px}
+@keyframes image-studio-mesh{0%{background-position:0 0,5px 3px,8px 7px;transform:rotate(-13deg) skewY(-8deg) translate3d(-1.5%,1%,0) scale(1.08)}100%{background-position:42px -26px,-31px 37px,27px -19px;transform:rotate(-8deg) skewY(-4deg) translate3d(2%,-1%,0) scale(1.13)}}
+@keyframes image-studio-glow{0%{transform:rotate(-12deg) scale(.96);opacity:.65}100%{transform:rotate(15deg) scale(1.08);opacity:1}}
+@keyframes image-studio-pulse{0%,100%{opacity:.55;transform:scale(.85)}50%{opacity:1;transform:scale(1.18)}}
+@media(max-width:680px){.generated-image-studio{border-radius:16px}.generated-image-studio-heading{padding:14px 14px 10px}.generated-image-studio-art{min-height:155px}.generated-image-studio-caption{padding:11px 14px 14px}}
+@media(prefers-reduced-motion:reduce){.generated-image-studio-art:before,.generated-image-studio-art:after,.generated-image-studio-live i{animation:none!important}.generated-image-studio-art:before{transform:rotate(-10deg) skewY(-6deg)}}
+
 /* Generated images */
 .generated-image-skeleton{width:min(100%,520px);display:grid;gap:12px;padding:12px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
 .generated-image-skeleton-art{width:100%;aspect-ratio:1/1;border-radius:11px;background:linear-gradient(100deg,var(--surface-soft) 20%,var(--surface-hover) 42%,var(--surface-soft) 64%);background-size:220% 100%;animation:image-skeleton-pulse 1.4s ease-in-out infinite}
