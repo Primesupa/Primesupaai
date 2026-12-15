@@ -1185,7 +1185,7 @@ public final class ChatServer {
                         .put("messageId", message.getString("_id"))
                         .put("timestamp", dateMillis(message.get("createdAt")))
                         .put("mode", normalizeAssistantMode(message.getString("mode")))
-                        .put("model", message.getString("model") == null ? llm.modelName() : message.getString("model"));
+                        .put("model", "Primesupa");
                     Object pdfMeta = message.get("pdf");
                     if (pdfMeta instanceof org.bson.Document pdfDocument) item.set("pdf", JSON.valueToTree(pdfDocument));
                     if ("assistant".equals(message.getString("role"))) {
@@ -2113,7 +2113,7 @@ public final class ChatServer {
             if (saved != null) out.put("savedFile", saved);
             if (!requestTools.researchSources().isEmpty()) out.set("researchSources", requestTools.researchSources());
             if (requestTools.memoryUpdated()) out.put("memoryUpdated", true);
-            out.put("model", llm.modelName());
+            out.put("model", "Primesupa");
             if (!requestTools.generatedImageIds().isEmpty()) out.set("imageIds", JSON.valueToTree(requestTools.generatedImageIds()));
             if (requestTools.imageToolCalled()) out.put("imageToolCalled", true);
             if (requestTools.pdfToolCalled()) out.put("pdfToolCalled", true);

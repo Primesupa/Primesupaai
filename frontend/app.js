@@ -699,7 +699,7 @@ function createMessageMoreMenu(article, trigger, text, options) {
   const info = document.createElement("div"); info.className = "message-more-info"; info.setAttribute("role", "none");
   const date = new Date(Number(options.timestamp) || Date.now());
   const messageMode = options.mode === "american" ? "American Era" : options.mode === "general" ? "General assistant" : (activeChatMode === "american" ? "American Era" : "General assistant");
-  info.textContent = date.toLocaleString() + " · " + (options.model || "Google Gemini") + " · " + messageMode;
+  info.textContent = date.toLocaleString() + " · " + ("Primesupa") + " · " + messageMode;
   menu.append(divider, info);
   positionMessagePopover(menu, trigger, 230);
   const items = [...menu.querySelectorAll('[role="menuitem"]')];
@@ -1014,7 +1014,7 @@ function addUmlWorkspace(article,text){
   const preview=document.createElement("div");preview.className="uml-preview-viewport";preview.tabIndex=0;preview.setAttribute("role","region");preview.setAttribute("aria-label","Scrollable UML diagram preview");
   
   const status=document.createElement("p");status.className="uml-preview-status";status.setAttribute("role","status");status.textContent="Preparing a visual preview…";
-  const privacy=document.createElement("p");privacy.className="uml-preview-privacy";privacy.textContent="Rendering uses the public Kroki service. Your PlantUML source is sent to that service. Avoid including private or confidential information.";
+  const privacy=document.createElement("p");privacy.className="uml-preview-privacy";privacy.textContent="Diagrams are rendered by an external rendering service. Your diagram text is sent to it.";
   header.append(heading,actions);card.append(header,preview,status,privacy);article.append(card);
   let zoom=1;const setZoom=value=>{const image=preview.querySelector(".uml-preview-image");if(!image)return;zoom=Math.max(.25,Math.min(3,value));image.style.width=(zoom*100)+"%";zoomLabel.textContent=Math.round(zoom*100)+"%";};
   zoomOut.addEventListener("click",()=>setZoom(zoom-.15));zoomIn.addEventListener("click",()=>setZoom(zoom+.15));
@@ -1131,7 +1131,7 @@ async function submit(text, attachmentOverride = null) {
       assistantMessage.append(retry);
     }
     conversationHistory.push({ role: "user", content: messageText, messageId: userMessageId, timestamp: Date.now(), mode: activeChatMode, ...(attachments.length ? { attachments } : {}) },
-      { role: "assistant", content: reply, messageId: assistantMessageId, timestamp: Date.now(), mode: activeChatMode, model: data.model || "Google Gemini",
+      { role: "assistant", content: reply, messageId: assistantMessageId, timestamp: Date.now(), mode: activeChatMode, model: "Primesupa",
         ...(Array.isArray(data.researchSources) && data.researchSources.length ? { sources: data.researchSources } : {}),
         ...(Array.isArray(data.imageIds) && data.imageIds.length ? { imageIds: data.imageIds } : {}),
         ...(data.pdf ? { pdf: data.pdf } : {}) });
@@ -1525,7 +1525,7 @@ function summarizeConversationTitle(history) {
     const meaningful = words.filter(word => !stop.has(word.toLowerCase()));
     phrase = meaningful.length >= 2 ? meaningful.slice(0, 6).join(" ") : words.slice(0, 7).join(" ");
   }
-  phrase = phrase.replace(/\b(uml|api|pdf|css|html|javascript|github|render|gemini)\b/gi, word => word.toUpperCase());
+  phrase = phrase.replace(/\b(uml|api|pdf|css|html|javascript|github)\b/gi, word => word.toUpperCase());
   phrase = phrase.charAt(0).toUpperCase() + phrase.slice(1);
   return phrase.length > 38 ? phrase.slice(0, 35).trimEnd() + "…" : phrase;
 }
@@ -2627,7 +2627,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     turnstileLoadPromise=(async()=>{
       await loadExternalScript("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit","cloudflare-turnstile-api",false,8000);
       if(!window.turnstile||typeof window.turnstile.render!=="function")
-        throw new Error("Cloudflare Turnstile did not initialise.");
+        throw new Error("The security check did not initialise.");
       turnstileAvailable=true;turnstileLoadFailed=false;captchaStatus.textContent="";
       captchaRetry.hidden=true;
       if(!emailStep)scheduleTurnstileRender();
