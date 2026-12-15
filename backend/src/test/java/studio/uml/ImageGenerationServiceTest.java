@@ -1,7 +1,6 @@
 package studio.uml;
 
 import static org.junit.jupiter.api.Assertions.*;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
@@ -17,8 +16,6 @@ import java.util.concurrent.Flow;
 import org.bson.Document;
 
 class ImageGenerationServiceTest {
-    @BeforeEach void reset() { ImageGenerationService.resetLimitsForTests(); }
-
     @Test void promptMustBeBetweenOneAndSixHundredCharacters() {
         assertEquals(600, ImageGenerationService.validatePrompt("x".repeat(600)).length());
         assertThrows(IllegalArgumentException.class, () -> ImageGenerationService.validatePrompt("x".repeat(601)));
@@ -45,28 +42,34 @@ class ImageGenerationServiceTest {
     }
 
     @Test void enforcesFiveImagesPerUserPerHourAndFifteenPerDay() {
-        ImageGenerationService service = new ImageGenerationService("a", "b", "100", null);
-        long now = 1_800_000_000_000L;
-        for (int i = 0; i < 5; i++) service.reserve("user-1", now);
-        IllegalStateException hourly = assertThrows(IllegalStateException.class, () -> service.reserve("user-1", now));
-        assertTrue(hourly.getMessage().contains("hour"));
-        ImageGenerationService.resetLimitsForTests();
-        for (int i = 0; i < 15; i++) service.reserve("user-1", now + i * 3_600_000L);
-        IllegalStateException daily = assertThrows(IllegalStateException.class, () -> service.reserve("user-1", now + 14 * 3_600_000L));
-        assertTrue(daily.getMessage().contains("today"));
+        TestUsageQuotaStore store=new TestUsageQuotaStore();
+        long hourNow=java.time.Instant.parse("2026-12-07T12:00:00Z").toEpochMilli();
+        UsageQuotaService hourly=new UsageQuotaService(store,java.time.Clock.fixed(java.time.Instant.ofEpochMilli(hourNow),java.time.ZoneOffset.UTC));
+        for(int i=0;i<5;i++)hourly.reserve(UsageQuotaService.Kind.IMAGE,"hour-owner",5,15,100);
+        assertTrue(assertThrows(UsageQuotaService.QuotaExceededException.class,
+            ()->hourly.reserve(UsageQuotaService.Kind.IMAGE,"hour-owner",5,15,100)).getMessage().contains("hour"));
+        long dayStart=java.time.Instant.parse("2026-12-07T00:00:00Z").toEpochMilli();
+        for(int i=0;i<15;i++)new UsageQuotaService(store,java.time.Clock.fixed(
+            java.time.Instant.ofEpochMilli(dayStart+i*3_600_000L),java.time.ZoneOffset.UTC))
+            .reserve(UsageQuotaService.Kind.IMAGE,"day-owner",100,15,100);
+        UsageQuotaService daily=new UsageQuotaService(store,java.time.Clock.fixed(
+            java.time.Instant.ofEpochMilli(dayStart+15*3_600_000L),java.time.ZoneOffset.UTC));
+        assertTrue(assertThrows(UsageQuotaService.QuotaExceededException.class,
+            ()->daily.reserve(UsageQuotaService.Kind.IMAGE,"day-owner",100,15,100)).getMessage().contains("today"));
     }
 
     @Test void enforcesApplicationGlobalDailyCap() {
-        ImageGenerationService service = new ImageGenerationService("a", "b", "1", null);
-        long now = 1_800_000_000_000L;
-        service.reserve("user-1", now);
-        IllegalStateException error = assertThrows(IllegalStateException.class, () -> service.reserve("user-2", now));
-        assertTrue(error.getMessage().contains("daily capacity"));
+        TestUsageQuotaStore store=new TestUsageQuotaStore();
+        long now=java.time.Instant.parse("2026-12-07T12:00:00Z").toEpochMilli();
+        UsageQuotaService quota=new UsageQuotaService(store,java.time.Clock.fixed(java.time.Instant.ofEpochMilli(now),java.time.ZoneOffset.UTC));
+        quota.reserve(UsageQuotaService.Kind.IMAGE,"user-1",5,15,1);
+        assertThrows(UsageQuotaService.QuotaExceededException.class,
+            ()->quota.reserve(UsageQuotaService.Kind.IMAGE,"user-2",5,15,1));
     }
 
     @Test void blocksUnsafePromptBeforeCallingCloudflare() {
         MockHttpClient http = new MockHttpClient("{\"result\":{}}");
-        ImageGenerationService service = new ImageGenerationService("account", "token", "100", null, http, image -> {});
+        ImageGenerationService service = new ImageGenerationService("account", "token", "100", null, http, image -> {}, new UsageQuotaService(new TestUsageQuotaStore()));
         assertThrows(IllegalArgumentException.class, () -> service.generate("owner", "chat", "a nude teenager"));
         assertThrows(IllegalArgumentException.class, () -> service.generate("owner", "chat", "a safe landscape", "a nude teenager"));
         assertNull(http.request);
@@ -87,7 +90,8 @@ class ImageGenerationServiceTest {
             String secret = "never-log-this-token";
             String body = "{\"success\":false,\"errors\":[{\"code\":10000,\"message\":\"provider denied request " + secret + "\"}]}";
             MockHttpClient http = new MockHttpClient(status, body);
-            ImageGenerationService service = new ImageGenerationService("account", secret, "100", null, http, image -> {});
+            UsageQuotaService quota = new UsageQuotaService(new TestUsageQuotaStore());
+            ImageGenerationService service = new ImageGenerationService("account", secret, "100", null, http, image -> {}, quota);
             java.io.ByteArrayOutputStream captured = new java.io.ByteArrayOutputStream();
             java.util.logging.Handler handler = new java.util.logging.StreamHandler(captured, new java.util.logging.SimpleFormatter());
             java.util.logging.Logger logger = java.util.logging.Logger.getLogger(ImageGenerationService.class.getName());
@@ -102,8 +106,9 @@ class ImageGenerationServiceTest {
                 assertTrue(logged.contains("code") && logged.contains("10000"));
                 assertFalse(logged.contains(secret));
                 assertFalse(error.getMessage().contains(secret));
-                for (int n = 0; n < 5; n++) service.reserve(owner, System.currentTimeMillis() + n);
-                assertThrows(IllegalStateException.class, () -> service.reserve(owner, System.currentTimeMillis() + 10));
+                for (int n = 0; n < 5; n++) quota.reserve(UsageQuotaService.Kind.IMAGE, owner, 5, 15, 100);
+                assertThrows(UsageQuotaService.QuotaExceededException.class,
+                    () -> quota.reserve(UsageQuotaService.Kind.IMAGE, owner, 5, 15, 100));
             } finally { logger.removeHandler(handler); }
         }
     }
@@ -113,7 +118,7 @@ class ImageGenerationServiceTest {
         MockHttpClient http = new MockHttpClient("{\"result\":{\"image\":\"" + png + "\"}}");
         List<Document> stored = new ArrayList<>();
         ImageGenerationService service = new ImageGenerationService("account-123", "test-token", "100",
-            null, http, stored::add);
+            null, http, stored::add, new UsageQuotaService(new TestUsageQuotaStore()));
         var result = service.generate("owner-1", "chat-1", "a red fox");
         assertTrue(http.request.uri().toString().contains("/accounts/account-123/ai/run/@cf/black-forest-labs/flux-1-schnell"));
         assertEquals("Bearer test-token", http.request.headers().firstValue("Authorization").orElseThrow());
