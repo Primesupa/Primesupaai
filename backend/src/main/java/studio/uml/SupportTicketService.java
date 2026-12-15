@@ -178,7 +178,7 @@ final class SupportTicketService {
     }
 
     private static String stripControls(String value, boolean preserveNewlines) {
-        StringBuilder clean = new StringBuilder(value == null ? "" : value.length());
+        StringBuilder clean = new StringBuilder(value == null ? 0 : value.length());
         if (value == null) return "";
         for (int i = 0; i < value.length(); i++) {
             char ch = value.charAt(i);
