@@ -27,31 +27,34 @@ public final class ImageGenerationService {
     static final int MAX_IMAGE_BYTES = 2 * 1024 * 1024;
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Logger LOGGER = Logger.getLogger(ImageGenerationService.class.getName());
-    private static final java.util.Map<String, java.util.ArrayDeque<Long>> USER_HOURLY = new java.util.HashMap<>();
-    private static final ConcurrentHashMap<String, Window> USER_DAILY = new ConcurrentHashMap<>();
-    private static Window GLOBAL_DAILY = new Window(0, 0);
     private final String accountId;
     private final String token;
     private final int dailyCap;
     private final MongoDatabaseService database;
     private final HttpClient http;
     private final ImageStore imageStore;
+    private final UsageQuotaService quotas;
 
     @FunctionalInterface interface ImageStore { void store(Document image); }
 
-    private record Window(long start, int count) {}
 
     public ImageGenerationService(String accountId, String token, String cap, MongoDatabaseService database) {
         this(accountId, token, cap, database, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build(),
-            database == null ? null : database::storeImage);
+            database == null ? null : database::storeImage, database == null ? null : new UsageQuotaService(database));
     }
 
     ImageGenerationService(String accountId, String token, String cap, MongoDatabaseService database, HttpClient http) {
-        this(accountId, token, cap, database, http, database == null ? null : database::storeImage);
+        this(accountId, token, cap, database, http, database == null ? null : database::storeImage, database == null ? null : new UsageQuotaService(database));
     }
 
     ImageGenerationService(String accountId, String token, String cap, MongoDatabaseService database,
                            HttpClient http, ImageStore imageStore) {
+        this(accountId, token, cap, database, http, imageStore,
+            database == null ? null : new UsageQuotaService(database));
+    }
+
+    ImageGenerationService(String accountId, String token, String cap, MongoDatabaseService database,
+                           HttpClient http, ImageStore imageStore, UsageQuotaService quotas) {
         this.accountId = accountId == null ? "" : accountId.strip();
         this.token = token == null ? "" : token.strip();
         int parsed = 100;
@@ -60,9 +63,10 @@ public final class ImageGenerationService {
         this.database = database;
         this.http = http;
         this.imageStore = imageStore;
+        this.quotas = quotas;
     }
 
-    public boolean isEnabled() { return !accountId.isBlank() && !token.isBlank() && imageStore != null
+    public boolean isEnabled() { return !accountId.isBlank() && !token.isBlank() && imageStore != null && quotas != null
         && (database == null || database.isConfigured()); }
 
     public ObjectNodeResult generate(String ownerId, String chatId, String prompt) throws Exception {
@@ -75,9 +79,8 @@ public final class ImageGenerationService {
         if (ownerId == null || ownerId.isBlank() || chatId == null || chatId.isBlank())
             throw new IllegalArgumentException("Image creation is available inside a signed-in chat.");
         if (isBlocked(clean) || (originalRequest != null && isBlocked(originalRequest))) throw new IllegalArgumentException("I can’t create that image request, but I can help with a safer alternative.");
-        long reservationTime = System.currentTimeMillis();
-        reserve(ownerId, reservationTime);
-        boolean succeeded = false;
+        UsageQuotaService.Reservation reservation = reserve(ownerId);
+        boolean providerSucceeded = false;
         try {
             JsonNode requestBody = JSON.createObjectNode().put("prompt", clean).put("steps", 4);
             HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.cloudflare.com/client/v4/accounts/"
@@ -109,12 +112,13 @@ public final class ImageGenerationService {
             String id = UUID.randomUUID().toString();
             imageStore.store(new Document("_id", id).append("ownerId", ownerId).append("conversationId", chatId)
                 .append("prompt", clean).append("contentType", mime).append("data", bytes).append("createdAt", new java.util.Date()));
-            succeeded = true;
+            providerSucceeded = true;
+            quotas.commit(reservation);
             return new ObjectNodeResult(id, clean, mime);
         } catch (HttpTimeoutException timeout) {
             throw new IllegalStateException("Image generation is temporarily unavailable. Please retry shortly.");
         } finally {
-            if (!succeeded) release(ownerId, reservationTime);
+            if (!providerSucceeded) quotas.release(reservation);
         }
     }
 
@@ -135,32 +139,12 @@ public final class ImageGenerationService {
             || java.util.regex.Pattern.compile("\\b(illegal|fraud|scam|identity theft|counterfeit|stolen goods|human trafficking|terrorist activity)\\b").matcher(p).find();
     }
 
-    void reserve(String ownerId, long now) {
-        long hour = Math.floorDiv(now, 3_600_000L) * 3_600_000L;
-        long day = Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).truncatedTo(ChronoUnit.DAYS).toInstant().toEpochMilli();
-        synchronized (ImageGenerationService.class) {
-            java.util.ArrayDeque<Long> hourly = USER_HOURLY.computeIfAbsent(ownerId, ignored -> new java.util.ArrayDeque<>());
-            while (!hourly.isEmpty() && hourly.peekFirst() <= now - 3_600_000L) hourly.removeFirst();
-            if (hourly.size() >= 5) throw new IllegalStateException("You’ve reached your image limit for this hour. It resets in "
-                + resetIn(hourly.peekFirst() + 3_600_000L - now) + ".");
-            Window d = USER_DAILY.getOrDefault(ownerId, new Window(day, 0));
-            if (d.start != day) d = new Window(day, 0);
-            if (d.count >= 15) throw new IllegalStateException("You’ve reached your image limit for today. It resets at 00:00 UTC.");
-            if (GLOBAL_DAILY.start != day) GLOBAL_DAILY = new Window(day, 0);
-            if (GLOBAL_DAILY.count >= dailyCap) throw new IllegalStateException("Image creation is at its daily capacity. It resets at 00:00 UTC.");
-            hourly.addLast(now);
-            USER_DAILY.put(ownerId, new Window(day, d.count + 1));
-            GLOBAL_DAILY = new Window(day, GLOBAL_DAILY.count + 1);
-        }
+    UsageQuotaService.Reservation reserve(String ownerId) {
+        return quotas.reserve(UsageQuotaService.Kind.IMAGE, ownerId, 5, 15, dailyCap);
     }
 
     public int imagesUsedToday(String ownerId, long nowMillis) {
-        if (ownerId == null || ownerId.isBlank()) return 0;
-        long day = Instant.ofEpochMilli(nowMillis).atZone(ZoneOffset.UTC).truncatedTo(ChronoUnit.DAYS).toInstant().toEpochMilli();
-        synchronized (ImageGenerationService.class) {
-            Window usage = USER_DAILY.get(ownerId);
-            return usage != null && usage.start == day ? usage.count : 0;
-        }
+        return quotas == null ? 0 : Math.toIntExact(quotas.imagesUsedToday(ownerId));
     }
 
     static String userMessageForStatus(int status) {
@@ -198,31 +182,6 @@ public final class ImageGenerationService {
         } catch (Exception ignored) { errors = "[]"; }
         LOGGER.warning("Cloudflare image provider failure: status=" + status + ", errors=" + errors
             + ", body(first 500 chars)=" + truncated);
-    }
-
-    private static void release(String ownerId, long reservedAt) {
-        long day = Instant.ofEpochMilli(reservedAt).atZone(ZoneOffset.UTC).truncatedTo(ChronoUnit.DAYS).toInstant().toEpochMilli();
-        synchronized (ImageGenerationService.class) {
-            java.util.ArrayDeque<Long> hourly = USER_HOURLY.get(ownerId);
-            if (hourly != null) {
-                hourly.removeLastOccurrence(reservedAt);
-                if (hourly.isEmpty()) USER_HOURLY.remove(ownerId);
-            }
-            Window userDay = USER_DAILY.get(ownerId);
-            if (userDay != null && userDay.start == day) {
-                if (userDay.count <= 1) USER_DAILY.remove(ownerId);
-                else USER_DAILY.put(ownerId, new Window(day, userDay.count - 1));
-            }
-            if (GLOBAL_DAILY.start == day && GLOBAL_DAILY.count > 0)
-                GLOBAL_DAILY = new Window(day, GLOBAL_DAILY.count - 1);
-        }
-    }
-
-    static void resetLimitsForTests() { synchronized (ImageGenerationService.class) { USER_HOURLY.clear(); USER_DAILY.clear(); GLOBAL_DAILY = new Window(0, 0); } }
-
-    private static String resetIn(long millis) {
-        long minutes = Math.max(1, (millis + 59_999L) / 60_000L);
-        return minutes + (minutes == 1 ? " minute" : " minutes");
     }
 
     public record ObjectNodeResult(String id, String prompt, String contentType) {}
