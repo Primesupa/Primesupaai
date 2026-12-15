@@ -74,7 +74,7 @@ class ChatServerChatCreationTest {
             String chatId = result.path("chatId").asText();
             assertTrue(chatId.matches("[a-f0-9-]{36}"));
             assertEquals(OWNER_ID, conversations.get(chatId).getString("ownerId"));
-            assertEquals("Hello Primesupa", conversations.get(chatId).getString("title"));
+            assertEquals(ChatTitleService.summarizeFallback("Hello Primesupa"), conversations.get(chatId).getString("title"));
             JsonNode geminiRequest = json.readTree(requestBody.get());
             assertTrue(geminiRequest.toString().contains("\"generate_image\""),
                 "the first Gemini request must declare generate_image after creating the chat");
