@@ -49,9 +49,12 @@ class ImageGenerationServiceTest {
         assertTrue(assertThrows(UsageQuotaService.QuotaExceededException.class,
             ()->hourly.reserve(UsageQuotaService.Kind.IMAGE,"hour-owner",5,15,100)).getMessage().contains("hour"));
         long dayStart=java.time.Instant.parse("2026-12-07T00:00:00Z").toEpochMilli();
-        for(int i=0;i<15;i++)new UsageQuotaService(store,java.time.Clock.fixed(
-            java.time.Instant.ofEpochMilli(dayStart+i*3_600_000L),java.time.ZoneOffset.UTC))
-            .reserve(UsageQuotaService.Kind.IMAGE,"day-owner",100,15,100);
+        for(int i=0;i<15;i++) {
+            UsageQuotaService dailyStep=new UsageQuotaService(store,java.time.Clock.fixed(
+                java.time.Instant.ofEpochMilli(dayStart+i*3_600_000L),java.time.ZoneOffset.UTC));
+            var reservation=dailyStep.reserve(UsageQuotaService.Kind.IMAGE,"day-owner",100,15,100);
+            dailyStep.commit(reservation);
+        }
         UsageQuotaService daily=new UsageQuotaService(store,java.time.Clock.fixed(
             java.time.Instant.ofEpochMilli(dayStart+15*3_600_000L),java.time.ZoneOffset.UTC));
         assertTrue(assertThrows(UsageQuotaService.QuotaExceededException.class,
