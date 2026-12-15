@@ -7,11 +7,21 @@ const root = __dirname;
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function extract(source, prefix) {
-  const pattern = new RegExp("\\b" + prefix + "[a-z0-9_-]*\\b", "g");
-  return [...new Set(source.match(pattern) || [])].sort();
+  const found = new Set();
+  const patterns = [
+    /class=["']([^"']+)["']/g,
+    /className\s*[:=]\s*["']([^"']+)["']/g,
+    /classList\.(?:add|remove|toggle)\(\s*["']([^"']+)["']/g
+  ];
+  for (const pattern of patterns) {
+    for (const match of source.matchAll(pattern)) {
+      for (const name of match[1].split(/\s+/)) if (name.startsWith(prefix)) found.add(name);
+    }
+  }
+  return [...found].sort();
 }
 function assertStyled(classes, styles, family) {
-  const missing = classes.filter(name => !new RegExp("\\." + escape(name) + "(?=[\\s.:#\\[>,+~]|$)").test(styles));
+  const missing = classes.filter(name => !new RegExp("\\." + escape(name) + "(?=[\\s.:#\\[>,+~{]|$)").test(styles));
   assert.deepEqual(missing, [], family + " classes missing CSS rules");
 }
 test("every PDF viewer class in markup and module has a loaded stylesheet rule", () => {

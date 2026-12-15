@@ -14,7 +14,7 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
   const controls=$("#pdfViewerControls",root),rail=$("#pdfViewerRail",root);
   loading.hidden=false;progress.hidden=false;errorPanel.hidden=true;pagesHost.replaceChildren();thumbs.replaceChildren();
   const aborter=new AbortController(),renderQueue=[],renderTasks=new Map(),rendered=new Set(),thumbRendered=new Set();
-  let pdf=null,loadingTask=null,closed=false,activeRenders=0,currentPage=1,zoom=1,fitMode="width",pageInfo=[],intersection=null,thumbObserver=null,removalObserver=null,idleTimer=null,raf=0,lastTap=0,pinchStart=0,pinchZoom=1;
+  let pdf=null,loadingTask=null,closed=false,loadTimeoutId=null,activeRenders=0,currentPage=1,zoom=1,fitMode="width",pageInfo=[],intersection=null,thumbObserver=null,removalObserver=null,idleTimer=null,raf=0,lastTap=0,pinchStart=0,pinchZoom=1;
   const cleanupObservers=()=>{intersection?.disconnect();thumbObserver?.disconnect();};
   const announce=message=>{live.textContent=message;};
   const pageScale=info=>{
@@ -193,7 +193,7 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
       for(const task of renderTasks.values())try{task.cancel();}catch{}
       renderTasks.clear();renderQueue.length=0;
       if(loadingTask&&!pdf)loadingTask.destroy().catch(()=>{});
-      removalObserver?.disconnect();
+      window.clearTimeout(loadTimeoutId);removalObserver?.disconnect();
       if(pdf)pdf.destroy().catch(()=>{});
       scroll.removeEventListener("scroll",onScroll);scroll.removeEventListener("pointermove",onPointer);scroll.removeEventListener("pointerdown",onPointer);scroll.removeEventListener("dblclick",onDoubleTap);
       scroll.removeEventListener("touchstart",touchStart);scroll.removeEventListener("touchmove",touchMove);scroll.removeEventListener("touchend",touchEnd);
@@ -222,13 +222,12 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
   scroll.addEventListener("dblclick",onDoubleTap);
   scroll.addEventListener("touchstart",touchStart,{passive:true});scroll.addEventListener("touchmove",touchMove,{passive:true});scroll.addEventListener("touchend",touchEnd,{passive:true});
   document.addEventListener("keydown",keydown);modal.addEventListener("keydown",trap);window.addEventListener("resize",onResize);
-  let timeoutId;
   const timeoutPromise=new Promise((_,reject)=>{
-    timeoutId=window.setTimeout(()=>{
+    loadTimeoutId=window.setTimeout(()=>{
       const timeoutError=Object.assign(new Error("The PDF took more than 30 seconds to prepare. Retry or download the document."),{kind:"timeout"});
+      reject(timeoutError);
       aborter.abort();
       if(loadingTask)loadingTask.destroy().catch(()=>{});
-      reject(timeoutError);
     },30000);
   });
   try{
@@ -264,7 +263,7 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
     else setError("This PDF could not be opened","The file may be damaged or use a feature this viewer cannot display. Try downloading it.",true);
     console.error("PDF viewer initialization failed:",err);
   }finally{
-    window.clearTimeout(timeoutId);
+    window.clearTimeout(loadTimeoutId);loadTimeoutId=null;
   }
   return controller;
 }

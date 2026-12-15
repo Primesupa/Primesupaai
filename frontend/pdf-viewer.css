@@ -10,6 +10,7 @@
 .pdf-viewer-title-wrap p{margin:3px 0 0;color:var(--muted);font-size:11px;line-height:1.35}
 .pdf-viewer-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex:0 0 auto;min-width:0}
 .pdf-viewer-action,.pdf-viewer-close,.pdf-viewer-download,.pdf-viewer-ask,.pdf-viewer-controls button{min-height:40px;padding:0 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font:600 12px/1 var(--font-ui,Inter,system-ui,sans-serif);white-space:nowrap;cursor:pointer;transition:background .16s ease,border-color .16s ease,transform .16s ease}
+.pdf-viewer-print,.pdf-viewer-open{display:inline-flex;align-items:center;justify-content:center}
 .pdf-viewer-action:hover,.pdf-viewer-close:hover,.pdf-viewer-controls button:hover{background:var(--surface-hover);border-color:var(--color-border-strong,var(--border))}
 .pdf-viewer-action:active,.pdf-viewer-close:active,.pdf-viewer-controls button:active{transform:translateY(1px)}
 .pdf-viewer-download{min-width:92px;border-color:#F6821F;background:#F6821F;color:#171615;font-weight:750}
