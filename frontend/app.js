@@ -1058,7 +1058,7 @@ function createImageGenerationPanel() {
   panel.className = "generated-image-studio";
   panel.setAttribute("role", "status");
   panel.setAttribute("aria-live", "polite");
-  panel.innerHTML = '<div class="generated-image-studio-heading"><span class="generated-image-studio-mark" aria-hidden="true">✦</span><div><strong>I'm creating your image</strong><span>Primesupa Image Studio</span></div><span class="generated-image-studio-live"><i></i> WORKING</span></div><div class="generated-image-studio-art" aria-hidden="true"><span></span><span></span><span></span></div><div class="generated-image-studio-caption"><span class="generated-image-studio-caption-title">Bringing your idea to life</span><span class="generated-image-studio-caption-detail">Composing the details, light and atmosphere…</span></div>';
+  panel.innerHTML = `<div class="generated-image-studio-heading"><span class="generated-image-studio-mark" aria-hidden="true">✦</span><div><strong>I'm creating your image</strong><span>Primesupa Image Studio</span></div><span class="generated-image-studio-live"><i></i> WORKING</span></div><div class="generated-image-studio-art" aria-hidden="true"><span></span><span></span><span></span></div><div class="generated-image-studio-caption"><span class="generated-image-studio-caption-title">Bringing your idea to life</span><span class="generated-image-studio-caption-detail">Composing the details, light and atmosphere…</span></div>`;
   return panel;
 }
 async function submit(text, attachmentOverride = null) {
