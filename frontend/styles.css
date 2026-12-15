@@ -2698,7 +2698,7 @@ body.pdf-preview-open{overflow:hidden}
 .account-menu-backdrop{display:none}
 .account-menu,.account-help-menu{box-sizing:border-box;position:fixed;z-index:4100;width:min(300px,calc(100vw - 16px));padding:4px;border:1px solid var(--menu-border);border-radius:14px;background:var(--menu-surface);color:var(--menu-text);box-shadow:var(--menu-shadow);opacity:0;transform:scale(.98);transform-origin:bottom left;overflow:visible;overscroll-behavior:contain}
 .account-menu[hidden],.account-help-menu[hidden]{display:none!important}
-.account-menu.is-open{animation:accountMenuOpen 140ms ease-out both}
+.account-menu.is-open,.account-help-menu.is-open{animation:accountMenuOpen 140ms ease-out both}
 .account-menu.is-closing{animation:accountMenuClose 100ms ease-in both}
 @keyframes accountMenuOpen{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:scale(1)}}
 @keyframes accountMenuClose{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.98)}}
@@ -2735,7 +2735,7 @@ body.sidebar-collapsed .account-pill{width:56px;margin-inline:auto}
  .account-pill{min-height:60px}
  .account-menu-backdrop:not([hidden]){display:block;position:fixed;z-index:4098;inset:0;border:0;background:rgba(0,0,0,.46);backdrop-filter:blur(2px)}
  .account-menu,.account-help-menu{position:fixed;z-index:4100;left:0!important;right:0!important;top:auto!important;bottom:0!important;width:100%;max-height:min(82dvh,720px);padding:10px 12px calc(14px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;border-bottom:0;transform:translateY(100%);transform-origin:bottom center;overflow-y:auto}
- .account-menu.is-open{animation:accountSheetOpen 200ms ease-out both}
+ .account-menu.is-open,.account-help-menu.is-open{animation:accountSheetOpen 200ms ease-out both}
  .account-menu.is-closing{animation:accountSheetClose 100ms ease-in both}
  @keyframes accountSheetOpen{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:translateY(0)}}
  @keyframes accountSheetClose{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(100%)}}
