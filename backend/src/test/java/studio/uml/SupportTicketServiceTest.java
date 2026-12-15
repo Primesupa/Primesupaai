@@ -53,7 +53,8 @@ class SupportTicketServiceTest {
 
     @Test
     void emailAndCategoryStripNonLineBreakControlCharacters() {
-        ObjectNode input=request().put("email","alice\\u0000@example.test").put("category","Bug\\u0000 report");
+        String control=Character.toString((char)0);
+        ObjectNode input=request().put("email","alice"+control+"@example.test").put("category","Bug"+control+" report");
         var submission=SupportTicketService.validate(input,null,"Browser","1.0.0");
         assertEquals("alice@example.test",submission.email());
         assertEquals("Bug report",submission.category());
