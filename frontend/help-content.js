@@ -1,3 +1,6 @@
+/* Release notes are displayed newest first. To add an entry, append
+   {date:"YYYY-MM-DD", title:"Short title", items:["User-facing change"]}
+   to releaseNotes below. Use a date confirmed by a commit on main. */
 /* Help articles are plain data. Keep copy provider-neutral and factual. */
 window.PRIMESUPA_HELP_CONTENT = {
   collections: [
@@ -147,5 +150,42 @@ window.PRIMESUPA_HELP_CONTENT = {
       {type:"paragraph",text:"If the problem continues, contact support with a short description, the page or feature involved and the approximate time it happened."}
     ]}
   ],
-  releaseNotes: []
+  releaseNotes: [
+    {date:"2026-12-15",title:"A clearer Help Center",items:[
+      "Browse 28 practical guides across chats, images, PDFs, UML, memory, account security and privacy.",
+      "Search article titles, summaries and content, and find product updates in one place.",
+      "The account Help menu now opens the Help Center and includes clearer support information."
+    ]},
+    {date:"2026-12-15",title:"More consistent usage limits",items:[
+      "Usage reservations for image creation, PDF creation, PDF uploads and voice input are stored persistently.",
+      "Limits are checked atomically so concurrent requests cannot bypass an account's allowance."
+    ]},
+    {date:"2026-12-13",title:"A more reliable and secure workspace",items:[
+      "Chat requests and server work are more tightly bounded to protect reliability under load.",
+      "Unsafe diagram directives are rejected before a preview request is sent.",
+      "The app keeps the 13 newest conversations and removes associated private PDF files when older chats are pruned.",
+      "The true-black dark appearance and standalone legal pages received further polish."
+    ]},
+    {date:"2026-12-12",title:"A redesigned account menu and Settings",items:[
+      "The account menu is now a floating, keyboard-accessible menu with a mobile sheet.",
+      "Settings has dedicated sections for account details, appearance, personalization, memory, data controls, usage and privacy.",
+      "Active sessions can be reviewed and revoked, including signing out on all devices."
+    ]},
+    {date:"2026-12-07",title:"More control over your account and data",items:[
+      "Privacy Policy and Terms of Service are available as separate pages.",
+      "You can export eligible account data as JSON and permanently delete your account.",
+      "Usage information and clearer service error messages are available in the app."
+    ]},
+    {date:"2026-12-06",title:"Images, PDFs and message tools",items:[
+      "Create images in a conversation and open them in a larger viewer with retry and image actions.",
+      "Upload private PDFs, ask questions about their contents and download generated documents.",
+      "Create structured PDFs with document layouts, themes and multilingual text support.",
+      "Copy, regenerate, branch from and give feedback on assistant replies."
+    ]},
+    {date:"2026-12-05",title:"Expanded UML help and chat modes",items:[
+      "UML guidance and validation cover more diagram types and clearer model relationships.",
+      "Diagram previews receive stronger input checks before processing.",
+      "Choose the General assistant or American Era style for a conversation."
+    ]}
+  ]
 };

@@ -1,7 +1,0 @@
-/.env
-**/.env
-/backend/target/
-/workspace/**
-!/workspace/.gitkeep
-**/*.log
-.DS_Store
