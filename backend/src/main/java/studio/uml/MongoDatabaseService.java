@@ -720,10 +720,12 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
 
 
     /**
-     * Atomic quota reservation. Each owner/kind has one counter document. Its conditional
-     * findOneAndUpdate checks rolling windows and appends the reservation in the same write,
-     * so concurrent requests cannot both consume the last slot. IMAGE also reserves against
-     * a global counter; a failed global reservation rolls back the owner event.
+     * Atomic quota reservation. Each owner/kind has one counter document. We retain event
+     * timestamps instead of fixed start/count buckets because the existing PDF limits and the
+     * image hourly limit are rolling windows; fixed buckets would allow boundary bursts.
+     * The conditional findOneAndUpdate evaluates the active event count and appends the new
+     * reservation in one atomic single-document write, so concurrent requests cannot both take
+     * the last slot. IMAGE also updates a separate global counter with its own atomic write.
      */
     @Override
     public UsageQuotaService.Reservation reserve(UsageQuotaService.Kind kind, String ownerId,

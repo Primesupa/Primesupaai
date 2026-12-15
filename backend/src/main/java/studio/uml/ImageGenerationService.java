@@ -13,12 +13,8 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.util.logging.Logger;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import javax.imageio.ImageIO;
 
 /** Cloudflare Workers AI image generation with owner-scoped persistence and bounded quotas. */

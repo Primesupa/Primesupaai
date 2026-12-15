@@ -165,6 +165,24 @@ class UsageQuotaServiceTest {
         assertEquals(1,quota.pdfsGeneratedToday("usage-pdf-owner"));
     }
 
+    @Test void imageHourlyWindowRollsOverAfterOneHour() {
+        MemoryStore store=new MemoryStore();long now=1_800_000_000_000L;
+        UsageQuotaService before=service(store,now);
+        for(int i=0;i<5;i++) {
+            var reservation=before.reserve(UsageQuotaService.Kind.IMAGE,"hour-rollover",5,15,100);
+            before.commit(reservation);
+        }
+        UsageQuotaService after=service(store,now+3_600_001L);
+        assertDoesNotThrow(()->after.reserve(UsageQuotaService.Kind.IMAGE,"hour-rollover",5,15,100));
+    }
+
+    @Test void disabledMongoStoreFailsClosed() {
+        UsageQuotaService quotas=new UsageQuotaService(MongoDatabaseService.disabled());
+        IllegalStateException error=assertThrows(IllegalStateException.class,
+            ()->quotas.reserve(UsageQuotaService.Kind.IMAGE,"mongo-down",5,15,100));
+        assertTrue(error.getMessage().contains("temporarily unavailable"));
+    }
+
     @Test void globalImageDailyCapIsSharedAcrossDifferentOwners() {
         MemoryStore store=new MemoryStore();long now=1_800_000_000_000L;
         UsageQuotaService service=service(store,now);
