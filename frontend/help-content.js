@@ -148,7 +148,7 @@ window.PRIMESUPA_HELP_CONTENT = {
     {slug:"troubleshoot-common-issues",collection:"troubleshooting",title:"Troubleshoot common issues",summary:"A few checks for loading, uploads, voice and sign-in problems.",updated:"15 December 2026",blocks:[
       {type:"list",items:["If a page does not load, refresh it and check your connection.","If a file is rejected, check its type, size and page count.","If voice input fails, check microphone permission and try again.","If sign-in fails, confirm the account email and use the correct sign-in method.","If an action says a usage limit was reached, wait before retrying."]},
       {type:"paragraph",text:"If the problem continues, contact support with a short description, the page or feature involved and the approximate time it happened."}
-    ]}
+    ]},
     {slug:"write-image-prompts",collection:"images",title:"Write a strong image prompt",summary:"Give Image Studio the subject, composition, style and details it needs.",updated:"15 December 2026",blocks:[
       {type:"paragraph",text:"A useful image request describes what should appear and how the finished image should feel. Start with the main subject, then add the setting, composition, lighting, visual style and any details that must remain visible."},
       {type:"heading",text:"A practical prompt structure"},
