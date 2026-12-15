@@ -1863,15 +1863,22 @@ function triggerPdfDownload(id,fileName){
   link.download=String(fileName||"primesupa-document.pdf");link.hidden=true;
   document.body.append(link);link.click();link.remove();
 }
-function showPdfIframeFallback(id,fileName){
+async function showPdfIframeFallback(id,fileName){
   if(!pdfViewerRoot||!pdfPreviewFrame)return;
-  pdfViewerRoot.hidden=true;pdfPreviewFrame.hidden=false;pdfPreviewFallback.hidden=true;
+  pdfViewerRoot.hidden=true;pdfPreviewFrame.hidden=true;pdfPreviewFallback.hidden=true;
+  const url="/api/files/"+encodeURIComponent(id)+"?preview=1";
+  try{
+    const response=await fetch(url,{credentials:"same-origin",signal:AbortSignal.timeout(15000)});
+    if(!response.ok){pdfPreviewFallback.hidden=false;return;}
+    response.body?.cancel();
+  }catch{pdfPreviewFallback.hidden=false;return;}
+  if(pdfPreviewModal.hidden)return;
   pdfPreviewFrame.dataset.loaded="";
   pdfPreviewFrame.onload=()=>{pdfPreviewFrame.dataset.loaded="true";window.clearTimeout(pdfPreviewTimer);pdfPreviewFallback.hidden=true;};
   pdfPreviewFrame.onerror=()=>{window.clearTimeout(pdfPreviewTimer);pdfPreviewFallback.hidden=false;};
   window.clearTimeout(pdfPreviewTimer);
   pdfPreviewTimer=window.setTimeout(()=>{if(pdfPreviewFrame.dataset.loaded!=="true")pdfPreviewFallback.hidden=false;},15000);
-  pdfPreviewFrame.src="/api/files/"+encodeURIComponent(id)+"?preview=1";
+  pdfPreviewFrame.hidden=false;pdfPreviewFrame.src=url;
   const download=document.querySelector("#pdfPreviewFallbackDownload");
   if(download)download.onclick=()=>triggerPdfDownload(id,fileName);
 }
@@ -1894,7 +1901,7 @@ async function openPdfPreview(id,title,fileName){
     closePdfPreview();
     input.value="Update the PDF “"+safeTitle+"”: ";
     input.focus();resizeInput();
-  },{once:true});
+  };
   try{
     const viewer=await import("/pdf-viewer.mjs?v=20261215-pdf-viewer-1");
     if(openToken!==pdfPreviewOpenToken||pdfPreviewModal.hidden)return;

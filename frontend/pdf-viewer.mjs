@@ -13,7 +13,7 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
   const pageInput=$("#pdfViewerPageInput",root),pageTotal=$("#pdfViewerPageTotal",root),live=$("#pdfViewerLive",root);
   const controls=$("#pdfViewerControls",root),rail=$("#pdfViewerRail",root);
   const aborter=new AbortController(),renderQueue=[],renderTasks=new Map(),rendered=new Set(),thumbRendered=new Set();
-  let pdf=null,closed=false,activeRenders=0,currentPage=1,zoom=1,fitMode="width",pageInfo=[],intersection=null,thumbObserver=null,idleTimer=null,raf=0,lastTap=0,pinchStart=0,pinchZoom=1;
+  let pdf=null,loadingTask=null,closed=false,activeRenders=0,currentPage=1,zoom=1,fitMode="width",pageInfo=[],intersection=null,thumbObserver=null,idleTimer=null,raf=0,lastTap=0,pinchStart=0,pinchZoom=1;
   const cleanupObservers=()=>{intersection?.disconnect();thumbObserver?.disconnect();};
   const announce=message=>{live.textContent=message;};
   const pageScale=info=>{
@@ -172,6 +172,7 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
       if(closed)return;closed=true;aborter.abort();cleanupObservers();window.clearTimeout(idleTimer);if(raf)cancelAnimationFrame(raf);
       for(const task of renderTasks.values())try{task.cancel();}catch{}
       renderTasks.clear();renderQueue.length=0;
+      if(loadingTask&&!pdf)loadingTask.destroy().catch(()=>{});
       if(pdf)pdf.destroy().catch(()=>{});
       scroll.removeEventListener("scroll",onScroll);scroll.removeEventListener("pointermove",onPointer);scroll.removeEventListener("pointerdown",onPointer);scroll.removeEventListener("dblclick",onDoubleTap);
       scroll.removeEventListener("touchstart",touchStart);scroll.removeEventListener("touchmove",touchMove);scroll.removeEventListener("touchend",touchEnd);
@@ -203,20 +204,21 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
     if(!response.ok)throw Object.assign(new Error("We couldn't retrieve this PDF. Check your connection and try again."),{kind:"network"});
     const bytes=new Uint8Array(await response.arrayBuffer());
     if(closed)return controller;
-    const task=pdfjsLib.getDocument({data:bytes,isEvalSupported:false,enableScripting:false,enableXfa:false,useWasm:false,cMapUrl:VENDOR+"web/cmaps/",cMapPacked:true,standardFontDataUrl:VENDOR+"web/standard_fonts/"});
-    pdf=await task.promise;
+    loadingTask=pdfjsLib.getDocument({data:bytes,isEvalSupported:false,enableScripting:false,enableXfa:false,useWasm:false,cMapUrl:VENDOR+"web/cmaps/",cMapPacked:true,standardFontDataUrl:VENDOR+"web/standard_fonts/"});
+    pdf=await loadingTask.promise;
     if(closed){await pdf.destroy();return controller;}
     $("#pdfViewerMeta",modal).textContent=pdf.numPages+" pages · "+(bytes.byteLength<1048576?(bytes.byteLength/1024).toFixed(0)+" KB":(bytes.byteLength/1048576).toFixed(1)+" MB");
     pageTotal.textContent="/ "+pdf.numPages;pageInput.max=String(pdf.numPages);
     for(let i=1;i<=pdf.numPages;i++){
-      const page=await pdf.getPage(i),view=page.getViewport({scale:1}),wrapper=document.createElement("section");
+      const page=await pdf.getPage(i);if(closed)return controller;
+      const view=page.getViewport({scale:1}),wrapper=document.createElement("section");
       wrapper.className="pdf-viewer-page";wrapper.dataset.page=String(i);wrapper.style.aspectRatio=view.width+"/"+view.height;
       wrapper.style.width="min(100%, "+Math.min(850,view.width*1.1)+"px)";wrapper.style.minHeight="240px";
       wrapper.append(Object.assign(document.createElement("div"),{className:"pdf-viewer-page-skeleton"}));pagesHost.append(wrapper);
       pageInfo.push({page,width:view.width,height:view.height});
       const button=document.createElement("button");button.type="button";button.className="pdf-viewer-thumb";button.dataset.page=String(i);button.setAttribute("aria-label","Go to page "+i);button.append(Object.assign(document.createElement("div"),{className:"pdf-viewer-thumb-skeleton"}),Object.assign(document.createElement("span"),{textContent:String(i)}));button.addEventListener("click",()=>{scrollToPage(i);rail.classList.remove("is-mobile-open");});thumbs.append(button);
     }
-    reveal();showControls();$("#pdfViewerRetry",modal).onclick=()=>{controller.close();openPdfViewer({id,title,fileName,modal,root,onFallback}).then(next=>Object.assign(controller,next));};
+    reveal();showControls();
   }catch(err){
     if(closed||err?.name==="AbortError")return controller;
     if(err?.kind==="network"&&err.message.includes("retrieve"))setError("Connection problem",err.message,true);
