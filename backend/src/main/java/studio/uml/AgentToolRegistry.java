@@ -222,17 +222,23 @@ public final class AgentToolRegistry {
                     String request = originalUserRequest == null ? "" : originalUserRequest;
                     if (PdfDocumentService.unsafe(request) || PdfDocumentService.unsafe(args.toString()))
                         throw new IllegalArgumentException("I can’t create forged or misleading official documents. I can make a clearly labelled sample or an honest template instead.");
-                    if (!database.pdfQuotaAvailable(ownerId, new java.util.Date()))
-                        throw new IllegalArgumentException("PDF_QUOTA_LIMIT");
-                    PdfDocumentService.GeneratedPdf pdf = new PdfDocumentService().generate(args, originalUserRequest);
-                    String id = database.storePdf(ownerId, chatId, pdf.bytes(), pdf.title(), pdf.fileName(), pdf.pages());
-                    database.recordPdfGeneration(ownerId, id);
-                    generatedPdf = JSON.createObjectNode().put("id", id).put("title", pdf.title())
-                        .put("fileName", pdf.fileName()).put("pages", pdf.pages()).put("size", pdf.bytes().length);
-                    generatedPdf.put("message", pdf.pages() > 1 && request.matches("(?is).*\\b(one[ -]page|one page story)\\b.*")
-                        ? "Your PDF is ready, but it spans " + pdf.pages() + " pages rather than the requested one page."
-                        : "Your PDF is ready.");
-                    result.set("pdf", generatedPdf.deepCopy());
+                    UsageQuotaService quotas = new UsageQuotaService(database);
+                    UsageQuotaService.Reservation reservation = quotas.reserve(UsageQuotaService.Kind.PDF, ownerId, 10, 30, 0);
+                    boolean committed = false;
+                    try {
+                        PdfDocumentService.GeneratedPdf pdf = new PdfDocumentService().generate(args, originalUserRequest);
+                        String id = database.storePdf(ownerId, chatId, pdf.bytes(), pdf.title(), pdf.fileName(), pdf.pages());
+                        quotas.commit(reservation);
+                        committed = true;
+                        generatedPdf = JSON.createObjectNode().put("id", id).put("title", pdf.title())
+                            .put("fileName", pdf.fileName()).put("pages", pdf.pages()).put("size", pdf.bytes().length);
+                        generatedPdf.put("message", pdf.pages() > 1 && request.matches("(?is).*\\b(one[ -]page|one page story)\\b.*")
+                            ? "Your PDF is ready, but it spans " + pdf.pages() + " pages rather than the requested one page."
+                            : "Your PDF is ready.");
+                        result.set("pdf", generatedPdf.deepCopy());
+                    } finally {
+                        if (!committed) quotas.release(reservation);
+                    }
                 }
                 case "validate_uml" -> {
                     String source = requiredText(args, "plantuml", 50_000);

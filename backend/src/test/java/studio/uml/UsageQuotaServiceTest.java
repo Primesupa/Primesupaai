@@ -133,6 +133,17 @@ class UsageQuotaServiceTest {
             .reserve(UsageQuotaService.Kind.IMAGE,"day-owner",5,1,100));
     }
 
+    @Test void pdfGenerationEnforcesTenPerHourAndThirtyPerRollingDay() {
+        MemoryStore store=new MemoryStore();long now=1_800_000_000_000L;
+        UsageQuotaService hourly=service(store,now);
+        for(int i=0;i<10;i++)hourly.reserve(UsageQuotaService.Kind.PDF,"pdf-hour-owner",10,30,0);
+        assertThrows(UsageQuotaService.QuotaExceededException.class,
+            ()->hourly.reserve(UsageQuotaService.Kind.PDF,"pdf-hour-owner",10,30,0));
+        for(int i=0;i<30;i++)service(store,now+i).reserve(UsageQuotaService.Kind.PDF,"pdf-day-owner",100,30,0);
+        assertThrows(UsageQuotaService.QuotaExceededException.class,
+            ()->service(store,now+31).reserve(UsageQuotaService.Kind.PDF,"pdf-day-owner",100,30,0));
+    }
+
     @Test void globalImageDailyCapIsSharedAcrossDifferentOwners() {
         MemoryStore store=new MemoryStore();long now=1_800_000_000_000L;
         UsageQuotaService service=service(store,now);
