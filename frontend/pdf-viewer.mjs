@@ -4,7 +4,7 @@ import { clampZoom, pageVisibilityWindow, shouldReleasePage, MAX_CONCURRENT_PDF_
 const VENDOR="/vendor/pdfjs/6.5.438/";
 pdfjsLib.GlobalWorkerOptions.workerSrc=VENDOR+"build/pdf.worker.mjs";
 const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
-const $=(root,selector)=>root.querySelector(selector);
+export const $=(selector,root)=>{const element=root?.querySelector(selector);if(!element)throw new Error("PDF viewer element "+selector+" not found");return element;};
 const reducedMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onController}){

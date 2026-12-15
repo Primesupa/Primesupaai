@@ -25,6 +25,7 @@ jobs:
           node --check frontend/app.js
           node --check frontend/pdf-viewer.mjs
           node --test frontend/pdf-viewer-css.test.cjs
+          node --test frontend/pdf-viewer-open-smoke.test.mjs
           node --check frontend/pdf-viewer-state.mjs
           node --test frontend/pdf-viewer-state.test.mjs
           node --check frontend/theme-init.js
