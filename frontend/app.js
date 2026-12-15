@@ -2380,17 +2380,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   const profileEmailValue=document.querySelector("#profileEmailValue"),profileRemovePhoto=document.querySelector("#profileRemovePhoto");
   const accountMenu=document.querySelector("#accountMenu"),accountMenuButton=document.querySelector("#accountMenuButton");
   const accountMenuBackdrop=document.querySelector("#accountMenuBackdrop"),accountHelpMenu=document.querySelector("#accountHelpMenu");
-  const accountHelpReport=document.querySelector("#accountHelpReport");
   document.body.append(accountMenuBackdrop,accountMenu,accountHelpMenu);
-  fetch("/api/public-config",{headers:{Accept:"application/json"},cache:"no-store"})
-    .then(response=>response.ok?response.json():null)
-    .then(publicConfig=>{
-      const email=typeof publicConfig?.contactEmail==="string"?publicConfig.contactEmail.trim():"";
-      if(accountHelpReport&&/^[A-Z0-9._%+\\-]+@[A-Z0-9.\\-]+\\.[A-Z]{2,}$/i.test(email)){
-        accountHelpReport.href="mailto:"+email+"?subject="+encodeURIComponent("Primesupa problem report");
-        accountHelpReport.hidden=false;
-      }
-    }).catch(()=>{});
   const accountMenuShortcut=document.querySelector(".account-menu-shortcut");
   if(accountMenuShortcut){const isMac=/Mac|iPhone|iPad/.test(navigator.platform||"");accountMenuShortcut.textContent=isMac?"⌘⇧,":"Ctrl+Shift+,";}
   const accountPanel=document.querySelector("#accountPanel"),accountPanelContent=document.querySelector("#settingsContent"),settingsDialog=accountPanel.querySelector(".settings-dialog");
@@ -3065,7 +3055,6 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     const item=event.target.closest("[data-help-action]");
     if(!item){if(event.target.closest("a[href]"))closeAccountMenu(false);return;}
     closeAccountMenu();
-    if(item.dataset.helpAction==="faq")openChatDialog({title:"Primesupa help center",description:"What can Primesupa do?\nChat with you, create images, generate PDFs, and help design UML diagrams.\n\nWhat are the usage limits?\nImage creation: 5 per hour and 15 per day. PDF generation: 10 per hour and 30 per day.\n\nHow does memory work, and how do I clear it?\nMemory can be formed from useful details in past chats and other connected sources. To clear information, update your Memory summary in Settings → Personalization, then delete the original chat and any other source containing it, including archived chats, files, or connected apps.\n\nHow do I delete a chat or my account?\nUse the chat’s menu in the sidebar to delete a conversation. To delete your account, open Settings → Data controls → Delete account and follow the confirmation steps.\n\nCan AI answers be wrong?\nYes. Primesupa can make mistakes, so check important information against reliable sources.",confirmLabel:"Close",onConfirm:()=>{},preserveLines:true,returnFocus:accountMenuButton});
     else if(item.dataset.helpAction==="shortcuts")openChatDialog({title:"Keyboard shortcuts",description:"Ctrl/⌘ + K — Open search\nCtrl/⌘ + Shift + , — Open Settings\nEnter — Send message\nShift + Enter — New line\nEsc — Close the current menu or dialog",confirmLabel:"Close",onConfirm:()=>{},returnFocus:accountMenuButton});
     else if(item.dataset.helpAction==="about")openChatDialog({title:"About Primesupa",description:"Primesupa is an AI assistant developed by Fleurbyte, with conversation, file tools and UML-focused software design support.",confirmLabel:"Close",onConfirm:()=>{},returnFocus:accountMenuButton});
   });
