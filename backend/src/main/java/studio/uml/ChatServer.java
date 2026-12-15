@@ -2285,6 +2285,7 @@ public final class ChatServer {
         String path = x.getRequestURI().getPath();
         if (path.equals("/privacy")) path = "/privacy.html";
         else if (path.equals("/terms")) path = "/terms.html";
+        else if (path.equals("/help") || path.startsWith("/help/")) path = "/help.html";
         else if (path.equals("/")) path = "/index.html";
         Path file = frontend.resolve(path.substring(1)).normalize();
         if (!file.startsWith(frontend.normalize()) || !Files.isRegularFile(file)) {

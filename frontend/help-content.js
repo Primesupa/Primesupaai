@@ -1,2 +1,151 @@
-/* Public support content is kept separate from the application shell. */
-window.PRIMESUPA_HELP_CONTENT = [];
+/* Help articles are plain data. Keep copy provider-neutral and factual. */
+window.PRIMESUPA_HELP_CONTENT = {
+  collections: [
+    {slug:"getting-started",icon:"✦",title:"Getting started",description:"The essentials for using Primesupa with confidence."},
+    {slug:"chat-modes",icon:"◌",title:"Chat and modes",description:"Start conversations and get more from replies."},
+    {slug:"images",icon:"▧",title:"Images",description:"Create, edit and use images in your chats."},
+    {slug:"pdfs-files",icon:"▤",title:"PDFs and files",description:"Upload documents and create polished PDFs."},
+    {slug:"uml-diagrams",icon:"◇",title:"UML diagrams",description:"Plan systems and work with diagram previews."},
+    {slug:"memory-personalization",icon:"✧",title:"Memory and personalization",description:"Manage remembered details and your preferences."},
+    {slug:"account-security",icon:"⌑",title:"Account and security",description:"Sign in, recover access and manage sessions."},
+    {slug:"privacy-data",icon:"◈",title:"Privacy and data",description:"Understand your data and control your account."},
+    {slug:"usage-limits",icon:"◷",title:"Usage and limits",description:"Know the current limits for common features."},
+    {slug:"troubleshooting",icon:"⌁",title:"Troubleshooting",description:"Quick fixes for common problems."}
+  ],
+  articles: [
+    {slug:"what-is-primesupa",collection:"getting-started",title:"What is Primesupa?",summary:"Meet your AI assistant and learn what it can help you do.",updated:"15 December 2026",blocks:[
+      {type:"paragraph",text:"Primesupa is an AI assistant by Fleurbyte. You can use it to ask questions, learn, write, reason through problems and work with supported files."},
+      {type:"heading",text:"What you can do"},
+      {type:"list",items:["Have a conversation and ask follow-up questions.","Create images and make edits in Image Studio.","Upload supported documents and ask questions about them.","Create structured PDFs from a request.","Plan software systems and work with UML diagrams.","Use voice input, saved memories and account settings."]},
+      {type:"note",text:"Primesupa can make mistakes. Review important answers and verify facts that matter."}
+    ]},
+    {slug:"start-a-chat",collection:"getting-started",title:"Start a chat",summary:"Send your first message and keep a conversation organized.",updated:"15 December 2026",blocks:[
+      {type:"steps",items:["Open the Primesupa app and sign in if you want your conversations saved to your account.","Choose New chat or select an existing conversation from the sidebar.","Type your request in the message box. Add supported files when they help explain the task.","Press Enter or select Send. Use Shift + Enter to add a new line.","Continue with follow-up questions in the same conversation."]},
+      {type:"paragraph",text:"Your recent conversations appear in the sidebar. Primesupa creates a short conversation label to help you find a chat later."}
+    ]},
+    {slug:"chat-modes",collection:"chat-modes",title:"Choose a chat mode",summary:"Understand General assistant and American Era.",updated:"15 December 2026",blocks:[
+      {type:"paragraph",text:"The mode picker is in the message composer. Your choice is saved with the conversation."},
+      {type:"list",items:["General assistant: the default mode for clear, helpful responses across topics.","American Era: a more casual style with American slang and relaxed phrasing."]},
+      {type:"note",text:"A mode changes the response style, not the underlying safety rules or the accuracy of an answer."}
+    ]},
+    {slug:"edit-regenerate-copy-replies",collection:"chat-modes",title:"Edit, regenerate and copy replies",summary:"Use the message actions to refine or reuse a response.",updated:"15 December 2026",blocks:[
+      {type:"paragraph",text:"Use the action controls beneath a reply to copy its text, give feedback or ask Primesupa to try again when that action is available."},
+      {type:"list",items:["Copy: place the reply text on your clipboard so you can reuse it elsewhere.","Regenerate: request another response to the same prompt.","Edit your prompt: change what you asked, then send the revised request.","Branch in a new chat: continue from a selected message without changing the original conversation."]},
+      {type:"note",text:"The available actions can vary by message type. A generated file or image may have its own controls."}
+    ]},
+    {slug:"create-images",collection:"images",title:"Create images",summary:"Ask Primesupa to create an image from a description.",updated:"15 December 2026",blocks:[
+      {type:"steps",items:["Describe the subject, setting, composition and style you want.","Mention important details such as colors, lighting, viewpoint and aspect ratio.","Send the request and wait for the image to appear in the conversation.","Use the image actions to open, save or continue editing when available."]},
+      {type:"note",text:"Image creation is limited to 5 requests per hour and 15 per day for an account. Limits may temporarily prevent a new request."}
+    ]},
+    {slug:"edit-images",collection:"images",title:"Edit an image in Image Studio",summary:"Make adjustments before attaching an edited image to a chat.",updated:"15 December 2026",blocks:[
+      {type:"paragraph",text:"Open Image Studio from the sidebar or the file attachment menu. Choose an image from your device or open an image already available in the conversation."},
+      {type:"list",items:["Adjust brightness, contrast and saturation.","Rotate or flip the image and apply available filters.","Use undo and redo to review recent edits.","Save the edited image or attach it to the current conversation."]},
+      {type:"note",text:"The editor works with images you choose. Keep an original copy if you may want to return to it later."}
+    ]},
+    {slug:"upload-pdfs",collection:"pdfs-files",title:"Upload PDFs and files",summary:"Attach documents so Primesupa can help you understand them.",updated:"15 December 2026",blocks:[
+      {type:"steps",items:["Select the attachment button in the composer.","Choose one or more supported files from your device.","Review the attachment list and remove anything you did not intend to send.","Add a question or instruction, then send the message."]},
+      {type:"list",items:["Each PDF can be up to 10 MB.","You can attach up to 3 PDFs to one message.","A PDF can contain up to 20 pages.","PDF attachments in one message can total up to 30 MB."]},
+      {type:"note",text:"Images and supported text files have a separate 3 MB attachment limit. File support and processing can depend on the document."}
+    ]},
+    {slug:"ask-about-a-pdf",collection:"pdfs-files",title:"Ask questions about a PDF",summary:"Get explanations, summaries and help finding information in a document.",updated:"15 December 2026",blocks:[
+      {type:"paragraph",text:"Attach a PDF and ask a focused question. For example, ask for a summary, an explanation of a section, a comparison of two ideas or a list of key dates."},
+      {type:"list",items:["Name the page or section when you know where the information appears.","Ask Primesupa to distinguish what the document says from its own explanation.","Check important quotations, figures and page references against the original file."]},
+      {type:"note",text:"A scan, unusual layout or unclear text can affect what the assistant can read. If something looks wrong, provide a clearer file or quote the relevant passage."}
+    ]},
+    {slug:"create-pdfs",collection:"pdfs-files",title:"Create a PDF",summary:"Turn a structured request into a downloadable document.",updated:"15 December 2026",blocks:[
+      {type:"steps",items:["Ask Primesupa to create a PDF and describe its purpose and audience.","Provide the title, sections, language and content you want included.","Review the generated document and check names, figures and formatting.","Use the available PDF action to open or save the file."]},
+      {type:"note",text:"PDF creation is limited to 10 successful PDFs per hour and 30 per day. A document can contain up to 30 pages."}
+    ]},
+    {slug:"pdf-themes-and-templates",collection:"pdfs-files",title:"PDF themes and templates",summary:"Choose a suitable structure and appearance for a generated PDF.",updated:"15 December 2026",blocks:[
+      {type:"paragraph",text:"When requesting a PDF, describe the kind of document you need. Available layouts include document-style and report-style structures, with supported color themes and typography options."},
+      {type:"list",items:["For a report, ask for a clear title, sections and concise findings.","For a study document, request headings, definitions, examples and a summary.","For a formal document, specify the language, tone and any required organization."]},
+      {type:"note",text:"The final layout depends on the content and the available PDF templates. Always review the exported pages before sharing."}
+    ]},
+    {slug:"uml-diagrams",collection:"uml-diagrams",title:"Create UML diagrams",summary:"Describe a system and ask for a UML diagram.",updated:"15 December 2026",blocks:[
+      {type:"paragraph",text:"Primesupa can help plan and explain UML diagrams. Start with the system goal, its users or components, and the behavior you want to show."},
+      {type:"list",items:["Use-case diagrams describe actors and their goals.","Class diagrams describe structure, attributes, operations and relationships.","Sequence diagrams show interactions over time.","Activity and state-machine diagrams describe workflows and changing states.","Component, deployment and package diagrams describe architecture and organization."]},
+      {type:"paragraph",text:"Ask for a diagram preview when supported. Review names, relationships, multiplicities and direction before using it in a project."},
+      {type:"note",text:"Diagrams are rendered by an external rendering service. Your diagram text is sent to it. Do not include private or confidential information."}
+    ]},
+    {slug:"voice-input",collection:"chat-modes",title:"Use voice input",summary:"Dictate a message instead of typing it.",updated:"15 December 2026",blocks:[
+      {type:"steps",items:["Select the microphone control in the composer.","Allow microphone access when your browser asks.","Speak clearly, then finish the recording.","Review the transcript and insert it into the message, or send it when ready."]},
+      {type:"note",text:"Voice input needs a working microphone and a browser that supports recording. If permission was denied, update microphone access in your browser settings."}
+    ]},
+    {slug:"memory",collection:"memory-personalization",title:"How memory works",summary:"Learn what may be remembered and how to review it.",updated:"15 December 2026",blocks:[
+      {type:"paragraph",text:"Memory helps Primesupa keep useful context across conversations so you do not have to repeat stable preferences or project details. It may be formed from useful information in past chats and other sources made available to your account."},
+      {type:"list",items:["Memory is separate from the messages in your chat history.","You can review and update the Memory summary in Settings under Personalization.","A saved detail may not appear in every response; memory is context, not a guarantee."]},
+      {type:"note",text:"To fully remove a detail, update your Memory summary and delete the original chat and every other source that contains it, including archived chats or files."}
+    ]},
+    {slug:"personalization",collection:"memory-personalization",title:"Personalize Primesupa",summary:"Manage preferences and the appearance of the app.",updated:"15 December 2026",blocks:[
+      {type:"paragraph",text:"Open the account menu and choose Settings. Use the settings navigation to find Personalization and Appearance."},
+      {type:"list",items:["Review or update your Memory summary in Personalization.","Choose the app appearance in Appearance. The setting is saved in this browser.","Your selected chat mode is stored with each conversation."]},
+      {type:"note",text:"Some preferences are local to the browser. Changing devices or clearing browser storage may change local appearance preferences."}
+    ]},
+    {slug:"sign-in-google-email",collection:"account-security",title:"Sign in with Google or email",summary:"Choose the sign-in method available on your account.",updated:"15 December 2026",blocks:[
+      {type:"paragraph",text:"Primesupa supports email and password sign-in, and Google sign-in when it is enabled for the deployment."},
+      {type:"list",items:["For email, enter the address and password associated with your account.","For a new email account, complete the email verification step if prompted.","For Google, choose Continue with Google and follow the account selection steps."]},
+      {type:"note",text:"Use the same sign-in method you used when creating the account. An account created with Google may not have a separate Primesupa password."}
+    ]},
+    {slug:"verification-codes",collection:"account-security",title:"Verification codes are not arriving",summary:"Try these steps when an email code is delayed or missing.",updated:"15 December 2026",blocks:[
+      {type:"steps",items:["Check that the email address is spelled correctly.","Look in spam, junk and filtered folders.","Wait a few minutes before requesting another code.","Use the resend option if it is available, then use the newest code you receive.","If the message still does not arrive, contact support and include the approximate time of the request."]},
+      {type:"note",text:"Verification codes expire and can only be used once. Never share a sign-in code with anyone."}
+    ]},
+    {slug:"reset-password",collection:"account-security",title:"Reset your password",summary:"Recover access to an email-based account.",updated:"15 December 2026",blocks:[
+      {type:"steps",items:["Choose the password reset option on the sign-in screen.","Enter the email address for your account.","Use the recovery code sent to your email.","Choose a new password and complete the confirmation."]},
+      {type:"note",text:"If your account uses Google sign-in only, it may not have a Primesupa password to reset. Sign in with Google instead."}
+    ]},
+    {slug:"active-sessions",collection:"account-security",title:"Manage active sessions",summary:"Review signed-in devices and sign out elsewhere.",updated:"15 December 2026",blocks:[
+      {type:"steps",items:["Open the account menu and choose Settings.","Go to the Account section and find Sessions.","Review the listed sessions and their recent activity.","Revoke a session you no longer recognize or choose Sign out all sessions."]},
+      {type:"note",text:"Signing out all sessions also signs out the current device. You will need to sign in again."}
+    ]},
+    {slug:"export-your-data",collection:"privacy-data",title:"Export your data",summary:"Download a copy of eligible account information.",updated:"15 December 2026",blocks:[
+      {type:"steps",items:["Open Settings from the account menu.","Go to Data controls and choose Export data.","Confirm the export request and save the JSON file when it downloads."]},
+      {type:"paragraph",text:"The export can include eligible profile information, conversations and messages, memories, feedback, and generated image and PDF metadata. It does not include passwords, session tokens or binary file contents."},
+      {type:"note",text:"Exports are limited to 3 requests per rolling 24-hour period."}
+    ]},
+    {slug:"delete-a-chat",collection:"privacy-data",title:"Delete a chat",summary:"Remove one conversation and its associated stored content.",updated:"15 December 2026",blocks:[
+      {type:"steps",items:["Find the conversation in the sidebar.","Open its conversation menu.","Choose Delete and confirm the action."]},
+      {type:"paragraph",text:"Deleting a chat removes its stored messages and associated generated images and PDFs. Saved memories are managed separately."}
+    ]},
+    {slug:"delete-account",collection:"privacy-data",title:"Delete your account",summary:"Understand what happens when you permanently delete your account.",updated:"15 December 2026",blocks:[
+      {type:"steps",items:["Open Settings from the account menu.","Go to Data controls and choose Delete account.","Read the confirmation details and type DELETE when asked.","Confirm only if you are sure you want to continue."]},
+      {type:"paragraph",text:"Account deletion removes the account and its account-owned records, including sessions, conversations, messages, memories, uploaded and generated files, and related account records. The action is permanent."},
+      {type:"note",text:"Export any information you want to keep before deleting your account."}
+    ]},
+    {slug:"chat-history-retention",collection:"privacy-data",title:"How long is chat history kept?",summary:"Understand the recent conversation retention limit.",updated:"15 December 2026",blocks:[
+      {type:"paragraph",text:"The app keeps up to your 13 most recent conversations in the account chat history. Older conversations may be pruned as new chats are created."},
+      {type:"paragraph",text:"You can delete an individual conversation or clear all conversations from the sidebar. Saved memories are managed separately from chat history."}
+    ]},
+    {slug:"privacy-basics",collection:"privacy-data",title:"Privacy basics",summary:"A short overview of data handling and your choices.",updated:"15 December 2026",blocks:[
+      {type:"paragraph",text:"Primesupa processes account details, conversations, files and feature data to provide the service, protect accounts, maintain usage limits and troubleshoot problems. Content may be sent to the relevant processing service when needed to fulfil a request."},
+      {type:"list",items:["You can export eligible account data.","You can delete individual chats and saved memories.","You can manage active sessions and permanently delete your account.","Browser storage may keep local preferences and drafts."]},
+      {type:"links",items:[{label:"Read the Privacy Policy",href:"/privacy"},{label:"Read the Terms of Service",href:"/terms"}]}
+    ]},
+    {slug:"why-an-answer-can-be-wrong",collection:"troubleshooting",title:"Why can an answer be wrong?",summary:"Understand AI limitations and how to check important information.",updated:"15 December 2026",blocks:[
+      {type:"paragraph",text:"AI-generated answers can be incomplete, outdated, misleading or confidently incorrect. The assistant may misunderstand a question, miss context in a file or make an error in a calculation."},
+      {type:"list",items:["Ask for assumptions and steps to be explained.","Provide relevant context and correct mistakes directly.","Check important facts against reliable primary sources.","For code, run tests and review the result before relying on it."]},
+      {type:"note",text:"Do not use an AI response as the only basis for a medical, legal, financial or safety-critical decision."}
+    ]},
+    {slug:"file-safety",collection:"pdfs-files",title:"File and image safety",summary:"Protect private information when uploading or creating content.",updated:"15 December 2026",blocks:[
+      {type:"list",items:["Only upload files you have the right to share and process.","Remove passwords, access tokens and other secrets before uploading.","Avoid including private or confidential content in a diagram preview request.","Review generated files before sharing them with other people.","Do not use the service to create harmful, deceptive or unlawful material."]},
+      {type:"note",text:"Uploaded content is processed to fulfil your request. Read the Privacy Policy for more information about service providers and data handling."}
+    ]},
+    {slug:"using-primesupa-on-phone",collection:"getting-started",title:"Use Primesupa on a phone",summary:"Tips for the mobile layout and touch controls.",updated:"15 December 2026",blocks:[
+      {type:"list",items:["Open the sidebar using the navigation button to find recent chats and tools.","Use the composer attachment control to add supported files.","Tap the microphone to dictate a message.","Open the account menu for Settings, memory, usage and help.","Scroll within long settings and document pages; use Back to return from a submenu."]},
+      {type:"paragraph",text:"The interface adapts to narrow screens. If a control is difficult to reach, rotate your phone or close the sidebar to give the conversation more room."}
+    ]},
+    {slug:"keyboard-shortcuts",collection:"getting-started",title:"Keyboard shortcuts",summary:"Work faster with the available keyboard controls.",updated:"15 December 2026",blocks:[
+      {type:"list",items:["Ctrl or ⌘ + K: open search and jump actions.","Ctrl or ⌘ + Shift + ,: open Settings.","Enter: send the message when the composer is ready.","Shift + Enter: insert a new line.","Ctrl + Shift + Space: start or stop voice input.","Esc: close the current menu or dialog."]},
+      {type:"note",text:"Some shortcuts depend on your operating system and browser. A shortcut may not run while a different dialog or input is active."}
+    ]},
+    {slug:"usage-limits-overview",collection:"usage-limits",title:"Usage limits overview",summary:"See the current limits for images, PDFs and data exports.",updated:"15 December 2026",blocks:[
+      {type:"list",items:["Image creation: 5 per hour and 15 per day.","PDF creation: 10 per hour and 30 per day.","PDF uploads: up to 3 PDFs per message, 10 MB per PDF and 20 pages per PDF.","Data export: 3 requests per rolling 24-hour period.","Recent chat history: up to 13 conversations are kept."]},
+      {type:"paragraph",text:"Usage counters are enforced by the service. When you reach a limit, wait for the relevant time window to pass before trying again."}
+    ]},
+    {slug:"troubleshoot-common-issues",collection:"troubleshooting",title:"Troubleshoot common issues",summary:"A few checks for loading, uploads, voice and sign-in problems.",updated:"15 December 2026",blocks:[
+      {type:"list",items:["If a page does not load, refresh it and check your connection.","If a file is rejected, check its type, size and page count.","If voice input fails, check microphone permission and try again.","If sign-in fails, confirm the account email and use the correct sign-in method.","If an action says a usage limit was reached, wait before retrying."]},
+      {type:"paragraph",text:"If the problem continues, contact support with a short description, the page or feature involved and the approximate time it happened."}
+    ]}
+  ],
+  releaseNotes: []
+};
