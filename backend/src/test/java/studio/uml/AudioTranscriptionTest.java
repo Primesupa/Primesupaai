@@ -46,8 +46,14 @@ class AudioTranscriptionTest {
     void limitsEachUserToTwentyTranscriptionsPerMinute() {
         String user = "transcription-test-" + java.util.UUID.randomUUID();
         long now = 1_000_000L;
-        for (int i = 0; i < 20; i++) assertTrue(ChatServer.allowTranscription(user, now + i));
-        assertFalse(ChatServer.allowTranscription(user, now + 21));
-        assertTrue(ChatServer.allowTranscription(user, now + 60_100));
+        TestUsageQuotaStore store=new TestUsageQuotaStore();
+        UsageQuotaService quota=new UsageQuotaService(store,java.time.Clock.fixed(
+            java.time.Instant.ofEpochMilli(now),java.time.ZoneOffset.UTC));
+        for (int i = 0; i < 20; i++) quota.reserve(UsageQuotaService.Kind.TRANSCRIBE,user,20,0,0);
+        assertThrows(UsageQuotaService.QuotaExceededException.class,
+            ()->quota.reserve(UsageQuotaService.Kind.TRANSCRIBE,user,20,0,0));
+        UsageQuotaService nextMinute=new UsageQuotaService(store,java.time.Clock.fixed(
+            java.time.Instant.ofEpochMilli(now+60_100),java.time.ZoneOffset.UTC));
+        assertDoesNotThrow(()->nextMinute.reserve(UsageQuotaService.Kind.TRANSCRIBE,user,20,0,0));
     }
 }

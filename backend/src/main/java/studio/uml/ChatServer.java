@@ -28,8 +28,6 @@ public final class ChatServer {
     static final int MAX_PDF_PAGES = 20;
     static final int MAX_TRANSCRIPTION_BYTES = 2 * 1024 * 1024;
     static final long MAX_TRANSCRIPTION_DURATION_MS = 60_000L;
-    private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Long>> TRANSCRIPTION_WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
-    private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Long>> PDF_UPLOAD_WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.Set<String> CHAT_IMAGE_MIMES = java.util.Set.of("image/png", "image/jpeg", "image/webp", "image/gif");
     private static final java.util.Set<String> CHAT_TEXT_EXTENSIONS = java.util.Set.of("txt","md","json","csv","xml","html","css","js","jsx","ts","tsx","java","py","sql","yml","yaml","toml","log","properties","sh","c","h","cpp","cs","go","rs","php","rb");
     private static final String SYSTEM_PROMPT = """
@@ -575,7 +573,7 @@ public final class ChatServer {
             result.put("imagesEnabled", imagesEnabled);
             result.put("imagesUsed", imageGeneration == null ? 0 : imageGeneration.imagesUsedToday(user.id(), now));
             result.put("imagesLimit", 15);
-            result.put("pdfsUsed", database.pdfsGeneratedToday(user.id(), new java.util.Date(now)));
+            result.put("pdfsUsed", new UsageQuotaService(database).pdfsGeneratedToday(user.id()));
             result.put("pdfsLimit", 30);
             result.put("pdfHourlyLimit", 10);
             send(x, 200, JSON.writeValueAsString(result), "application/json");
@@ -1644,6 +1642,9 @@ public final class ChatServer {
         if (!"POST".equalsIgnoreCase(x.getRequestMethod())) {
             sendError(x, 405, "POST required"); return;
         }
+        UsageQuotaService quotas = new UsageQuotaService(database);
+        UsageQuotaService.Reservation reservation = null;
+        boolean committed = false;
         try {
             if (authService == null || !database.isSchemaReady()) {
                 sendError(x, 401, "Please sign in to use voice input."); return;
@@ -1667,18 +1668,32 @@ public final class ChatServer {
             if (duration <= 0 || duration > MAX_TRANSCRIPTION_DURATION_MS) {
                 sendError(x, 413, "Recordings must be 60 seconds or shorter."); return;
             }
-            if (!allowTranscription(user.id(), System.currentTimeMillis())) {
-                sendError(x, 429, "Voice transcription is limited to 20 requests per minute. Please wait and retry."); return;
-            }
+            reservation = quotas.reserve(UsageQuotaService.Kind.TRANSCRIBE,user.id(),20,0,0);
             byte[] audio = x.getRequestBody().readNBytes(MAX_TRANSCRIPTION_BYTES + 1);
             if (!validTranscriptionAudio(audio, mimeType, duration)) {
                 sendError(x, 413, "Audio must be non-empty, no larger than 2 MB, and at most 60 seconds."); return;
             }
             String transcript = llm.transcribeAudio(audio, mimeType);
+            quotas.commit(reservation);
+            committed = true;
             send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().put("text", transcript)), "application/json");
+        } catch (UsageQuotaService.QuotaExceededException limited) {
+            sendError(x,429,limited.getMessage());
+        } catch (IllegalStateException unavailable) {
+            if(unavailable.getMessage()!=null&&unavailable.getMessage().contains("temporarily unavailable"))
+                sendError(x,503,"Voice transcription is temporarily unavailable. Please try again.");
+            else {
+                System.err.println("Audio transcription failed (" + unavailable.getClass().getSimpleName() + ").");
+                sendError(x,502,"Transcription failed. Your recording is still available to retry.");
+            }
         } catch (Exception error) {
             System.err.println("Audio transcription failed (" + error.getClass().getSimpleName() + ").");
             sendError(x, 502, "Transcription failed. Your recording is still available to retry.");
+        } finally {
+            if(reservation!=null&&!committed) {
+                try { quotas.release(reservation); }
+                catch(Exception releaseFailure) { System.err.println("Transcription quota release deferred ("+releaseFailure.getClass().getSimpleName()+")."); }
+            }
         }
     }
 
@@ -1690,17 +1705,6 @@ public final class ChatServer {
         return audio != null && audio.length > 0 && audio.length <= MAX_TRANSCRIPTION_BYTES
             && java.util.Set.of("audio/webm", "audio/ogg", "audio/m4a").contains(mimeType)
             && durationMs > 0 && durationMs <= MAX_TRANSCRIPTION_DURATION_MS;
-    }
-
-    static boolean allowTranscription(String userId, long nowMillis) {
-        if (userId == null || userId.isBlank()) return false;
-        java.util.ArrayDeque<Long> window = TRANSCRIPTION_WINDOWS.computeIfAbsent(userId, ignored -> new java.util.ArrayDeque<>());
-        synchronized (window) {
-            while (!window.isEmpty() && nowMillis - window.peekFirst() >= 60_000L) window.removeFirst();
-            if (window.size() >= 20) return false;
-            window.addLast(nowMillis);
-            return true;
-        }
     }
 
     private static String currentMessageIdForTitle(JsonNode input) {
@@ -2191,15 +2195,18 @@ public final class ChatServer {
     }
     private void uploadPdf(HttpExchange x) throws IOException {
         if (!"POST".equalsIgnoreCase(x.getRequestMethod())) { send(x,405,"Method not allowed","text/plain"); return; }
+        UsageQuotaService quotas = new UsageQuotaService(database);
+        UsageQuotaService.Reservation reservation = null;
+        boolean committed = false;
         try {
             if (authService == null || !database.isSchemaReady() || !sameOrigin(x) || !validCsrf(x)) { send(x,404,"Not found","text/plain"); return; }
             AuthService.User user = authService.authenticate(cookie(x,"primesupa_session"));
             if (user == null) { send(x,404,"Not found","text/plain"); return; }
-            if (!allowPdfUpload(user.id(),System.currentTimeMillis())) { sendError(x,429,"PDF upload limit reached. Please wait a minute and try again."); return; }
             String chatId = queryParam(x.getRequestURI().getRawQuery(),"chatId");
             if (chatId == null || !chatId.matches("[a-fA-F0-9-]{36}") || database.findConversation(user.id(),chatId)==null) { send(x,404,"Not found","text/plain"); return; }
             String type=x.getRequestHeaders().getFirst("Content-Type");
             if(type==null||!type.toLowerCase(java.util.Locale.ROOT).startsWith("application/pdf")){sendError(x,415,"Choose a PDF document.");return;}
+            reservation = quotas.reserve(UsageQuotaService.Kind.PDF_UPLOAD,user.id(),10,0,0);
             byte[] bytes=x.getRequestBody().readNBytes((int)MAX_PDF_FILE_BYTES+1);
             if(!validPdfBytes(bytes)){sendError(x,413,"PDF files must be valid and no larger than 10 MB.");return;}
             int pages;
@@ -2209,10 +2216,27 @@ public final class ChatServer {
             String raw=x.getRequestHeaders().getFirst("X-File-Name");
             String name=safePdfName(raw==null?"document.pdf":java.net.URLDecoder.decode(raw,StandardCharsets.UTF_8));
             String id=database.storePdf(user.id(),chatId,bytes,name,name,pages);
+            quotas.commit(reservation);
+            committed = true;
             ObjectNode result=JSON.createObjectNode().put("id",id).put("name",name).put("mimeType","application/pdf").put("size",bytes.length).put("pages",pages);
             send(x,200,JSON.writeValueAsString(result),"application/json");
-        }catch(Exception failure){System.err.println("PDF upload failed ("+failure.getClass().getSimpleName()+").");sendError(x,400,"The PDF could not be uploaded. Please try again.");}
+        } catch (UsageQuotaService.QuotaExceededException limited) {
+            sendError(x,429,limited.getMessage());
+        } catch (IllegalStateException unavailable) {
+            if(unavailable.getMessage()!=null&&unavailable.getMessage().contains("temporarily unavailable"))
+                sendError(x,503,"PDF upload is temporarily unavailable. Please try again.");
+            else sendError(x,400,"The PDF could not be uploaded. Please try again.");
+        } catch(Exception failure) {
+            System.err.println("PDF upload failed ("+failure.getClass().getSimpleName()+").");
+            sendError(x,400,"The PDF could not be uploaded. Please try again.");
+        } finally {
+            if(reservation!=null&&!committed) {
+                try { quotas.release(reservation); }
+                catch(Exception releaseFailure) { System.err.println("PDF upload quota release deferred ("+releaseFailure.getClass().getSimpleName()+")."); }
+            }
+        }
     }
+
     private void getPdf(HttpExchange x) throws IOException {
         if(!"GET".equalsIgnoreCase(x.getRequestMethod())){send(x,405,"Method not allowed","text/plain");return;}
         try{
@@ -2230,12 +2254,6 @@ public final class ChatServer {
     }
     static boolean validPdfBytes(byte[] bytes){return bytes!=null&&bytes.length>=5&&bytes.length<=MAX_PDF_FILE_BYTES&&bytes[0]=='%'&&bytes[1]=='P'&&bytes[2]=='D'&&bytes[3]=='F'&&bytes[4]=='-';}
     static boolean validPdfPageCount(int pages){return pages>=1&&pages<=MAX_PDF_PAGES;}
-    static boolean allowPdfUpload(String userId,long nowMillis){
-        if(userId==null||userId.isBlank())return false;
-        java.util.ArrayDeque<Long> window=PDF_UPLOAD_WINDOWS.computeIfAbsent(userId,ignored->new java.util.ArrayDeque<>());
-        synchronized(window){while(!window.isEmpty()&&nowMillis-window.peekFirst()>=60_000L)window.removeFirst();
-            if(window.size()>=10)return false;window.addLast(nowMillis);return true;}
-    }
     private static String safePdfName(String name){
         String safe=(name==null?"document.pdf":name).replaceAll("[^\\p{L}\\p{N} ._-]","").strip();
         if(safe.isBlank())safe="document.pdf";if(!safe.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf"))safe+=".pdf";

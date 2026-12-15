@@ -61,9 +61,16 @@ class PdfDocumentServiceTest {
         assertFalse(ChatServer.validPdfPageCount(21));
         assertFalse(ChatServer.validPdfPageCount(0));
         String rateKey="pdf-upload-test-"+java.util.UUID.randomUUID();
-        for(int i=0;i<10;i++)assertTrue(ChatServer.allowPdfUpload(rateKey,1000L+i));
-        assertFalse(ChatServer.allowPdfUpload(rateKey,1011L));
-        assertTrue(ChatServer.allowPdfUpload(rateKey,62000L));
+        TestUsageQuotaStore store=new TestUsageQuotaStore();
+        long now=1_000_000L;
+        UsageQuotaService uploadQuota=new UsageQuotaService(store,java.time.Clock.fixed(
+            java.time.Instant.ofEpochMilli(now),java.time.ZoneOffset.UTC));
+        for(int i=0;i<10;i++)uploadQuota.reserve(UsageQuotaService.Kind.PDF_UPLOAD,rateKey,10,0,0);
+        assertThrows(UsageQuotaService.QuotaExceededException.class,
+            ()->uploadQuota.reserve(UsageQuotaService.Kind.PDF_UPLOAD,rateKey,10,0,0));
+        UsageQuotaService nextMinute=new UsageQuotaService(store,java.time.Clock.fixed(
+            java.time.Instant.ofEpochMilli(now+60_001L),java.time.ZoneOffset.UTC));
+        assertDoesNotThrow(()->nextMinute.reserve(UsageQuotaService.Kind.PDF_UPLOAD,rateKey,10,0,0));
         assertEquals(30, PdfDocumentService.MAX_PAGES);
         assertEquals(200, PdfDocumentService.MAX_BLOCKS);
         assertEquals(5 * 1024 * 1024, PdfDocumentService.MAX_BYTES);

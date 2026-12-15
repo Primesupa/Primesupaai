@@ -144,6 +144,18 @@ class UsageQuotaServiceTest {
             ()->service(store,now+31).reserve(UsageQuotaService.Kind.PDF,"pdf-day-owner",100,30,0));
     }
 
+    @Test void pdfUploadAndTranscriptionKeepTheirPerMinuteLimits() {
+        MemoryStore store=new MemoryStore();long now=1_800_000_000_000L;
+        UsageQuotaService upload=service(store,now);
+        for(int i=0;i<10;i++)upload.reserve(UsageQuotaService.Kind.PDF_UPLOAD,"upload-owner",10,0,0);
+        assertThrows(UsageQuotaService.QuotaExceededException.class,
+            ()->upload.reserve(UsageQuotaService.Kind.PDF_UPLOAD,"upload-owner",10,0,0));
+        UsageQuotaService transcription=service(store,now);
+        for(int i=0;i<20;i++)transcription.reserve(UsageQuotaService.Kind.TRANSCRIBE,"audio-owner",20,0,0);
+        assertThrows(UsageQuotaService.QuotaExceededException.class,
+            ()->transcription.reserve(UsageQuotaService.Kind.TRANSCRIBE,"audio-owner",20,0,0));
+    }
+
     @Test void globalImageDailyCapIsSharedAcrossDifferentOwners() {
         MemoryStore store=new MemoryStore();long now=1_800_000_000_000L;
         UsageQuotaService service=service(store,now);
