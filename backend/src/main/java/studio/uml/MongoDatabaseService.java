@@ -126,6 +126,13 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.ascending("kind"),
                 Indexes.descending("createdAt")),
             new IndexOptions().name("usage_reservations_owner_kind_created"));
+        db.getCollection("support_tickets").createIndex(Indexes.ascending("ticketId"),
+            new IndexOptions().unique(true).name("support_tickets_ticket_id_unique"));
+        db.getCollection("support_tickets").createIndex(Indexes.ascending("createdAt"),
+            new IndexOptions().expireAfter(365L, TimeUnit.DAYS).name("support_tickets_retention_ttl"));
+        db.getCollection("support_tickets").createIndex(
+            Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.descending("createdAt")),
+            new IndexOptions().name("support_tickets_owner_created"));
         schemaReady = true;
     }
 
@@ -672,6 +679,15 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
             .sort(Sorts.descending("createdAt")).into(new java.util.ArrayList<>());
     }
 
+    public void insertSupportTicket(Document ticket) {
+        collection("support_tickets").insertOne(ticket);
+    }
+
+    public java.util.List<Document> listSupportTickets(String ownerId) {
+        return collection("support_tickets").find(Filters.eq("ownerId", ownerId))
+            .sort(Sorts.descending("createdAt")).into(new java.util.ArrayList<>());
+    }
+
     static java.util.Map<String, org.bson.conversions.Bson> accountDeletionFilters(String ownerId, String email) {
         if (ownerId == null || ownerId.isBlank()) return java.util.Map.of();
         var filters = new java.util.LinkedHashMap<String, org.bson.conversions.Bson>();
@@ -685,6 +701,7 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
         filters.put("pdf_generation_quota", Filters.eq("ownerId", ownerId));
         filters.put("usage_counters", Filters.eq("ownerId", ownerId));
         filters.put("usage_reservations", Filters.eq("ownerId", ownerId));
+        filters.put("support_tickets", Filters.eq("ownerId", ownerId));
         filters.put("pending_actions", Filters.eq("ownerId", ownerId));
         filters.put("audit_events", Filters.eq("ownerId", ownerId));
         filters.put("chat_locks", Filters.eq("_id", ownerId));

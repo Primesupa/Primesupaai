@@ -248,6 +248,7 @@ public final class ChatServer {
         java.util.List<org.bson.Document> memories(String ownerId);
         java.util.List<org.bson.Document> images(String ownerId);
         java.util.List<org.bson.Document> pdfs(String ownerId);
+        java.util.List<org.bson.Document> supportTickets(String ownerId);
     }
     interface ChatRepository {
         boolean isReady();
@@ -383,6 +384,9 @@ public final class ChatServer {
             }
             @Override public java.util.List<org.bson.Document> pdfs(String ownerId) {
                 return ChatServer.this.database.listGeneratedPdfMetadata(ownerId);
+            }
+            @Override public java.util.List<org.bson.Document> supportTickets(String ownerId) {
+                return ChatServer.this.database.listSupportTickets(ownerId);
             }
         } : dataExportRepository;
         this.sessionRepository = sessionRepository == null ? new SessionRepository() {
@@ -544,6 +548,7 @@ public final class ChatServer {
         registerContext(server,"/api/chat-export-pdf", this::exportChatPdf);
         registerContext(server,"/api/message-feedback", this::messageFeedback);
         registerContext(server,"/api/data-export", this::exportData);
+        registerContext(server,"/api/support", this::support);
         registerContext(server,"/api/usage", this::usage);
         registerContext(server,"/api/memories", this::memories);
         registerContext(server,"/", this::staticFiles);
@@ -951,6 +956,64 @@ public final class ChatServer {
         }
     }
 
+    void support(HttpExchange x) throws IOException {
+        if (!"POST".equalsIgnoreCase(x.getRequestMethod())) { sendError(x, 405, "POST required"); return; }
+        if (!sameOrigin(x) || !validCsrf(x)) {
+            sendError(x, 403, "Request verification failed. Refresh and try again."); return;
+        }
+        if (authService == null || !database.isSchemaReady()) {
+            sendError(x, 503, "Support is temporarily unavailable. Please try again."); return;
+        }
+        try {
+            byte[] body = x.getRequestBody().readNBytes(16_385);
+            if (body.length > 16_384) { sendError(x, 413, "Support message is too large."); return; }
+            JsonNode input = JSON.readTree(body);
+            if (SupportTicketService.isHoneypot(input)) {
+                ObjectNode dropped = JSON.createObjectNode().put("ok", true)
+                    .put("ticketId", SupportTicketService.droppedResult().ticketId())
+                    .put("emailNoticeDelayed", false);
+                send(x, 200, JSON.writeValueAsString(dropped), "application/json");
+                return;
+            }
+            AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
+            String ip = clientIp(x);
+            if (user == null) authService.validateCaptcha(input.path("captchaToken").asText(""), ip, requestHostname(x));
+            String supportInbox = System.getenv().getOrDefault("SUPPORT_EMAIL", "hello.fleurbyte@gmail.com").strip();
+            EmailService email = new EmailService(System.getenv());
+            SupportTicketService.Mailer mailer = new SupportTicketService.Mailer() {
+                @Override public void sendTeam(String recipient, String replyTo, String subject, String message) throws Exception {
+                    email.sendSupportTeamNotification(recipient, replyTo, subject, message);
+                }
+                @Override public void sendConfirmation(String recipient, String displayName, String ticketId,
+                                                       String configuredInbox) throws Exception {
+                    email.sendSupportConfirmation(recipient, displayName, ticketId, configuredInbox);
+                }
+            };
+            SupportTicketService.Result result = SupportTicketService.submit(input, user, ip,
+                x.getRequestHeaders().getFirst("User-Agent"), System.getProperty("app.version", "1.0.0"),
+                supportInbox, new UsageQuotaService(database), database::insertSupportTicket, mailer);
+            ObjectNode response = JSON.createObjectNode().put("ok", true).put("ticketId", result.ticketId())
+                .put("emailNoticeDelayed", result.emailNoticeDelayed());
+            response.put("message", result.emailNoticeDelayed()
+                ? "Your request was received, but the email notice is delayed. We'll reply to your email."
+                : "Your request was received. We'll reply to your email.");
+            send(x, 200, JSON.writeValueAsString(response), "application/json");
+        } catch (UsageQuotaService.QuotaExceededException limited) {
+            x.getResponseHeaders().set("Retry-After", "3600");
+            sendError(x, 429, limited.getMessage());
+        } catch (AuthService.AuthException captchaFailure) {
+            sendError(x, 403, captchaFailure.getMessage());
+        } catch (IllegalArgumentException invalid) {
+            sendError(x, 400, invalid.getMessage());
+        } catch (IllegalStateException unavailable) {
+            System.err.println("Support request unavailable (" + unavailable.getClass().getSimpleName() + ").");
+            sendError(x, 503, "Support is temporarily unavailable. Please try again.");
+        } catch (Exception failure) {
+            System.err.println("Support request failed (" + failure.getClass().getSimpleName() + ").");
+            sendError(x, 503, "Your message could not be sent right now. Please try again.");
+        }
+    }
+
     private void exportData(HttpExchange x) throws IOException {
         if (!"POST".equalsIgnoreCase(x.getRequestMethod())) { sendError(x, 405, "POST required"); return; }
         if (dataExportRepository == null || !dataExportRepository.isReady()) {
@@ -1023,6 +1086,12 @@ public final class ChatServer {
         for (org.bson.Document pdf : repository.pdfs(ownerId)) {
             ObjectNode item = pdfs.addObject();
             copyExportFields(pdf, item, "fileName", "title", "pages", "size", "createdAt");
+        }
+        var supportTickets = root.putArray("supportTickets");
+        for (org.bson.Document ticket : repository.supportTickets(ownerId)) {
+            ObjectNode item = supportTickets.addObject();
+            copyExportFields(ticket, item, "ticketId", "email", "name", "category", "subject",
+                "message", "technicalDetails", "createdAt", "status");
         }
         return root;
     }

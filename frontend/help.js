@@ -78,6 +78,7 @@
     main.append(el("h1","help-page-title",article.title),el("p","help-page-summary",article.summary),el("p","help-updated","Updated "+article.updated));
     const layout=el("div","help-article-layout"),body=el("article","help-article-body"),toc=[];
     (article.blocks||[]).forEach((block,index)=>{const node=renderBlock(block,index,toc);if(node)body.append(node);});
+    if(!toc.length){const heading=el("h2","","Overview");heading.id="section-overview";body.prepend(heading);toc.push({id:heading.id,label:"Overview"});}
     const nav=el("nav","help-toc");nav.setAttribute("aria-label","On this page");nav.append(el("strong","","On this page"));
     toc.forEach(item=>{const a=link("#"+item.id,item.label);nav.append(a);});
     const mobile=el("details","help-mobile-toc");mobile.append(el("summary","","On this page"));
@@ -105,10 +106,63 @@
     });main.append(list);
   };
   const renderContact = () => {
-    setTitle("Contact support","Get help with your Primesupa account or a product issue.");
-    main.replaceChildren();main.append(breadcrumbs([{label:"Help Center",href:"/help"},{label:"Contact support"}]),el("h1","help-page-title","Contact support"),el("p","help-page-summary","Tell us what happened and our team can help."));
-    const card=el("section","help-contact-intro");card.append(el("p","","Use the support form to send a message about your account, a feature or a problem. You can also browse the Help Center while you wait."));
-    card.append(link("/help","Browse help articles"));main.append(card);
+    setTitle("Contact support","Send a message to the Primesupa support team.");
+    main.replaceChildren();main.append(breadcrumbs([{label:"Help Center",href:"/help"},{label:"Contact support"}]),el("h1","help-page-title","Contact support"),el("p","help-page-summary","Tell us what happened. Include enough detail for us to understand and investigate the issue."));
+    const card=el("section","help-contact-intro");card.append(el("p","","You do not need to sign in to contact support. Signed-in account details are filled in automatically."));
+    const form=el("form","help-contact-form");
+    const addField=(labelText,control)=>{const wrap=el("div","help-form-field");const label=el("label","",labelText);label.htmlFor=control.id;wrap.append(label,control);control.required=true;form.append(wrap);return control;};
+    const name=el("input","");name.id="supportName";name.name="name";name.type="text";name.maxLength=100;name.autocomplete="name";addField("Name",name);
+    const email=el("input","");email.id="supportEmail";email.name="email";email.type="email";email.maxLength=254;email.autocomplete="email";addField("Email",email);
+    const category=el("select","");category.id="supportCategory";category.name="category";
+    const placeholder=el("option","","Choose a category");placeholder.value="";placeholder.disabled=true;placeholder.selected=true;category.append(placeholder);
+    ["Account and sign-in","Chat","Images","PDFs and files","Privacy or data request","Bug report","Feature request","Other"].forEach(value=>{const option=el("option","",value);option.value=value;category.append(option);});
+    addField("Category",category);
+    const subject=el("input","");subject.id="supportSubject";subject.name="subject";subject.type="text";subject.minLength=3;subject.maxLength=160;addField("Subject",subject);
+    const message=el("textarea","");message.id="supportMessage";message.name="message";message.rows=8;message.minLength=20;message.maxLength=4000;addField("Message",message);
+    const count=el("p","help-character-count","0 / 4000");count.setAttribute("aria-live","polite");message.addEventListener("input",()=>{count.textContent=message.value.length+" / 4000";});form.append(count);
+    const technicalWrap=el("label","help-technical-option");const technical=el("input","");technical.type="checkbox";technical.name="includeTechnicalDetails";technicalWrap.append(technical,el("span","","Include technical details (browser and app version) to help us fix this"));form.append(technicalWrap);
+    const honeypot=el("input","help-honeypot");honeypot.type="text";honeypot.name="website";honeypot.autocomplete="off";honeypot.tabIndex=-1;honeypot.setAttribute("aria-hidden","true");form.append(honeypot);
+    const captchaBox=el("div","help-captcha");captchaBox.hidden=true;form.append(captchaBox);
+    const status=el("p","help-form-status","");status.setAttribute("role","status");status.setAttribute("aria-live","polite");form.append(status);
+    const submit=el("button","help-submit","Send message");submit.type="submit";submit.disabled=true;form.append(submit);
+    card.append(form);main.append(card);
+    let config=null,signedIn=false,captchaToken="",widgetId=null;
+    const loadTurnstile=async()=>{
+      if(!config?.captchaEnabled||!config?.turnstileSiteKey){status.textContent="The security check is not configured. Please try again later.";submit.disabled=true;return;}
+      captchaBox.hidden=false;
+      try{
+        if(!window.turnstile){
+          await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";script.async=true;script.defer=true;script.onload=resolve;script.onerror=()=>reject(new Error("Security check could not load."));document.head.append(script);});
+        }
+        widgetId=window.turnstile.render(captchaBox,{sitekey:config.turnstileSiteKey,callback:token=>{captchaToken=token;status.textContent="";submit.disabled=false;},"expired-callback":()=>{captchaToken="";submit.disabled=true;status.textContent="Please complete the security check again.";},"error-callback":()=>{captchaToken="";status.textContent="The security check could not be completed. Refresh and try again.";submit.disabled=true;}});
+      }catch(error){status.textContent=error.message||"The security check could not load.";submit.disabled=true;}
+    };
+    (async()=>{
+      try{
+        const configResponse=await fetch("/api/auth/config",{credentials:"same-origin",cache:"no-store"});
+        config=await configResponse.json().catch(()=>({}));
+        if(!configResponse.ok||!config.ready||!config.csrfToken)throw new Error("The support form is temporarily unavailable. Please try again later.");
+        const meResponse=await fetch("/api/auth/me",{credentials:"same-origin",cache:"no-store"});
+        const me=await meResponse.json().catch(()=>({}));
+        signedIn=Boolean(me.authenticated&&me.user);
+        if(signedIn){name.value=me.user.displayName||"";email.value=me.user.email||"";email.readOnly=true;email.setAttribute("aria-readonly","true");submit.disabled=false;}
+        else await loadTurnstile();
+      }catch(error){status.textContent=error.message||"The support form is temporarily unavailable.";submit.disabled=true;}
+    })();
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();status.textContent="";
+      if(!form.reportValidity())return;
+      if(!signedIn&&!captchaToken){status.textContent="Complete the security check before sending your request.";return;}
+      submit.disabled=true;submit.textContent="Sending…";
+      const payload={name:name.value,email:email.value,category:category.value,subject:subject.value,message:message.value,
+        includeTechnicalDetails:technical.checked,website:honeypot.value,captchaToken};
+      try{
+        const response=await fetch("/api/support",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":config.csrfToken},body:JSON.stringify(payload)});
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(result.message||result.error||"Your message could not be sent. Please try again.");
+        card.replaceChildren(el("p","help-eyebrow","PRIMESUPA SUPPORT"),el("h2","","Your message has been received"),el("p","","Ticket ID: "+result.ticketId),el("p","",result.message||"We'll reply to your email."),link("/help","Back to Help Center"));
+      }catch(error){status.textContent=error.message||"Your message could not be sent. Please try again.";submit.disabled=!signedIn;submit.textContent="Send message";if(!signedIn&&widgetId!==null&&window.turnstile){try{window.turnstile.reset(widgetId);captchaToken="";submit.disabled=true;}catch(_){}}}
+    });
   };
   const renderNotFound = () => {setTitle("Page not found","The requested Help Center page could not be found.");main.replaceChildren();main.append(el("h1","help-page-title","We couldn't find that page."),el("p","help-page-summary","Try browsing the Help Center or searching for an answer."),link("/help","Return to Help Center"));};
   const performSearch = query => {

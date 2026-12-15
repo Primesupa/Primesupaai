@@ -12,7 +12,7 @@ import java.util.UUID;
  * A reservation is charged only after commit. Uncommitted reservations are leased for five minutes.
  */
 public final class UsageQuotaService {
-    public enum Kind { IMAGE, PDF, PDF_UPLOAD, TRANSCRIBE }
+    public enum Kind { IMAGE, PDF, PDF_UPLOAD, TRANSCRIBE, SUPPORT }
 
     public record Reservation(String reservationId, Kind kind, String ownerId) {
         public Reservation {
@@ -103,6 +103,7 @@ public final class UsageQuotaService {
             case PDF -> "PDF limit reached: up to 10 successful PDFs per hour and 30 per day.";
             case PDF_UPLOAD -> "PDF upload limit reached. Please wait a minute and try again.";
             case TRANSCRIBE -> "Voice transcription is limited to 20 requests per minute. Please wait and retry.";
+            case SUPPORT -> "You’ve reached the support request limit. Please wait before sending another request.";
         };
     }
 

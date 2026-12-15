@@ -29,6 +29,8 @@ class ChatServerDataExportTest {
         assertTrue(ownerA.json.contains("Alice feedback"));
         assertTrue(ownerA.json.contains("alice-image.webp"));
         assertTrue(ownerA.json.contains("alice-report.pdf"));
+        assertTrue(ownerA.json.contains("PS-ALICE1"));
+        assertTrue(ownerA.json.contains("Alice support message"));
         assertFalse(ownerA.json.contains("bob@example.test"));
         assertFalse(ownerA.json.contains("user-a"));
         assertFalse(ownerA.json.contains("alice-session-token"));
@@ -144,6 +146,14 @@ class ChatServerDataExportTest {
             return List.of(new Document("ownerId", ownerId).append("fileName",
                 ("user-a".equals(ownerId) ? "alice" : "bob") + "-report.pdf")
                 .append("data", new byte[] {4, 5, 6}));
+        }
+        @Override public List<Document> supportTickets(String ownerId) {
+            String prefix = "user-a".equals(ownerId) ? "Alice" : "Bob";
+            return List.of(new Document("ticketId", "user-a".equals(ownerId) ? "PS-ALICE1" : "PS-BOB123")
+                .append("email", "user-a".equals(ownerId) ? "alice@example.test" : "bob@example.test")
+                .append("name", prefix).append("category", "Bug report")
+                .append("subject", prefix + " support subject")
+                .append("message", prefix + " support message").append("status", "new"));
         }
     }
 }

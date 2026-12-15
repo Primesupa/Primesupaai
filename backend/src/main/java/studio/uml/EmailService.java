@@ -103,6 +103,16 @@ public final class EmailService {
             "Hello " + greeting(displayName) + ",\n\nYour Primesupa account uses Google sign-in, so it has no password to reset. Use 'Continue with Google' to sign in.\n\n— Primesupa");
     }
 
+    public void sendSupportTeamNotification(String supportInbox, String replyTo, String subject, String body) throws Exception {
+        send(supportInbox, "Primesupa support", subject, body, replyTo);
+    }
+
+    public void sendSupportConfirmation(String recipient, String displayName, String ticketId, String supportInbox) throws Exception {
+        String body = "Hello " + greeting(displayName) + ",\n\nWe received your support request. "
+            + "Your ticket ID is " + ticketId + ".\n\nWe'll reply to your email.\n\n— Primesupa";
+        send(recipient, greeting(displayName), "We received your Primesupa support request", body, supportInbox);
+    }
+
     /** Checks relay readiness without sending an email. */
     public String verifyConnectionStatus() {
         if (!isConfigured()) return "not_configured";
@@ -133,12 +143,17 @@ public final class EmailService {
     }
 
     private void send(String recipient, String recipientName, String subject, String body) throws Exception {
-        if (!isConfigured()) throw new IllegalStateException("EMAIL_PROVIDER_NOT_CONFIGURED");
-        if (useGmailRelay()) sendWithGmailRelay(recipient, recipientName, subject, body);
-        else sendWithSmtp(recipient, subject, body);
+        send(recipient, recipientName, subject, body, from);
     }
 
-    private void sendWithGmailRelay(String recipient, String recipientName, String subject, String body) throws Exception {
+    private void send(String recipient, String recipientName, String subject, String body, String replyTo) throws Exception {
+        if (!isConfigured()) throw new IllegalStateException("EMAIL_PROVIDER_NOT_CONFIGURED");
+        String safeReplyTo = validReplyTo(replyTo) ? replyTo : from;
+        if (useGmailRelay()) sendWithGmailRelay(recipient, recipientName, subject, body, safeReplyTo);
+        else sendWithSmtp(recipient, subject, body, safeReplyTo);
+    }
+
+    private void sendWithGmailRelay(String recipient, String recipientName, String subject, String body, String replyTo) throws Exception {
         ObjectNode payload = JSON.createObjectNode();
         payload.put("secret", relaySecret);
         payload.put("to", recipient);
@@ -146,7 +161,7 @@ public final class EmailService {
         payload.put("subject", subject);
         payload.put("body", body);
         payload.put("senderName", fromName);
-        payload.put("replyTo", from);
+        payload.put("replyTo", replyTo);
         HttpRequest request = HttpRequest.newBuilder(URI.create(relayUrl))
             .timeout(Duration.ofSeconds(25)).header("content-type", "application/json")
             .header("accept", "application/json")
@@ -163,15 +178,22 @@ public final class EmailService {
         }
     }
 
-    private void sendWithSmtp(String recipient, String subject, String body) throws Exception {
+    private void sendWithSmtp(String recipient, String subject, String body, String replyTo) throws Exception {
         Session session = createSmtpSession();
         MimeMessage message = new MimeMessage(session);
         message.setFrom(new InternetAddress(from, fromName, StandardCharsets.UTF_8.name()));
         message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipient, true));
+        message.setReplyTo(new jakarta.mail.Address[] { new InternetAddress(replyTo, true) });
         message.setSubject(subject, StandardCharsets.UTF_8.name());
         message.setText(body, StandardCharsets.UTF_8.name());
         message.setSentDate(new java.util.Date());
         Transport.send(message);
+    }
+
+    private static boolean validReplyTo(String value) {
+        if (value == null || value.isBlank() || value.contains("\r") || value.contains("\n")) return false;
+        try { new InternetAddress(value, true).validate(); return true; }
+        catch (Exception invalid) { return false; }
     }
 
     private Session createSmtpSession() {

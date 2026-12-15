@@ -11,6 +11,9 @@ Set these in the Render service environment. Never put real keys in GitHub:
 - `TAVILY_API_KEY` — optional; enables authenticated web research. The current integration can also attempt keyless search.
 - `PORT` — supplied by Render (the Blueprint uses 10000).
 - `WORKSPACE_DIR` — defaults to `workspace`.
+- `SUPPORT_EMAIL` — optional support inbox override; defaults to `hello.fleurbyte@gmail.com`.
+- Signed-out support requests use the existing `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` settings. Signed-in users skip the challenge.
+- Support email delivery uses the existing email configuration. If email delivery is not configured, tickets are still stored and the form reports that the email notice is delayed.
 
 The Render Blueprint is configured for Gemini only. There is no OpenRouter client in the active request path and no paid-provider fallback. A Gemini quota error is returned to the user rather than switching providers.
 
