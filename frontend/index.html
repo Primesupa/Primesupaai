@@ -235,11 +235,44 @@
     <button class="generated-image-lightbox-close" type="button" data-image-lightbox-close aria-label="Close image preview">×</button>
     <img id="generatedImageLightboxImage" alt="">
   </section>
-  <section class="pdf-preview-modal" id="pdfPreviewModal" hidden role="dialog" aria-modal="true" aria-labelledby="pdfPreviewTitle">
+  <section class="pdf-preview-modal" id="pdfPreviewModal" hidden role="dialog" aria-modal="true" aria-labelledby="pdfPreviewTitle" aria-describedby="pdfViewerMeta">
     <button class="pdf-preview-backdrop" type="button" data-pdf-preview-close aria-label="Close PDF preview"></button>
-    <div class="pdf-preview-panel"><header><h2 id="pdfPreviewTitle">PDF preview</h2><button type="button" class="pdf-preview-close" data-pdf-preview-close aria-label="Close PDF preview">×</button></header>
-      <iframe id="pdfPreviewFrame" title="PDF document preview"></iframe>
-      <div class="pdf-preview-fallback" id="pdfPreviewFallback" hidden><span>Preview is not available in this browser. Download the PDF to view it.</span><button class="pdf-preview-download" id="pdfPreviewDownload" type="button">Download PDF</button></div>
+    <div class="pdf-preview-panel pdf-viewer-panel">
+      <header class="pdf-viewer-topbar">
+        <div class="pdf-viewer-heading"><span class="pdf-viewer-mark" aria-hidden="true">P</span><div class="pdf-viewer-title-wrap"><h2 id="pdfPreviewTitle">PDF document</h2><p id="pdfViewerMeta">Preparing document…</p></div></div>
+        <div class="pdf-viewer-actions">
+          <button type="button" class="pdf-viewer-action pdf-viewer-pages-toggle" id="pdfViewerRailToggle" aria-expanded="true">Pages</button>
+          <button type="button" class="pdf-viewer-ask" id="pdfPreviewAsk">✦ <span>Ask Primesupa to change this</span></button>
+          <button type="button" class="pdf-viewer-action pdf-viewer-print" id="pdfPreviewPrint">Print</button>
+          <button type="button" class="pdf-viewer-action pdf-viewer-open" id="pdfPreviewOpenNew">Open in new tab</button>
+          <button type="button" class="pdf-viewer-download" id="pdfPreviewDownload">Download</button>
+          <div class="pdf-viewer-more-wrap"><button type="button" class="pdf-viewer-action pdf-viewer-more" id="pdfViewerMore" aria-haspopup="menu" aria-expanded="false">More</button><div class="pdf-viewer-more-menu" id="pdfViewerMoreMenu" role="menu" hidden><button type="button" role="menuitem" id="pdfViewerMorePrint">Print</button><button type="button" role="menuitem" id="pdfViewerMoreOpen">Open in new tab</button><button type="button" role="menuitem" data-pdf-preview-close>Close preview</button></div></div>
+          <button type="button" class="pdf-viewer-close" data-pdf-preview-close aria-label="Close PDF preview">×</button>
+        </div>
+      </header>
+      <div class="pdf-viewer-main" id="pdfViewerRoot">
+        <aside class="pdf-viewer-rail" id="pdfViewerRail" aria-label="Document pages">
+          <div class="pdf-viewer-rail-heading">Pages</div>
+          <div class="pdf-viewer-thumbnails" id="pdfViewerThumbnails"></div>
+        </aside>
+        <main class="pdf-viewer-workspace">
+          <div class="pdf-viewer-progress" id="pdfViewerProgress" aria-hidden="true"><span></span></div>
+          <div class="pdf-viewer-loading" id="pdfViewerLoading"><div class="pdf-viewer-skeleton"></div><span>Preparing your document…</span></div>
+          <div class="pdf-viewer-error" id="pdfViewerError" role="alert" hidden><div class="pdf-viewer-error-icon" aria-hidden="true">!</div><h3 id="pdfViewerErrorTitle">This document could not be opened</h3><p id="pdfViewerErrorMessage">Try again in a moment.</p><div><button type="button" id="pdfViewerRetry">Try again</button><button type="button" id="pdfViewerErrorDownload">Download PDF</button></div></div>
+          <div class="pdf-viewer-scroll" id="pdfViewerScroll" tabindex="0" aria-label="PDF pages">
+            <div class="pdf-viewer-pages" id="pdfViewerPages"></div>
+          </div>
+          <div class="pdf-viewer-controls" id="pdfViewerControls">
+            <div class="pdf-viewer-page-control"><label class="sr-only" for="pdfViewerPageInput">Go to page</label><input id="pdfViewerPageInput" type="number" min="1" value="1" inputmode="numeric"><span id="pdfViewerPageTotal">/ —</span></div>
+            <span class="pdf-viewer-control-divider"></span>
+            <button type="button" id="pdfViewerZoomOut" aria-label="Zoom out">−</button><span id="pdfViewerZoomLabel">Fit width</span><button type="button" id="pdfViewerZoomIn" aria-label="Zoom in">+</button>
+            <button type="button" id="pdfViewerFit" aria-label="Toggle fit width and fit page">Fit</button>
+          </div>
+          <div class="pdf-viewer-live sr-only" id="pdfViewerLive" aria-live="polite" aria-atomic="true"></div>
+        </main>
+      </div>
+      <iframe id="pdfPreviewFrame" title="PDF document preview" hidden></iframe>
+      <div class="pdf-preview-fallback" id="pdfPreviewFallback" hidden><span>Preview could not be opened here. Download the PDF to view it.</span><button class="pdf-preview-download" id="pdfPreviewFallbackDownload" type="button">Download PDF</button></div>
     </div>
   </section>
   <section class="command-palette" id="commandPalette" hidden>
