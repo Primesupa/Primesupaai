@@ -17,7 +17,7 @@ class AccountDeletionInventoryTest {
         assertEquals(Set.of(
             "users", "sessions", "conversations", "messages", "memories", "images", "pdf_files",
             "pdf_generation_quota", "pending_actions", "audit_events", "chat_locks",
-            "pending_registrations", "email_challenges"
+            "pending_registrations", "email_challenges", "usage_counters", "usage_reservations"
         ), filters.keySet());
         assertTrue(filters.values().stream().allMatch(java.util.Objects::nonNull));
         assertTrue(MongoDatabaseService.accountDeletionFilters("", "person@example.test").isEmpty());
@@ -32,7 +32,7 @@ class AccountDeletionInventoryTest {
         Set<String> expected = Set.of(
             "audit_events", "chat_locks", "conversations", "email_challenges", "images", "memories",
             "messages", "pdf_files", "pdf_generation_quota", "pending_actions", "pending_registrations",
-            "sessions", "users"
+            "sessions", "usage_counters", "usage_reservations", "users"
         );
         assertEquals(expected, discovered, "A new Mongo collection must be reviewed and added to the deletion policy");
         assertEquals(expected, MongoDatabaseService.accountDeletionFilters("owner-123", "person@example.test").keySet());

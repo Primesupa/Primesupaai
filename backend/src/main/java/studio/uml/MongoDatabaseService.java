@@ -703,6 +703,8 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
         filters.put("images", Filters.eq("ownerId", ownerId));
         filters.put("pdf_files", Filters.eq("ownerId", ownerId));
         filters.put("pdf_generation_quota", Filters.eq("ownerId", ownerId));
+        filters.put("usage_counters", Filters.eq("ownerId", ownerId));
+        filters.put("usage_reservations", Filters.eq("ownerId", ownerId));
         filters.put("pending_actions", Filters.eq("ownerId", ownerId));
         filters.put("audit_events", Filters.eq("ownerId", ownerId));
         filters.put("chat_locks", Filters.eq("_id", ownerId));
