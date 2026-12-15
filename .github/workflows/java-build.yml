@@ -24,6 +24,8 @@ jobs:
           node --check frontend/startup-core.js
           node --check frontend/app.js
           node --check frontend/pdf-viewer.mjs
+          node --check frontend/pdf-viewer-state.mjs
+          node --test frontend/pdf-viewer-state.test.mjs
           node --check frontend/theme-init.js
           node --check frontend/generation-loader-state.js
           node --check frontend/generation-loader.js
