@@ -49,6 +49,8 @@ const sendButton = document.querySelector(".send-button");
 const themeToggle = document.querySelector("#themeToggle");
 const root = document.documentElement;
 const Startup = window.PrimesupaStartup;
+const serviceStatusDismiss=document.getElementById("serviceStatusDismiss");
+serviceStatusDismiss?.addEventListener("click",()=>{const banner=document.getElementById("serviceStatusBanner");if(banner)banner.hidden=true;});
 let sending = false;
 let activeUser = null;
 let conversationHistory = [];
