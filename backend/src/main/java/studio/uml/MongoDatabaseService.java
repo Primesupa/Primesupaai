@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit;
  * indexes required by the account-scoped persistence layer.
  * The URI is read only from the server environment and is never logged or returned.
  */
-public final class MongoDatabaseService implements AutoCloseable, ChatTitleService.Store {
+public final class MongoDatabaseService implements AutoCloseable, ChatTitleService.Store, UsageQuotaService.Store {
     private final MongoClient client;
     private final String databaseName;
     private final boolean configured;
@@ -120,6 +120,12 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
         db.getCollection("audit_events").createIndex(
             Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.descending("createdAt")),
             new IndexOptions().name("audit_owner_created"));
+        db.getCollection("usage_reservations").createIndex(Indexes.ascending("expireAt"),
+            new IndexOptions().expireAfter(0L, TimeUnit.SECONDS).name("usage_reservations_expiry_ttl"));
+        db.getCollection("usage_reservations").createIndex(
+            Indexes.compoundIndex(Indexes.ascending("ownerId"), Indexes.ascending("kind"),
+                Indexes.descending("createdAt")),
+            new IndexOptions().name("usage_reservations_owner_kind_created"));
         schemaReady = true;
     }
 
@@ -728,6 +734,229 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
 
     public void deleteSession(String tokenHash) {
         collection("sessions").deleteOne(Filters.eq("tokenHash", tokenHash));
+    }
+
+
+    /**
+     * Atomic quota reservation. Each owner/kind has one counter document. Its conditional
+     * findOneAndUpdate checks rolling windows and appends the reservation in the same write,
+     * so concurrent requests cannot both consume the last slot. IMAGE also reserves against
+     * a global counter; a failed global reservation rolls back the owner event.
+     */
+    @Override
+    public UsageQuotaService.Reservation reserve(UsageQuotaService.Kind kind, String ownerId,
+            int hourlyLimit, int dailyLimit, int globalDailyCap, long nowMillis) {
+        if (kind == null || ownerId == null || ownerId.isBlank()) throw new IllegalArgumentException("Invalid usage reservation.");
+        String kindName = kind.name().toLowerCase(java.util.Locale.ROOT);
+        String counterId = kindName + ":" + ownerId;
+        String globalId = kindName + ":global";
+        java.util.Date now = new java.util.Date(nowMillis);
+        java.util.Date leaseExpiry = new java.util.Date(nowMillis + 5L * 60L * 1000L);
+        long shortWindow = (kind == UsageQuotaService.Kind.PDF_UPLOAD || kind == UsageQuotaService.Kind.TRANSCRIBE)
+            ? 60_000L : 3_600_000L;
+        long hourCutoff = nowMillis - shortWindow;
+        long dayCutoff = kind == UsageQuotaService.Kind.IMAGE
+            ? java.time.Instant.ofEpochMilli(nowMillis).atZone(java.time.ZoneOffset.UTC)
+                .toLocalDate().atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+            : nowMillis - 86_400_000L;
+        UsageQuotaService.Reservation reservation = UsageQuotaService.newReservation(kind, ownerId);
+        Document event = new Document("reservationId", reservation.reservationId())
+            .append("createdAt", now).append("status", "reserved").append("expiresAt", leaseExpiry);
+        MongoCollection<Document> counters = collection("usage_counters");
+        ensureUsageCounter(counters, counterId, ownerId, kindName);
+        java.util.List<org.bson.conversions.Bson> conditions = new java.util.ArrayList<>();
+        if (hourlyLimit > 0) conditions.add(new Document("$lt",
+            java.util.List.of(activeUsageCount("hourEvents", hourCutoff, nowMillis), hourlyLimit)));
+        if (dailyLimit > 0) conditions.add(new Document("$lt",
+            java.util.List.of(activeUsageCount("dayEvents", dayCutoff, nowMillis), dailyLimit)));
+        Document ownerFilter = new Document("_id", counterId)
+            .append("$expr", new Document("$and", conditions));
+        Document ownerUpdate = new Document("hourEvents",
+            appendActiveUsageEvent("hourEvents", hourCutoff, nowMillis, event));
+        if (dailyLimit > 0) ownerUpdate.append("dayEvents",
+            appendActiveUsageEvent("dayEvents", dayCutoff, nowMillis, event));
+        Document updated = counters.findOneAndUpdate(ownerFilter,
+            java.util.List.of(new Document("$set", ownerUpdate)),
+            new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER));
+        if (updated == null) throw usageQuotaExceeded(kind, ownerId, counterId, globalId,
+            hourlyLimit, dailyLimit, globalDailyCap, nowMillis, hourCutoff, dayCutoff);
+
+        boolean globalReserved = false;
+        try {
+            if (kind == UsageQuotaService.Kind.IMAGE && globalDailyCap > 0) {
+                ensureUsageCounter(counters, globalId, "global", kindName);
+                Document globalFilter = new Document("_id", globalId).append("$expr",
+                    new Document("$lt", java.util.List.of(activeUsageCount("dayEvents", dayCutoff, nowMillis), globalDailyCap)));
+                Document globalUpdate = new Document("dayEvents",
+                    appendActiveUsageEvent("dayEvents", dayCutoff, nowMillis, event));
+                if (counters.findOneAndUpdate(globalFilter,
+                    java.util.List.of(new Document("$set", globalUpdate)),
+                    new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER)) == null) {
+                    removeUsageEvent(counters, counterId, reservation.reservationId());
+                    throw new UsageQuotaService.QuotaExceededException(
+                        "Image creation is at its daily capacity. It resets at 00:00 UTC.");
+                }
+                globalReserved = true;
+            }
+            collection("usage_reservations").insertOne(new Document("_id", reservation.reservationId())
+                .append("ownerId", ownerId).append("kind", kindName).append("createdAt", now)
+                .append("status", "reserved").append("reservationId", reservation.reservationId())
+                .append("expireAt", leaseExpiry));
+            return reservation;
+        } catch (UsageQuotaService.QuotaExceededException limited) {
+            throw limited;
+        } catch (RuntimeException failure) {
+            removeUsageEvent(counters, counterId, reservation.reservationId());
+            if (globalReserved) removeUsageEvent(counters, globalId, reservation.reservationId());
+            throw failure;
+        }
+    }
+
+    private static void ensureUsageCounter(MongoCollection<Document> counters, String id,
+                                           String ownerId, String kind) {
+        try {
+            counters.updateOne(Filters.eq("_id", id), Updates.combine(
+                Updates.setOnInsert("_id", id), Updates.setOnInsert("ownerId", ownerId),
+                Updates.setOnInsert("kind", kind), Updates.setOnInsert("hourEvents", java.util.List.of()),
+                Updates.setOnInsert("dayEvents", java.util.List.of())), new UpdateOptions().upsert(true));
+        } catch (com.mongodb.MongoWriteException duplicate) {
+            if (duplicate.getError().getCode() != 11000) throw duplicate;
+        }
+    }
+
+    private static Document activeUsageEvents(String field, long cutoffMillis, long nowMillis) {
+        Document activeLease = new Document("$or", java.util.List.of(
+            new Document("$eq", java.util.List.of("$event.status", "committed")),
+            new Document("$gt", java.util.List.of("$event.expiresAt", new java.util.Date(nowMillis)))));
+        Document condition = new Document("$and", java.util.List.of(
+            new Document("$gte", java.util.List.of("$event.createdAt", new java.util.Date(cutoffMillis))),
+            activeLease));
+        return new Document("$filter", new Document("input",
+            new Document("$ifNull", java.util.List.of("$" + field, java.util.List.of())))
+            .append("as", "event").append("cond", condition));
+    }
+
+    private static Document activeUsageCount(String field, long cutoffMillis, long nowMillis) {
+        return new Document("$size", activeUsageEvents(field, cutoffMillis, nowMillis));
+    }
+
+    private static Document appendActiveUsageEvent(String field, long cutoffMillis, long nowMillis, Document event) {
+        return new Document("$concatArrays",
+            java.util.List.of(activeUsageEvents(field, cutoffMillis, nowMillis), java.util.List.of(event)));
+    }
+
+    private UsageQuotaService.QuotaExceededException usageQuotaExceeded(UsageQuotaService.Kind kind,
+            String ownerId, String counterId, String globalId, int hourlyLimit, int dailyLimit,
+            int globalDailyCap, long nowMillis, long hourCutoff, long dayCutoff) {
+        if (kind == UsageQuotaService.Kind.IMAGE) {
+            MongoCollection<Document> counters = collection("usage_counters");
+            Document counter = counters.find(Filters.eq("_id", counterId)).first();
+            long hourly = countActiveEvents(counter, "hourEvents", hourCutoff, nowMillis);
+            if (hourly >= hourlyLimit) {
+                long oldest = oldestActiveEvent(counter, "hourEvents", hourCutoff, nowMillis);
+                long remaining = Math.max(1L, oldest + 3_600_000L - nowMillis);
+                long minutes = Math.max(1L, (remaining + 59_999L) / 60_000L);
+                return new UsageQuotaService.QuotaExceededException("You’ve reached your image limit for this hour. It resets in "
+                    + minutes + (minutes == 1 ? " minute." : " minutes."));
+            }
+            if (countActiveEvents(counter, "dayEvents", dayCutoff, nowMillis) >= dailyLimit)
+                return new UsageQuotaService.QuotaExceededException("You’ve reached your image limit for today. It resets at 00:00 UTC.");
+            Document global = counters.find(Filters.eq("_id", globalId)).first();
+            if (countActiveEvents(global, "dayEvents", dayCutoff, nowMillis) >= globalDailyCap)
+                return new UsageQuotaService.QuotaExceededException("Image creation is at its daily capacity. It resets at 00:00 UTC.");
+        }
+        return new UsageQuotaService.QuotaExceededException(UsageQuotaService.quotaMessage(kind));
+    }
+
+    private static long countActiveEvents(Document counter, String field, long cutoff, long now) {
+        if (counter == null) return 0;
+        java.util.List<Document> events = counter.getList(field, Document.class, java.util.List.of());
+        return events.stream().filter(event -> {
+            java.util.Date created = event.getDate("createdAt");
+            java.util.Date expiry = event.getDate("expiresAt");
+            return created != null && created.getTime() >= cutoff
+                && ("committed".equals(event.getString("status")) || (expiry != null && expiry.getTime() > now));
+        }).count();
+    }
+
+    private static long oldestActiveEvent(Document counter, String field, long cutoff, long now) {
+        if (counter == null) return now;
+        return counter.getList(field, Document.class, java.util.List.of()).stream()
+            .filter(event -> {
+                java.util.Date created = event.getDate("createdAt");
+                java.util.Date expiry = event.getDate("expiresAt");
+                return created != null && created.getTime() >= cutoff
+                    && ("committed".equals(event.getString("status")) || (expiry != null && expiry.getTime() > now));
+            }).map(event -> event.getDate("createdAt").getTime()).min(Long::compareTo).orElse(now);
+    }
+
+    @Override
+    public void commit(UsageQuotaService.Reservation reservation, long nowMillis) {
+        String kind = reservation.kind().name().toLowerCase(java.util.Locale.ROOT);
+        MongoCollection<Document> counters = collection("usage_counters");
+        markUsageEventCommitted(counters, kind + ":" + reservation.ownerId(), reservation.reservationId());
+        if (reservation.kind() == UsageQuotaService.Kind.IMAGE)
+            markUsageEventCommitted(counters, kind + ":global", reservation.reservationId());
+        var result = collection("usage_reservations").updateOne(
+            Filters.and(Filters.eq("_id", reservation.reservationId()), Filters.eq("status", "reserved")),
+            Updates.combine(Updates.set("status", "committed"),
+                Updates.set("expireAt", new java.util.Date(nowMillis + 48L * 60L * 60L * 1000L))));
+        if (result.getMatchedCount() != 1)
+            throw new IllegalStateException("Usage reservation expired before it could be committed.");
+    }
+
+    private static void markUsageEventCommitted(MongoCollection<Document> counters, String counterId, String reservationId) {
+        Document mapped = new Document("$map", new Document("input",
+            new Document("$ifNull", java.util.List.of("$hourEvents", java.util.List.of())))
+            .append("as", "event").append("in", new Document("$cond", java.util.List.of(
+                new Document("$eq", java.util.List.of("$event.reservationId", reservationId)),
+                new Document("$mergeObjects", java.util.List.of("$event", new Document("status", "committed"))),
+                "$event"))));
+        Document dayMapped = new Document("$map", new Document("input",
+            new Document("$ifNull", java.util.List.of("$dayEvents", java.util.List.of())))
+            .append("as", "event").append("in", new Document("$cond", java.util.List.of(
+                new Document("$eq", java.util.List.of("$event.reservationId", reservationId)),
+                new Document("$mergeObjects", java.util.List.of("$event", new Document("status", "committed"))),
+                "$event"))));
+        counters.updateOne(Filters.eq("_id", counterId),
+            java.util.List.of(new Document("$set", new Document("hourEvents", mapped).append("dayEvents", dayMapped))));
+    }
+
+    @Override
+    public void release(UsageQuotaService.Reservation reservation, long nowMillis) {
+        String kind = reservation.kind().name().toLowerCase(java.util.Locale.ROOT);
+        MongoCollection<Document> counters = collection("usage_counters");
+        removeUsageEvent(counters, kind + ":" + reservation.ownerId(), reservation.reservationId());
+        if (reservation.kind() == UsageQuotaService.Kind.IMAGE)
+            removeUsageEvent(counters, kind + ":global", reservation.reservationId());
+        collection("usage_reservations").deleteOne(Filters.and(
+            Filters.eq("_id", reservation.reservationId()), Filters.eq("status", "reserved")));
+    }
+
+    private static void removeUsageEvent(MongoCollection<Document> counters, String counterId, String reservationId) {
+        Document hour = new Document("$filter", new Document("input",
+            new Document("$ifNull", java.util.List.of("$hourEvents", java.util.List.of())))
+            .append("as", "event").append("cond",
+                new Document("$ne", java.util.List.of("$event.reservationId", reservationId))));
+        Document day = new Document("$filter", new Document("input",
+            new Document("$ifNull", java.util.List.of("$dayEvents", java.util.List.of())))
+            .append("as", "event").append("cond",
+                new Document("$ne", java.util.List.of("$event.reservationId", reservationId))));
+        counters.updateOne(Filters.eq("_id", counterId),
+            java.util.List.of(new Document("$set", new Document("hourEvents", hour).append("dayEvents", day))));
+    }
+
+    @Override
+    public long countToday(UsageQuotaService.Kind kind, String ownerId, long midnightUtcMillis, long nowMillis) {
+        String kindName = kind.name().toLowerCase(java.util.Locale.ROOT);
+        var filters = new java.util.ArrayList<org.bson.conversions.Bson>();
+        filters.add(Filters.eq("ownerId", ownerId));
+        filters.add(Filters.eq("kind", kindName));
+        filters.add(Filters.gte("createdAt", new java.util.Date(midnightUtcMillis)));
+        if (kind == UsageQuotaService.Kind.PDF) filters.add(Filters.eq("status", "committed"));
+        else filters.add(Filters.or(Filters.eq("status", "committed"),
+            Filters.and(Filters.eq("status", "reserved"), Filters.gt("expireAt", new java.util.Date(nowMillis)))));
+        return collection("usage_reservations").countDocuments(Filters.and(filters));
     }
 
     private MongoCollection<Document> collection(String name) {
