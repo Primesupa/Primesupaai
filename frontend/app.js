@@ -2993,7 +2993,18 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     const height=Math.min(naturalHeight,availableHeight),left=Math.max(8,Math.min(window.innerWidth-width-8,pill.left));
     accountMenu.style.left=left+"px";accountMenu.style.top=Math.max(8,pill.top-height-8)+"px";accountMenu.style.bottom="auto";
     const help=accountMenu.querySelector('[data-account-action="help"]');
-    if(help){const r=help.getBoundingClientRect(),subWidth=250;let x=left+width+8;if(x+subWidth>innerWidth-8)x=left-subWidth-8;accountHelpMenu.style.left=x+"px";accountHelpMenu.style.top=Math.max(8,Math.min(innerHeight-220,r.top-8))+"px";}
+    if(help){
+      const r=help.getBoundingClientRect(),subWidth=260;
+      const subHeight=Math.min(accountHelpMenu.scrollHeight,Math.max(180,window.innerHeight-24));
+      let x=left+width+8;if(x+subWidth>window.innerWidth-8)x=left-subWidth-8;
+      const top=Math.max(8,Math.min(window.innerHeight-subHeight-8,r.top-8));
+      accountHelpMenu.style.width=subWidth+"px";
+      accountHelpMenu.style.maxHeight=subHeight+"px";
+      accountHelpMenu.style.overflowY=accountHelpMenu.scrollHeight>subHeight?"auto":"visible";
+      accountHelpMenu.style.left=Math.max(8,x)+"px";
+      accountHelpMenu.style.top=top+"px";
+      accountHelpMenu.style.bottom="auto";
+    }
   }
   function closeHelpMenu(){
     accountHelpMenu.classList.remove("is-open");

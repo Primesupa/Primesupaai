@@ -3032,3 +3032,5 @@ body:has(.legal-shell) .legal-shell {
 .history-title.title-arrived{animation:chat-title-arrive .22s ease-out}
 @keyframes chat-title-arrive{from{opacity:.35}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.history-title.title-arrived{animation:none}}
+
+@media(min-width:681px){.account-help-menu{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}.account-menu{scrollbar-width:thin}}

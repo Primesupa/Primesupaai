@@ -18,7 +18,8 @@
   };
   const articleUrl = article => "/help/article/" + encodeURIComponent(article.slug);
   const collectionUrl = collection => "/help/" + encodeURIComponent(collection.slug);
-  const textFor = article => [article.title, article.summary, ...(article.blocks || []).flatMap(block => [block.text || "", ...(block.items || []).map(item => typeof item === "string" ? item : item.label || "")])].join(" ").toLowerCase();
+  const textFor = article => [article.title, article.summary, collections.get(article.collection)?.title || "", ...(article.blocks || []).flatMap(block => [block.text || "", block.code || "", ...(block.items || []).map(item => typeof item === "string" ? item : item.label || "")])].join(" ").toLowerCase();
+  const readingMinutes = article => Math.max(2, Math.ceil(textFor(article).split(/\s+/).length / 180));
   const setTitle = (title, description) => {
     document.title = title + " — Primesupa Help Center";
     if (titleMeta) titleMeta.content = description || "Find practical guides and answers for using Primesupa.";
@@ -45,14 +46,22 @@
   };
   const articleCard = article => {
     const card=link(articleUrl(article),"","help-article-link");
-    card.append(el("strong","",article.title),el("span","",article.summary));return card;
+    const top=el("div","help-article-link-top");
+    top.append(el("span","help-article-link-label","GUIDE"),el("span","help-article-link-time",readingMinutes(article)+" min read"));
+    card.append(top,el("strong","",article.title),el("span","help-article-link-summary",article.summary));
+    const footer=el("span","help-article-link-footer","Read guide");
+    footer.append(el("span","","↗"));card.append(footer);return card;
   };
   const renderCollection = slug => {
     const collection=collections.get(slug); if(!collection){renderNotFound();return;}
     setTitle(collection.title,collection.description);main.replaceChildren();
     const articles=data.articles.filter(article=>article.collection===slug);
     main.append(breadcrumbs([{label:"Help Center",href:"/help"},{label:collection.title}]));
-    const title=el("h1","help-page-title",collection.title);main.append(title,el("p","help-page-summary",collection.description));
+    const intro=el("div","help-collection-intro");
+    intro.append(el("span","help-collection-kicker","HELP COLLECTION · "+articles.length+" GUIDES"));
+    intro.append(el("h1","help-page-title",collection.title),el("p","help-page-summary",collection.description));
+    intro.append(el("p","help-collection-hint","Choose a guide below to see the complete walkthrough, examples and practical tips."));
+    main.append(intro);
     const list=el("div","help-article-list");articles.forEach(article=>list.append(articleCard(article)));main.append(list);
   };
   const renderBlock = (block,index,toc) => {
@@ -60,6 +69,11 @@
       const id="section-"+index;const heading=el("h2","",block.text);heading.id=id;toc.push({id,label:block.text});return heading;
     }
     if(block.type==="paragraph")return el("p","",block.text);
+    if(block.type==="code"){
+      const pre=el("pre","help-code-block"),code=el("code","",block.code||block.text||"");
+      if(block.language)code.classList.add("language-"+String(block.language).replace(/[^a-z0-9_-]/gi,""));
+      pre.append(code);return pre;
+    }
     if(block.type==="note")return el("aside","help-article-note",block.text);
     if(block.type==="list"||block.type==="steps"){
       const list=el(block.type==="steps"?"ol":"ul");
@@ -96,14 +110,32 @@
     yes.addEventListener("click",respond);no.addEventListener("click",respond);helpful.append(yes,no,thanks);body.append(helpful);
   };
   const renderReleaseNotes = () => {
-    setTitle("Release notes","See what's new in Primesupa.");
-    main.replaceChildren();main.append(breadcrumbs([{label:"Help Center",href:"/help"},{label:"Release notes"}]),el("h1","help-page-title","Release notes"),el("p","help-page-summary","Product improvements and new features, listed from newest to oldest."));
+    setTitle("Release notes","Explore Primesupa product updates, improvements and new capabilities.");
+    main.replaceChildren();
+    main.append(breadcrumbs([{label:"Help Center",href:"/help"},{label:"Release notes"}]));
+    const intro=el("div","help-release-intro");
+    intro.append(el("span","help-collection-kicker","PRODUCT UPDATES"));
+    intro.append(el("h1","help-page-title","Release notes"),el("p","help-page-summary","A clear history of what is new, what has improved and how each change helps you get more from Primesupa."));
+    main.append(intro);
     if(!data.releaseNotes?.length){main.append(el("div","help-empty","Release notes will appear here."));return;}
     const list=el("div","help-release-list");
-    [...data.releaseNotes].sort((a,b)=>String(b.date).localeCompare(String(a.date))).forEach(entry=>{
-      const item=el("article","help-release-item");item.append(el("span","help-release-date",entry.date),el("h2","",entry.title));
-      const bullets=el("ul");(entry.items||[]).forEach(value=>bullets.append(el("li","",value)));item.append(bullets);list.append(item);
-    });main.append(list);
+    [...data.releaseNotes].sort((a,b)=>String(b.date).localeCompare(String(a.date))).forEach((entry,index)=>{
+      const item=el("article","help-release-item");
+      const date=new Date(String(entry.date)+"T12:00:00");
+      const dateLabel=Number.isNaN(date.getTime())?entry.date:new Intl.DateTimeFormat(undefined,{day:"numeric",month:"long",year:"numeric"}).format(date);
+      const header=el("div","help-release-card-header");
+      const meta=el("div","help-release-meta");
+      meta.append(el("span","help-release-date",dateLabel),el("span","help-release-category",entry.category||"Product update"));
+      header.append(meta);
+      if(index===0)header.append(el("span","help-release-latest","LATEST UPDATE"));
+      item.append(header,el("h2","",entry.title),el("p","help-release-summary",entry.summary||entry.items?.[0]||"A Primesupa product update."));
+      const bullets=el("ul","help-release-points");
+      (entry.items||[]).forEach(value=>bullets.append(el("li","",value)));
+      item.append(bullets);
+      if(entry.helpLink)item.append(link(entry.helpLink,"Explore the guide ↗","help-release-guide"));
+      list.append(item);
+    });
+    main.append(list);
   };
   const renderContact = () => {
     setTitle("Contact support","Send a message to the Primesupa support team.");
@@ -115,7 +147,7 @@
     const email=el("input","");email.id="supportEmail";email.name="email";email.type="email";email.maxLength=254;email.autocomplete="email";addField("Email",email);
     const category=el("select","");category.id="supportCategory";category.name="category";
     const placeholder=el("option","","Choose a category");placeholder.value="";placeholder.disabled=true;placeholder.selected=true;category.append(placeholder);
-    ["Account and sign-in","Chat","Images","PDFs and files","Privacy or data request","Bug report","Feature request","Other"].forEach(value=>{const option=el("option","",value);option.value=value;category.append(option);});
+    ["Account and sign-in","Chat and conversations","Image Studio","PDFs and files","UML Studio","Memory and personalization","Usage and limits","Privacy or data request","Bug report","Feature request","Other"].forEach(value=>{const option=el("option","",value);option.value=value;category.append(option);});
     addField("Category",category);
     const subject=el("input","");subject.id="supportSubject";subject.name="subject";subject.type="text";subject.minLength=3;subject.maxLength=160;addField("Subject",subject);
     const message=el("textarea","");message.id="supportMessage";message.name="message";message.rows=8;message.minLength=20;message.maxLength=4000;addField("Message",message);
@@ -168,7 +200,7 @@
   const performSearch = query => {
     const value=query.trim().toLowerCase();results.replaceChildren();if(!value){results.hidden=true;return;}
     const matches=data.articles.filter(article=>textFor(article).includes(value)).slice(0,12);
-    results.hidden=false;results.append(el("div","help-section-heading","",""));
+    results.hidden=false;
     const heading=el("h2","",matches.length?"Search results":"No results found");results.append(heading);
     if(matches.length){const list=el("div","help-article-list");matches.forEach(article=>list.append(articleCard(article)));results.append(list);}
     else{const empty=el("div","help-empty");empty.append(el("strong","","Try another search"),el("p","","We couldn't find an article matching that phrase."),link("/help/contact","Contact support"));results.append(empty);}
