@@ -1396,10 +1396,11 @@ const chatDialogInput = document.querySelector("#chatDialogInput");
 const chatDialogCancel = document.querySelector("#chatDialogCancel");
 const chatDialogConfirm = document.querySelector("#chatDialogConfirm");
 let chatDialogAction = null,chatDialogReturnFocus=null;
-function openChatDialog({ title, description, value = "", input = false, confirmLabel = "Confirm", danger = false, onConfirm, returnFocus = null }) {
+function openChatDialog({ title, description, value = "", input = false, confirmLabel = "Confirm", danger = false, preserveLines = false, onConfirm, returnFocus = null }) {
   chatDialogReturnFocus=returnFocus||document.activeElement;
   chatDialogTitle.textContent = title;
   chatDialogDescription.textContent = description;
+  chatDialogDescription.style.whiteSpace = preserveLines ? "pre-line" : "";
   chatDialogInput.hidden = !input;
   chatDialogInput.value = value;
   chatDialogConfirm.textContent = confirmLabel;
@@ -3064,7 +3065,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     const item=event.target.closest("[data-help-action]");
     if(!item){if(event.target.closest("a[href]"))closeAccountMenu(false);return;}
     closeAccountMenu();
-    if(item.dataset.helpAction==="faq")openChatDialog({title:"Primesupa help center",description:"What can Primesupa do?\nChat with you, create images, generate PDFs, and help design UML diagrams.\n\nWhat are the usage limits?\nImage creation: 5 per hour and 15 per day. PDF generation: 10 per hour and 30 per day.\n\nHow does memory work, and how do I clear it?\nMemory can be formed from useful details in past chats and other connected sources. To clear information, update your Memory summary in Settings → Personalization, then delete the original chat and any other source containing it, including archived chats, files, or connected apps.\n\nHow do I delete a chat or my account?\nUse the chat’s menu in the sidebar to delete a conversation. To delete your account, open Settings → Data controls → Delete account and follow the confirmation steps.\n\nCan AI answers be wrong?\nYes. Primesupa can make mistakes, so check important information against reliable sources.",confirmLabel:"Close",onConfirm:()=>{},returnFocus:accountMenuButton});
+    if(item.dataset.helpAction==="faq")openChatDialog({title:"Primesupa help center",description:"What can Primesupa do?\nChat with you, create images, generate PDFs, and help design UML diagrams.\n\nWhat are the usage limits?\nImage creation: 5 per hour and 15 per day. PDF generation: 10 per hour and 30 per day.\n\nHow does memory work, and how do I clear it?\nMemory can be formed from useful details in past chats and other connected sources. To clear information, update your Memory summary in Settings → Personalization, then delete the original chat and any other source containing it, including archived chats, files, or connected apps.\n\nHow do I delete a chat or my account?\nUse the chat’s menu in the sidebar to delete a conversation. To delete your account, open Settings → Data controls → Delete account and follow the confirmation steps.\n\nCan AI answers be wrong?\nYes. Primesupa can make mistakes, so check important information against reliable sources.",confirmLabel:"Close",onConfirm:()=>{},preserveLines:true,returnFocus:accountMenuButton});
     else if(item.dataset.helpAction==="shortcuts")openChatDialog({title:"Keyboard shortcuts",description:"Ctrl/⌘ + K — Open search\nCtrl/⌘ + Shift + , — Open Settings\nEnter — Send message\nShift + Enter — New line\nEsc — Close the current menu or dialog",confirmLabel:"Close",onConfirm:()=>{},returnFocus:accountMenuButton});
     else if(item.dataset.helpAction==="about")openChatDialog({title:"About Primesupa",description:"Primesupa is an AI assistant developed by Fleurbyte, with conversation, file tools and UML-focused software design support.",confirmLabel:"Close",onConfirm:()=>{},returnFocus:accountMenuButton});
   });

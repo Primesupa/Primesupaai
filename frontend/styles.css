@@ -2698,6 +2698,7 @@ body.pdf-preview-open{overflow:hidden}
 .account-menu-backdrop{display:none}
 .account-menu,.account-help-menu{box-sizing:border-box;position:fixed;z-index:4100;width:min(300px,calc(100vw - 16px));padding:4px;border:1px solid var(--menu-border);border-radius:14px;background:var(--menu-surface);color:var(--menu-text);box-shadow:var(--menu-shadow);opacity:0;transform:scale(.98);transform-origin:bottom left;overflow:visible;overscroll-behavior:contain}
 .account-menu[hidden],.account-help-menu[hidden]{display:none!important}
+.account-help-menu>[hidden]{display:none!important}
 .account-menu.is-open,.account-help-menu.is-open{animation:accountMenuOpen 140ms ease-out both}
 .account-menu.is-closing{animation:accountMenuClose 100ms ease-in both}
 @keyframes accountMenuOpen{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:scale(1)}}
