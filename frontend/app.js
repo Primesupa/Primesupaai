@@ -1867,17 +1867,18 @@ async function showPdfIframeFallback(id,fileName){
   if(!pdfViewerRoot||!pdfPreviewFrame)return;
   pdfViewerRoot.hidden=true;pdfPreviewFrame.hidden=true;pdfPreviewFallback.hidden=true;
   const url="/api/files/"+encodeURIComponent(id)+"?preview=1";
+  const {shouldShowPdfFallback}=await import("/pdf-viewer-state.mjs");
   try{
     const response=await fetch(url,{credentials:"same-origin",signal:AbortSignal.timeout(15000)});
-    if(!response.ok){pdfPreviewFallback.hidden=false;return;}
+    if(!response.ok){pdfPreviewFallback.hidden=!shouldShowPdfFallback({failed:true});return;}
     response.body?.cancel();
-  }catch{pdfPreviewFallback.hidden=false;return;}
+  }catch{pdfPreviewFallback.hidden=!shouldShowPdfFallback({failed:true});return;}
   if(pdfPreviewModal.hidden)return;
   pdfPreviewFrame.dataset.loaded="";
-  pdfPreviewFrame.onload=()=>{pdfPreviewFrame.dataset.loaded="true";window.clearTimeout(pdfPreviewTimer);pdfPreviewFallback.hidden=true;};
-  pdfPreviewFrame.onerror=()=>{window.clearTimeout(pdfPreviewTimer);pdfPreviewFallback.hidden=false;};
+  pdfPreviewFrame.onload=()=>{pdfPreviewFrame.dataset.loaded="true";window.clearTimeout(pdfPreviewTimer);pdfPreviewFallback.hidden=!shouldShowPdfFallback({loaded:true});};
+  pdfPreviewFrame.onerror=()=>{window.clearTimeout(pdfPreviewTimer);pdfPreviewFallback.hidden=!shouldShowPdfFallback({failed:true});};
   window.clearTimeout(pdfPreviewTimer);
-  pdfPreviewTimer=window.setTimeout(()=>{if(pdfPreviewFrame.dataset.loaded!=="true")pdfPreviewFallback.hidden=false;},15000);
+  pdfPreviewTimer=window.setTimeout(()=>{pdfPreviewFallback.hidden=!shouldShowPdfFallback({loaded:pdfPreviewFrame.dataset.loaded==="true",timedOut:true});},15000);
   pdfPreviewFrame.hidden=false;pdfPreviewFrame.src=url;
   const download=document.querySelector("#pdfPreviewFallbackDownload");
   if(download)download.onclick=()=>triggerPdfDownload(id,fileName);
@@ -1897,11 +1898,13 @@ async function openPdfPreview(id,title,fileName){
   if(download)download.onclick=()=>triggerPdfDownload(id,fileName||"primesupa-document.pdf");
   const printButton=document.querySelector("#pdfPreviewPrint");if(printButton)printButton.onclick=()=>pdfViewerController?.print();
   const openButton=document.querySelector("#pdfPreviewOpenNew");if(openButton)openButton.onclick=()=>window.open("/api/files/"+encodeURIComponent(id)+"?preview=1","_blank","noopener,noreferrer");
-  const askButton=document.querySelector("#pdfPreviewAsk");if(askButton)askButton.onclick=()=>{
+  const askForChanges=()=>{
     closePdfPreview();
     input.value="Update the PDF “"+safeTitle+"”: ";
     input.focus();resizeInput();
   };
+  const askButton=document.querySelector("#pdfPreviewAsk");if(askButton)askButton.onclick=askForChanges;
+  const moreAsk=document.querySelector("#pdfViewerMoreAsk");if(moreAsk)moreAsk.onclick=askForChanges;
   try{
     const viewer=await import("/pdf-viewer.mjs?v=20261215-pdf-viewer-1");
     if(openToken!==pdfPreviewOpenToken||pdfPreviewModal.hidden)return;

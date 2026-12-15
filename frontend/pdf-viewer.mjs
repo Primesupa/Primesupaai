@@ -1,5 +1,5 @@
 import * as pdfjsLib from "/vendor/pdfjs/6.5.438/build/pdf.mjs";
-import { clampZoom, pageVisibilityWindow, shouldReleasePage, shouldShowPdfFallback } from "./pdf-viewer-state.mjs";
+import { clampZoom, pageVisibilityWindow, shouldReleasePage, MAX_CONCURRENT_PDF_RENDERS } from "./pdf-viewer-state.mjs";
 
 const VENDOR="/vendor/pdfjs/6.5.438/";
 pdfjsLib.GlobalWorkerOptions.workerSrc=VENDOR+"build/pdf.worker.mjs";
@@ -54,8 +54,10 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
     pump();
   };
   const pump=()=>{
-    while(!closed&&activeRenders<2&&renderQueue.length){
-      const job=renderQueue.shift();activeRenders++;
+    while(!closed&&activeRenders<MAX_CONCURRENT_PDF_RENDERS&&renderQueue.length){
+      const job=renderQueue.shift();
+      if(!job.thumbnail&&shouldReleasePage(job.index,currentPage,3))continue;
+      activeRenders++;
       (job.thumbnail?renderThumbnail(job.index):renderPage(job.index)).catch(()=>{}).finally(()=>{activeRenders--;pump();});
     }
   };
@@ -71,6 +73,21 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
     button.replaceChildren(canvas,Object.assign(document.createElement("span"),{textContent:String(index)}));
     thumbRendered.add(index);
   };
+  const renderPageLinks=async(page,viewport,wrapper)=>{
+    const annotations=await page.getAnnotations({intent:"display"});
+    if(closed)return;
+    for(const annotation of annotations){
+      if(annotation.subtype!=="Link"||!annotation.url)continue;
+      let target;try{target=new URL(annotation.url);}catch{continue;}
+      if(target.protocol!=="https:")continue;
+      const rect=viewport.convertToViewportRectangle(annotation.rect);
+      const left=Math.min(rect[0],rect[2]),top=Math.min(rect[1],rect[3]);
+      const link=document.createElement("a");link.className="pdf-viewer-link";link.href=target.href;link.target="_blank";link.rel="noopener noreferrer";
+      link.setAttribute("aria-label",String(annotation.title||"Open secure link").slice(0,160));
+      link.style.left=left+"px";link.style.top=top+"px";link.style.width=Math.abs(rect[2]-rect[0])+"px";link.style.height=Math.abs(rect[3]-rect[1])+"px";
+      wrapper.append(link);
+    }
+  };
   const renderPage=async index=>{
     if(closed||rendered.has(index))return;
     const info=pageInfo[index-1],wrapper=pagesHost.children[index-1];if(!wrapper)return;
@@ -82,7 +99,7 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
     wrapper.querySelector(".pdf-viewer-page-skeleton")?.remove();wrapper.append(canvas);
     const task=info.page.render({canvasContext:canvas.getContext("2d",{alpha:false}),viewport,transform:dpr===1?null:[dpr,0,0,dpr,0,0],intent:"display"});
     renderTasks.set(index,task);
-    try{await task.promise;if(!closed){wrapper.classList.add("is-rendered");rendered.add(index);}}
+    try{await task.promise;if(!closed){await renderPageLinks(info.page,viewport,wrapper);if(!closed&&!shouldReleasePage(index,currentPage,3)){wrapper.classList.add("is-rendered");rendered.add(index);}else cancelPage(index);}}
     catch(err){if(err?.name!=="RenderingCancelledException")throw err;}
     finally{if(renderTasks.get(index)===task)renderTasks.delete(index);}
   };
