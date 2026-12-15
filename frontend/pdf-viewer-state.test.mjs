@@ -15,9 +15,10 @@ test("visible page window includes the current page and bounded neighbors in a 3
   assert.deepEqual(pageVisibilityWindow(1,0),{start:0,end:0});
 });
 test("distant pages are released outside the three-page retention radius",()=>{
-  assert.equal(shouldReleasePage(11,15,3),true);
-  assert.equal(shouldReleasePage(12,15,3),false);
-  assert.equal(shouldReleasePage(18,15,3),false);
+  assert.equal(shouldReleasePage(13,15,1),true);
+  assert.equal(shouldReleasePage(14,15,1),false);
+  assert.equal(shouldReleasePage(16,15,1),false);
+  assert.equal(shouldReleasePage(17,15,1),true);
   assert.equal(MAX_CONCURRENT_PDF_RENDERS,2);
 });
 test("fallback remains hidden while loading succeeds and appears only after failure or timeout",()=>{

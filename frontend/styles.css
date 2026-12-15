@@ -3045,3 +3045,6 @@ body:has(.legal-shell) .legal-shell {
 
 .pdf-viewer-main[hidden]{display:none!important}.pdf-viewer-link{position:absolute;z-index:2;display:block;background:transparent;outline-offset:1px}.pdf-viewer-link:focus-visible{outline:2px solid #F6821F;background:rgba(246,130,31,.08)}.pdf-viewer-mark{width:34px;height:34px;object-fit:contain;display:block}.pdf-viewer-actions .pdf-viewer-ask svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.pdf-viewer-rail-heading{height:48px;flex:0 0 48px;padding:16px;border-bottom:1px solid var(--border);color:var(--text);font-size:12px;font-weight:700}
 @media(max-width:760px){.pdf-viewer-topbar{height:calc(60px + env(safe-area-inset-top))!important;flex-basis:calc(60px + env(safe-area-inset-top))!important;padding-top:env(safe-area-inset-top)!important}}
+
+@keyframes pdfViewerSheetIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}.pdf-viewer-loading .pdf-viewer-skeleton{animation:pdfViewerSkeleton 1.7s ease-in-out infinite,pdfViewerSheetIn .45s ease-out both}.pdf-viewer-scroll{touch-action:pan-y}
+@media(prefers-reduced-motion:reduce){.pdf-viewer-loading .pdf-viewer-skeleton{animation:none}}

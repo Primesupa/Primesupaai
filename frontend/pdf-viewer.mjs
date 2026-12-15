@@ -13,7 +13,7 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
   const pageInput=$("#pdfViewerPageInput",root),pageTotal=$("#pdfViewerPageTotal",root),live=$("#pdfViewerLive",root);
   const controls=$("#pdfViewerControls",root),rail=$("#pdfViewerRail",root);
   const aborter=new AbortController(),renderQueue=[],renderTasks=new Map(),rendered=new Set(),thumbRendered=new Set();
-  let pdf=null,loadingTask=null,closed=false,activeRenders=0,currentPage=1,zoom=1,fitMode="width",pageInfo=[],intersection=null,thumbObserver=null,idleTimer=null,raf=0,lastTap=0,pinchStart=0,pinchZoom=1;
+  let pdf=null,loadingTask=null,closed=false,activeRenders=0,currentPage=1,zoom=1,fitMode="width",pageInfo=[],intersection=null,thumbObserver=null,removalObserver=null,idleTimer=null,raf=0,lastTap=0,pinchStart=0,pinchZoom=1;
   const cleanupObservers=()=>{intersection?.disconnect();thumbObserver?.disconnect();};
   const announce=message=>{live.textContent=message;};
   const pageScale=info=>{
@@ -24,7 +24,7 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
     return clamp(scale*zoom,.5,3);
   };
   const setError=(heading,message,retryable=true)=>{
-    loading.hidden=true;progress.hidden=true;errorPanel.hidden=false;
+    loading.hidden=true;progress.hidden=true;errorPanel.hidden=false;renderQueue.length=0;
     $("#pdfViewerErrorTitle",root).textContent=heading;
     $("#pdfViewerErrorMessage",root).textContent=message;
     $("#pdfViewerRetry",root).hidden=!retryable;
@@ -59,7 +59,7 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
       const job=renderQueue.shift();
       if(!job.thumbnail&&shouldReleasePage(job.index,currentPage,3))continue;
       activeRenders++;
-      (job.thumbnail?renderThumbnail(job.index):renderPage(job.index)).catch(()=>{}).finally(()=>{activeRenders--;pump();});
+      (job.thumbnail?renderThumbnail(job.index):renderPage(job.index)).catch(err=>{if(!closed&&err?.name!=="RenderingCancelledException")setError("A page could not be rendered","This page could not be displayed. Try again or download the document.",true);}).finally(()=>{activeRenders--;pump();});
     }
   };
   const renderThumbnail=async index=>{
@@ -100,12 +100,12 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
     wrapper.querySelector(".pdf-viewer-page-skeleton")?.remove();wrapper.append(canvas);
     const task=info.page.render({canvasContext:canvas.getContext("2d",{alpha:false}),viewport,transform:dpr===1?null:[dpr,0,0,dpr,0,0],intent:"display"});
     renderTasks.set(index,task);
-    try{await task.promise;if(!closed){await renderPageLinks(info.page,viewport,wrapper);if(!closed&&!shouldReleasePage(index,currentPage,3)){wrapper.classList.add("is-rendered");rendered.add(index);}else cancelPage(index);}}
+    try{await task.promise;if(!closed){await renderPageLinks(info.page,viewport,wrapper);if(!closed&&!shouldReleasePage(index,currentPage,1)){wrapper.classList.add("is-rendered");rendered.add(index);}else cancelPage(index);}}
     catch(err){if(err?.name!=="RenderingCancelledException")throw err;}
     finally{if(renderTasks.get(index)===task)renderTasks.delete(index);}
   };
   const releaseDistantPages=()=>{
-    for(let i=1;i<=pageInfo.length;i++)if(shouldReleasePage(i,currentPage,3))cancelPage(i);
+    for(let i=1;i<=pageInfo.length;i++)if(shouldReleasePage(i,currentPage,1))cancelPage(i);
   };
   const renderWindow=()=>{
     const window=pageVisibilityWindow(currentPage,pageInfo.length,1,1);
@@ -146,6 +146,7 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
   };
   const keydown=event=>{
     if(closed||modal.hidden)return;
+    showControls();
     if(event.key==="Escape"){event.preventDefault();modal.querySelector("[data-pdf-preview-close]")?.click();return;}
     if(event.target instanceof HTMLInputElement||event.target instanceof HTMLButtonElement)return;
     if(event.key==="ArrowRight"||event.key==="PageDown"){event.preventDefault();scrollToPage(currentPage+1);}
@@ -191,6 +192,7 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
       for(const task of renderTasks.values())try{task.cancel();}catch{}
       renderTasks.clear();renderQueue.length=0;
       if(loadingTask&&!pdf)loadingTask.destroy().catch(()=>{});
+      removalObserver?.disconnect();
       if(pdf)pdf.destroy().catch(()=>{});
       scroll.removeEventListener("scroll",onScroll);scroll.removeEventListener("pointermove",onPointer);scroll.removeEventListener("pointerdown",onPointer);scroll.removeEventListener("dblclick",onDoubleTap);
       scroll.removeEventListener("touchstart",touchStart);scroll.removeEventListener("touchmove",touchMove);scroll.removeEventListener("touchend",touchEnd);
@@ -198,6 +200,8 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
       pagesHost.replaceChildren();thumbs.replaceChildren();pdf=null;
     }
   };
+  removalObserver=new MutationObserver(()=>{if(!modal.isConnected)controller.close();});
+  if(document.body)removalObserver.observe(document.body,{childList:true,subtree:true});
   onController?.(controller);
   $("#pdfViewerRetry",modal).onclick=()=>{controller.close();openPdfViewer({id,title,fileName,modal,root,onFallback,onController}).then(next=>Object.assign(controller,next));};
   const more=$("#pdfViewerMore",modal),moreMenu=$("#pdfViewerMoreMenu",modal);
@@ -209,7 +213,8 @@ export async function openPdfViewer({id,title,fileName,modal,root,onFallback,onC
   const zoomIn=$("#pdfViewerZoomIn",modal);if(zoomIn)zoomIn.onclick=()=>setZoom(zoom+.1);
   const fit=$("#pdfViewerFit",modal);if(fit)fit.onclick=()=>{fitMode=fitMode==="width"?"page":"width";zoom=1;$("#pdfViewerZoomLabel",root).textContent=fitMode==="width"?"Fit width":"Fit page";rerender();};
   pageInput.onchange=()=>scrollToPage(pageInput.value);
-  pageInput.onkeydown=event=>{if(event.key==="Enter"){scrollToPage(pageInput.value);pageInput.blur();}};
+  pageInput.onkeydown=event=>{showControls();if(event.key==="Enter"){scrollToPage(pageInput.value);pageInput.blur();}};
+  controls.onfocusin=showControls;
   scroll.addEventListener("scroll",onScroll,{passive:true});
   scroll.addEventListener("pointermove",onPointer,{passive:true});
   scroll.addEventListener("pointerdown",onPointer,{passive:true});
