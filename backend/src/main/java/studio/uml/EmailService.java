@@ -236,12 +236,12 @@ public final class EmailService {
 
     private void send(String recipient, String recipientName, String subject, String body, String replyTo, String htmlBody) throws Exception {
         if (!isConfigured()) throw new IllegalStateException("EMAIL_PROVIDER_NOT_CONFIGURED");
-        String safeReplyTo = validReplyTo(replyTo) ? replyTo : from;
+        String safeReplyTo = validReplyTo(replyTo) ? replyTo : null;
         if (useGmailRelay()) sendWithGmailRelay(recipient, recipientName, subject, body, safeReplyTo, htmlBody);
         else sendWithSmtp(recipient, subject, body, safeReplyTo, htmlBody);
     }
 
-    private void sendWithGmailRelay(    private void sendWithGmailRelay(String recipient, String recipientName, String subject, String body, String replyTo, String htmlBody) throws Exception {
+    private void sendWithGmailRelay(String recipient, String recipientName, String subject, String body, String replyTo, String htmlBody) throws Exception {
         ObjectNode payload = JSON.createObjectNode();
         payload.put("secret", relaySecret);
         payload.put("to", recipient);
@@ -249,7 +249,7 @@ public final class EmailService {
         payload.put("subject", subject);
         payload.put("body", body);
         payload.put("senderName", fromName);
-        payload.put("replyTo", replyTo);
+        if (validReplyTo(replyTo)) payload.put("replyTo", replyTo);
         if (htmlBody != null && !htmlBody.isBlank()) payload.put("htmlBody", htmlBody);
         HttpRequest request = HttpRequest.newBuilder(URI.create(relayUrl))
             .timeout(Duration.ofSeconds(25)).header("content-type", "application/json")
@@ -273,7 +273,7 @@ public final class EmailService {
         MimeMessage message = new MimeMessage(session);
         message.setFrom(new InternetAddress(from, fromName, StandardCharsets.UTF_8.name()));
         message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipient, true));
-        message.setReplyTo(new jakarta.mail.Address[] { new InternetAddress(replyTo, true) });
+        if (validReplyTo(replyTo)) message.setReplyTo(new jakarta.mail.Address[] { new InternetAddress(replyTo, true) });
         message.setSubject(subject, StandardCharsets.UTF_8.name());
         if (htmlBody == null || htmlBody.isBlank()) message.setText(body, StandardCharsets.UTF_8.name());
         else {

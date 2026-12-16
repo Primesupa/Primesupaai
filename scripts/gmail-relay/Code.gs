@@ -30,7 +30,7 @@ function doPost(event) {
     const body = String(payload.body || "");
     const htmlBody = String(payload.htmlBody || "");
     const senderName = cleanHeader_(payload.senderName || "Fleur Byte Team");
-    const replyTo = String(payload.replyTo || "hello.fleurbyte@gmail.com").trim();
+    const replyTo = String(payload.replyTo || "").trim();
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) ||
         !subject || subject.length > 180 || !body || body.length > 8000 ||
@@ -38,14 +38,15 @@ function doPost(event) {
       return json_({ ok: false, error: "invalid_message" });
     }
 
-    MailApp.sendEmail({
+    const options = {
       to: to,
       subject: subject,
       body: body,
       htmlBody: htmlBody || undefined,
-      name: senderName,
-      replyTo: replyTo
-    });
+      name: senderName
+    };
+    if (replyTo) options.replyTo = replyTo;
+    MailApp.sendEmail(options);
     return json_({ ok: true });
   } catch (error) {
     // Never return stack traces, message bodies, or secret values to the caller.
