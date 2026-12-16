@@ -20,3 +20,13 @@ test("assistant response arrival launches a guarded star toward the Primesupa ma
  assert.match(app,/assistantMessage\.classList\.add\("cosmic-response-enter"\)/);
  assert.match(css,/\.cosmic-arrival-star:before/);assert.match(css,/@keyframes cosmicLogoImpact/);assert.match(css,/@keyframes cosmicResponseEnter/);
 });
+
+test("the visible chat backdrop mounts a continuously moving universe canvas",()=>{
+ assert.match(space,/function mountUniverseCanvas\(\)/);
+ assert.match(space,/canvas\.className="workspace-space__canvas"/);
+ assert.match(space,/drawNebula\(now\/1000\);drawStars/);
+ assert.match(space,/requestAnimationFrame\(draw\)/);
+ assert.match(space,/if\(document\.hidden\)return/);
+ assert.match(css,/\.main-panel,\s*\.workspace\s*\{\s*background:\s*transparent\s*!important/s);
+ assert.match(css,/\.workspace-space__canvas\s*\{/);
+});
