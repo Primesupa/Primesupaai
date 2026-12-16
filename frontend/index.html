@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="/theme-init.js?v=20261213-ui-audit-1"></script>
-  <link rel="stylesheet" href="/styles.css?v=20261216-email-validation-1">
+  <link rel="stylesheet" href="/styles.css?v=20261216-auth-split-1">\n  <link rel="stylesheet" href="/auth.css?v=20261216-auth-split-1">
   <link rel="stylesheet" href="/pdf-viewer.css?v=20261216-pdf-viewer-2">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
 </head>
@@ -288,14 +288,30 @@
   </section>
 
   <section class="auth-screen" id="authScreen" aria-label="Sign in to Primesupa">
-    <header class="auth-brand"><img src="/brand-mark.svg" alt=""><span>Primesupa</span></header>
     <main class="auth-layout">
-      <section class="auth-left" aria-label="Welcome to Primesupa">
-        <div class="auth-story">
+      <section class="auth-hero" aria-label="Welcome to Primesupa">
+        <a class="auth-brand" href="/" aria-label="Primesupa home"><img src="/brand-mark.svg" alt=""><span>Primesupa</span></a>
+                <div class="auth-story">
           <h1><span>Think it.</span><span>Model it.</span><span>Build it.</span></h1>
           <p>Your partner for diagrams, code and big ideas.</p>
         </div>
-        <div class="auth-card" id="authCard">
+        <div class="auth-hero-art" aria-hidden="true">
+          <div class="auth-art-orbit auth-art-orbit-one"></div>
+          <div class="auth-art-orbit auth-art-orbit-two"></div>
+          <div class="auth-art-window"><span></span><span></span><span></span><i></i><b></b></div>
+          <div class="auth-art-node auth-art-node-one"></div><div class="auth-art-node auth-art-node-two"></div>
+        </div>
+        <p class="auth-hero-foot">A clearer way to think, design and create.</p>
+      </section>
+      <section class="auth-panel" aria-label="Your Primesupa account">
+        <div class="auth-panel-top"><span class="auth-panel-kicker">WELCOME TO PRIMESUPA</span><span class="auth-panel-secure"><span aria-hidden="true">✦</span> Secure workspace</span></div>
+        <nav class="auth-tabs" aria-label="Account access">
+          <button class="auth-tab is-active" id="authLoginTab" type="button" aria-selected="true">LOGIN</button>
+          <button class="auth-tab" id="authSignupTab" type="button" aria-selected="false">SIGN UP</button>
+          <span class="auth-tab-indicator" aria-hidden="true"></span>
+        </nav>
+        <div class="auth-panel-content">
+                  <div class="auth-card" id="authCard">
           <div class="auth-card-heading" hidden>
             <h2 id="authHeading">Sign in to Primesupa</h2>
             <p class="auth-intro" id="authIntro">Continue to your workspace.</p>
@@ -389,11 +405,11 @@
           </section>
 
         </div>
-        <p class="auth-switch" hidden><span id="authSwitchText">New to Primesupa?</span> <button id="authSwitch" type="button" disabled>Create an account</button></p>
+                  <p class="auth-switch" hidden hidden><span id="authSwitchText">New to Primesupa?</span> <button id="authSwitch" type="button" disabled>Create an account</button></p>
       </section>
-      <figure class="auth-visual">
-        <img src="https://images.unsplash.com/photo-1759884247160-27b8465544b6?auto=format&amp;fit=crop&amp;fm=jpg&amp;q=85&amp;w=1400" alt="Two colleagues collaborating in front of a whiteboard covered with notes and ideas" loading="lazy" decoding="async">
-      </figure>
+        </div>
+        <p class="auth-panel-footer">FLEURBYTE <span>·</span> BUILT FOR BIG IDEAS</p>
+      </section>
     </main>
   </section>
 
