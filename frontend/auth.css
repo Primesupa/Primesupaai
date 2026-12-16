@@ -1376,3 +1376,134 @@
     padding:4px;
   }
 }
+
+
+/* Restrained dark auth palette: quiet surfaces, clear type, orange only as an accent. */
+.auth-screen:is(:root[data-theme="dark"] *) {
+  --a-orange: #D9782D;
+  --a-ink: #0A0A09;
+  --a-sheet: #121311;
+  --a-text: #FAF8F9;
+  --a-secondary: #E5E5E4;
+  --a-muted: #D6D6D5;
+  --a-line: #343631;
+  --a-link: #F0A36D;
+  --a-inverse-ground: #EFEDEF;
+  background: #0A0A09;
+  color: #FAF8F9;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-layout {
+  background: #0A0A09;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-hero {
+  background: #0A0A09;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-hero:before {
+  background: none;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-story h1,
+.auth-screen:is(:root[data-theme="dark"] *) .auth-story p,
+.auth-screen:is(:root[data-theme="dark"] *) .auth-brand,
+.auth-screen:is(:root[data-theme="dark"] *) .auth-brand span {
+  color: #FAF8F9;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-panel {
+  background: #121311;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-panel:before {
+  background: #D9782D;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-tab {
+  color: #D6D6D5;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-tab.is-active {
+  background: #121311;
+  color: #FAF8F9;
+  box-shadow: none;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-tab:hover:not(.is-active) {
+  background: rgba(250, 248, 249, .07);
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-card,
+.auth-screen:is(:root[data-theme="dark"] *) .auth-card-heading h2 {
+  color: #FAF8F9;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-intro,
+.auth-screen:is(:root[data-theme="dark"] *) .auth-consent,
+.auth-screen:is(:root[data-theme="dark"] *) .auth-capslock-hint {
+  color: #D6D6D5;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-field input,
+.auth-screen:is(:root[data-theme="dark"] *) .auth-flow-panel .auth-form input,
+.auth-screen:is(:root[data-theme="dark"] *) .auth-reset-password-control input {
+  color: #FAF8F9;
+  border-bottom-color: #343631;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-field input::placeholder,
+.auth-screen:is(:root[data-theme="dark"] *) .auth-flow-panel .auth-form input::placeholder,
+.auth-screen:is(:root[data-theme="dark"] *) .auth-reset-password-control input::placeholder {
+  color: #D6D6D5;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-field:before {
+  background: #E5E5E4;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-field:focus-within:before {
+  background: #D9782D;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-inline-link,
+.auth-screen:is(:root[data-theme="dark"] *) .auth-consent a,
+.auth-screen:is(:root[data-theme="dark"] *) .auth-email-summary button,
+.auth-screen:is(:root[data-theme="dark"] *) .auth-email-suggestion-action {
+  color: #F0A36D;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-submit {
+  background: #D9782D;
+  color: #0A0A09;
+  box-shadow: none;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-submit:hover:not(:disabled) {
+  background: #E58A43;
+  box-shadow: none;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .google-custom-button {
+  color: #FAF8F9;
+  border-color: #555750;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .google-custom-button:hover {
+  border-color: #D6D6D5;
+  background: rgba(250, 248, 249, .05);
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-divider {
+  color: #D6D6D5;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-divider:before,
+.auth-screen:is(:root[data-theme="dark"] *) .auth-divider:after {
+  background: #343631;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-startup-status {
+  background: #121311;
+  border-color: #343631;
+  color: #D6D6D5;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-reset-delivery,
+.auth-screen:is(:root[data-theme="dark"] *) .auth-email-summary {
+  background: #121311;
+  border-color: #343631;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-theme-toggle {
+  color: #FAF8F9;
+  border-color: rgba(250, 248, 249, .24);
+  background: rgba(18, 19, 17, .88);
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-theme-toggle .auth-theme-orb {
+  color: #FAF8F9;
+}
+@media (max-width: 700px) {
+  .auth-screen:is(:root[data-theme="dark"] *) .auth-panel {
+    border-radius: 30px 30px 0 0;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, .22);
+  }
+}

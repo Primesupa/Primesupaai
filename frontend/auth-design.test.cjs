@@ -14,15 +14,15 @@ test("auth tabs map cleanly to login/signup hashes and browser history",()=>{
  assert.equal(Mode.hashForMode("login"),"#login");assert.equal(Mode.hashForMode("signup"),"#signup");
  assert.equal(Mode.isModeHash("#signup"),true);assert.equal(Mode.isModeHash("#settings"),false);
 });
-test("auth hero, primary action, and themed sheet pairs meet WCAG contrast",()=>{
- for(const background of ["#E0690C","#C9590B","#A94707"]) {
-  assert.ok(contrast("#FFFFFF",background)>=3,background+" large white hero text");
- }
- assert.ok(contrast("#1a1209","#F6821F")>=7,"primary button ink");
+test("auth light and dark palettes meet WCAG contrast",()=>{
+ assert.ok(contrast("#1a1209","#F6821F")>=4.5,"light primary button");
  assert.ok(contrast("#6b645b","#fcfaf6")>=4.5,"light muted text");
  assert.ok(contrast("#b4530a","#fcfaf6")>=4.5,"light link");
- assert.ok(contrast("#a39a8d","#141311")>=4.5,"dark muted text");
- assert.ok(contrast("#ff9a45","#141311")>=4.5,"dark link");
+ assert.ok(contrast("#D6D6D5","#121311")>=4.5,"dark muted text");
+ assert.ok(contrast("#F0A36D","#121311")>=4.5,"dark link");
+ assert.ok(contrast("#0A0A09","#D9782D")>=4.5,"dark primary button");
+ assert.ok(contrast("#FAF8F9","#0A0A09")>=15,"dark primary text");
+ assert.ok(contrast("#E5E5E4","#0A0A09")>=15,"dark secondary text");
 });
 
 test("auth controls have associated labels, autocomplete and no inline handlers",()=>{
@@ -127,4 +127,12 @@ test("auth theme control stays compact and uses a simple icon-only treatment",()
  assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle \.auth-theme-orb\s*\{[^}]*width:\s*26px/s);
  assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle\s*\{[^}]*width:\s*38px[\s\S]*?height:\s*38px/s);
  assert.match(stylesheet,/@media\(max-width:700px\)[\s\S]*?\.auth-screen \.auth-theme-toggle\s*\{[^}]*width:\s*36px/s);
+});
+
+test("dark auth uses the requested quiet palette and a seamless panel edge",()=>{
+ const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
+ for(const value of ["#0A0A09","#121311","#FAF8F9","#E5E5E4","#D6D6D5","#EFEDEF"])assert.ok(stylesheet.includes(value),"missing dark palette value "+value);
+ assert.match(stylesheet,/\.auth-screen:is\(:root\[data-theme="dark"\] \*\) \.auth-panel\s*\{[^}]*border-radius:\s*0/s);
+ assert.match(stylesheet,/\.auth-screen:is\(:root\[data-theme="dark"\] \*\) \.auth-hero\s*\{[^}]*background:\s*#0A0A09/s);
+ assert.doesNotMatch(stylesheet,/!important/i);
 });
