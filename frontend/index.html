@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="/theme-init.js?v=20261213-ui-audit-1"></script>
   <link rel="stylesheet" href="/styles.css?v=20261216-logo-sweep-1">
-  <link rel="stylesheet" href="/auth.css?v=20261216-refined-dark-1">
+  <link rel="stylesheet" href="/auth.css?v=20261216-signup-consent-1">
   <link rel="stylesheet" href="/pdf-viewer.css?v=20261216-pdf-viewer-2">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
   <script src="/auth-motion.js?v=20261216-auth-art-1" defer></script>
@@ -352,6 +352,18 @@
               <p id="authPasswordError" class="auth-field-error"></p>
               <p id="authCapsLockHint" class="auth-capslock-hint" role="status" hidden>Caps Lock is on.</p>
             </div>
+            <div class="auth-consent" id="authConsent" hidden aria-label="Required legal agreements">
+              <p class="auth-consent-heading">Review and accept before creating your account</p>
+              <label class="auth-consent-item" for="authTermsAccepted">
+                <input id="authTermsAccepted" type="checkbox">
+                <span>I have read and agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">Terms of Service</a>.</span>
+              </label>
+              <label class="auth-consent-item" for="authPrivacyAccepted">
+                <input id="authPrivacyAccepted" type="checkbox">
+                <span>I have read and acknowledge the <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</span>
+              </label>
+              <p class="auth-consent-note">Each document opens in a new tab so you can review it before continuing.</p>
+            </div>
             <div class="auth-actions">
               <button id="forgotPasswordButton" class="auth-inline-link" type="button" hidden>Forgot password?</button>
               <button id="resendExistingButton" class="auth-inline-link" type="button" hidden>Resend email verification code</button>
@@ -364,7 +376,6 @@
             <button id="captchaRetry" class="captcha-retry" type="button" hidden>Retry security check</button>
             <p id="authError" class="auth-error" role="alert" aria-live="polite"></p>
           </form>
-          <p class="auth-consent" hidden>By continuing you agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">Terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</p>
           <section id="authVerifyPanel" class="auth-flow-panel" hidden>
             <form id="authVerifyForm" class="auth-form">
               <label for="authVerifyCode">Six-digit verification code</label>
