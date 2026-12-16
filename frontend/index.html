@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="/theme-init.js?v=20261213-ui-audit-1"></script>
-  <link rel="stylesheet" href="/styles.css?v=20261213-ui-audit-1">
+  <link rel="stylesheet" href="/styles.css?v=20261216-password-confirm-1">
   <link rel="stylesheet" href="/pdf-viewer.css?v=20261216-pdf-viewer-2">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
 </head>
@@ -371,8 +371,18 @@
               <label for="authResetCode">Six-digit recovery code</label>
               <input id="authResetCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required placeholder="000000">
               <label for="authNewPassword">New password</label>
-              <input id="authNewPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required placeholder="At least 12 characters">
-              <button class="auth-submit" type="submit">Reset password</button>
+              <div class="auth-reset-password-control" data-password-state="idle">
+                <input id="authNewPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required placeholder="At least 12 characters" aria-describedby="authNewPasswordHint">
+                <span class="auth-reset-password-indicator" aria-hidden="true"></span>
+              </div>
+              <p class="auth-reset-password-hint" id="authNewPasswordHint">Use at least 12 characters.</p>
+              <label for="authConfirmPassword">Confirm password</label>
+              <div class="auth-reset-password-control" id="authConfirmPasswordControl" data-password-state="idle">
+                <input id="authConfirmPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required placeholder="Re-enter your new password" aria-describedby="authConfirmPasswordHint">
+                <span class="auth-reset-password-indicator" aria-hidden="true"></span>
+              </div>
+              <p class="auth-reset-password-hint" id="authConfirmPasswordHint" aria-live="polite">Re-enter the password to confirm it.</p>
+              <button class="auth-submit" id="authResetSubmit" type="submit" disabled>Reset password</button>
             </form>
             <button id="backFromResetButton" class="auth-inline-link" type="button">Back to sign in</button>
           </section>

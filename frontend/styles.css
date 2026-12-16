@@ -3048,3 +3048,21 @@ body:has(.legal-shell) .legal-shell {
 
 @keyframes pdfViewerSheetIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}.pdf-viewer-loading .pdf-viewer-skeleton{animation:pdfViewerSkeleton 1.7s ease-in-out infinite,pdfViewerSheetIn .45s ease-out both}.pdf-viewer-scroll{touch-action:pan-y}
 @media(prefers-reduced-motion:reduce){.pdf-viewer-loading .pdf-viewer-skeleton{animation:none}}
+
+/* Password recovery confirmation: restrained white focus glow, then a smooth
+   emerald success state only after both entries match and meet the length rule. */
+.auth-reset-password-control{position:relative;display:flex;align-items:center;border-radius:var(--auth-control-radius);transition:box-shadow .24s ease}
+.auth-reset-password-control input{padding-right:48px;transition:border-color .24s ease,box-shadow .24s ease,background-color .24s ease}
+.auth-reset-password-control[data-password-state="typing"] input{border-color:rgba(255,255,255,.82);box-shadow:0 0 0 1px rgba(255,255,255,.16),0 0 13px rgba(255,255,255,.18),inset 0 0 10px rgba(255,255,255,.035)}
+.auth-reset-password-control[data-password-state="valid"] input{border-color:#35e68b;box-shadow:0 0 0 1px rgba(53,230,139,.34),0 0 9px rgba(53,230,139,.34),0 0 22px rgba(53,230,139,.2),inset 0 0 12px rgba(53,230,139,.07)}
+.auth-reset-password-control[data-password-state="invalid"] input{border-color:#ff6577;box-shadow:0 0 0 1px rgba(255,101,119,.22),0 0 12px rgba(255,101,119,.16)}
+.auth-reset-password-indicator{position:absolute;right:13px;width:18px;height:18px;display:grid;place-items:center;pointer-events:none;opacity:0;transform:scale(.7);transition:opacity .2s ease,transform .24s cubic-bezier(.2,.8,.2,1);color:#35e68b}
+.auth-reset-password-indicator::before{content:"";width:8px;height:4px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg) translate(1px,-1px)}
+.auth-reset-password-control[data-password-state="valid"] .auth-reset-password-indicator{opacity:1;transform:scale(1);filter:drop-shadow(0 0 5px rgba(53,230,139,.8))}
+.auth-reset-password-control[data-password-state="invalid"] .auth-reset-password-indicator{opacity:1;transform:scale(1);color:#ff6577}
+.auth-reset-password-control[data-password-state="invalid"] .auth-reset-password-indicator::before{width:10px;height:10px;border:0;transform:none;background:linear-gradient(45deg,transparent 44%,currentColor 45%,currentColor 55%,transparent 56%),linear-gradient(-45deg,transparent 44%,currentColor 45%,currentColor 55%,transparent 56%)}
+.auth-reset-password-hint{margin:-5px 0 2px;color:var(--auth-muted);font-size:11px;line-height:1.4;transition:color .2s ease}
+.auth-reset-password-hint[data-state="success"]{color:#35e68b}
+.auth-reset-password-hint[data-state="error"]{color:#ff6577}
+.auth-submit:disabled{opacity:.48;cursor:not-allowed;filter:saturate(.55)}
+@media(prefers-reduced-motion:reduce){.auth-reset-password-control,.auth-reset-password-control input,.auth-reset-password-indicator,.auth-reset-password-hint{transition:none!important}}

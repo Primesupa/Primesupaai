@@ -2463,7 +2463,11 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   const verifyCode=document.querySelector("#authVerifyCode"),verifyMessage=document.querySelector("#authVerifyMessage");
   const resetPanel=document.querySelector("#authResetPanel"),resetRequestForm=document.querySelector("#authResetRequestForm");
   const resetConfirmForm=document.querySelector("#authResetConfirmForm"),resetCode=document.querySelector("#authResetCode");
-  const newPassword=document.querySelector("#authNewPassword"),resetMessage=document.querySelector("#authResetMessage");
+  const newPassword=document.querySelector("#authNewPassword"),confirmPassword=document.querySelector("#authConfirmPassword");
+  const newPasswordControl=newPassword?.closest(".auth-reset-password-control");
+  const confirmPasswordControl=document.querySelector("#authConfirmPasswordControl");
+  const confirmPasswordHint=document.querySelector("#authConfirmPasswordHint");
+  const resetSubmit=document.querySelector("#authResetSubmit"),resetMessage=document.querySelector("#authResetMessage");
   const resetDelivery=document.querySelector("#authResetDelivery"),resetSentTo=document.querySelector("#authResetSentTo");
   const resetResendButton=document.querySelector("#authResetResend"),resetDifferentEmail=document.querySelector("#authResetDifferentEmail");
   const forgotButton=document.querySelector("#forgotPasswordButton"),resendExistingButton=document.querySelector("#resendExistingButton");
@@ -2476,6 +2480,24 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   function maskRecoveryEmail(value){
     const [local,domain]=String(value||"").split("@");
     return local&&domain?local.charAt(0)+"•••@"+domain:"your email address";
+  }
+  function updateResetPasswordFeedback(){
+    const password=newPassword?.value||"",confirmation=confirmPassword?.value||"";
+    const strongEnough=password.length>=12;
+    const matches=Boolean(confirmation)&&password===confirmation&&strongEnough;
+    const mismatch=Boolean(confirmation)&&password!==confirmation;
+    if(newPasswordControl){
+      newPasswordControl.dataset.passwordState=strongEnough?(matches?"valid":"typing"):(password?"typing":"idle");
+    }
+    if(confirmPasswordControl){
+      confirmPasswordControl.dataset.passwordState=matches?"valid":mismatch?"invalid":confirmation?"typing":"idle";
+    }
+    if(confirmPasswordHint){
+      confirmPasswordHint.textContent=matches?"Passwords match. You're all set.":mismatch?"Those passwords don't match yet.":confirmation?"Keep typing to confirm your password.":"Re-enter the password to confirm it.";
+      confirmPasswordHint.dataset.state=matches?"success":mismatch?"error":"info";
+    }
+    if(resetSubmit)resetSubmit.disabled=!matches||!resetCode?.validity.valid;
+    return matches;
   }
   function updateResetResendCooldown(){
     const remaining=Math.max(0,resetResendUntil-Date.now());
@@ -3683,13 +3705,22 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   });
   resetDifferentEmail.addEventListener("click",()=>{
     pendingEmail="";resetEmailInput.value="";resetDelivery.hidden=true;resetConfirmForm.hidden=true;resetRequestForm.hidden=false;
+    resetCode.value="";newPassword.value="";confirmPassword.value="";updateResetPasswordFeedback();
     setAuthMessage(resetMessage,"Enter the email address for your account.","info");resetEmailInput.focus();
   });
+  newPassword.addEventListener("input",updateResetPasswordFeedback);
+  confirmPassword.addEventListener("input",updateResetPasswordFeedback);
+  resetCode.addEventListener("input",updateResetPasswordFeedback);
   resetConfirmForm.addEventListener("submit",async event=>{
-    event.preventDefault();setAuthMessage(resetMessage,"Updating your password…","info");
+    event.preventDefault();
+    if(!updateResetPasswordFeedback()){
+      setAuthMessage(resetMessage,"Make sure both password fields match and contain at least 12 characters.","error");
+      (newPassword.value.length<12?newPassword:confirmPassword).focus();return;
+    }
+    setAuthMessage(resetMessage,"Updating your password…","info");
     try{
       const result=await authRequest("/api/auth/password-reset/confirm",{email:pendingEmail||emailInput.value.trim(),code:resetCode.value.trim(),newPassword:newPassword.value});
-      newPassword.value="";resetCode.value="";resetConfirmForm.hidden=true;resetRequestForm.hidden=true;resetDelivery.hidden=true;
+      newPassword.value="";confirmPassword.value="";resetCode.value="";updateResetPasswordFeedback();resetConfirmForm.hidden=true;resetRequestForm.hidden=true;resetDelivery.hidden=true;
       setAuthMessage(resetMessage,result.message||"Password updated. Please sign in.","success");
       heading.textContent="Reset your password";intro.textContent="Your password has been updated. Sign in with your new password.";
     }catch(error){setAuthMessage(resetMessage,error.message,"error");}
