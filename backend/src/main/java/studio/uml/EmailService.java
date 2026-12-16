@@ -132,6 +132,46 @@ public final class EmailService {
             supportStatusEmailHtml(displayName, ticketId, safeSubject, previousStatus, newStatus, description));
     }
 
+    public void sendSupportReply(String recipient, String displayName, String ticketId, String ticketSubject,
+                                 String replyMessage, String noReplyAddress) throws Exception {
+        String message = replyMessage == null ? "" : replyMessage.strip();
+        if (message.isBlank() || message.length() > 8000) {
+            throw new IllegalArgumentException("SUPPORT_REPLY_INVALID");
+        }
+        String safeSubject = cleanHeader(ticketSubject, 120);
+        String mailSubject = cleanHeader("Re: [Primesupa " + ticketId + "] " + safeSubject, 180);
+        String nl = System.lineSeparator();
+        String body = "Hello " + greeting(displayName) + "," + nl + nl
+            + "Our Primesupa Support team has replied to your request." + nl + nl
+            + "Ticket: " + ticketId + nl + "Subject: " + safeSubject + nl + nl
+            + message + nl + nl + "For further assistance, open Primesupa and choose Help → Contact Support. "
+            + "Please include your ticket reference." + nl + nl
+            + "© " + java.time.Year.now().getValue() + " Fleurbyte. All rights reserved." + nl + "— Primesupa Support";
+        send(recipient, greeting(displayName), mailSubject, body, noReplyAddress,
+            supportReplyEmailHtml(displayName, ticketId, safeSubject, message));
+    }
+
+    static String supportReplyEmailHtml(String displayName, String ticketId, String ticketSubject, String replyMessage) {
+        String logo = "https://uml-studio-6lko.onrender.com/brand-mark.svg";
+        String formattedMessage = htmlEscape(replyMessage).replace("\\r\\n", "\\n").replace("\\n", "<br>");
+        return "<!doctype html><html><body style='margin:0;padding:0;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;color:#171717'>"
+            + "<table role='presentation' width='100%' cellspacing='0' cellpadding='0' style='background:#f3f4f6;padding:32px 12px'><tr><td align='center'>"
+            + "<table role='presentation' width='100%' cellspacing='0' cellpadding='0' style='max-width:620px;background:#fff;border:1px solid #e5e7eb;border-radius:16px;overflow:hidden'>"
+            + "<tr><td style='background:#080808;padding:22px 28px'><table role='presentation' cellspacing='0' cellpadding='0'><tr>"
+            + "<td style='background:#fff;border-radius:9px;padding:5px 8px'><img src='" + logo + "' width='54' height='29' alt='Primesupa logo' style='display:block;border:0'></td>"
+            + "<td style='padding-left:12px;color:#fff;font-size:19px;font-weight:700;letter-spacing:1px'>PRIMESUPA</td></tr></table>"
+            + "<div style='margin-top:7px;color:#a3a3a3;font-size:12px;letter-spacing:1.6px;text-transform:uppercase'>Message from support</div></td></tr>"
+            + "<tr><td style='padding:32px 28px 26px'><p style='margin:0 0 9px;color:#737373;font-size:13px'>Hello "
+            + htmlEscape(greeting(displayName)) + ",</p><h1 style='margin:0 0 13px;font-size:25px;line-height:1.25;color:#111'>A reply from Primesupa Support</h1>"
+            + "<p style='margin:0 0 18px;color:#525252;font-size:14px;line-height:1.7'>Ticket <strong>" + htmlEscape(ticketId)
+            + "</strong> · " + htmlEscape(ticketSubject) + "</p><div style='padding:20px;border:1px solid #e5e7eb;border-radius:12px;color:#262626;font-size:14px;line-height:1.8'>"
+            + formattedMessage + "</div><p style='margin:22px 0 0;color:#525252;font-size:12px;line-height:1.7'>For further assistance, open Primesupa and choose Help → Contact Support. Include your ticket reference.</p>"
+            + "<p style='margin:24px 0 0;color:#404040;font-size:14px;line-height:1.7'>Thank you for using Primesupa.<br><strong>Primesupa Support</strong></p></td></tr>"
+            + "<tr><td style='padding:18px 28px;background:#fafafa;border-top:1px solid #eee;color:#8a8a8a;font-size:11px;line-height:1.6'>© "
+            + java.time.Year.now().getValue() + " Fleurbyte. All rights reserved.<br>This is a service message from Primesupa.</td></tr>"
+            + "</table></td></tr></table></body></html>";
+    }
+
     static String supportStatusLabel(String status) {
         return switch (status == null ? "" : status) {
             case "new" -> "Open";
