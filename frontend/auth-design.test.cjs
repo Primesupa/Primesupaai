@@ -111,3 +111,11 @@ test("workspace accent uses Primesupa orange in both themes",()=>{
  assert.match(workspace,/--accent-text:\s*#ffad6c/i);
  assert.doesNotMatch(workspace,/--accent-text:\s*#1d9bf0/i);
 });
+
+test("light-mode auth theme switch stays visible and has contrasting glass surfaces",()=>{
+ const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
+ assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle\[data-theme="light"\]\s*\{[^}]*color:\s*#29231d/s);
+ assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle\[data-theme="light"\]\s*\{[^}]*background:\s*linear-gradient/s);
+ assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle\[data-theme="light"\] \.auth-theme-label\s*\{[^}]*color:\s*#29231d/s);
+ assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle\[data-theme="light"\] \.auth-theme-orb\s*\{[^}]*color:\s*#9a4b0d/s);
+});
