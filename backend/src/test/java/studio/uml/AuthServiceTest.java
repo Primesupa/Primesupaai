@@ -5,6 +5,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AuthServiceTest {
     @Test
+    void emailRegistrationRequiresExplicitAcceptanceOfTheCurrentLegalDocuments() {
+        assertDoesNotThrow(() -> AuthService.validateRegistrationConsent(true, true,
+            AuthService.TERMS_VERSION, AuthService.PRIVACY_VERSION));
+        assertThrows(AuthService.AuthException.class, () -> AuthService.validateRegistrationConsent(
+            false, true, AuthService.TERMS_VERSION, AuthService.PRIVACY_VERSION));
+        assertThrows(AuthService.AuthException.class, () -> AuthService.validateRegistrationConsent(
+            true, false, AuthService.TERMS_VERSION, AuthService.PRIVACY_VERSION));
+        assertThrows(AuthService.AuthException.class, () -> AuthService.validateRegistrationConsent(
+            true, true, "outdated", AuthService.PRIVACY_VERSION));
+        assertThrows(AuthService.AuthException.class, () -> AuthService.validateRegistrationConsent(
+            true, true, AuthService.TERMS_VERSION, "outdated"));
+    }
+
+    @Test
     void ownerEmailMatchingIsNormalizedAndDoesNotGrantOtherAddresses() {
         assertTrue(AuthService.isOwnerEmail(" YOUbs4reall@gmail.com "));
         assertTrue(AuthService.isOwnerEmail("youbs4reall@gmail.com"));
