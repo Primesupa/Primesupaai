@@ -60,7 +60,7 @@
   gap:10px;
   color:#fff;
   text-decoration:none;
-  font:500 22px/1 Newsreader,Georgia,serif
+  font:500 24px/1 Newsreader,Georgia,serif
 }
 .auth-screen .auth-brand img {
   width:34px;
@@ -85,7 +85,8 @@
 .auth-screen .auth-story p {
   margin:18px 0 0;
   max-width:30ch;
-  font-size:clamp(16px,1.3vw,19px);
+  font-size:clamp(18.66px,1.3vw,19px);
+  font-weight:600;
   line-height:1.5;
   color:#fff;
   opacity:.96

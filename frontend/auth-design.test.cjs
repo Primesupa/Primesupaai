@@ -14,12 +14,17 @@ test("auth tabs map cleanly to login/signup hashes and browser history",()=>{
  assert.equal(Mode.hashForMode("login"),"#login");assert.equal(Mode.hashForMode("signup"),"#signup");
  assert.equal(Mode.isModeHash("#signup"),true);assert.equal(Mode.isModeHash("#settings"),false);
 });
-test("orange hero, primary action and dark hero text meet WCAG AA contrast",()=>{
- for(const background of ["#f58a27","#e87516","#d9630b"])assert.ok(contrast("#241106",background)>=4.5,background+" contrast");
- assert.ok(contrast("#1d1007","#d9630b")>=4.5,"primary button");
- assert.ok(contrast("#f2f2f2","#050505")>=7,"dark heading");
- assert.ok(contrast("#c8c8c8","#050505")>=4.5,"dark supporting text");
+test("auth hero, primary action, and themed sheet pairs meet WCAG contrast",()=>{
+ for(const background of ["#E0690C","#C9590B","#A94707"]) {
+  assert.ok(contrast("#FFFFFF",background)>=3,background+" large white hero text");
+ }
+ assert.ok(contrast("#1a1209","#F6821F")>=7,"primary button ink");
+ assert.ok(contrast("#6b645b","#fcfaf6")>=4.5,"light muted text");
+ assert.ok(contrast("#b4530a","#fcfaf6")>=4.5,"light link");
+ assert.ok(contrast("#a39a8d","#141311")>=4.5,"dark muted text");
+ assert.ok(contrast("#ff9a45","#141311")>=4.5,"dark link");
 });
+
 test("auth controls have associated labels, autocomplete and no inline handlers",()=>{
  const controls=[...auth.matchAll(/<input\b[^>]*\bid="(authName|authEmail|authPassword)"[^>]*>/g)].map(m=>m[0]);
  assert.equal(controls.length,3);
@@ -61,4 +66,23 @@ test("auth stylesheet is fully scoped and contains no important overrides",()=>{
 test("sign-in loading overlay is inside the scoped auth screen",()=>{
  const screen=html.slice(html.indexOf('<section class="auth-screen"'),html.indexOf('<section class="profile-dialog"'));
  assert.match(screen,/<section class="auth-loading" id="authLoading"/);
+});
+
+test("auth hidden attributes are covered by a scoped hide rule",()=>{
+ const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
+ assert.match(auth, /\shidden(?:\s|>|\/)/, "expected hidden auth states");
+ assert.match(stylesheet,/\.auth-screen\s+\[hidden\]\s*\{\s*display:\s*none\s*;/);
+});
+test("auth brand and consent anchors have explicit scoped colours",()=>{
+ const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
+ assert.match(stylesheet,/\.auth-screen\s+\.auth-brand[\s\S]{0,220}?\{[^}]*color\s*:/);
+ assert.match(stylesheet,/\.auth-screen\s+\.auth-consent\s+a[\s\S]{0,180}?\{[^}]*color\s*:/);
+});
+test("auth stylesheet contains no important declarations",()=>{
+ const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
+ assert.doesNotMatch(stylesheet,/!important/i);
+});
+test("hero art previews the actual library UML request",()=>{
+ const artwork=fs.readFileSync(path.join(root,"auth-hero.svg"),"utf8");
+ for(const phrase of ["Create a class diagram for a library system","Library","Book","Member","Generated with Primesupa UML Studio"])assert.ok(artwork.includes(phrase),"missing preview content: "+phrase);
 });
