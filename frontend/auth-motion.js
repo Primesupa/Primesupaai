@@ -1,0 +1,15 @@
+(()=>{"use strict";
+const art=document.querySelector(".auth-hero-art");
+if(!art)return;
+const media=window.matchMedia("(prefers-reduced-motion: reduce)");
+let frame=0,x=0,y=0,active=!document.hidden&&!media.matches;
+const apply=()=>{frame=0;if(!active)return;art.style.transform="translate3d("+x+"px,"+y+"px,0) rotateX("+(-y*.035)+"deg) rotateY("+(x*.035)+"deg)";};
+const move=event=>{if(!active||!window.matchMedia("(min-width:700px)").matches)return;const r=art.getBoundingClientRect();x=Math.max(-8,Math.min(8,(event.clientX-(r.left+r.width/2))/r.width*18));y=Math.max(-6,Math.min(6,(event.clientY-(r.top+r.height/2))/r.height*14));if(!frame)frame=requestAnimationFrame(apply);};
+const reset=()=>{x=0;y=0;if(!frame)frame=requestAnimationFrame(()=>{frame=0;art.style.transform="";});};
+const sync=()=>{active=!document.hidden&&!media.matches;if(!active){art.style.animationPlayState="paused";reset();}else art.style.animationPlayState="running";};
+document.addEventListener("pointermove",move,{passive:true});
+document.addEventListener("pointerleave",reset,{passive:true});
+document.addEventListener("visibilitychange",sync);
+if(media.addEventListener)media.addEventListener("change",sync);else media.addListener(sync);
+sync();
+})();
