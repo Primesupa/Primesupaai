@@ -30,3 +30,37 @@ test("the visible chat backdrop mounts a continuously moving universe canvas",()
  assert.match(css,/\.main-panel,\s*\.workspace\s*\{\s*background:\s*transparent\s*!important/s);
  assert.match(css,/\.workspace-space__canvas\s*\{/);
 });
+
+test("the universe canvas mounts and paints animated frames in a browser-like runtime",()=>{
+ const vm=require("node:vm");
+ const queued=[];let paintCalls=0;
+ const gradient={addColorStop(){}};
+ const context={
+  setTransform(){},clearRect(){},createRadialGradient(){return gradient},createLinearGradient(){return gradient},
+  fillRect(){paintCalls+=1},beginPath(){},arc(){},fill(){paintCalls+=1},stroke(){},moveTo(){},lineTo(){}
+ };
+ const canvas={className:"",style:{},setAttribute(){},getContext(){return context},remove(){}};
+ const host={canvas:null,querySelector(){return null},append(node){this.canvas=node}};
+ const document={
+  hidden:false,documentElement:{dataset:{theme:"dark"}},
+  querySelector(selector){return selector===".workspace-space"?host:null},
+  querySelectorAll(){return []},createElement(){return canvas},
+  addEventListener(){},removeEventListener(){}
+ };
+ const media={matches:false,addEventListener(){},addListener(){}};
+ const requestAnimationFrame=callback=>{queued.push(callback);return queued.length+1};
+ const cancelAnimationFrame=()=>{};
+ const window={
+  innerWidth:1280,innerHeight:800,devicePixelRatio:1,matchMedia(){return media},
+  addEventListener(){},requestAnimationFrame,cancelAnimationFrame,setTimeout(){}
+ };
+ vm.runInNewContext(space,{
+  window,document,Element:function(){},Math,Promise,
+  performance:{now(){return 1000}},requestAnimationFrame,cancelAnimationFrame
+ });
+ assert.equal(host.canvas.className,"workspace-space__canvas");
+ assert.equal(queued.length,1,"the visible page should schedule its first animation frame");
+ queued.shift()(1016);
+ assert.ok(paintCalls>0,"the renderer should paint nebula and star particles");
+ assert.equal(queued.length,1,"the renderer should schedule the next frame");
+});
