@@ -46,12 +46,13 @@ test("both tabs and all three credentials are present; the email-only step is go
 
 test("legacy sign-in selectors are absent from workspace styles",()=>{
  const workspace=fs.readFileSync(path.join(root,"styles.css"),"utf8");
- assert.doesNotMatch(workspace,/(^|[}\n])\\s*(?:\\.auth-screen|\\.auth-layout|\\.auth-card|\\.auth-form|\\.auth-field|\\.auth-hero|\\.auth-panel|\\.auth-submit|\\.auth-tab|\\.google-signin|\\.google-custom-button)(?=[\\s.#:[,{>+~])/m);
+ assert.doesNotMatch(workspace,/(^|[}\n])\s*(?:\.auth-screen|\.auth-layout|\.auth-card|\.auth-form|\.auth-field|\.auth-hero|\.auth-panel|\.auth-submit|\.auth-tab|\.google-signin|\.google-custom-button)(?=[\s.#:[,{>+~])/m);
 });
 test("auth stylesheet is fully scoped and contains no important overrides",()=>{
  const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
  assert.doesNotMatch(stylesheet,/!important/i);
- for(const selector of stylesheet.matchAll(/(^|})\s*([^@{}][^{}]*)\{/gm)){
+ const withoutKeyframes=stylesheet.replace(/@keyframes[^{}]+\{(?:[^{}]|\{[^{}]*\})*\}/g,"");
+ for(const selector of withoutKeyframes.matchAll(/(^|})\s*([^@{}][^{}]*)\{/gm)){
   const selectors=selector[2].replace(/\/\*[\s\S]*?\*\//g,"").trim().split(",");
   for(const item of selectors){const s=item.trim();if(s)assert.ok(s.startsWith(".auth-screen"),"unscoped auth selector: "+s);}
  }
