@@ -217,7 +217,7 @@ test("workspace uses the Privacy page's layered orbital backdrop", () => {
  const motion = fs.readFileSync(path.join(__dirname, "workspace-space.js"), "utf8");
  assert.match(html, /class="workspace-space" aria-hidden="true"/);
  for (const layer of ["workspace-space__nebula", "workspace-space__stars--far", "workspace-space__stars--mid", "workspace-space__stars--near", "workspace-space__horizon", "workspace-space__dust", "workspace-space__comets"]) assert.ok(html.includes(layer), "missing orbital layer " + layer);
-  assert.match(html, /workspace-space\\.js\\?v=20261217-cosmic-chat-[23]/);
+    assert.match(html, /workspace-space\.js\?v=20261217-cosmic-chat-[23]/);
  assert.match(css, /perspective:1100px/);
  assert.match(css, /@keyframes workspaceStarDriftFar/);
  assert.match(css, /:root\[data-theme="light"\] \.workspace-space/);
