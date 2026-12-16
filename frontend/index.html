@@ -295,24 +295,19 @@
           <h1><span>Think it.</span><span>Model it.</span><span>Build it.</span></h1>
           <p>Your partner for diagrams, code and big ideas.</p>
         </div>
-        <div class="auth-hero-art" aria-hidden="true">
-          <div class="auth-art-orbit auth-art-orbit-one"></div>
-          <div class="auth-art-orbit auth-art-orbit-two"></div>
-          <div class="auth-art-window"><span></span><span></span><span></span><i></i><b></b></div>
-          <div class="auth-art-node auth-art-node-one"></div><div class="auth-art-node auth-art-node-two"></div>
-        </div>
+        <div class="auth-hero-art" aria-hidden="true"><img src="/auth-hero.svg" alt="" width="620" height="420" decoding="async"></div>
         <p class="auth-hero-foot">A clearer way to think, design and create.</p>
       </section>
       <section class="auth-panel" aria-label="Your Primesupa account">
         <div class="auth-panel-top"><span class="auth-panel-kicker">WELCOME TO PRIMESUPA</span><span class="auth-panel-secure"><span aria-hidden="true">✦</span> Secure workspace</span></div>
-        <nav class="auth-tabs" aria-label="Account access">
-          <button class="auth-tab is-active" id="authLoginTab" type="button" aria-selected="true">LOGIN</button>
-          <button class="auth-tab" id="authSignupTab" type="button" aria-selected="false">SIGN UP</button>
+        <nav class="auth-tabs" role="tablist" aria-label="Account access">
+          <button class="auth-tab is-active" id="authLoginTab" type="button" role="tab" aria-selected="true">LOGIN</button>
+          <button class="auth-tab" id="authSignupTab" type="button" role="tab" aria-selected="false">SIGN UP</button>
           <span class="auth-tab-indicator" aria-hidden="true"></span>
         </nav>
         <div class="auth-panel-content">
                   <div class="auth-card" id="authCard">
-          <div class="auth-card-heading" hidden>
+          <div class="auth-card-heading">
             <h2 id="authHeading">Sign in to Primesupa</h2>
             <p class="auth-intro" id="authIntro">Continue to your workspace.</p>
           </div>
@@ -325,7 +320,7 @@
             <p id="authStartupMessage">Primesupa is starting up. This usually takes under a minute.</p>
             <button id="authStartupRetry" class="auth-startup-retry" type="button" hidden>Retry</button>
           </div>
-          <form id="authForm" class="auth-form" hidden>
+          <form id="authForm" class="auth-form" autocomplete="on" hidden>
             <div id="authNameWrap" class="auth-field" hidden>
               <label for="authName">Your name</label>
               <input id="authName" type="text" maxlength="80" autocomplete="name" placeholder="Your name">
@@ -335,11 +330,7 @@
               <input id="authEmail" type="email" maxlength="254" autocomplete="email" required placeholder="Enter your email" aria-describedby="authEmailError">
               <p id="authEmailError" class="auth-field-error"></p>
             </div>
-            <div id="authEmailSummary" class="auth-email-summary" hidden>
-              <span id="authEmailSummaryText"></span>
-              <button id="editAuthEmail" type="button">Edit</button>
-            </div>
-            <div id="authPasswordField" class="auth-field" hidden>
+<div id="authPasswordField" class="auth-field" hidden>
               <label class="sr-only" for="authPassword">Password</label>
               <div class="auth-password-wrap">
                 <input id="authPassword" type="password" minlength="12" maxlength="128" autocomplete="current-password" required placeholder="Enter your password" aria-describedby="authPasswordError">
@@ -349,6 +340,7 @@
                 </button>
               </div>
               <p id="authPasswordError" class="auth-field-error"></p>
+              <p id="authCapsLockHint" class="auth-capslock-hint" role="status" hidden>Caps Lock is on.</p>
             </div>
             <button id="forgotPasswordButton" class="auth-inline-link" type="button" hidden>Forgot password?</button>
             <button id="resendExistingButton" class="auth-inline-link" type="button" hidden>Resend email verification code</button>
@@ -358,7 +350,7 @@
             <p id="captchaStatus" class="captcha-status" role="status" aria-live="polite"></p>
             <button id="captchaRetry" class="captcha-retry" type="button" hidden>Retry security check</button>
             <p id="authError" class="auth-error" role="alert" aria-live="polite"></p>
-            <button id="authSubmit" class="auth-submit" type="submit">Continue with email</button>
+            <button id="authSubmit" class="auth-submit" type="submit">Sign in</button>
           </form>
           <p class="auth-consent" hidden>By continuing you agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">Terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</p>
           <section id="authVerifyPanel" class="auth-flow-panel" hidden>
@@ -552,6 +544,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js"></script>
   <script defer src="/startup-core.js"></script>
+  <script defer src="/auth-mode-state.js?v=20261216-auth-mode-1"></script>
   <script defer src="/generated-image-state.js?v=20261215-image-card-1"></script>
   <script defer src="/generation-loader-state.js?v=20261215-image-loader-1"></script>
   <script defer src="/generation-loader.js?v=20261215-image-loader-1"></script>

@@ -2441,10 +2441,12 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   const screen=document.querySelector("#authScreen"),form=document.querySelector("#authForm");
   const heading=document.querySelector("#authHeading"),intro=document.querySelector("#authIntro");
   const nameWrap=document.querySelector("#authNameWrap"),emailInput=document.querySelector("#authEmail");
-  const emailField=document.querySelector("#authEmailField"),emailSummary=document.querySelector("#authEmailSummary");
-  const emailSummaryText=document.querySelector("#authEmailSummaryText"),passwordField=document.querySelector("#authPasswordField");
+  const emailField=document.querySelector("#authEmailField");
+  const passwordField=document.querySelector("#authPasswordField");
   const passwordInput=document.querySelector("#authPassword"),submitButton=document.querySelector("#authSubmit");
-  let emailStep=true,pendingGoogle=false;
+  const authTabs=document.querySelector(".auth-tabs"),loginTab=document.querySelector("#authLoginTab"),signupTab=document.querySelector("#authSignupTab");
+  const authNameInput=document.querySelector("#authName"),capsLockHint=document.querySelector("#authCapsLockHint");
+  let pendingGoogle=false;
   const errorBox=document.querySelector("#authError"),googleError=document.querySelector("#googleError"),switchButton=document.querySelector("#authSwitch");
   const switchRow=switchButton.closest(".auth-switch");
   const emailError=document.querySelector("#authEmailError"),passwordError=document.querySelector("#authPasswordError");
@@ -2618,7 +2620,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   }
   function scheduleTurnstileRender(){
     requestAnimationFrame(()=>window.setTimeout(()=>{
-      if(emailStep||captchaMount.hidden)return;
+      if(captchaMount.hidden)return;
       if(turnstileAvailable)renderTurnstileWidget();
       else loadTurnstile().catch(()=>{
         turnstileLoadFailed=Boolean(config?.captchaEnabled&&config.turnstileSiteKey);
@@ -2629,72 +2631,48 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       });
     },290));
   }
-  function showEmailStep(){
-    animateAuthCard(()=>{
-      emailStep=true;
-      resetCaptcha();
-      emailField.hidden=false;emailSummary.hidden=true;passwordField.hidden=true;
-      passwordInput.required=false;forgotButton.hidden=true;captchaMount.hidden=true;captchaRetry.hidden=true;
-      submitButton.textContent="Continue with email";submitButton.disabled=!authConfigReady;
-      googleHost.hidden=registerMode||pendingGoogle||!authConfigReady;
-      divider.hidden=registerMode||pendingGoogle||!authConfigReady;
-      googleUnavailable.hidden=registerMode||!config||googleAvailable||googleConfigured;
-      errorBox.textContent="";googleError.textContent="";
-    });
-  }
-  function showPasswordStep(){
-    animateAuthCard(()=>{
-      emailStep=false;
-      emailField.hidden=true;emailSummary.hidden=false;emailSummaryText.textContent=emailInput.value.trim();
-      passwordField.hidden=false;passwordInput.required=true;forgotButton.hidden=registerMode;
-      captchaMount.hidden=false;captchaRetry.hidden=!turnstileLoadFailed;
-      submitButton.textContent="Verifying…";submitButton.disabled=true;
-      if(!captchaStatus.textContent&&!turnstileAvailable&&turnstileLoadFailed)captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
-      googleHost.hidden=true;
-      divider.hidden=true;googleUnavailable.hidden=true;
-      errorBox.textContent="";
-    },scheduleTurnstileRender);
-  }
-  function setMode(register){
-    registerMode=register;pendingGoogle=false;
+  function setMode(register,options={}){
+    registerMode=Boolean(register);pendingGoogle=false;
     captchaToken="";captchaRetry.hidden=true;captchaStatus.textContent="";
     if(turnstileWidgetId!==null&&window.turnstile){try{window.turnstile.reset(turnstileWidgetId);}catch(_){}}
-    heading.textContent=register?"Create your account":"Sign in to Primesupa";
-    intro.textContent=register?"Create a secure account for your Primesupa workspace.":"Continue to your workspace.";
-    nameWrap.hidden=!register;document.querySelector("#authName").required=register;
-    passwordInput.autocomplete=register?"new-password":"current-password";
-    passwordInput.minLength=register?12:1;
-    switchText.textContent=register?"Already have an account?":"New to Primesupa?";
-    switchButton.textContent=register?"Sign in":"Create an account";switchButton.disabled=!authConfigReady;errorBox.textContent="";
-    emailError.textContent="";passwordError.textContent="";
-    form.hidden=!authConfigReady;verifyPanel.hidden=true;resetPanel.hidden=true;
-    passwordToggle.setAttribute("aria-label","Show password");passwordToggle.setAttribute("aria-pressed","false");
-    passwordInput.type="password";switchButton.hidden=false;if(switchRow)switchRow.hidden=!authConfigReady;resendExistingButton.hidden=true;
-    if(register){
-      emailStep=false;emailField.hidden=false;emailSummary.hidden=true;passwordField.hidden=false;
-      passwordInput.required=true;forgotButton.hidden=true;captchaMount.hidden=false;
-      submitButton.disabled=true;submitButton.textContent="Verifying…";
-      if(turnstileAvailable)scheduleTurnstileRender();
-      else if(config?.captchaEnabled&&config.turnstileSiteKey){
-        captchaStatus.textContent=turnstileLoadFailed
-          ?"Security check couldn't load. Turn off your ad blocker for this site or refresh."
-          :"Loading security check…";
-        if(!turnstileLoadFailed)loadTurnstile().catch(()=>{
-          turnstileLoadFailed=true;
-          captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
-          captchaRetry.hidden=false;submitButton.disabled=true;
-        });
-      }else captchaStatus.textContent="Security verification is not configured. Please try again later.";
-      googleHost.hidden=true;divider.hidden=true;googleUnavailable.hidden=true;googleError.textContent="";
-    }else{
-      showEmailStep();
+    const modeHash=PrimesupaAuthMode.hashForMode(registerMode);
+    if(options.history!==false&&window.location.hash!==modeHash)history.pushState({authMode:registerMode?"signup":"login"},"",modeHash);
+    if(authTabs){
+      authTabs.hidden=false;authTabs.dataset.mode=registerMode?"signup":"login";
+      loginTab.classList.toggle("is-active",!registerMode);signupTab.classList.toggle("is-active",registerMode);
+      loginTab.setAttribute("aria-selected",String(!registerMode));signupTab.setAttribute("aria-selected",String(registerMode));
     }
-  }
-  function editAuthEmail(){
-    pendingGoogle=false;showEmailStep();emailInput.focus();
+    heading.textContent=registerMode?"Create your account":"Sign in to Primesupa";
+    intro.textContent=registerMode?"Create a secure account for your Primesupa workspace.":"Continue to your workspace.";
+    nameWrap.hidden=!registerMode;authNameInput.required=registerMode;
+    passwordInput.autocomplete=registerMode?"new-password":"current-password";
+    passwordInput.minLength=registerMode?12:1;
+    emailField.hidden=false;passwordField.hidden=false;passwordInput.required=true;
+    emailError.textContent="";passwordError.textContent="";errorBox.textContent="";
+    passwordInput.type="password";passwordToggle.setAttribute("aria-label","Show password");passwordToggle.setAttribute("aria-pressed","false");
+    forgotButton.hidden=registerMode;resendExistingButton.hidden=true;
+    form.hidden=!authConfigReady;verifyPanel.hidden=true;resetPanel.hidden=true;
+    if(switchRow)switchRow.hidden=true;switchButton.hidden=true;
+    captchaMount.hidden=false;captchaRetry.hidden=!turnstileLoadFailed;
+    googleHost.hidden=registerMode||pendingGoogle||!authConfigReady||!googleAvailable;
+    divider.hidden=registerMode||!authConfigReady||!googleAvailable;
+    googleUnavailable.hidden=registerMode||!config||googleAvailable||googleConfigured;
+    if(registerMode)googleError.textContent="";
+    submitButton.disabled=true;submitButton.textContent="Verifying…";
+    if(!turnstileAvailable&&config?.captchaEnabled&&config.turnstileSiteKey){
+      captchaStatus.textContent=turnstileLoadFailed
+        ?"Security check couldn't load. Turn off your ad blocker for this site or refresh."
+        :"Loading security check…";
+      if(!turnstileLoadFailed)loadTurnstile().catch(()=>{
+        turnstileLoadFailed=true;captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
+        captchaRetry.hidden=false;submitButton.disabled=true;
+      });
+    }else if(turnstileAvailable){captchaStatus.textContent="";scheduleTurnstileRender();}
+    else captchaStatus.textContent="Security verification is not configured. Please try again later.";
+    if(options.focus)requestAnimationFrame(()=>{(registerMode?authNameInput:emailInput)?.focus();});
   }
   function captchaPayload(){return captchaToken;}
-  function captchaLabel(){return emailStep?"Continue with email":registerMode?"Create account":"Sign in";}
+  function captchaLabel(){return registerMode?"Create account":"Sign in";}
   function renderTurnstileWidget(){
     if(!config?.captchaEnabled||!config.turnstileSiteKey||!turnstileAvailable||!captchaContainer||!window.turnstile)return;
     captchaMount.hidden=false;
@@ -2755,17 +2733,12 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(turnstileWidgetId!==null&&window.turnstile){
       try{window.turnstile.reset(turnstileWidgetId);}catch(_){}
     }
-    const activeStep=!emailStep;
-    captchaMount.hidden=!activeStep;
-    if(activeStep){
-      submitButton.disabled=true;
-      submitButton.textContent="Verifying…";
-      if(turnstileAvailable)captchaStatus.textContent="";
-      else captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
-      captchaRetry.hidden=!turnstileLoadFailed;
-    }else{
-      captchaStatus.textContent="";
-    }
+    captchaMount.hidden=false;
+    submitButton.disabled=true;
+    submitButton.textContent="Verifying…";
+    if(turnstileAvailable)captchaStatus.textContent="";
+    else if(turnstileLoadFailed)captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
+    captchaRetry.hidden=!turnstileLoadFailed;
   }
   async function loadTurnstile(){
     if(turnstileAvailable)return;
@@ -2778,7 +2751,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
         throw new Error("The security check did not initialise.");
       turnstileAvailable=true;turnstileLoadFailed=false;captchaStatus.textContent="";
       captchaRetry.hidden=true;
-      if(!emailStep)scheduleTurnstileRender();
+      scheduleTurnstileRender();
     })();
     try{await turnstileLoadPromise;}
     catch(error){turnstileLoadFailed=true;turnstileLoadPromise=null;throw error;}
@@ -2879,10 +2852,6 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   });
   async function submitAuth(event){
     event.preventDefault();errorBox.textContent="";emailError.textContent="";passwordError.textContent="";resendExistingButton.hidden=true;
-    if(!registerMode&&emailStep){
-      if(!emailInput.validity.valid){emailError.textContent="Enter a valid email address.";emailInput.focus();return;}
-      showPasswordStep();passwordInput.focus();return;
-    }
     if(!emailInput.validity.valid){emailError.textContent="Enter a valid email address.";emailInput.focus();return;}
     if(!passwordInput.value){passwordError.textContent="Enter your password.";passwordInput.focus();return;}
     if(registerMode&&passwordInput.value.length<12){passwordError.textContent="Use at least 12 characters.";passwordInput.focus();return;}
@@ -2897,7 +2866,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       passwordInput.value="";resetCaptcha();
       if(registerMode&&result.verificationRequired){
         pendingEmail=emailInput.value.trim();form.hidden=true;googleHost.hidden=true;divider.hidden=true;switchButton.hidden=true;if(switchRow)switchRow.hidden=true;
-        verifyPanel.hidden=false;captchaMount.hidden=true;heading.textContent="Check your email";intro.textContent="Enter the six-digit code we sent to "+pendingEmail+".";
+        verifyPanel.hidden=false;if(authTabs)authTabs.hidden=true;captchaMount.hidden=true;heading.textContent="Check your email";intro.textContent="Enter the six-digit code we sent to "+pendingEmail+".";
         setAuthMessage(verifyMessage,"The code expires in 10 minutes.","info");verifyCode.focus();return;
       }
       activateAccount(result.user,true);
@@ -2910,7 +2879,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       }
       resetCaptcha();
     }
-    finally{hideAuthLoading();form.setAttribute("aria-busy","false");submitButton.disabled=!emailStep&&(!csrfToken||!config?.captchaEnabled||!turnstileAvailable||!captchaToken);submitButton.textContent=emailStep?"Continue with email":(captchaToken?captchaLabel():"Verifying…");}
+    finally{hideAuthLoading();form.setAttribute("aria-busy","false");submitButton.disabled=!csrfToken||!config?.captchaEnabled||!turnstileAvailable||!captchaToken;submitButton.textContent=captchaToken?captchaLabel():"Verifying…";}
   }
   function setGoogleButtonBusy(busy,label){
     googleBusy=busy;
@@ -2975,7 +2944,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       const messageNode=document.querySelector("#appLoadingMessage");
       if(messageNode)messageNode.textContent="Server is waking up, this can take up to a minute.";
     },8000);
-    setMode(false);
+    setMode(PrimesupaAuthMode.modeFromHash(window.location.hash)==="signup",{history:false});
     submitButton.disabled=false;
     const fallbackGoogle=googleHost.querySelector("button");
     if(fallbackGoogle)fallbackGoogle.disabled=true;
@@ -2989,6 +2958,8 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       });
       emailInput.addEventListener("input",()=>{emailError.textContent="";});
       passwordInput.addEventListener("input",()=>{passwordError.textContent="";});
+      const updateCapsLock=event=>{if(capsLockHint)capsLockHint.hidden=!event.getModifierState?.("CapsLock");};
+      passwordInput.addEventListener("keydown",updateCapsLock);passwordInput.addEventListener("keyup",updateCapsLock);passwordInput.addEventListener("blur",()=>{if(capsLockHint)capsLockHint.hidden=true;});
       emailInput.addEventListener("invalid",()=>{emailError.textContent="Enter a valid email address.";});
       passwordInput.addEventListener("invalid",()=>{passwordError.textContent=registerMode?"Use at least 12 characters.":"Enter your password.";});
 
@@ -3002,8 +2973,8 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
         loadTurnstile().catch(()=>{
           turnstileLoadFailed=true;
           captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
-          captchaRetry.hidden=emailStep;
-          if(!emailStep)submitButton.disabled=true;
+          captchaRetry.hidden=false;
+          submitButton.disabled=true;
         });
       }else{
         turnstileLoadFailed=false;
@@ -3697,8 +3668,8 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     try{const result=await authRequest("/api/auth/resend-verification",{email:emailInput.value.trim()});errorBox.textContent=result.message||"If the account is pending, a code has been sent.";resendExistingButton.hidden=true;}
     catch(error){errorBox.textContent=error.message;}
   });
-  document.querySelector("#editAuthEmail").addEventListener("click",editAuthEmail);
   forgotButton.addEventListener("click",()=>{
+    if(authTabs)authTabs.hidden=true;
     pendingEmail=emailInput.value.trim();resetEmailInput.value=pendingEmail;form.hidden=true;googleHost.hidden=true;divider.hidden=true;captchaMount.hidden=true;switchButton.hidden=true;if(switchRow)switchRow.hidden=true;
     resetPanel.hidden=false;resetRequestForm.hidden=false;resetConfirmForm.hidden=true;resetDelivery.hidden=true;
     resetEmailSuggestion.hidden=true;resetEmailSuggestion.replaceChildren();
@@ -3752,5 +3723,8 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     }catch(error){setAuthMessage(resetMessage,error.message,"error");}
   });
   document.querySelector("#backFromResetButton").addEventListener("click",()=>setMode(false));
-  form.addEventListener("submit",submitAuth);switchButton.addEventListener("click",()=>setMode(!registerMode));setMode(false);initialize();
+  loginTab.addEventListener("click",()=>setMode(false,{focus:true}));
+  signupTab.addEventListener("click",()=>setMode(true,{focus:true}));
+  window.addEventListener("popstate",()=>{if(PrimesupaAuthMode.isModeHash(window.location.hash))setMode(PrimesupaAuthMode.modeFromHash(window.location.hash)==="signup",{history:false});});
+  form.addEventListener("submit",submitAuth);switchButton.addEventListener("click",()=>setMode(!registerMode));setMode(PrimesupaAuthMode.modeFromHash(window.location.hash)==="signup",{history:false});initialize();
 })();

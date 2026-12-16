@@ -100,3 +100,9 @@
 :root[data-theme="dark"] .auth-hero-art img,:root:not([data-theme]) .auth-hero-art img{filter:drop-shadow(0 28px 36px rgba(0,0,0,.55))}
 @media(max-width:699px){.auth-hero-art{display:none}}
 @media(prefers-reduced-motion:reduce){.auth-hero-art,.auth-hero-art img{animation:none!important;transition:none!important;transform:none!important;will-change:auto!important}}
+
+.auth-capslock-hint{margin:-8px 0 0;color:var(--color-text-secondary);font-size:11px;line-height:1.4}
+.auth-capslock-hint[hidden]{display:none!important}
+.auth-panel-content .auth-card{transition:opacity .2s ease,transform .2s ease}
+.auth-tabs[hidden]{display:none!important}
+@media(max-width:699px){.auth-panel-content .auth-card{max-height:none}}
