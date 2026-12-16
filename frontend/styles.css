@@ -3066,3 +3066,5 @@ body:has(.legal-shell) .legal-shell {
 .auth-reset-password-hint[data-state="error"]{color:#ff6577}
 .auth-submit:disabled{opacity:.48;cursor:not-allowed;filter:saturate(.55)}
 @media(prefers-reduced-motion:reduce){.auth-reset-password-control,.auth-reset-password-control input,.auth-reset-password-indicator,.auth-reset-password-hint{transition:none!important}}
+
+.auth-email-suggestion{margin:-5px 0 3px;color:var(--auth-muted);font-size:12px;line-height:1.5}.auth-email-suggestion-action{padding:0;border:0;background:none;color:var(--accent,#8d7bff);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}

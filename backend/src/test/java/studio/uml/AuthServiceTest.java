@@ -36,6 +36,22 @@ class AuthServiceTest {
     }
 
     @Test
+    void acceptsInternationalCountryCodeAndUniversityEmailDomains() {
+        assertEquals("support@univ.com", AuthService.normalizeEmail("Support@Univ.com"));
+        assertEquals("student@univ.dz", AuthService.normalizeEmail("Student@Univ.dz"));
+        assertEquals("student@univ.fr", AuthService.normalizeEmail("Student@Univ.fr"));
+        assertEquals("ayoub@mail.univ.dz", AuthService.normalizeEmail("Ayoub@mail.univ.dz"));
+    }
+
+    @Test
+    void rejectsMalformedEmailDomainsAndSingleCharacterSuffixes() {
+        assertThrows(AuthService.AuthException.class, () -> AuthService.normalizeEmail("person@-univ.dz"));
+        assertThrows(AuthService.AuthException.class, () -> AuthService.normalizeEmail("person@univ-.dz"));
+        assertThrows(AuthService.AuthException.class, () -> AuthService.normalizeEmail("person@univ.d"));
+        assertThrows(AuthService.AuthException.class, () -> AuthService.normalizeEmail("person@univ..dz"));
+    }
+
+    @Test
     void displayNameRemovesMarkupAndControlCharacters() {
         assertEquals("Ayoub", AuthService.cleanName("<Ayoub>" + (char) 0, "ayoub@example.com"));
         assertEquals("ayoub", AuthService.cleanName(" ", "ayoub@example.com"));

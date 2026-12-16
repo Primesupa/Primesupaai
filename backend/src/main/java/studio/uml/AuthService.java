@@ -594,7 +594,7 @@ public final class AuthService {
 
     static String normalizeEmail(String value) {
         String email = safe(value).toLowerCase(Locale.ROOT);
-        if (email.length() > 254 || !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))
+        if (email.length() > 254 || !email.matches("^[a-z0-9._%+-]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$"))
             throw new AuthException("Enter a valid email address.");
         return email;
     }

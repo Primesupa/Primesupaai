@@ -2459,6 +2459,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   const authLoadingMessage=document.querySelector("#authLoadingMessage");
   form.noValidate=true;
   const captchaMount=document.querySelector("#captchaMount"),resetEmailInput=document.querySelector("#authResetEmail");
+  const resetEmailSuggestion=document.querySelector("#authResetEmailSuggestion");
   const verifyPanel=document.querySelector("#authVerifyPanel"),verifyForm=document.querySelector("#authVerifyForm");
   const verifyCode=document.querySelector("#authVerifyCode"),verifyMessage=document.querySelector("#authVerifyMessage");
   const resetPanel=document.querySelector("#authResetPanel"),resetRequestForm=document.querySelector("#authResetRequestForm");
@@ -2480,6 +2481,25 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   function maskRecoveryEmail(value){
     const [local,domain]=String(value||"").split("@");
     return local&&domain?local.charAt(0)+"•••@"+domain:"your email address";
+  }
+  const commonEmailDomainCorrections={"gmaic.com":"gmail.com","gmial.com":"gmail.com","gmai.com":"gmail.com","gmail.con":"gmail.com","gmail.co":"gmail.com","hotnail.com":"hotmail.com","hotmai.com":"hotmail.com","hotmail.con":"hotmail.com","yaho.com":"yahoo.com","yahoo.con":"yahoo.com","outlook.con":"outlook.com","outlok.com":"outlook.com"};
+  function emailDomainSuggestion(value){
+    const parts=String(value||"").trim().toLowerCase().split("@");
+    if(parts.length!==2||!parts[0]||!parts[1])return "";
+    const corrected=commonEmailDomainCorrections[parts[1]];
+    return corrected?parts[0]+"@"+corrected:"";
+  }
+  function updateResetEmailSuggestion(){
+    if(!resetEmailSuggestion)return "";
+    const suggestion=emailDomainSuggestion(resetEmailInput.value);
+    resetEmailSuggestion.replaceChildren();resetEmailSuggestion.hidden=!suggestion;
+    if(suggestion){
+      resetEmailSuggestion.append(document.createTextNode("Did you mean "));
+      const accept=document.createElement("button");accept.type="button";accept.className="auth-email-suggestion-action";accept.textContent=suggestion;
+      accept.addEventListener("click",()=>{resetEmailInput.value=suggestion;resetEmailInput.dispatchEvent(new Event("input",{bubbles:true}));resetEmailInput.focus();});
+      resetEmailSuggestion.append(accept,document.createTextNode("? Check the address before continuing."));
+    }
+    return suggestion;
   }
   function updateResetPasswordFeedback(){
     const password=newPassword?.value||"",confirmation=confirmPassword?.value||"";
@@ -3681,16 +3701,22 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   forgotButton.addEventListener("click",()=>{
     pendingEmail=emailInput.value.trim();resetEmailInput.value=pendingEmail;form.hidden=true;googleHost.hidden=true;divider.hidden=true;captchaMount.hidden=true;switchButton.hidden=true;if(switchRow)switchRow.hidden=true;
     resetPanel.hidden=false;resetRequestForm.hidden=false;resetConfirmForm.hidden=true;resetDelivery.hidden=true;
+    resetEmailSuggestion.hidden=true;resetEmailSuggestion.replaceChildren();
     setAuthMessage(resetMessage,"Enter your account email, then request a recovery code.","info");
     heading.textContent="Reset your password";intro.textContent="We'll send a code if a verified account exists for that address.";
   });
+  resetEmailInput.addEventListener("input",updateResetEmailSuggestion);
   resetRequestForm.addEventListener("submit",async event=>{
-    event.preventDefault();setAuthMessage(resetMessage,"Requesting recovery code…","info");
+    event.preventDefault();
+    const suggestion=updateResetEmailSuggestion();
+    if(suggestion){setAuthMessage(resetMessage,"This email domain may be misspelled. Please use the suggested address if it is yours.","error");return;}
+    if(!resetEmailInput.validity.valid){setAuthMessage(resetMessage,"Enter a complete email address, including a valid domain such as .com, .dz or .fr.","error");resetEmailInput.focus();return;}
+    setAuthMessage(resetMessage,"Checking your recovery request…","info");
     try{
       await authRequest("/api/auth/password-reset/request",{email:resetEmailInput.value.trim()});
       pendingEmail=resetEmailInput.value.trim();resetRequestForm.hidden=true;resetConfirmForm.hidden=false;
-      resetDelivery.hidden=false;resetSentTo.textContent="Code sent to "+maskRecoveryEmail(pendingEmail);
-      setAuthMessage(resetMessage,"If a verified account exists, a recovery code has been sent.","info");
+      resetDelivery.hidden=false;resetSentTo.textContent="Recovery request submitted for "+maskRecoveryEmail(pendingEmail);
+      setAuthMessage(resetMessage,"If a verified account exists with this address, a recovery code will be sent. If no code arrives, check the spelling and try again.","info");
       startResetResendCooldown();resetCode.focus();
     }catch(error){setAuthMessage(resetMessage,error.message,"error");}
   });
