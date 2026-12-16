@@ -107,7 +107,7 @@ test("legal documents use standalone, section-based space scrolling styles", () 
   }
   assert.ok(legalCss.includes("--legal-bg:#000"));
   assert.ok(legalCss.includes("--legal-panel:#080909"));
-  assert.ok(legalCss.includes("legalProgress"));
+  assert.ok(legalCss.includes("legalRailProgress"));
   assert.ok(legalCss.includes("animation-timeline:scroll(root block)"));
   assert.ok(legalCss.includes("@media(prefers-reduced-motion:reduce)"));
   assert.ok(legalCss.includes("grid-template-columns:220px minmax(0,var(--legal-reading))"));
@@ -118,17 +118,23 @@ test("legal documents use standalone, section-based space scrolling styles", () 
   assert.ok(!legalCss.includes("body{height:100vh;overflow:hidden"));
   assert.ok(!legalCss.includes("html{height:"));
   assert.ok(!legalCss.includes("body{height:"));
-  assert.ok(legalCss.includes(".legal-progress{position:fixed"));
+  assert.ok(legalCss.includes(".legal-scroll-rail{"));
   assert.match(legalCss, /\.legal-space\s*\{\s*position:fixed/);
   assert.ok(legalCss.includes("scroll-snap-type:y proximity"));
   assert.ok(legalCss.includes("scroll-snap-align:start"));
   assert.ok(legalCss.includes("spaceFar") && legalCss.includes("spaceMid") && legalCss.includes("spaceNear"));
+  assert.ok(legalCss.includes("animation:spaceNear 1ms linear both"));
+  assert.ok(legalCss.includes("animation:legalRailTravel 1ms linear both"));
+  assert.ok(legalCss.includes("@keyframes legalLogoBreath"));
+  assert.ok(!legalCss.includes("\\n  .legal-space__horizon"));
   assert.ok(legalCss.includes("brightness(0) invert(1)"));
   assert.ok(legalCss.includes(':root[data-theme="light"]'));
   assert.ok(legalCss.includes(":focus-visible"));
   for (const html of [privacy, terms]) {
     assert.ok(html.includes('class="legal-space"'));
-    assert.ok(html.includes('class="legal-progress"'));
+    assert.ok(html.includes('class="legal-scroll-rail"'));
+    assert.ok(html.includes('class="legal-scroll-rail__marker"'));
+    assert.ok(html.includes('src="/brand-mark.svg"'));
     assert.ok(html.includes('class="legal-sidebar"'));
     assert.ok(html.includes('class="legal-content"'));
     assert.ok(html.includes('href="/brand-mark.svg"') || html.includes('src="/brand-mark.svg"'));
