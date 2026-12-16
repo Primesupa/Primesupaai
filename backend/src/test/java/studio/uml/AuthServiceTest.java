@@ -52,6 +52,37 @@ class AuthServiceTest {
     }
 
     @Test
+    void legacyAccountsWithoutRoleOrStatusUseSafeDefaultsInsteadOfThrowing() {
+        org.bson.Document legacy = new org.bson.Document("_id", "legacy-user")
+            .append("email", "legacy@example.com").append("displayName", "Legacy")
+            .append("emailVerified", true);
+        AuthService.User mapped = AuthService.user(legacy);
+        assertEquals("USER", mapped.role());
+        assertEquals("ACTIVE", mapped.status());
+        assertTrue(mapped.emailVerified());
+
+        legacy.put("role", null);
+        legacy.put("status", null);
+        mapped = AuthService.user(legacy);
+        assertEquals("USER", mapped.role());
+        assertEquals("ACTIVE", mapped.status());
+    }
+
+    @Test
+    void malformedLegacyPasswordFieldsAreRejectedAsInvalidCredentialsNotServerErrors() {
+        assertFalse(AuthService.hasUsablePasswordCredentials(null));
+        assertFalse(AuthService.hasUsablePasswordCredentials(new org.bson.Document("passwordHash", "present")));
+        assertFalse(AuthService.hasUsablePasswordCredentials(new org.bson.Document("passwordSalt", "bad")
+            .append("passwordHash", "bad")));
+        assertFalse(AuthService.hasUsablePasswordCredentials(new org.bson.Document("passwordSalt",
+            java.util.Base64.getEncoder().encodeToString(new byte[16])).append("passwordHash",
+            java.util.Base64.getEncoder().encodeToString(new byte[32])).append("passwordIterations", 1)));
+        assertTrue(AuthService.hasUsablePasswordCredentials(new org.bson.Document("passwordSalt",
+            java.util.Base64.getEncoder().encodeToString(new byte[16])).append("passwordHash",
+            java.util.Base64.getEncoder().encodeToString(new byte[32])).append("passwordIterations", 600_000)));
+    }
+
+    @Test
     void displayNameRemovesMarkupAndControlCharacters() {
         assertEquals("Ayoub", AuthService.cleanName("<Ayoub>" + (char) 0, "ayoub@example.com"));
         assertEquals("ayoub", AuthService.cleanName(" ", "ayoub@example.com"));

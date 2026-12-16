@@ -433,10 +433,10 @@ public final class AuthService {
         if (token == null) throw new AuthException("Google sign-in could not be verified.");
         GoogleIdToken.Payload payload = token.getPayload();
         String sub = payload.getSubject();
-        String email = normalizeEmail(payload.getEmail());
-        enforceRateLimit("google:" + sha256(sub));
         if (sub == null || sub.isBlank() || !Boolean.TRUE.equals(payload.getEmailVerified()))
             throw new AuthException("Google must confirm this email address before sign-in.");
+        String email = normalizeEmail(payload.getEmail());
+        enforceRateLimit("google:" + sha256(sub));
         Document account = database.findUserByGoogleSub(sub);
         String displayName = cleanName((String) payload.get("name"), email);
         String picture = safe((String) payload.get("picture"));
@@ -573,12 +573,30 @@ public final class AuthService {
     }
 
     private static boolean verifyPassword(String password, Document user) throws Exception {
-        if (password == null || password.length() > 128) return false;
+        if (password == null || password.length() > 128 || !hasUsablePasswordCredentials(user)) return false;
         byte[] salt = Base64.getDecoder().decode(user.getString("passwordSalt"));
         byte[] expected = Base64.getDecoder().decode(user.getString("passwordHash"));
-        int iterations = user.getInteger("passwordIterations", ITERATIONS);
+        Object storedIterations = user.get("passwordIterations");
+        int iterations = storedIterations instanceof Number number ? number.intValue() : ITERATIONS;
         byte[] actual = derive(password.toCharArray(), salt, iterations);
         return MessageDigest.isEqual(expected, actual);
+    }
+
+    static boolean hasUsablePasswordCredentials(Document user) {
+        if (user == null) return false;
+        Object saltValue = user.get("passwordSalt");
+        Object hashValue = user.get("passwordHash");
+        if (!(saltValue instanceof String saltText) || !(hashValue instanceof String hashText)
+            || saltText.isBlank() || hashText.isBlank()) return false;
+        try {
+            if (Base64.getDecoder().decode(saltText).length != 16
+                || Base64.getDecoder().decode(hashText).length != 32) return false;
+        } catch (IllegalArgumentException invalidEncoding) {
+            return false;
+        }
+        Object storedIterations = user.get("passwordIterations");
+        int iterations = storedIterations instanceof Number number ? number.intValue() : ITERATIONS;
+        return iterations >= 100_000 && iterations <= 2_000_000;
     }
 
     private static byte[] derive(char[] password, byte[] salt, int iterations) throws Exception {
@@ -623,14 +641,15 @@ public final class AuthService {
         return database.findUserById(account.getString("_id"));
     }
 
-    private static User user(Document d) {
+    static User user(Document d) {
         if (d == null) return null;
         String role = d.getString("role");
-        if (!List.of("USER", "SUPPORT", "ANALYST", "ADMIN", "SUPER_ADMIN").contains(role)) role = "USER";
+        if (!("USER".equals(role) || "SUPPORT".equals(role) || "ANALYST".equals(role)
+            || "ADMIN".equals(role) || "SUPER_ADMIN".equals(role))) role = "USER";
         String status = d.getString("status");
-        if (!List.of("ACTIVE", "SUSPENDED").contains(status)) status = "ACTIVE";
+        if (!("ACTIVE".equals(status) || "SUSPENDED".equals(status))) status = "ACTIVE";
         return new User(d.getString("_id"), d.getString("email"), d.getString("displayName"),
-            d.getString("picture"), d.getBoolean("emailVerified", false), role, status);
+            d.getString("picture"), Boolean.TRUE.equals(d.getBoolean("emailVerified")), role, status);
     }
 
     public static class AuthException extends RuntimeException {

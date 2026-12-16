@@ -140,6 +140,14 @@ class ChatServerSecurityTest {
     }
 
     @Test
+    void unresolvedRemoteSocketAddressDoesNotCrashAuthenticationClientIpResolution() {
+        assertEquals("proxy.internal", ChatServer.remoteAddressIp(
+            InetSocketAddress.createUnresolved("proxy.internal", 443)));
+        assertEquals("unknown", ChatServer.remoteAddressIp(null));
+        assertEquals("127.0.0.1", ChatServer.remoteAddressIp(new InetSocketAddress("127.0.0.1", 443)));
+    }
+
+    @Test
     void publicHealthContainsOnlyLivenessAndDatabaseReadiness() throws Exception {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
             ChatServer server = new ChatServer(null, null, Path.of("."), "", database);

@@ -923,7 +923,15 @@ public final class ChatServer {
         if (cloudflareIp != null && !cloudflareIp.isBlank()) return cloudflareIp.strip();
         String forwarded = x.getRequestHeaders().getFirst("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank()) return forwarded.split(",", 2)[0].strip();
-        return x.getRemoteAddress() == null ? "unknown" : x.getRemoteAddress().getAddress().getHostAddress();
+        return remoteAddressIp(x.getRemoteAddress());
+    }
+
+    static String remoteAddressIp(java.net.InetSocketAddress remote) {
+        if (remote == null) return "unknown";
+        java.net.InetAddress address = remote.getAddress();
+        if (address != null) return address.getHostAddress();
+        String host = remote.getHostString();
+        return host == null || host.isBlank() ? "unknown" : host;
     }
 
     private static String requestHostname(HttpExchange x) {
@@ -947,6 +955,7 @@ public final class ChatServer {
                 .put("code", "AUTH_STARTING")
                 .put("error", "Primesupa is starting up. Please try again shortly.")), "application/json"); return;
         }
+        String stage = "request_validation";
         try {
             if (!sameOrigin(x) || !validCsrf(x)) {
                 send(x, 403, "{\"error\":\"Request verification failed. Refresh and try again.\"}", "application/json");
@@ -964,15 +973,21 @@ public final class ChatServer {
                 send(x, 200, "{\"ok\":true}", "application/json");
                 return;
             }
+            stage = "request_body";
             byte[] body = x.getRequestBody().readNBytes(32_769);
             if (body.length > 32_768) {
                 send(x, 413, "{\"error\":\"Request too large.\"}", "application/json"); return;
             }
             JsonNode input = JSON.readTree(body);
+            if (input == null || !input.isObject()) {
+                send(x, 400, "{\"error\":\"Invalid authentication request.\"}", "application/json"); return;
+            }
+            stage = "client_context";
             String captcha = input.path("captchaToken").asText("");
             String ip = clientIp(x);
             String hostname = requestHostname(x);
             AuthService.Login login;
+            stage = "credential_authentication";
             if ("register".equals(action)) {
                 authService.register(input.path("email").asText(""), input.path("password").asText(""),
                     input.path("name").asText(""), captcha, ip, hostname);
@@ -989,9 +1004,14 @@ public final class ChatServer {
                     x.getRequestHeaders().getFirst("Origin"), ip);
                 default -> throw new AuthService.AuthException("Unsupported authentication action.");
             }
+            if (login == null || login.user() == null || login.sessionToken() == null || login.sessionToken().isBlank()) {
+                throw new AuthService.AuthException("Sign-in could not be completed. Please try again.");
+            }
+            stage = "session_persistence";
             authService.setSessionUserAgent(login.sessionToken(), x.getRequestHeaders().getFirst("User-Agent"));
             x.getResponseHeaders().add("Set-Cookie", sessionCookie(login.sessionToken(), x, false));
             x.getResponseHeaders().add("Set-Cookie", sessionHintCookie(x, false));
+            stage = "response_serialization";
             send(x, 200, JSON.writeValueAsString(JSON.createObjectNode()
                 .put("ok", true).set("user", userJson(login.user()))), "application/json");
         } catch (AuthService.RateLimitException e) {
@@ -1001,7 +1021,8 @@ public final class ChatServer {
             send(x, 400, JSON.writeValueAsString(JSON.createObjectNode().put("error", e.getMessage())),
                 "application/json");
         } catch (Exception e) {
-            System.err.println("Authentication request failed (" + e.getClass().getSimpleName() + ").");
+            System.err.println("Authentication request failed: action=" + action + " stage=" + stage
+                + " cause=" + e.getClass().getSimpleName() + ".");
             send(x, 503, "{\"error\":\"Sign-in is temporarily unavailable. Please try again.\"}", "application/json");
         }
     }
