@@ -97,7 +97,7 @@
           const save=el("button","admin-action-button","Save role");save.type="button";save.dataset.action="role";save.dataset.userId=user.id;
           const status=el("button","admin-action-button "+(user.status==="SUSPENDED"?"":"danger"),user.status==="SUSPENDED"?"Reactivate":"Suspend");status.type="button";status.dataset.action="status";status.dataset.userId=user.id;status.dataset.nextStatus=user.status==="SUSPENDED"?"ACTIVE":"SUSPENDED";
           actions.append(select,save,status);
-        }else actions.append(el("span","",user.role==="SUPER_ADMIN"?"Protected owner":(can.manage()?"—":"Read only"));
+        }else actions.append(el("span","",user.role==="SUPER_ADMIN"?"Protected owner":(can.manage()?"—":"Read only")));
         row.append(actions);body.append(row);
       });
     }catch(error){body.replaceChildren();const row=el("tr");const cell=el("td","admin-empty",error.message);cell.colSpan=6;row.append(cell);body.append(row);}
