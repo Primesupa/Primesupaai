@@ -43,8 +43,8 @@ class LegalDocumentIntegrityTest {
             assertTrue(providerScript.contains(provider), "Privacy provider list is missing " + provider);
         }
         assertFalse(providerScript.contains("Unsplash"), "the removed image provider must not remain disclosed");
-        assertEquals("65c6f134b6c01086044962df54dee1dbcb30ce67ccaf85f49d2931cbab4f26d3", ChatServer.sha256(terms));
-        assertEquals("593830006fc6c9d1eca0a7968f5b2953499c502860143cb4dbf6a38cdd6465b8", ChatServer.sha256(privacy));
+        assertEquals("90c0a9bc7e09fb046712879bf9c05b8e8631fc83bd638e4ed5f49b60ac2815fc", ChatServer.sha256(terms));
+        assertEquals("8906905f42598e4588c5712892f0d985b65c1d1d52a2fe8413e8264677c240e5", ChatServer.sha256(privacy));
         String notFoundHtml = Files.readString(notFound);
         String serverErrorHtml = Files.readString(serverError);
         assertTrue(notFoundHtml.contains("404") && notFoundHtml.contains("Return to Primesupa"));
