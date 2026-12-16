@@ -81,7 +81,7 @@ a:focus-visible{outline:2px solid var(--legal-text);outline-offset:4px;border-ra
   box-shadow:0 5px 22px rgba(20,24,28,.16),inset 0 1px 0 rgba(255,255,255,.95)
 }
 .legal-space{
-  position:fixed;z-index:0;inset:0;overflow:hidden;pointer-events:none;
+  position:fixed;z-index:0;inset:0;overflow:clip;pointer-events:none;
   perspective:1100px;transform-style:preserve-3d;
   background:
     radial-gradient(ellipse at 50% 112%,rgba(94,111,132,.13),transparent 42%),
@@ -259,7 +259,8 @@ a:focus-visible{outline:2px solid var(--legal-text);outline-offset:4px;border-ra
   .legal-footer small{grid-column:1}
 }
 @media(prefers-reduced-motion:reduce){
-  html{scroll-snap-type:none}\n  .legal-space__stars,.legal-space__nebula,.legal-space__horizon{transform:none!important;translate:none!important;rotate:none!important;scale:none!important}
+  html{scroll-snap-type:none}
+  .legal-space__stars,.legal-space__nebula,.legal-space__horizon{transform:none!important;translate:none!important;rotate:none!important;scale:none!important}
   .legal-scroll-rail__marker img{animation:none!important;opacity:1!important;transform:none!important}
   html{scroll-behavior:auto}
   *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}

@@ -126,7 +126,8 @@ test("legal documents use standalone, section-based space scrolling styles", () 
   assert.ok(legalCss.includes("animation:spaceNear 1ms linear both"));
   assert.ok(legalCss.includes("animation:legalRailTravel 1ms linear both"));
   assert.ok(legalCss.includes("@keyframes legalLogoBreath"));
-  assert.ok(!legalCss.includes("\\n  .legal-space__horizon"));
+  assert.ok(!legalCss.includes("\\n"));
+  assert.ok(legalCss.includes("overflow:clip"));
   assert.ok(legalCss.includes("brightness(0) invert(1)"));
   assert.ok(legalCss.includes(':root[data-theme="light"]'));
   assert.ok(legalCss.includes(":focus-visible"));
