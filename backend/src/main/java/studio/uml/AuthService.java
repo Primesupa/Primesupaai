@@ -50,6 +50,15 @@ public final class AuthService {
     private static final String TEST_FAIL_SECRET = "2x0000000000000000000000000000000AA";
     private static final Map<String, GoogleIdTokenVerifier> GOOGLE_VERIFIERS = new ConcurrentHashMap<>();
     private static final String OWNER_EMAIL = normalizeEmail(System.getenv().getOrDefault("PRIMESUPA_OWNER_EMAIL", "youbs4reall@gmail.com"));
+    static final String TERMS_VERSION = "2026-12-16";
+    static final String PRIVACY_VERSION = "2026-12-16";
+
+    static void validateRegistrationConsent(boolean termsAccepted, boolean privacyAccepted,
+                                             String termsVersion, String privacyVersion) {
+        if (!termsAccepted || !privacyAccepted || !TERMS_VERSION.equals(termsVersion)
+            || !PRIVACY_VERSION.equals(privacyVersion))
+            throw new AuthException("Please read and accept the current Terms of Service and Privacy Policy before creating an account.");
+    }
 
     public record User(String id, String email, String displayName, String picture, boolean emailVerified, String role, String status) {
         public User(String id, String email, String displayName, String picture, boolean emailVerified) {
@@ -116,6 +125,13 @@ public final class AuthService {
 
     public void register(String emailInput, String password, String name, String captcha, String ip,
                          String hostname) throws Exception {
+        register(emailInput, password, name, captcha, ip, hostname, false, false, "", "");
+    }
+
+    public void register(String emailInput, String password, String name, String captcha, String ip,
+                         String hostname, boolean termsAccepted, boolean privacyAccepted,
+                         String termsVersion, String privacyVersion) throws Exception {
+        validateRegistrationConsent(termsAccepted, privacyAccepted, termsVersion, privacyVersion);
         enforceRateLimit(ip);
         validateCaptcha(captcha, ip, hostname);
         requireEmailDelivery();
@@ -134,17 +150,22 @@ public final class AuthService {
             database.deletePendingRegistration(email);
             existingPending = null;
         }
-        if (existingPending == null) {
+        Document pending = existingPending;
+        if (pending == null) {
             byte[] salt = new byte[16];
             RANDOM.nextBytes(salt);
             byte[] hash = derive(password.toCharArray(), salt, ITERATIONS);
-            database.savePendingRegistration(new Document("_id", email).append("email", email)
+            pending = new Document("_id", email).append("email", email)
                 .append("displayName", displayName)
                 .append("passwordSalt", Base64.getEncoder().encodeToString(salt))
                 .append("passwordHash", Base64.getEncoder().encodeToString(hash))
                 .append("passwordIterations", ITERATIONS).append("createdAt", new Date())
-                .append("expiresAt", new Date(System.currentTimeMillis() + Duration.ofMinutes(30).toMillis())));
+                .append("expiresAt", new Date(System.currentTimeMillis() + Duration.ofMinutes(30).toMillis()));
         }
+        Date consentAcceptedAt = new Date();
+        pending.append("termsVersion", TERMS_VERSION).append("privacyVersion", PRIVACY_VERSION)
+            .append("termsAcceptedAt", consentAcceptedAt).append("privacyAcknowledgedAt", consentAcceptedAt);
+        database.savePendingRegistration(pending);
         try {
             sendCode(email, "verify", existingPending == null ? displayName
                 : existingPending.getString("displayName"));
@@ -170,6 +191,10 @@ public final class AuthService {
                 .append("passwordSalt", pending.getString("passwordSalt"))
                 .append("passwordHash", pending.getString("passwordHash"))
                 .append("passwordIterations", pending.getInteger("passwordIterations", ITERATIONS))
+                .append("termsVersion", pending.getString("termsVersion"))
+                .append("privacyVersion", pending.getString("privacyVersion"))
+                .append("termsAcceptedAt", pending.getDate("termsAcceptedAt"))
+                .append("privacyAcknowledgedAt", pending.getDate("privacyAcknowledgedAt"))
                 .append("createdAt", new Date()).append("updatedAt", new Date())
                 .append("authProviders", List.of("password"));
             try {
