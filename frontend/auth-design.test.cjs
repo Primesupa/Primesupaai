@@ -96,3 +96,18 @@ test("auth hero uses the approved concise product slogan",()=>{
  assert.match(auth,/Create clear diagrams and bring your ideas to life\./);
  assert.doesNotMatch(auth,/Your partner for diagrams, code and big ideas\./);
 });
+
+test("auth theme toggle is available before sign-in and shares the workspace theme preference",()=>{
+ assert.match(auth,/id="authThemeToggle"/);
+ assert.match(auth,/class="auth-theme-orb"/);
+ const app=fs.readFileSync(path.join(root,"app.js"),"utf8");
+ assert.match(app,/authThemeToggle\?\.addEventListener\("click"/);
+ assert.match(app,/localStorage\.setItem\("primesupa-theme", selected\)/);
+ assert.match(app,/authThemeToggle\.dataset\.theme = selected/);
+});
+test("workspace accent uses Primesupa orange in both themes",()=>{
+ const workspace=fs.readFileSync(path.join(root,"styles.css"),"utf8");
+ assert.match(workspace,/--color-accent:\s*#F6821F/i);
+ assert.match(workspace,/--accent-text:\s*#ffad6c/i);
+ assert.doesNotMatch(workspace,/--accent-text:\s*#1d9bf0/i);
+});

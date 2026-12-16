@@ -47,6 +47,7 @@ composerArea.insertBefore(draftStatus, composerArea.querySelector(".disclaimer")
 const workspace = document.querySelector(".workspace");
 const sendButton = document.querySelector(".send-button");
 const themeToggle = document.querySelector("#themeToggle");
+const authThemeToggle = document.querySelector("#authThemeToggle");
 const root = document.documentElement;
 const Startup = window.PrimesupaStartup;
 const serviceStatusDismiss=document.getElementById("serviceStatusDismiss");
@@ -75,13 +76,21 @@ function applyTheme(theme, persist = true) {
   root.dataset.theme = selected;
   const themeColor = document.querySelector('meta[name="theme-color"]');
   if (themeColor) themeColor.content = selected === "dark" ? "#000000" : "#fafaf9";
-  themeToggle.setAttribute("aria-label", selected === "dark" ? "Switch to light mode" : "Switch to dark mode");
+  const nextLabel = selected === "dark" ? "Switch to light mode" : "Switch to dark mode";
+  themeToggle?.setAttribute("aria-label", nextLabel);
+  if (authThemeToggle) {
+    authThemeToggle.dataset.theme = selected;
+    authThemeToggle.setAttribute("aria-label", nextLabel);
+    authThemeToggle.setAttribute("aria-pressed", String(selected === "light"));
+    authThemeToggle.querySelector(".auth-theme-label").textContent = selected === "dark" ? "Dark" : "Light";
+  }
   if (persist) { try { localStorage.setItem("primesupa-theme", selected); } catch (_) {} }
 }
 let savedTheme = null;
 try { savedTheme = localStorage.getItem("primesupa-theme"); } catch (_) {}
 applyTheme(savedTheme || "dark", !savedTheme);
 themeToggle.addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark", true));
+authThemeToggle?.addEventListener("click", () => applyTheme(root.dataset.theme === "dark" ? "light" : "dark", true));
 
 const routeLinks = document.querySelectorAll(".side-link[href]");
 function syncRouteNavigation() {

@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="/theme-init.js?v=20261213-ui-audit-1"></script>
-  <link rel="stylesheet" href="/styles.css?v=20261216-auth-brand-copy-1">
-  <link rel="stylesheet" href="/auth.css?v=20261216-auth-brand-copy-1">
+  <link rel="stylesheet" href="/styles.css?v=20261216-orange-theme-1">
+  <link rel="stylesheet" href="/auth.css?v=20261216-orange-theme-1">
   <link rel="stylesheet" href="/pdf-viewer.css?v=20261216-pdf-viewer-2">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
   <script src="/auth-motion.js?v=20261216-auth-art-1" defer></script>
@@ -290,6 +290,14 @@
   </section>
 
   <section class="auth-screen" id="authScreen" aria-label="Sign in to Primesupa">
+    <button class="auth-theme-toggle" id="authThemeToggle" type="button" aria-label="Switch to light mode" aria-pressed="false" title="Switch theme" data-theme="dark">
+      <span class="auth-theme-orb" aria-hidden="true">
+        <svg class="auth-theme-moon" viewBox="0 0 24 24"><path d="M20.2 15.1A8.5 8.5 0 0 1 8.9 3.8 8.8 8.8 0 1 0 20.2 15.1Z"/></svg>
+        <svg class="auth-theme-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.6"/><path d="M12 1.8v2.1m0 16.2v2.1M4.78 4.78l1.48 1.48m11.48 11.48 1.48 1.48M1.8 12h2.1m16.2 0h2.1M4.78 19.22l1.48-1.48M17.74 6.26l1.48-1.48"/></svg>
+      </span>
+      <span class="auth-theme-label">Dark</span>
+      <span class="auth-theme-track" aria-hidden="true"><span></span></span>
+    </button>
     <main class="auth-layout">
       <section class="auth-hero" aria-label="Welcome to Primesupa">
         <a class="auth-brand" href="/" aria-label="Primesupa home"><img src="/brand-mark.svg" alt=""><span>Primesupa</span></a>
