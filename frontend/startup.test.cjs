@@ -208,3 +208,20 @@ test("Fey-style sign-in keeps recovery, submit, and create-account controls in a
   assert.match(css, /\.auth-panel:after\s*\{/);
 });
 
+
+test("workspace uses the Privacy page's layered orbital backdrop", () => {
+ const fs = require("node:fs");
+ const path = require("node:path");
+ const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+ const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+ const motion = fs.readFileSync(path.join(__dirname, "workspace-space.js"), "utf8");
+ assert.match(html, /class="workspace-space" aria-hidden="true"/);
+ for (const layer of ["workspace-space__nebula", "workspace-space__stars--far", "workspace-space__stars--mid", "workspace-space__stars--near", "workspace-space__horizon"]) assert.ok(html.includes(layer), "missing orbital layer " + layer);
+ assert.match(html, /workspace-space\.js\?v=20261217-orbit-workspace-1/);
+ assert.match(css, /perspective:1100px/);
+ assert.match(css, /@keyframes workspaceStarDriftFar/);
+ assert.match(css, /:root\[data-theme="light"\] \.workspace-space/);
+ assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*?\.workspace-space__stars/);
+ assert.match(motion, /prefers-reduced-motion:\s*reduce/);
+ assert.match(motion, /pointermove/);
+});

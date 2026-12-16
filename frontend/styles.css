@@ -2673,3 +2673,122 @@ body:has(.legal-shell) .legal-shell {
     filter:none;
   }
 }
+
+
+/* Primesupa workspace visual language — warm auth accents over a quiet orbital field. */
+:root{
+  --workspace-accent:#F6821F;
+  --workspace-accent-bright:#ff9b45;
+  --workspace-accent-soft:rgba(246,130,31,.12);
+  --workspace-glass:rgba(18,17,16,.78);
+}
+:root[data-theme="light"]{
+  --workspace-accent:#b4530a;
+  --workspace-accent-bright:#c45c0a;
+  --workspace-accent-soft:rgba(180,83,10,.09);
+  --workspace-glass:rgba(250,249,247,.82);
+}
+.workspace-space{
+  position:fixed;z-index:0;inset:0;overflow:hidden;pointer-events:none;
+  perspective:1100px;transform-style:preserve-3d;
+  background:
+    radial-gradient(ellipse at 50% 105%,rgba(246,130,31,.075),transparent 42%),
+    radial-gradient(ellipse at 82% 12%,rgba(99,119,153,.12),transparent 34%),
+    radial-gradient(ellipse at 12% 68%,rgba(91,105,132,.08),transparent 38%),
+    #08090c;
+}
+.workspace-space__stars{position:absolute;inset:-18%;transform-style:preserve-3d;will-change:transform;pointer-events:none}
+.workspace-space__stars--far{
+  opacity:.34;transform:translate3d(0,0,-320px) scale(1.28);
+  background-image:
+    radial-gradient(1px 1px at 8% 14%,rgba(225,232,240,.72) 98%,transparent),
+    radial-gradient(1px 1px at 26% 66%,rgba(225,232,240,.54) 98%,transparent),
+    radial-gradient(1px 1px at 44% 29%,rgba(225,232,240,.6) 98%,transparent),
+    radial-gradient(1px 1px at 63% 78%,rgba(225,232,240,.48) 98%,transparent),
+    radial-gradient(1px 1px at 82% 18%,rgba(225,232,240,.66) 98%,transparent),
+    radial-gradient(1px 1px at 94% 55%,rgba(225,232,240,.5) 98%,transparent);
+  background-size:520px 470px;animation:workspaceStarDriftFar 110s linear infinite;
+}
+.workspace-space__stars--mid{
+  opacity:.38;transform:translate3d(0,0,-150px) scale(1.12);
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 32%,rgba(218,228,239,.68) 98%,transparent),
+    radial-gradient(1px 1px at 34% 84%,rgba(218,228,239,.55) 98%,transparent),
+    radial-gradient(1.5px 1.5px at 58% 12%,rgba(218,228,239,.58) 98%,transparent),
+    radial-gradient(1px 1px at 77% 61%,rgba(218,228,239,.62) 98%,transparent);
+  background-size:760px 680px;animation:workspaceStarDriftMid 76s linear infinite;
+}
+.workspace-space__stars--near{
+  opacity:.2;transform:translate3d(0,0,-35px) scale(1.02);
+  background-image:
+    radial-gradient(1px 1px at 18% 24%,rgba(236,241,246,.7) 98%,transparent),
+    radial-gradient(1px 1px at 49% 58%,rgba(236,241,246,.55) 98%,transparent),
+    radial-gradient(1px 1px at 88% 83%,rgba(236,241,246,.6) 98%,transparent);
+  background-size:310px 350px;animation:workspaceStarDriftNear 48s linear infinite;
+}
+.workspace-space__nebula{
+  position:absolute;inset:-10%;opacity:.58;transform:translate3d(0,0,-210px) scale(1.2);
+  background:
+    radial-gradient(ellipse at 22% 34%,rgba(86,105,128,.13),transparent 28%),
+    radial-gradient(ellipse at 74% 72%,rgba(108,111,122,.09),transparent 31%),
+    radial-gradient(ellipse at 52% 4%,rgba(246,130,31,.055),transparent 34%);
+  filter:blur(22px);will-change:transform;animation:workspaceNebula 36s ease-in-out infinite alternate;
+}
+.workspace-space__horizon{
+  position:absolute;left:50%;bottom:-66vw;width:min(116vw,1500px);aspect-ratio:1;
+  border:1px solid rgba(179,195,212,.12);border-radius:50%;
+  transform:translate3d(-50%,0,-100px) rotateX(74deg) scale(1.05);
+  box-shadow:0 -18px 70px rgba(104,128,153,.06),inset 0 18px 60px rgba(116,137,158,.04);
+  background:radial-gradient(ellipse at 50% 0%,rgba(120,143,168,.06),transparent 48%);
+  animation:workspaceHorizon 24s ease-in-out infinite alternate;
+}
+@keyframes workspaceStarDriftFar{from{background-position:0 0}to{background-position:-520px 470px}}
+@keyframes workspaceStarDriftMid{from{background-position:0 0}to{background-position:380px -340px}}
+@keyframes workspaceStarDriftNear{from{background-position:0 0}to{background-position:-310px -350px}}
+@keyframes workspaceNebula{from{transform:translate3d(-1.2%,.6%,-210px) scale(1.2)}to{transform:translate3d(1.4%,-.8%,-190px) scale(1.24)}}
+@keyframes workspaceHorizon{from{transform:translate3d(-50%,0,-100px) rotateX(74deg) scale(1.02)}to{transform:translate3d(-50%,-2%,-80px) rotateX(72deg) scale(1.08)}}
+.app-shell{position:relative;z-index:1}
+.sidebar{background:var(--workspace-glass);backdrop-filter:blur(24px) saturate(125%);-webkit-backdrop-filter:blur(24px) saturate(125%);border-right-color:rgba(180,185,194,.16)}
+.main-panel{background:transparent}
+.topbar{background:linear-gradient(180deg,var(--workspace-glass),transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.workspace{position:relative}
+.welcome-mark{
+  width:50px;height:50px;margin-bottom:24px;padding:5px;border-radius:15px;
+  background:linear-gradient(145deg,rgba(246,130,31,.18),rgba(246,130,31,.045));
+  box-shadow:0 0 0 1px rgba(246,130,31,.24),0 12px 42px rgba(246,130,31,.12);
+  object-fit:contain;
+}
+.welcome h1{font-family:var(--font-display);font-size:clamp(32px,3vw,42px);font-weight:400;letter-spacing:-.035em}
+.welcome-subtitle{font-size:14px;letter-spacing:.01em}
+.new-chat{border-color:rgba(246,130,31,.28);background:linear-gradient(110deg,rgba(246,130,31,.09),transparent 72%)}
+.new-chat:hover{border-color:rgba(246,130,31,.55);background:var(--workspace-accent-soft)}
+.side-link.selected{background:var(--workspace-accent-soft);box-shadow:inset 2px 0 var(--workspace-accent)}
+:root[data-theme="dark"] .side-link.selected{background:rgba(246,130,31,.12)}
+.starter-card,.composer{background:rgba(16,16,18,.68);border-color:rgba(190,195,205,.18);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+:root[data-theme="dark"] .composer{background:rgba(16,16,18,.76);border-color:rgba(190,195,205,.2)}
+.starter-card:hover{border-color:rgba(246,130,31,.42);background:rgba(246,130,31,.065)}
+.starter-icon{background:rgba(246,130,31,.1);color:var(--workspace-accent-bright)}
+.composer:focus-within{border-color:rgba(246,130,31,.56);box-shadow:0 0 0 3px rgba(246,130,31,.09),0 18px 52px rgba(0,0,0,.18)}
+.composer-context:focus-visible,.attach-button:focus-visible,.send-button:focus-visible{outline-color:var(--workspace-accent)}
+:root[data-theme="light"] .workspace-space{
+  background:
+    radial-gradient(ellipse at 50% 105%,rgba(246,130,31,.08),transparent 42%),
+    radial-gradient(ellipse at 82% 12%,rgba(99,119,153,.065),transparent 34%),
+    #f5f4f1;
+}
+:root[data-theme="light"] .workspace-space__stars{filter:invert(1);opacity:.13}
+:root[data-theme="light"] .workspace-space__nebula{opacity:.24}
+:root[data-theme="light"] .workspace-space__horizon{border-color:rgba(70,80,92,.1);box-shadow:0 -18px 70px rgba(70,80,92,.035)}
+:root[data-theme="light"] .sidebar{background:rgba(250,249,247,.82);border-right-color:rgba(70,70,65,.12)}
+:root[data-theme="light"] .topbar{background:linear-gradient(180deg,rgba(250,249,247,.9),transparent)}
+:root[data-theme="light"] .starter-card,:root[data-theme="light"] .composer{background:rgba(255,255,255,.76);border-color:rgba(50,50,45,.14)}
+:root[data-theme="light"] .welcome-mark{box-shadow:0 0 0 1px rgba(180,83,10,.2),0 12px 36px rgba(180,83,10,.08)}
+@media(max-width:760px){
+  .workspace-space__horizon{width:155vw;bottom:-88vw}
+  .workspace-space__nebula{opacity:.38}
+  .welcome-mark{width:46px;height:46px}
+  .sidebar{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .workspace-space__stars,.workspace-space__nebula,.workspace-space__horizon{animation:none;transition:none}
+}

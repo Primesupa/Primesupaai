@@ -1,0 +1,15 @@
+(()=>{"use strict";
+const layers=[...document.querySelectorAll(".workspace-space__stars,.workspace-space__nebula")];
+if(!layers.length)return;
+const media=window.matchMedia("(prefers-reduced-motion: reduce)");
+let pointerX=0,pointerY=0,frame=0,active=!document.hidden&&!media.matches;
+const apply=()=>{frame=0;if(!active)return;layers.forEach((layer,index)=>{const depth=(index+1)*.65;layer.style.translate=(pointerX*depth).toFixed(2)+"px "+(pointerY*depth).toFixed(2)+"px";});};
+const move=event=>{if(!active||!window.matchMedia("(min-width:760px)").matches)return;pointerX=Math.max(-10,Math.min(10,(event.clientX/window.innerWidth-.5)*16));pointerY=Math.max(-8,Math.min(8,(event.clientY/window.innerHeight-.5)*12));if(!frame)frame=requestAnimationFrame(apply);};
+const reset=()=>{pointerX=0;pointerY=0;if(!frame)frame=requestAnimationFrame(()=>{frame=0;layers.forEach(layer=>{layer.style.translate="";});});};
+const sync=()=>{active=!document.hidden&&!media.matches;if(!active)reset();};
+document.addEventListener("pointermove",move,{passive:true});
+document.addEventListener("pointerleave",reset,{passive:true});
+document.addEventListener("visibilitychange",sync);
+if(media.addEventListener)media.addEventListener("change",sync);else media.addListener(sync);
+sync();
+})();
