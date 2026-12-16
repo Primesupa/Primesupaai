@@ -169,3 +169,29 @@ test("login and signup share a stable heading anchor and stay inside their own c
  assert.match(stylesheet,/\.auth-screen \.auth-panel-content\s*\{[^}]*min-width:\s*0/s);
  assert.doesNotMatch(stylesheet,/!important/i);
 });
+
+
+test("signup requires separate, versioned acceptance of the Terms and Privacy Policy",()=>{
+ const app=fs.readFileSync(path.join(root,"app.js"),"utf8");
+ const authService=fs.readFileSync(path.join(root,"..","backend","src","main","java","studio","uml","AuthService.java"),"utf8");
+ const server=fs.readFileSync(path.join(root,"..","backend","src","main","java","studio","uml","ChatServer.java"),"utf8");
+ assert.match(auth,/id="authTermsAccepted" type="checkbox"/);
+ assert.match(auth,/id="authPrivacyAccepted" type="checkbox"/);
+ assert.match(auth,/I have read and agree to the/);
+ assert.match(auth,/I have read and acknowledge the/);
+ assert.match(auth,/href="\/terms" target="_blank"/);
+ assert.match(auth,/href="\/privacy" target="_blank"/);
+ assert.match(app,/termsAcceptedInput\.required=registerMode/);
+ assert.match(app,/privacyAcceptedInput\.required=registerMode/);
+ assert.match(app,/acceptTerms:termsAcceptedInput\.checked/);
+ assert.match(app,/acceptPrivacy:privacyAcceptedInput\.checked/);
+ assert.match(app,/termsVersion:legalDocumentVersion/);
+ assert.match(app,/privacyVersion:legalDocumentVersion/);
+ assert.match(server,/input\.path\("acceptTerms"\)\.asBoolean\(false\)/);
+ assert.match(server,/input\.path\("acceptPrivacy"\)\.asBoolean\(false\)/);
+ assert.match(authService,/validateRegistrationConsent\(termsAccepted, privacyAccepted, termsVersion, privacyVersion\)/);
+ assert.match(authService,/termsAcceptedAt/);
+ assert.match(authService,/privacyAcknowledgedAt/);
+ assert.match(css,/\.auth-screen \.auth-form>\.auth-consent/);
+ assert.match(css,/\.auth-screen \.auth-consent-item input/);
+});
