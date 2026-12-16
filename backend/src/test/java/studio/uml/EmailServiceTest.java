@@ -40,6 +40,22 @@ class EmailServiceTest {
         assertFalse(email.isConfigured());
     }
     @Test
+    void supportStatusEmailUsesBrandingEscapesTicketContentAndHasLifecycleCopy() {
+        String html = EmailService.supportStatusEmailHtml("<Alice>", "PS-ABC234",
+            "<script>alert(1)</script>", "new", "in_progress", "Our team is reviewing your request.");
+        assertTrue(html.contains("PRIMESUPA"));
+        assertTrue(html.contains("brand-mark.svg"));
+        assertTrue(html.contains("PS-ABC234"));
+        assertTrue(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
+        assertFalse(html.contains("<script>alert(1)</script>"));
+        assertTrue(html.contains("Please do not reply to this email."));
+        assertTrue(html.contains("Fleurbyte. All rights reserved."));
+        assertEquals("Waiting for your response", EmailService.supportStatusLabel("waiting_for_user"));
+        assertEquals("Resolved", EmailService.supportStatusLabel("resolved"));
+        assertEquals("Closed", EmailService.supportStatusLabel("closed"));
+    }
+
+    @Test
     void acceptsGmailStartTlsConfigurationOnPaidSmtpHosts() {
         EmailService email = new EmailService(Map.of(
             "EMAIL_PROVIDER", "smtp", "SMTP_HOST", "smtp.gmail.com", "SMTP_PORT", "587",

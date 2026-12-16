@@ -28,6 +28,7 @@ function doPost(event) {
     const to = String(payload.to || "").trim();
     const subject = cleanHeader_(payload.subject || "");
     const body = String(payload.body || "");
+    const htmlBody = String(payload.htmlBody || "");
     const senderName = cleanHeader_(payload.senderName || "Fleur Byte Team");
     const replyTo = String(payload.replyTo || "hello.fleurbyte@gmail.com").trim();
 
@@ -41,6 +42,7 @@ function doPost(event) {
       to: to,
       subject: subject,
       body: body,
+      htmlBody: htmlBody || undefined,
       name: senderName,
       replyTo: replyTo
     });

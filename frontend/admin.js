@@ -174,10 +174,11 @@
         head.append(el("b","",ticket.ticketId+" · "+(ticket.subject||"Support request")),el("span","admin-status",ticket.status||"new"));
         card.append(head,el("div","admin-ticket-meta",(ticket.category||"Other")+" · "+(ticket.name||"Unknown")+" · "+(ticket.email||"")+" · "+date(ticket.createdAt)),el("p","admin-ticket-message",ticket.message||"No message supplied."));
         const actions=el("div","admin-ticket-actions"),select=el("select","admin-inline-select");
-        ["new","in_progress","resolved"].forEach(status=>{const option=el("option","",status.replace("_"," "));option.value=status;option.selected=status===(ticket.status||"new");select.append(option);});
+        const statusLabels={new:"Open",in_progress:"In progress",waiting_for_user:"Waiting for user",resolved:"Resolved",closed:"Closed"};
+        Object.entries(statusLabels).forEach(([status,label])=>{const option=el("option","",label);option.value=status;option.selected=status===(ticket.status||"new");select.append(option);});
         select.setAttribute("aria-label","Status for "+ticket.ticketId);
         const save=el("button","admin-action-button","Update status");save.type="button";save.dataset.ticketId=ticket.ticketId;
-        save.addEventListener("click",async()=>{save.disabled=true;try{await request("/api/admin/support/"+encodeURIComponent(ticket.ticketId)+"/status",{method:"POST",body:JSON.stringify({status:select.value})});toast("Support ticket updated.");loadTickets();}catch(error){toast(error.message);save.disabled=false;}});
+        save.addEventListener("click",async()=>{save.disabled=true;try{const result=await request("/api/admin/support/"+encodeURIComponent(ticket.ticketId)+"/status",{method:"POST",body:JSON.stringify({status:select.value})});toast(result.emailNoticeDelayed?"Ticket updated; the email notification is delayed.":result.emailNoticeSent?"Ticket updated and requester notified.":result.statusChanged===false?"Ticket status is unchanged.":"Support ticket updated.");await loadTickets();}catch(error){toast(error.message);save.disabled=false;}});
         actions.append(select,save);card.append(actions);target.append(card);
       });
     }catch(error){target.replaceChildren(el("div","admin-empty",error.message));}

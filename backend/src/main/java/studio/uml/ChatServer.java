@@ -699,12 +699,35 @@ public final class ChatServer {
                 if (!suffix.matches("PS-[A-HJ-NP-Z2-9]{6}/status")) { sendError(x, 400, "Invalid support ticket identifier."); return; }
                 byte[] body = x.getRequestBody().readNBytes(16_385);
                 if (body.length > 16_384) { sendError(x, 413, "Request is too large."); return; }
+
                 String status = JSON.readTree(body).path("status").asText("");
-                if (!java.util.Set.of("new", "in_progress", "resolved").contains(status)) { sendError(x, 400, "Choose a valid support status."); return; }
+                if (!java.util.Set.of("new", "in_progress", "waiting_for_user", "resolved", "closed").contains(status)) {
+                    sendError(x, 400, "Choose a valid support status."); return;
+                }
                 String id = suffix.substring(0, suffix.length() - "/status".length());
-                if (!database.adminUpdateSupportStatus(id, status)) { sendError(x, 404, "Support ticket not found."); return; }
+                org.bson.Document previous = database.adminUpdateSupportStatus(id, status);
+                if (previous == null) { sendError(x, 404, "Support ticket not found."); return; }
+                String previousStatus = previous.getString("status") == null ? "new" : previous.getString("status");
+                boolean changed = !status.equals(previousStatus);
+                boolean emailNoticeSent = false;
+                boolean emailNoticeDelayed = false;
+                if (changed) {
+                    try {
+                        String recipient = previous.getString("email");
+                        if (recipient == null || recipient.isBlank()) throw new IllegalStateException("SUPPORT_RECIPIENT_MISSING");
+                        String noReply = System.getenv().getOrDefault("NO_REPLY_EMAIL", "").strip();
+                        new EmailService(System.getenv()).sendSupportStatusUpdate(recipient,
+                            previous.getString("name"), id, previous.getString("subject"), previousStatus, status, noReply);
+                        emailNoticeSent = true;
+                    } catch (Exception mailFailure) {
+                        emailNoticeDelayed = true;
+                        System.err.println("Support status email delayed (" + mailFailure.getClass().getSimpleName() + ").");
+                    }
+                }
                 database.recordAdminAudit(actor.id(), "support.ticket.status.changed:" + status, id);
-                send(x, 200, "{\"ok\":true}", "application/json"); return;
+                ObjectNode response = JSON.createObjectNode().put("ok", true).put("statusChanged", changed)
+                    .put("emailNoticeSent", emailNoticeSent).put("emailNoticeDelayed", emailNoticeDelayed);
+                send(x, 200, JSON.writeValueAsString(response), "application/json"); return;
             }
             sendError(x, 404, "Administrative endpoint not found.");
         } catch (Exception failure) {
