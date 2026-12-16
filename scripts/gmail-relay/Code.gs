@@ -34,7 +34,7 @@ function doPost(event) {
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) ||
         !subject || subject.length > 180 || !body || body.length > 8000 ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo)) {
+        (replyTo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(replyTo))) {
       return json_({ ok: false, error: "invalid_message" });
     }
 
