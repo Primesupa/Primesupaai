@@ -2792,3 +2792,41 @@ body:has(.legal-shell) .legal-shell {
 @media(prefers-reduced-motion:reduce){
   .workspace-space__stars,.workspace-space__nebula,.workspace-space__horizon{animation:none;transition:none}
 }
+
+
+/* A deeper, more dimensional universe behind the live chat workspace. */
+.workspace-space__dust{position:absolute;inset:-24%;pointer-events:none;opacity:.42;will-change:transform;background-image:
+ radial-gradient(1px 1px at 4% 18%,rgba(240,245,255,.72) 98%,transparent),radial-gradient(1.2px 1.2px at 13% 72%,rgba(211,226,248,.66) 98%,transparent),radial-gradient(1px 1px at 22% 41%,rgba(255,255,255,.58) 98%,transparent),radial-gradient(1.4px 1.4px at 31% 9%,rgba(255,225,198,.7) 98%,transparent),radial-gradient(1px 1px at 39% 84%,rgba(226,235,248,.6) 98%,transparent),radial-gradient(1.2px 1.2px at 48% 28%,rgba(255,255,255,.72) 98%,transparent),radial-gradient(1px 1px at 57% 66%,rgba(202,219,245,.58) 98%,transparent),radial-gradient(1.4px 1.4px at 66% 15%,rgba(255,220,188,.62) 98%,transparent),radial-gradient(1px 1px at 74% 91%,rgba(255,255,255,.58) 98%,transparent),radial-gradient(1.2px 1.2px at 83% 44%,rgba(218,230,248,.7) 98%,transparent),radial-gradient(1px 1px at 93% 24%,rgba(255,255,255,.62) 98%,transparent);
+ background-size:620px 580px;animation:workspaceDustDrift 64s linear infinite,workspaceDustBreath 9s ease-in-out infinite alternate}
+.workspace-space__nebula{opacity:.72;background:radial-gradient(ellipse at 18% 28%,rgba(67,91,142,.19),transparent 31%),radial-gradient(ellipse at 78% 66%,rgba(91,74,126,.15),transparent 34%),radial-gradient(ellipse at 52% 8%,rgba(246,130,31,.09),transparent 32%),radial-gradient(ellipse at 48% 82%,rgba(54,110,137,.10),transparent 38%);filter:blur(30px) saturate(1.18)}
+.workspace-space__stars--far{opacity:.42;background-image:
+ radial-gradient(1px 1px at 8% 14%,rgba(225,232,240,.72) 98%,transparent),radial-gradient(1px 1px at 26% 66%,rgba(225,232,240,.54) 98%,transparent),radial-gradient(1px 1px at 44% 29%,rgba(225,232,240,.6) 98%,transparent),radial-gradient(1px 1px at 63% 78%,rgba(225,232,240,.48) 98%,transparent),radial-gradient(1px 1px at 82% 18%,rgba(225,232,240,.66) 98%,transparent),radial-gradient(1px 1px at 94% 55%,rgba(225,232,240,.5) 98%,transparent),radial-gradient(1px 1px at 17% 92%,rgba(255,225,198,.52) 98%,transparent),radial-gradient(1px 1px at 71% 42%,rgba(226,235,248,.56) 98%,transparent)}
+.workspace-space__stars--mid{opacity:.46}
+.workspace-space__stars--near{opacity:.26}
+.workspace-space__comets{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.workspace-space__comets:before,.workspace-space__comets:after{content:"";position:absolute;width:190px;height:1.5px;border-radius:50%;background:linear-gradient(90deg,transparent,rgba(188,211,255,.18) 38%,rgba(255,255,255,.95));box-shadow:0 0 8px rgba(199,220,255,.52),0 0 22px rgba(137,174,235,.2);opacity:0;transform-origin:center;will-change:transform,opacity}
+.workspace-space__comets:before{top:15%;left:-220px;transform:rotate(24deg);animation:workspaceCometOne 23s cubic-bezier(.2,.55,.35,1) infinite}
+.workspace-space__comets:after{top:62%;right:-220px;transform:rotate(204deg);animation:workspaceCometTwo 29s cubic-bezier(.2,.55,.35,1) 8s infinite}
+@keyframes workspaceDustDrift{from{background-position:0 0}to{background-position:-620px 580px}}
+@keyframes workspaceDustBreath{from{opacity:.26}to{opacity:.5}}
+@keyframes workspaceCometOne{0%,8%{opacity:0;transform:translate3d(0,0,0) rotate(24deg) scaleX(.35)}10%{opacity:.82}18%{opacity:0;transform:translate3d(120vw,48vh,0) rotate(24deg) scaleX(1)}100%{opacity:0;transform:translate3d(120vw,48vh,0) rotate(24deg) scaleX(1)}}
+@keyframes workspaceCometTwo{0%,9%{opacity:0;transform:translate3d(0,0,0) rotate(204deg) scaleX(.35)}11%{opacity:.6}19%{opacity:0;transform:translate3d(-120vw,-42vh,0) rotate(204deg) scaleX(1)}100%{opacity:0;transform:translate3d(-120vw,-42vh,0) rotate(204deg) scaleX(1)}}
+.cosmic-arrival-layer{position:fixed;inset:0;z-index:24;overflow:hidden;pointer-events:none;contain:layout style}
+.cosmic-arrival-star{position:absolute;top:0;left:0;width:24px;height:24px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.98) 0 8%,rgba(255,226,185,.94) 18%,rgba(246,130,31,.58) 42%,transparent 72%);filter:drop-shadow(0 0 5px rgba(255,255,255,.9)) drop-shadow(0 0 13px rgba(246,130,31,.88)) drop-shadow(0 0 30px rgba(246,130,31,.4));will-change:transform,opacity}
+.cosmic-arrival-star:before{content:"";position:absolute;inset:5px;border-radius:50%;background:linear-gradient(135deg,#fff 0%,#fff7e9 38%,#ffc17d 72%,#f6821f 100%);clip-path:polygon(50% 0,61% 37%,100% 50%,61% 63%,50% 100%,39% 63%,0 50%,39% 37%);box-shadow:0 0 14px rgba(255,255,255,.9)}
+.cosmic-arrival-star:after{content:"";position:absolute;left:-116px;top:11px;width:116px;height:2px;border-radius:50%;background:linear-gradient(90deg,transparent,rgba(246,130,31,.05),rgba(255,213,164,.22),rgba(255,255,255,.94));filter:blur(.7px);transform:rotate(var(--arrival-angle));transform-origin:right center}
+.assistant-message-mark.cosmic-impact{animation:cosmicLogoImpact 760ms cubic-bezier(.16,1,.3,1) both}
+.message.assistant.cosmic-arrival-impact .message-meta{animation:cosmicMessageImpact 760ms ease-out both}
+.message.assistant.cosmic-response-enter{animation:cosmicResponseEnter 680ms cubic-bezier(.2,.8,.2,1) both}
+@keyframes cosmicLogoImpact{0%{filter:drop-shadow(0 0 0 rgba(246,130,31,0));transform:scale(1)}26%{filter:drop-shadow(0 0 13px rgba(255,255,255,.95)) drop-shadow(0 0 25px rgba(246,130,31,.95));transform:scale(1.28)}58%{filter:drop-shadow(0 0 9px rgba(246,130,31,.62));transform:scale(.96)}100%{filter:drop-shadow(0 0 0 rgba(246,130,31,0));transform:scale(1)}}
+@keyframes cosmicMessageImpact{0%{filter:drop-shadow(0 0 0 rgba(246,130,31,0))}35%{filter:drop-shadow(0 0 20px rgba(246,130,31,.24))}100%{filter:drop-shadow(0 0 0 rgba(246,130,31,0))}}
+@keyframes cosmicResponseEnter{from{opacity:0;transform:translate3d(0,9px,0);filter:blur(3px)}to{opacity:1;transform:translate3d(0,0,0);filter:blur(0)}}
+:root[data-theme="light"] .workspace-space__dust{opacity:.16}
+:root[data-theme="light"] .workspace-space__comets{opacity:.3}
+:root[data-theme="light"] .cosmic-arrival-star{filter:drop-shadow(0 0 5px rgba(255,255,255,.95)) drop-shadow(0 0 13px rgba(246,130,31,.8))}
+@media(max-width:760px){.workspace-space__dust{opacity:.28}.workspace-space__comets:before,.workspace-space__comets:after{width:132px}.cosmic-arrival-star{transform-origin:center}}
+@media(prefers-reduced-motion:reduce){
+ .workspace-space__dust,.workspace-space__comets:before,.workspace-space__comets:after{animation:none}
+ .cosmic-arrival-layer{display:none}
+ .assistant-message-mark.cosmic-impact,.message.assistant.cosmic-arrival-impact .message-meta,.message.assistant.cosmic-response-enter{animation:none}
+}
