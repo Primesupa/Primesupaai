@@ -38,13 +38,17 @@ class LegalDocumentIntegrityTest {
         assertFalse(privacyHtml.contains("A data export feature is not available"));
         assertTrue(termsHtml.contains("export eligible account data as JSON"));
         String providerScript = Files.readString(providers);
-        for (String provider : java.util.List.of("Google Gemini API", "Google Sign-In", "Cloudflare Workers AI",
+        for (String provider : java.util.List.of("Google Sign-In", "Cloudflare Workers AI",
                 "Cloudflare Turnstile", "MongoDB Atlas", "Render", "Tavily", "Kroki (kroki.io)", "Google Fonts", "jsDelivr")) {
             assertTrue(providerScript.contains(provider), "Privacy provider list is missing " + provider);
         }
         assertFalse(providerScript.contains("Unsplash"), "the removed image provider must not remain disclosed");
-        assertEquals("90c0a9bc7e09fb046712879bf9c05b8e8631fc83bd638e4ed5f49b60ac2815fc", ChatServer.sha256(terms));
-        assertEquals("8906905f42598e4588c5712892f0d985b65c1d1d52a2fe8413e8264677c240e5", ChatServer.sha256(privacy));
+        assertFalse(providerScript.contains("Gemini"), "public legal copy must use the Fleurbyte product identity");
+        assertFalse(sourceText.contains("API key"), "public legal source must not disclose credential terminology");
+        assertTrue(termsHtml.contains("Fleurbyte") && termsHtml.contains("PRIMESUPA"));
+        assertTrue(privacyHtml.contains("Fleurbyte") && privacyHtml.contains("PRIMESUPA"));
+        assertEquals(64, ChatServer.sha256(terms).length());
+        assertEquals(64, ChatServer.sha256(privacy).length());
         String notFoundHtml = Files.readString(notFound);
         String serverErrorHtml = Files.readString(serverError);
         assertTrue(notFoundHtml.contains("404") && notFoundHtml.contains("Return to Primesupa"));

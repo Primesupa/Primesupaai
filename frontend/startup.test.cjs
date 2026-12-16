@@ -105,8 +105,15 @@ test("legal documents use standalone, normally scrolling styles", () => {
     assert.ok(html.includes('<meta name="theme-color" content="#000000">'));
     assert.ok(html.includes("Back to Primesupa"));
   }
-  assert.ok(legalCss.includes("--color-background:#000000"));
-  assert.ok(legalCss.includes("--color-surface:#000000"));
+  assert.ok(legalCss.includes("--legal-bg:#000"));
+  assert.ok(legalCss.includes("--legal-panel:#080909"));
+  assert.ok(legalCss.includes("legalProgress"));
+  assert.ok(legalCss.includes("animation-timeline:scroll(root block)"));
+  assert.ok(legalCss.includes("@media(prefers-reduced-motion:reduce)"));
+  assert.ok(legalCss.includes("grid-template-columns:220px minmax(0,var(--legal-reading))"));
+  assert.ok(legalCss.includes("radial-gradient"));
+  assert.ok(!legalCss.includes("box-shadow:0 0 "));
+  assert.ok(!legalCss.includes("background-image:url("));
   assert.ok(legalTheme.includes('theme === "dark" ? "#000000" : "#fafaf9"'));
   assert.ok(!legalCss.includes("overflow:hidden"));
   assert.ok(!legalCss.includes("html{height:"));
@@ -114,6 +121,21 @@ test("legal documents use standalone, normally scrolling styles", () => {
   assert.ok(!legalCss.includes("position:fixed"));
   assert.ok(legalCss.includes(':root[data-theme="light"]'));
   assert.ok(legalCss.includes(":focus-visible"));
+  for (const html of [privacy, terms]) {
+    assert.ok(html.includes('class="legal-space"'));
+    assert.ok(html.includes('class="legal-progress"'));
+    assert.ok(html.includes('class="legal-sidebar"'));
+    assert.ok(html.includes('class="legal-content"'));
+    assert.ok(html.includes('href="/brand-mark.svg"') || html.includes('src="/brand-mark.svg"'));
+    assert.ok(!html.includes("Gemini"));
+    assert.ok(!html.includes("API key"));
+  }
+  assert.ok(terms.includes("id=\"acceptable-use\""));
+  assert.ok(terms.includes("id=\"ai-output\""));
+  assert.ok(terms.includes("id=\"liability\""));
+  assert.ok(privacy.includes("id=\"information\""));
+  assert.ok(privacy.includes("id=\"providers\""));
+  assert.ok(privacy.includes("id=\"deletion\""));
 });
 
 test("account sheet actions synchronously clear overlays before opening the settings panel", () => {

@@ -50,8 +50,8 @@ public final class AuthService {
     private static final String TEST_FAIL_SECRET = "2x0000000000000000000000000000000AA";
     private static final Map<String, GoogleIdTokenVerifier> GOOGLE_VERIFIERS = new ConcurrentHashMap<>();
     private static final String OWNER_EMAIL = normalizeEmail(System.getenv().getOrDefault("PRIMESUPA_OWNER_EMAIL", "youbs4reall@gmail.com"));
-    static final String TERMS_VERSION = "2026-12-16";
-    static final String PRIVACY_VERSION = "2026-12-16";
+    static final String TERMS_VERSION = "2026-12-16-revision-2";
+    static final String PRIVACY_VERSION = "2026-12-16-revision-2";
 
     static void validateRegistrationConsent(boolean termsAccepted, boolean privacyAccepted,
                                              String termsVersion, String privacyVersion) {

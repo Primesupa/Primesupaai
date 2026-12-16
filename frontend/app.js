@@ -2568,7 +2568,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   const authConsent=document.querySelector("#authConsent");
   const termsAcceptedInput=document.querySelector("#authTermsAccepted");
   const privacyAcceptedInput=document.querySelector("#authPrivacyAccepted");
-  const legalDocumentVersion="2026-12-16";
+  const legalDocumentVersion="2026-12-16-revision-2";
   function setAuthStartupWaiting(waiting,showRetry=false){
     if(authStartupStatus)authStartupStatus.hidden=!waiting;
     if(authStartupMessage)authStartupMessage.textContent=showRetry
