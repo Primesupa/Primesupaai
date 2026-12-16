@@ -2421,3 +2421,29 @@
   }
 }
 
+
+
+/* Final polish: branded panel, clear primary action, and always-visible legal links. */
+.auth-screen .auth-panel-content { flex-direction:column; justify-content:center; align-items:stretch; gap:clamp(22px,4vh,34px); }
+.auth-screen .auth-panel-brand { position:relative; z-index:1; display:flex; align-items:center; justify-content:center; gap:10px; color:var(--a-text); text-decoration:none; font:500 20px/1 Newsreader,Georgia,serif; letter-spacing:-.02em; }
+.auth-screen .auth-panel-brand img { display:block; width:42px; height:23px; object-fit:contain; filter:brightness(0) invert(1); }
+.auth-screen:is(:root[data-theme="light"] *) .auth-panel-brand img { filter:none; }
+.auth-screen .auth-card { margin:0; }
+.auth-screen .auth-actions .auth-submit { display:flex; align-items:center; justify-content:center; width:100%; min-width:0; height:48px; min-height:48px; padding:0 48px; border:1px solid rgba(255,255,255,.16); border-radius:999px; background:linear-gradient(135deg,#f58b36,#e36c1e); color:#17120e; box-shadow:0 10px 28px rgba(224,105,12,.24),inset 0 1px rgba(255,255,255,.32); font:650 14px/1 Inter,system-ui,sans-serif; letter-spacing:0; text-transform:none; cursor:pointer; transition:transform .18s ease,box-shadow .18s ease,filter .18s ease; }
+.auth-screen .auth-actions .auth-submit:after { content:"→"; position:absolute; right:18px; display:block; color:currentColor; font:500 18px/1 Inter,system-ui,sans-serif; }
+.auth-screen .auth-actions .auth-submit:hover:not(:disabled) { transform:translateY(-1px); filter:brightness(1.06); box-shadow:0 13px 32px rgba(224,105,12,.32),inset 0 1px rgba(255,255,255,.36); }
+.auth-screen .auth-actions .auth-submit:disabled { opacity:.58; cursor:wait; }
+.auth-screen .auth-panel-footer { display:none; }
+.auth-screen .auth-legal-links { position:absolute; z-index:2; right:clamp(22px,3vw,40px); bottom:24px; display:flex; align-items:center; gap:10px; color:var(--a-muted); font:400 11px/1.4 Inter,system-ui,sans-serif; }
+.auth-screen .auth-legal-links a,.auth-screen .auth-legal-links a:visited { color:var(--a-muted); text-decoration:none; text-underline-offset:3px; transition:color .16s ease; }
+.auth-screen .auth-legal-links a:hover,.auth-screen .auth-legal-links a:focus-visible { color:var(--a-text); text-decoration:underline; }
+.auth-screen .auth-legal-links span { color:var(--a-orange); }
+.auth-screen .auth-loading-brand { display:grid; justify-items:center; gap:12px; color:var(--a-text); font:500 17px/1 Newsreader,Georgia,serif; letter-spacing:.01em; }
+.auth-screen .auth-loading-mark { width:112px; height:60px; filter:drop-shadow(0 0 18px rgba(217,120,45,.28)); }
+@media(max-width:700px) {
+ .auth-screen .auth-panel-content { gap:22px; }
+ .auth-screen .auth-panel-brand { font-size:18px; }
+ .auth-screen .auth-legal-links { right:22px; bottom:max(18px,env(safe-area-inset-bottom)); left:22px; justify-content:flex-end; font-size:10px; }
+ .auth-screen .auth-switch { bottom:calc(max(24px,env(safe-area-inset-bottom)) + 30px); }
+ .auth-screen .auth-panel { padding-bottom:112px; }
+}

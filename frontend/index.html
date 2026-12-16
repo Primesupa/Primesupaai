@@ -316,7 +316,11 @@
           <span class="auth-tab-indicator" aria-hidden="true"></span>
         </nav>
         <div class="auth-panel-content">
-                  <div class="auth-card" id="authCard">
+                  <a class="auth-panel-brand" href="/" aria-label="Primesupa home">
+            <img src="/brand-mark.svg" alt="">
+            <span>Primesupa</span>
+          </a>
+          <div class="auth-card" id="authCard">
           <div class="auth-card-heading">
             <h2 id="authHeading">Login to Primesupa</h2>
             <p class="auth-intro" id="authIntro">Enter your email and password, or continue with Google.</p>
@@ -421,12 +425,18 @@
 
         </div>
                   <p class="auth-switch" hidden><span id="authSwitchText">Don't have an account yet?</span> <button id="authSwitch" type="button" disabled>Create an account</button></p>
+        <nav class="auth-legal-links" aria-label="Legal information">
+          <a href="/privacy">Privacy Policy</a><span aria-hidden="true">·</span><a href="/terms">Terms of Service</a>
+        </nav>
       </section>
         </div>
       </section>
     </main>
     <section class="auth-loading" id="authLoading" role="status" aria-live="polite" aria-label="Signing in to Primesupa" hidden>
-      <img class="auth-loading-mark" src="/brand-mark.svg" alt="Primesupa" width="58" height="58">
+      <div class="auth-loading-brand">
+        <img class="auth-loading-mark" src="/brand-mark.svg" alt="" width="112" height="60">
+        <span>Primesupa</span>
+      </div>
     </section>
   </section>
 

@@ -147,6 +147,16 @@ test("auth loading screen is a minimal animated Primesupa mark",()=>{
  assert.match(stylesheet,/prefers-reduced-motion:\s*reduce[\s\S]*?\.auth-screen \.auth-loading-mark/);
 });
 
+test("primary auth action remains a labeled button and legal links stay visible",()=>{
+ assert.match(auth,/id="authSubmit"[^>]*>Sign in<\/button>/);
+ assert.match(auth,/class="auth-panel-brand"[\s\S]*?src="\/brand-mark\.svg"/);
+ assert.match(auth,/class="auth-legal-links"[\s\S]*?href="\/privacy"[\s\S]*?href="\/terms"/);
+ const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
+ assert.match(stylesheet,/\.auth-screen \.auth-actions \.auth-submit:after\s*\{[^}]*content:"→"/);
+ assert.match(stylesheet,/\.auth-screen \.auth-actions \.auth-submit\s*\{[^}]*width:100%/s);
+ assert.match(stylesheet,/\.auth-screen \.auth-legal-links\s*\{[^}]*position:absolute/s);
+ assert.match(stylesheet,/\.auth-screen \.auth-loading-brand[\s\S]*?\.auth-loading-mark/);
+});
 test("auth hero headline is deliberately positioned and softly revealed",()=>{
  const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
  assert.match(stylesheet,/\.auth-screen \.auth-story\s*\{[^}]*margin-top:\s*clamp\(92px,14vh,150px\)/s);
