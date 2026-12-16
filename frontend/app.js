@@ -2658,8 +2658,9 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       loginTab.classList.toggle("is-active",!registerMode);signupTab.classList.toggle("is-active",registerMode);
       loginTab.setAttribute("aria-selected",String(!registerMode));signupTab.setAttribute("aria-selected",String(registerMode));
     }
-    heading.textContent=registerMode?"Create your account":"Sign in to Primesupa";
-    intro.textContent=registerMode?"Create a secure account for your Primesupa workspace.":"Continue to your workspace.";
+    heading.textContent=registerMode?"Welcome to Primesupa":"Login to Primesupa";
+    intro.textContent=registerMode?"Enter your details to create a secure Primesupa account.":"Enter your email and password, or continue with Google.";
+
     nameWrap.hidden=!registerMode;authNameInput.required=registerMode;
     passwordInput.autocomplete=registerMode?"new-password":"current-password";
     passwordInput.minLength=registerMode?12:1;
