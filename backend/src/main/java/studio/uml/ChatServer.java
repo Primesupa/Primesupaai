@@ -550,6 +550,7 @@ public final class ChatServer {
         registerContext(server,"/api/data-export", this::exportData);
         registerContext(server,"/api/support", this::support);
         registerContext(server,"/api/usage", this::usage);
+        registerContext(server,"/api/admin", this::adminApi);
         registerContext(server,"/api/memories", this::memories);
         registerContext(server,"/", this::staticFiles);
         this.httpExecutor = createHttpExecutor(12, 64);
@@ -565,6 +566,122 @@ public final class ChatServer {
         if (titleExecutor != null) titleExecutor.shutdownNow();
     }
 
+
+    private void adminApi(HttpExchange x) throws IOException {
+        if (authService == null || !database.isSchemaReady()) { sendError(x, 503, "Administration is temporarily unavailable."); return; }
+        try {
+            AuthService.User actor = authService.authenticate(cookie(x, "primesupa_session"));
+            if (actor == null) { sendError(x, 401, "Sign in to continue."); return; }
+            String path = x.getRequestURI().getPath();
+            String method = x.getRequestMethod().toUpperCase(java.util.Locale.ROOT);
+            if ("/api/admin/overview".equals(path) && "GET".equals(method)) {
+                if (!AdminAccessControl.allows(actor, AdminAccessControl.Permission.VIEW_OVERVIEW)) { sendError(x, 403, "You do not have permission to view platform analytics."); return; }
+                ObjectNode out = JSON.createObjectNode().put("users", database.adminCountUsers())
+                    .put("administrators", database.adminCountAdmins())
+                    .put("activeSessions", database.adminCountActiveSessions(new java.util.Date()))
+                    .put("conversations", database.adminCountConversations())
+                    .put("images", database.adminCountImages()).put("pdfs", database.adminCountPdfs())
+                    .put("supportTickets", database.adminCountSupportTickets());
+                send(x, 200, JSON.writeValueAsString(out), "application/json"); return;
+            }
+            if ("/api/admin/users".equals(path) && "GET".equals(method)) {
+                if (!AdminAccessControl.allows(actor, AdminAccessControl.Permission.VIEW_USERS)) { sendError(x, 403, "You do not have permission to view accounts."); return; }
+                String query = adminQueryParameter(x.getRequestURI().getRawQuery(), "q");
+                var items = JSON.createArrayNode();
+                for (org.bson.Document d : database.adminListUsers(query, 100)) {
+                    items.add(JSON.createObjectNode().put("id", d.getString("_id"))
+                        .put("email", d.getString("email")).put("displayName", d.getString("displayName"))
+                        .put("picture", d.getString("picture")).put("emailVerified", d.getBoolean("emailVerified", false))
+                        .put("role", d.getString("role") == null ? "USER" : d.getString("role"))
+                        .put("status", d.getString("status") == null ? "ACTIVE" : d.getString("status"))
+                        .put("createdAt", dateMillis(d.get("createdAt"))));
+                }
+                send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().set("users", items)), "application/json"); return;
+            }
+            if (path.startsWith("/api/admin/users/") && "POST".equals(method)) {
+                if (!sameOrigin(x) || !validCsrf(x)) { sendError(x, 403, "Request verification failed. Refresh and try again."); return; }
+                String suffix = path.substring("/api/admin/users/".length());
+                String[] parts = suffix.split("/", -1);
+                if (parts.length != 2 || !parts[0].matches("[a-fA-F0-9-]{36}")) { sendError(x, 400, "Invalid account identifier."); return; }
+                org.bson.Document target = database.findUserById(parts[0]);
+                if (target == null) { sendError(x, 404, "Account not found."); return; }
+                if ("SUPER_ADMIN".equals(target.getString("role")) || AuthService.isOwnerEmail(target.getString("email"))) { sendError(x, 403, "The platform owner account is protected."); return; }
+                byte[] body = x.getRequestBody().readNBytes(16_385);
+                if (body.length > 16_384) { sendError(x, 413, "Request is too large."); return; }
+                JsonNode input = JSON.readTree(body);
+                if ("role".equals(parts[1])) {
+                    if (!AdminAccessControl.allows(actor, AdminAccessControl.Permission.MANAGE_ROLES)) { sendError(x, 403, "Only the Super Admin can change roles."); return; }
+                    String role = input.path("role").asText("");
+                    if (!AdminAccessControl.assignableRole(role)) { sendError(x, 400, "Choose a valid assignable role."); return; }
+                    if (!database.adminUpdateRole(parts[0], role)) { sendError(x, 409, "The account role could not be changed."); return; }
+                    database.recordAdminAudit(actor.id(), "account.role.changed:" + role, parts[0]);
+                    send(x, 200, "{\"ok\":true}", "application/json"); return;
+                }
+                if ("status".equals(parts[1])) {
+                    if (!AdminAccessControl.allows(actor, AdminAccessControl.Permission.MANAGE_ACCOUNTS)) { sendError(x, 403, "Only the Super Admin can suspend accounts."); return; }
+                    String status = input.path("status").asText("");
+                    if (!java.util.Set.of("ACTIVE", "SUSPENDED").contains(status)) { sendError(x, 400, "Choose a valid account status."); return; }
+                    if (!database.adminUpdateStatus(parts[0], status)) { sendError(x, 409, "The account status could not be changed."); return; }
+                    database.recordAdminAudit(actor.id(), "account.status.changed:" + status, parts[0]);
+                    send(x, 200, "{\"ok\":true}", "application/json"); return;
+                }
+                sendError(x, 404, "Administrative action not found."); return;
+            }
+            if ("/api/admin/audit".equals(path) && "GET".equals(method)) {
+                if (!AdminAccessControl.allows(actor, AdminAccessControl.Permission.VIEW_AUDIT)) { sendError(x, 403, "You do not have permission to view audit logs."); return; }
+                var items = JSON.createArrayNode();
+                for (org.bson.Document d : database.adminListAudit(100)) items.add(JSON.createObjectNode()
+                    .put("id", String.valueOf(d.get("_id"))).put("actorId", d.getString("actorId"))
+                    .put("action", d.getString("action")).put("targetId", d.getString("targetId"))
+                    .put("createdAt", dateMillis(d.get("createdAt"))));
+                send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().set("events", items)), "application/json"); return;
+            }
+            if ("/api/admin/support".equals(path) && "GET".equals(method)) {
+                if (!AdminAccessControl.allows(actor, AdminAccessControl.Permission.VIEW_SUPPORT)) { sendError(x, 403, "You do not have permission to view support requests."); return; }
+                database.recordAdminAudit(actor.id(), "support.queue.viewed", "*");
+                var items = JSON.createArrayNode();
+                for (org.bson.Document d : database.adminListSupportTickets(100)) items.add(JSON.createObjectNode()
+                    .put("ticketId", d.getString("ticketId")).put("ownerId", d.getString("ownerId"))
+                    .put("name", d.getString("name")).put("email", d.getString("email"))
+                    .put("category", d.getString("category")).put("subject", d.getString("subject"))
+                    .put("message", d.getString("message")).put("status", d.getString("status"))
+                    .put("createdAt", dateMillis(d.get("createdAt"))));
+                send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().set("tickets", items)), "application/json"); return;
+            }
+            if (path.startsWith("/api/admin/support/") && "POST".equals(method)) {
+                if (!AdminAccessControl.allows(actor, AdminAccessControl.Permission.MANAGE_SUPPORT)) { sendError(x, 403, "You do not have permission to update support requests."); return; }
+                if (!sameOrigin(x) || !validCsrf(x)) { sendError(x, 403, "Request verification failed. Refresh and try again."); return; }
+                String suffix = path.substring("/api/admin/support/".length());
+                if (!suffix.matches("PS-[A-HJ-NP-Z2-9]{6}/status")) { sendError(x, 400, "Invalid support ticket identifier."); return; }
+                byte[] body = x.getRequestBody().readNBytes(16_385);
+                if (body.length > 16_384) { sendError(x, 413, "Request is too large."); return; }
+                String status = JSON.readTree(body).path("status").asText("");
+                if (!java.util.Set.of("new", "in_progress", "resolved").contains(status)) { sendError(x, 400, "Choose a valid support status."); return; }
+                String id = suffix.substring(0, suffix.length() - "/status".length());
+                if (!database.adminUpdateSupportStatus(id, status)) { sendError(x, 404, "Support ticket not found."); return; }
+                database.recordAdminAudit(actor.id(), "support.ticket.status.changed:" + status, id);
+                send(x, 200, "{\"ok\":true}", "application/json"); return;
+            }
+            sendError(x, 404, "Administrative endpoint not found.");
+        } catch (Exception failure) {
+            System.err.println("Admin request failed (" + failure.getClass().getSimpleName() + ").");
+            sendError(x, 503, "The administrative request could not be completed. Please retry.");
+        }
+    }
+
+    private static String adminQueryParameter(String query, String name) {
+        if (query == null || query.isBlank()) return "";
+        for (String part : query.split("&")) {
+            String[] pair = part.split("=", 2);
+            if (pair.length > 0 && name.equals(pair[0])) {
+                try {
+                    String value = java.net.URLDecoder.decode(pair.length == 2 ? pair[1] : "", java.nio.charset.StandardCharsets.UTF_8);
+                    return value.substring(0, Math.min(120, value.length()));
+                } catch (IllegalArgumentException invalid) { return ""; }
+            }
+        }
+        return "";
+    }
 
     private void usage(HttpExchange x) throws IOException {
         if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { sendError(x, 405, "GET required"); return; }
@@ -899,7 +1016,7 @@ public final class ChatServer {
     private static ObjectNode userJson(AuthService.User user) {
         return JSON.createObjectNode().put("id", user.id()).put("email", user.email())
             .put("displayName", user.displayName()).put("picture", user.picture())
-            .put("emailVerified", user.emailVerified()).put("role", user.role());
+            .put("emailVerified", user.emailVerified()).put("role", user.role()).put("status", user.status());
     }
 
     private static String cookie(HttpExchange x, String name) {

@@ -152,6 +152,7 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
 
     public void createUser(Document user) {
         if (!user.containsKey("role")) user.append("role", "USER");
+        if (!user.containsKey("status")) user.append("status", "ACTIVE");
         collection("users").insertOne(user);
     }
 
@@ -738,6 +739,70 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
     }
     public Document findUserById(String userId) {
         return collection("users").find(Filters.eq("_id", userId)).first();
+    }
+
+    public java.util.List<Document> adminListUsers(String query, int limit) {
+        org.bson.conversions.Bson filter = Filters.empty();
+        if (query != null && !query.isBlank()) {
+            var pattern = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(query.strip()),
+                java.util.regex.Pattern.CASE_INSENSITIVE);
+            filter = Filters.or(Filters.regex("email", pattern), Filters.regex("displayName", pattern));
+        }
+        return collection("users").find(filter)
+            .projection(new Document("_id", 1).append("email", 1).append("displayName", 1)
+                .append("picture", 1).append("emailVerified", 1).append("role", 1)
+                .append("status", 1).append("createdAt", 1).append("updatedAt", 1))
+            .sort(Sorts.descending("createdAt")).limit(Math.max(1, Math.min(100, limit)))
+            .into(new java.util.ArrayList<>());
+    }
+
+    public long adminCountUsers() { return collection("users").countDocuments(); }
+    public long adminCountAdmins() { return collection("users").countDocuments(Filters.in("role",
+        java.util.List.of("SUPER_ADMIN", "ADMIN", "SUPPORT", "ANALYST"))); }
+    public long adminCountActiveSessions(java.util.Date now) {
+        return collection("sessions").countDocuments(Filters.gt("expiresAt", now));
+    }
+    public long adminCountConversations() { return collection("conversations").countDocuments(); }
+    public long adminCountImages() { return collection("images").countDocuments(); }
+    public long adminCountPdfs() { return collection("pdf_files").countDocuments(); }
+    public long adminCountSupportTickets() { return collection("support_tickets").countDocuments(); }
+
+    public boolean adminUpdateRole(String userId, String role) {
+        return collection("users").updateOne(Filters.and(Filters.eq("_id", userId),
+            Filters.ne("role", "SUPER_ADMIN")), Updates.combine(Updates.set("role", role),
+            Updates.set("updatedAt", new java.util.Date()))).getMatchedCount() == 1;
+    }
+
+    public boolean adminUpdateStatus(String userId, String status) {
+        var result = collection("users").updateOne(Filters.and(Filters.eq("_id", userId),
+            Filters.ne("role", "SUPER_ADMIN")), Updates.combine(Updates.set("status", status),
+            Updates.set("updatedAt", new java.util.Date())));
+        if (result.getMatchedCount() == 1 && "SUSPENDED".equals(status))
+            collection("sessions").deleteMany(Filters.eq("ownerId", userId));
+        return result.getMatchedCount() == 1;
+    }
+
+    public void recordAdminAudit(String actorId, String action, String targetId) {
+        collection("audit_events").insertOne(new Document("_id", java.util.UUID.randomUUID().toString())
+            .append("ownerId", actorId).append("actorId", actorId).append("action", action)
+            .append("targetId", targetId == null ? "" : targetId).append("createdAt", new java.util.Date()));
+    }
+
+    public java.util.List<Document> adminListAudit(int limit) {
+        return collection("audit_events").find().sort(Sorts.descending("createdAt"))
+            .limit(Math.max(1, Math.min(100, limit)))
+            .projection(new Document("ownerId", 0)).into(new java.util.ArrayList<>());
+    }
+
+    public java.util.List<Document> adminListSupportTickets(int limit) {
+        return collection("support_tickets").find().sort(Sorts.descending("createdAt"))
+            .limit(Math.max(1, Math.min(100, limit))).into(new java.util.ArrayList<>());
+    }
+
+    public boolean adminUpdateSupportStatus(String ticketId, String status) {
+        return collection("support_tickets").updateOne(Filters.eq("ticketId", ticketId),
+            Updates.combine(Updates.set("status", status), Updates.set("updatedAt", new java.util.Date())))
+            .getMatchedCount() == 1;
     }
 
     public void deleteSession(String tokenHash) {

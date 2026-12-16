@@ -51,9 +51,12 @@ public final class AuthService {
     private static final Map<String, GoogleIdTokenVerifier> GOOGLE_VERIFIERS = new ConcurrentHashMap<>();
     private static final String OWNER_EMAIL = normalizeEmail(System.getenv().getOrDefault("PRIMESUPA_OWNER_EMAIL", "youbs4reall@gmail.com"));
 
-    public record User(String id, String email, String displayName, String picture, boolean emailVerified, String role) {
+    public record User(String id, String email, String displayName, String picture, boolean emailVerified, String role, String status) {
         public User(String id, String email, String displayName, String picture, boolean emailVerified) {
-            this(id, email, displayName, picture, emailVerified, "USER");
+            this(id, email, displayName, picture, emailVerified, "USER", "ACTIVE");
+        }
+        public User(String id, String email, String displayName, String picture, boolean emailVerified, String role) {
+            this(id, email, displayName, picture, emailVerified, role, "ACTIVE");
         }
         public boolean hasRole(String expected) { return expected != null && expected.equals(role); }
     }
@@ -350,6 +353,8 @@ public final class AuthService {
         Document found = database.findUserByEmail(email);
         if (found == null || !found.containsKey("passwordHash") || !verifyPassword(password, found))
             throw new AuthException("Email or password is incorrect.");
+        if ("SUSPENDED".equals(found.getString("status")))
+            throw new AuthException("This account is suspended. Contact Primesupa support.");
         if (!Boolean.TRUE.equals(found.getBoolean("emailVerified", false)))
             throw new AuthException("Please verify your email before signing in. Use the resend verification option.");
         return createLogin(user(bootstrapOwnerRole(found)));
@@ -423,6 +428,8 @@ public final class AuthService {
         Document account = database.findUserByGoogleSub(sub);
         String displayName = cleanName((String) payload.get("name"), email);
         String picture = safe((String) payload.get("picture"));
+        if (account != null && "SUSPENDED".equals(account.getString("status")))
+            throw new AuthException("This account is suspended. Contact Primesupa support.");
         if (account == null) {
             account = database.findUserByEmail(email);
             if (account != null) {
@@ -438,6 +445,8 @@ public final class AuthService {
                 account = database.findUserById(id);
             }
         }
+        if ("SUSPENDED".equals(account.getString("status")))
+            throw new AuthException("This account is suspended. Contact Primesupa support.");
         return createLogin(user(bootstrapOwnerRole(account)));
     }
 
@@ -465,7 +474,7 @@ public final class AuthService {
         database.touchSession(tokenHash, new Date());
         Document account = database.findUserById(session.getString("ownerId"));
         return account == null || !Boolean.TRUE.equals(account.getBoolean("emailVerified", false))
-            ? null : user(bootstrapOwnerRole(account));
+            || "SUSPENDED".equals(account.getString("status")) ? null : user(bootstrapOwnerRole(account));
     }
 
     public String activeSessionId(String rawToken) {
@@ -606,8 +615,10 @@ public final class AuthService {
         if (d == null) return null;
         String role = d.getString("role");
         if (!List.of("USER", "SUPPORT", "ANALYST", "ADMIN", "SUPER_ADMIN").contains(role)) role = "USER";
+        String status = d.getString("status");
+        if (!List.of("ACTIVE", "SUSPENDED").contains(status)) status = "ACTIVE";
         return new User(d.getString("_id"), d.getString("email"), d.getString("displayName"),
-            d.getString("picture"), d.getBoolean("emailVerified", false), role);
+            d.getString("picture"), d.getBoolean("emailVerified", false), role, status);
     }
 
     public static class AuthException extends RuntimeException {
