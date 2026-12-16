@@ -2565,13 +2565,16 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   const authStartupStatus=document.querySelector("#authStartupStatus");
   const authStartupMessage=document.querySelector("#authStartupMessage");
   const authStartupRetry=document.querySelector("#authStartupRetry");
-  const authConsent=document.querySelector(".auth-consent");
+  const authConsent=document.querySelector("#authConsent");
+  const termsAcceptedInput=document.querySelector("#authTermsAccepted");
+  const privacyAcceptedInput=document.querySelector("#authPrivacyAccepted");
+  const legalDocumentVersion="2026-12-16";
   function setAuthStartupWaiting(waiting,showRetry=false){
     if(authStartupStatus)authStartupStatus.hidden=!waiting;
     if(authStartupMessage)authStartupMessage.textContent=showRetry
       ?"Still not available. Try again":"Primesupa is starting up. This usually takes under a minute.";
     if(authStartupRetry)authStartupRetry.hidden=!showRetry;
-    if(authConsent)authConsent.hidden=waiting;
+    if(authConsent)authConsent.hidden=waiting||!registerMode;
     if(form)form.hidden=waiting;
     if(switchRow)switchRow.hidden=waiting;
     if(submitButton)submitButton.disabled=waiting||!authConfigReady;
@@ -2642,6 +2645,10 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   }
   function setMode(register,options={}){
     registerMode=Boolean(register);pendingGoogle=false;
+    if(termsAcceptedInput)termsAcceptedInput.required=registerMode;
+    if(privacyAcceptedInput)privacyAcceptedInput.required=registerMode;
+    if(authConsent)authConsent.hidden=!registerMode||!authConfigReady;
+    if(!registerMode){if(termsAcceptedInput)termsAcceptedInput.checked=false;if(privacyAcceptedInput)privacyAcceptedInput.checked=false;}
     captchaToken="";captchaRetry.hidden=true;captchaStatus.textContent="";
     if(turnstileWidgetId!==null&&window.turnstile){try{window.turnstile.reset(turnstileWidgetId);}catch(_){}}
     const modeHash=PrimesupaAuthMode.hashForMode(registerMode);
@@ -2864,6 +2871,10 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(!emailInput.validity.valid){emailError.textContent="Enter a valid email address.";emailInput.focus();return;}
     if(!passwordInput.value){passwordError.textContent="Enter your password.";passwordInput.focus();return;}
     if(registerMode&&passwordInput.value.length<12){passwordError.textContent="Use at least 12 characters.";passwordInput.focus();return;}
+    if(registerMode&&(!termsAcceptedInput?.checked||!privacyAcceptedInput?.checked)){
+      errorBox.textContent="Please read and accept both the Terms of Service and Privacy Policy before creating your account.";
+      (termsAcceptedInput?.checked?privacyAcceptedInput:termsAcceptedInput)?.focus();return;
+    }
     submitButton.disabled=true;submitButton.textContent=registerMode?"Creating account…":"Signing in…";form.setAttribute("aria-busy","true");
     try{
       if(!config||!csrfToken)throw new Error("Account setup is still loading. Refresh the page and try again.");
@@ -2871,6 +2882,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       const token=captchaPayload();
       if(!token)throw new Error("Please complete the security check before continuing.");
       const payload={email:emailInput.value.trim(),password:passwordInput.value,name:document.querySelector("#authName").value.trim(),captchaToken:token};
+      if(registerMode)Object.assign(payload,{acceptTerms:termsAcceptedInput.checked,acceptPrivacy:privacyAcceptedInput.checked,termsVersion:legalDocumentVersion,privacyVersion:legalDocumentVersion});
       const result=await authRequest(registerMode?"/api/auth/register":"/api/auth/login",payload);
       passwordInput.value="";resetCaptcha();
       if(registerMode&&result.verificationRequired){
