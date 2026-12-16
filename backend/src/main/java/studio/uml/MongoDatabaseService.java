@@ -848,6 +848,10 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
             .limit(Math.max(1, Math.min(100, limit))).into(new java.util.ArrayList<>());
     }
 
+    public Document adminFindSupportTicket(String ticketId) {
+        return collection("support_tickets").find(Filters.eq("ticketId", ticketId)).first();
+    }
+
     public Document adminUpdateSupportStatus(String ticketId, String status) {
         return collection("support_tickets").findOneAndUpdate(Filters.eq("ticketId", ticketId),
             Updates.combine(Updates.set("status", status), Updates.set("updatedAt", new java.util.Date())),
