@@ -24,9 +24,9 @@ class LegalDocumentIntegrityTest {
         String termsHtml = Files.readString(terms);
         String privacyHtml = Files.readString(privacy);
         assertTrue(termsHtml.contains("data-last-updated>16 December 2026</span>"));
-        assertTrue(privacyHtml.contains("data-last-updated>15 December 2026</span>"));
+        assertTrue(privacyHtml.contains("data-last-updated>16 December 2026</span>"));
         String sourceText = Files.readString(source);
-        assertTrue(sourceText.contains("Effective date: 15 December 2026"));
+        assertTrue(sourceText.contains("Effective date: 16 December 2026"));
         assertTrue(sourceText.contains("three per rolling 24-hour period"));
         assertTrue(sourceText.contains("Signed-in chat history is stored in the configured account database"));
         assertFalse(sourceText.contains("no self-service account deletion"));
