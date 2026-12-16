@@ -103,7 +103,7 @@ test("legal documents use standalone, normally scrolling styles", () => {
     assert.match(html, /href="\/legal\.css(?:\?[^"]*)?"/);
     assert.match(html, /src="\/legal-theme\.js(?:\?[^"]*)?"/);
     assert.ok(html.includes('<meta name="theme-color" content="#000000">'));
-    assert.ok(html.includes("Back to Primesupa"));
+    assert.ok(html.includes("Return to Primesupa"));
   }
   assert.ok(legalCss.includes("--legal-bg:#000"));
   assert.ok(legalCss.includes("--legal-panel:#080909"));

@@ -4,7 +4,7 @@
 Effective date: 16 December 2026  
 Product identity: Primesupa by Fleurbyte
 
-This file is the editorial source for the public legal pages at `frontend/terms.html` and `frontend/privacy.html`. Keep all statements aligned with implemented product behavior, enabled integrations, and the actual data lifecycle. Do not add secrets, credentials, API keys, or confidential model implementation details to public legal copy.
+This file is the editorial source for the public legal pages at `frontend/terms.html` and `frontend/privacy.html`. Keep all statements aligned with implemented product behavior, enabled integrations, and the actual data lifecycle. Do not add secrets, credentials, or confidential implementation details to public legal copy.
 
 ## Product identity
 Primesupa is a general-purpose AI assistant developed by Fleurbyte. Its product identity is Primesupa and Fleurbyte. “Fleurbyte Engine” describes the branded AI technology experience; it is not a claim that Fleurbyte independently trained or owns every underlying technology used to operate the Service. Do not disclose private credentials or confidential model implementation details in public-facing documents.
@@ -24,10 +24,10 @@ Conversation records may include prompts, replies, titles, timestamps, message f
 
 Files may include user uploads, generated images, PDFs, diagram source and generated artifacts, plus metadata required to display and manage them. Diagram text submitted for rendering is sent to the configured Kroki rendering service.
 
-Technical data may include IP address for rate limiting and security, request metadata, usage counters, and diagnostic information. Support messages (name, email, subject, message, optional technical details) are retained for up to 12 months for support handling and then intended to be deleted, unless a longer period is required for a dispute or legal obligation.
+Technical data may include IP address for rate limiting and security, request metadata, usage counters, and diagnostic information. Support messages (name, email, subject, message and optional technical details) are stored for up to 12 months for support handling and then intended to be deleted, unless a longer period is required for a dispute or legal obligation. They are emailed to our support inbox through our email service.
 
 ## Purposes and storage
-Information is used for authentication, requested responses and tools, file processing, saved memories, security, usage quotas, troubleshooting, support, and legal compliance. Account, session, conversation, message, memory, and file metadata are stored in the configured application database. Signed-in chat history is stored in the account database and cached in browser storage under an account-scoped key. Unsent drafts may be stored in session storage. The application keeps up to 13 recent conversations; older conversations may be pruned.
+Information is used for authentication, requested responses and tools, file processing, saved memories, security, usage quotas, troubleshooting, support, and legal compliance. Account, session, conversation, message, memory, and file metadata are stored in the configured application database. Signed-in chat history is stored in the configured account database and cached in browser storage under an account-scoped key. Unsent drafts may be stored in session storage. The application keeps up to 13 recent conversations; older conversations may be pruned.
 
 Session and one-time verification records have expiry controls. Generated image and PDF retention depends on the relevant feature's configured storage and retention settings and may vary by deployment. Browser storage may retain preferences, cached content, or drafts until cleared.
 

@@ -50,7 +50,7 @@
     <div class="legal-eyebrow"><span class="legal-status-dot"></span> FLEURBYTE · PRIVACY INFORMATION</div>
     <h1>Privacy Policy</h1>
     <p class="legal-lead">Your information matters. This policy explains, in plain language, what Primesupa processes when you use the product, why it is needed, how it is handled, and which choices are available to you.</p>
-    <div class="legal-meta"><span>Effective date: <strong>16 December 2026</strong></span><span>Product: <strong>Primesupa by Fleurbyte</strong></span></div>
+    <div class="legal-meta"><span>Effective date: <strong data-last-updated>16 December 2026</strong></span><span>Product: <strong>Primesupa by Fleurbyte</strong></span></div>
     <div class="legal-callout"><strong>In short</strong><p>Primesupa processes account details to provide sign-in, conversation content and relevant files to answer your requests, and limited technical information to keep the Service reliable and secure. We do not sell personal data. You can use the in-app controls described below to manage eligible conversations, memories, sessions, exports, and account deletion.</p></div>
 
     <section class="legal-section" id="overview"><span class="legal-section-number">01</span><h2>Overview and who this policy covers</h2>
@@ -74,7 +74,7 @@
 
     <section class="legal-section" id="content"><span class="legal-section-number">03</span><h2>Prompts, files, and generated output</h2>
       <p>When you send a prompt, Primesupa processes the text and the relevant context needed to respond. Depending on your request, that context may include limited recent conversation turns, a file or image you attach, saved memories that are relevant to the request, and the results of tools you asked the assistant to use.</p>
-      <p>When you request document, image, diagram, or other file processing, the relevant input is handled by the feature responsible for that task. For example, diagram text submitted for rendering is sent to the diagram-rendering service identified in the provider section. A file may also be stored with metadata so it can be displayed or managed in your account.</p>
+      <p>When you request document, image, diagram, or other file processing, the relevant input is handled by the feature responsible for that task. Diagram text you ask Primesupa to render is sent to the Kroki rendering service. A file may also be stored with metadata so it can be displayed or managed in your account.</p>
       <p>Generated output may be stored in your conversation or in the file area associated with the feature. If you delete a conversation or file, the application removes the corresponding active records through its deletion path, subject to the retention and backup limitations described below.</p>
       <p>Do not submit personal information about another person unless you have a lawful reason and permission to do so. Consider removing unnecessary identifying details before uploading documents or images.</p>
     </section>
@@ -111,6 +111,7 @@
       <p>Account, session, conversation, message, memory, file, and related records are stored in the configured application database. The current application keeps up to 13 recent conversations for an account; older conversations may be pruned by the application. Browser storage may also contain account-scoped chat cache, temporary drafts, and interface preferences.</p>
       <p>Session and one-time verification records have expiry controls. Support messages are retained for up to 12 months so the support team can respond and maintain a record of the request, after which they are intended to be deleted unless a longer period is required to resolve a dispute or comply with law.</p>
       <p>Generated image and PDF retention depends on the relevant feature's configured storage and retention settings. The application stores metadata needed to display and manage generated files. The exact retention period may vary by deployment and feature.</p>
+      <p>Support messages (name, email, subject, message and optional technical details) are stored for up to 12 months so we can respond to you, then intended to be deleted unless a longer period is required for a dispute or legal obligation. They are emailed to our support inbox through our email service.</p>
       <p>We retain information only for as long as it is reasonably needed for the purposes described in this policy, including providing the Service, maintaining security, resolving support issues, meeting legal requirements, and handling disputes. Different categories may have different retention periods.</p>
     </section>
 
@@ -135,7 +136,7 @@
     <section class="legal-section" id="choices"><span class="legal-section-number">11</span><h2>Your choices and account controls</h2>
       <p>Depending on your account and the current release, Primesupa settings may provide controls to:</p>
       <ul><li>Review or update account profile information.</li><li>View and revoke active sessions.</li><li>Delete an individual conversation or clear conversation history.</li><li>Review, update, or delete saved memories.</li><li>Export eligible account data in JSON format.</li><li>Delete your account permanently.</li></ul>
-      <p>The account export includes eligible profile fields, conversations and messages, memories, feedback, and generated image/PDF metadata. It excludes passwords, password hashes, session tokens, internal identifiers, and binary image or PDF contents. Exports are limited to three per rolling 24-hour period.</p>
+      <p>You can export account data as JSON. The account export includes eligible profile fields, conversations and messages, memories, feedback, and generated image/PDF metadata. It excludes passwords, password hashes, session tokens, internal identifiers, and binary image or PDF contents. Exports are limited to three per rolling 24-hour period.</p>
       <p>These controls may not be available for every account state or every feature. If a control is not available, use the Contact Support option in Primesupa to ask about your request.</p>
     </section>
 

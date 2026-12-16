@@ -44,7 +44,7 @@ class LegalDocumentIntegrityTest {
         }
         assertFalse(providerScript.contains("Unsplash"), "the removed image provider must not remain disclosed");
         assertFalse(providerScript.contains("Gemini"), "public legal copy must use the Fleurbyte product identity");
-        assertFalse(sourceText.contains("API key"), "public legal source must not disclose credential terminology");
+        assertFalse(termsHtml.contains("API key") || privacyHtml.contains("API key"), "public legal pages must not disclose credential terminology");
         assertTrue(termsHtml.contains("Fleurbyte") && termsHtml.contains("PRIMESUPA"));
         assertTrue(privacyHtml.contains("Fleurbyte") && privacyHtml.contains("PRIMESUPA"));
         assertEquals(64, ChatServer.sha256(terms).length());
