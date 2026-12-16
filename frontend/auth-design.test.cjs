@@ -216,3 +216,15 @@ test("auth account switch and legal links share a centered footer axis",()=>{
  assert.match(centeredFooter,/@media \(max-width:700px\)[\s\S]*?\.auth-screen \.auth-legal-links\s*\{[^}]*justify-content:\s*center/s);
  assert.match(stylesheet,/\.auth-screen \.auth-panel\s*\{[^}]*padding-bottom:\s*108px/s);
 });
+
+
+test("primary auth action has restrained wet-glass motion and accessible states",()=>{
+ const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
+ const glass=stylesheet.slice(stylesheet.lastIndexOf("A softly animated wet-glass finish"));
+ assert.match(glass,/backdrop-filter:\s*blur\(18px\) saturate\(1\.45\)/);
+ assert.match(glass,/authWetGlassDrift 9s ease-in-out infinite/);
+ assert.match(glass,/authWetGlassSweep 7\.2s cubic-bezier\(\.45,0,\.35,1\) infinite/);
+ assert.match(glass,/\.auth-submit:focus-visible\s*\{[^}]*outline:/s);
+ assert.match(glass,/\.auth-submit:disabled\s*\{[^}]*animation:none/s);
+ assert.match(glass,/@media \(prefers-reduced-motion:reduce\)[\s\S]*?\.auth-submit:before\s*\{[^}]*animation:none/s);
+});
