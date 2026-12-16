@@ -67,6 +67,13 @@ class AuthServiceTest {
     }
 
     @Test
+    void googleOAuthErrorLoggingUsesOnlySafeProviderErrorCodes() {
+        assertEquals("invalid_grant", AuthService.googleOAuthErrorCode("{\"error\":\"invalid_grant\",\"error_description\":\"sensitive details\"}"));
+        assertEquals("unknown", AuthService.googleOAuthErrorCode("{not-json"));
+        assertEquals("unknown", AuthService.googleOAuthErrorCode("{\"error\":\"Invalid client with details\"}"));
+    }
+
+    @Test
     void googleIdentityVerificationDoesNotRequireTurnstile() {
         try (MongoDatabaseService database = MongoDatabaseService.disabled()) {
             AuthService auth = new AuthService(database, "", EmailService.disabled(), "otp-secret", "", "");

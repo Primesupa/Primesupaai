@@ -374,6 +374,7 @@ public final class AuthService {
         if (!googleConfigured()) throw new AuthException("Google sign-in is not configured yet. Add GOOGLE_CLIENT_SECRET in Render.");
         if (authorizationCode == null || authorizationCode.isBlank() || authorizationCode.length() > 4096)
             throw new AuthException("Google authorization code is invalid. Please try again.");
+        String stage = "origin_validation";
         try {
             java.net.URI origin = java.net.URI.create(redirectUri == null ? "" : redirectUri);
             String scheme = origin.getScheme();
@@ -397,17 +398,37 @@ public final class AuthService {
                 .timeout(Duration.ofSeconds(12))
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(form, StandardCharsets.UTF_8)).build();
+            stage = "google_token_exchange";
             HttpResponse<String> response = GOOGLE_HTTP.send(request,
                 HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (response.statusCode() != 200)
+            if (response.statusCode() != 200) {
+                String errorCode = googleOAuthErrorCode(response.body());
+                System.err.println("Google OAuth token exchange rejected: status="
+                    + response.statusCode() + " error=" + errorCode + ".");
                 throw new AuthException("Google could not exchange the authorization code. Check the OAuth client configuration and try again.");
+            }
+            stage = "identity_token_parse";
             String idToken = JSON.readTree(response.body()).path("id_token").asText("");
             if (idToken.isBlank()) throw new AuthException("Google did not return a verifiable identity. Please try again.");
+            stage = "identity_verification_and_account_link";
             return completeGoogleLogin(idToken);
         } catch (AuthException error) {
             throw error;
         } catch (Exception error) {
+            Throwable cause = error;
+            while (cause.getCause() != null && cause.getCause() != cause) cause = cause.getCause();
+            System.err.println("Google OAuth failed: stage=" + stage + " cause="
+                + cause.getClass().getSimpleName() + ".");
             throw new AuthException("Google sign-in could not be completed. Please try again.");
+        }
+    }
+
+    static String googleOAuthErrorCode(String responseBody) {
+        try {
+            String code = JSON.readTree(responseBody == null ? "" : responseBody).path("error").asText("");
+            return code.matches("[a-z_]{1,48}") ? code : "unknown";
+        } catch (Exception ignored) {
+            return "unknown";
         }
     }
 
