@@ -2489,3 +2489,44 @@
     min-height:560px;
   }
 }
+
+
+/* Center the two auth footer rows on one shared horizontal axis. */
+.auth-screen .auth-switch {
+  right:0;
+  bottom:58px;
+  left:0;
+  width:100%;
+  max-width:none;
+  margin:0;
+  text-align:center;
+}
+.auth-screen .auth-legal-links {
+  right:0;
+  bottom:22px;
+  left:0;
+  width:100%;
+  justify-content:center;
+  text-align:center;
+  white-space:normal;
+}
+@media (max-width:700px) {
+  .auth-screen .auth-switch {
+    right:0;
+    bottom:calc(max(18px,env(safe-area-inset-bottom)) + 58px);
+    left:0;
+    width:100%;
+    max-width:none;
+    padding-inline:12px;
+    box-sizing:border-box;
+  }
+  .auth-screen .auth-legal-links {
+    right:0;
+    bottom:max(18px,env(safe-area-inset-bottom));
+    left:0;
+    width:100%;
+    padding-inline:12px;
+    justify-content:center;
+    box-sizing:border-box;
+  }
+}
