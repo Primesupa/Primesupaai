@@ -1507,3 +1507,74 @@
     box-shadow: 0 -8px 28px rgba(0, 0, 0, .22);
   }
 }
+
+
+/* Stable auth alignment: keep the heading fixed while signup adds a field. */
+@media (min-width: 701px) {
+  .auth-screen .auth-panel {
+    justify-content: flex-start;
+    min-width: 0;
+  }
+
+  .auth-screen .auth-panel-content {
+    flex: 0 1 auto;
+    width: min(100%, 400px);
+    min-width: 0;
+    margin-top: clamp(18px, 4vh, 38px);
+  }
+
+  .auth-screen .auth-card {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .auth-screen .auth-card-heading {
+    min-height: 74px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    margin-bottom: clamp(22px, 4vh, 34px);
+  }
+
+  .auth-screen .auth-form,
+  .auth-screen .auth-field {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .auth-screen .auth-hero-art {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding-right: clamp(70px, 7vw, 100px);
+  }
+
+  .auth-screen .auth-hero-art img {
+    width: min(480px, 100%);
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 700px) {
+  .auth-screen .auth-panel-content {
+    width: 100%;
+    min-width: 0;
+    margin-top: 0;
+  }
+
+  .auth-screen .auth-card {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .auth-screen .auth-card-heading {
+    min-height: 0;
+  }
+
+  .auth-screen .auth-form {
+    width: 100%;
+    min-width: 0;
+  }
+}
