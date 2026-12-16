@@ -212,7 +212,7 @@ test("auth account switch and legal links share a centered footer axis",()=>{
  const centeredFooter=stylesheet.slice(stylesheet.lastIndexOf("Center the two auth footer rows"));
  assert.match(centeredFooter,/\.auth-screen \.auth-switch\s*\{[^}]*right:\s*0;[^}]*left:\s*0;[^}]*text-align:\s*center/s);
  assert.match(centeredFooter,/\.auth-screen \.auth-legal-links\s*\{[^}]*right:\s*0;[^}]*left:\s*0;[^}]*justify-content:\s*center/s);
- assert.match(centeredFooter,/@media \(max-width:700px\)[\s\S]*?\.auth-screen \.auth-switch\s*\{[^}]*text-align:\s*center/s);
+ assert.match(centeredFooter,/@media \(max-width:700px\)[\s\S]*?\.auth-screen \.auth-switch\s*\{[^}]*right:\s*0;[^}]*left:\s*0;[^}]*width:\s*100%/s);
  assert.match(centeredFooter,/@media \(max-width:700px\)[\s\S]*?\.auth-screen \.auth-legal-links\s*\{[^}]*justify-content:\s*center/s);
  assert.match(stylesheet,/\.auth-screen \.auth-panel\s*\{[^}]*padding-bottom:\s*108px/s);
 });
