@@ -5,6 +5,23 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AuthServiceTest {
     @Test
+    void ownerEmailMatchingIsNormalizedAndDoesNotGrantOtherAddresses() {
+        assertTrue(AuthService.isOwnerEmail(" YOUbs4reall@gmail.com "));
+        assertTrue(AuthService.isOwnerEmail("youbs4reall@gmail.com"));
+        assertFalse(AuthService.isOwnerEmail("youbs4reall+other@gmail.com"));
+        assertFalse(AuthService.isOwnerEmail("attacker@gmail.com"));
+        assertFalse(AuthService.isOwnerEmail("not-an-email"));
+    }
+
+    @Test
+    void legacyUserConstructorDefaultsToLeastPrivilegedRole() {
+        AuthService.User user = new AuthService.User("id", "user@example.test", "User", "", true);
+        assertEquals("USER", user.role());
+        assertFalse(user.hasRole("ADMIN"));
+        assertFalse(user.hasRole("SUPER_ADMIN"));
+    }
+
+    @Test
     void passwordPolicyRequiresTwelveToOneHundredTwentyEightCharacters() {
         assertDoesNotThrow(() -> AuthService.validatePassword("correct-horse-12"));
         assertThrows(AuthService.AuthException.class, () -> AuthService.validatePassword("short"));

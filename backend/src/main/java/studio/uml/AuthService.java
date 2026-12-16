@@ -49,8 +49,14 @@ public final class AuthService {
     private static final String TEST_FAIL_SITEKEY = "2x00000000000000000000AB";
     private static final String TEST_FAIL_SECRET = "2x0000000000000000000000000000000AA";
     private static final Map<String, GoogleIdTokenVerifier> GOOGLE_VERIFIERS = new ConcurrentHashMap<>();
+    private static final String OWNER_EMAIL = normalizeEmail(System.getenv().getOrDefault("PRIMESUPA_OWNER_EMAIL", "youbs4reall@gmail.com"));
 
-    public record User(String id, String email, String displayName, String picture, boolean emailVerified) {}
+    public record User(String id, String email, String displayName, String picture, boolean emailVerified, String role) {
+        public User(String id, String email, String displayName, String picture, boolean emailVerified) {
+            this(id, email, displayName, picture, emailVerified, "USER");
+        }
+        public boolean hasRole(String expected) { return expected != null && expected.equals(role); }
+    }
     public record Login(User user, String sessionToken) {}
     private record AttemptWindow(long startedAt, int count) {}
 
@@ -157,7 +163,7 @@ public final class AuthService {
             String id = java.util.UUID.randomUUID().toString();
             Document account = new Document("_id", id).append("email", email)
                 .append("displayName", pending.getString("displayName"))
-                .append("emailVerified", true)
+                .append("emailVerified", true).append("role", "USER")
                 .append("passwordSalt", pending.getString("passwordSalt"))
                 .append("passwordHash", pending.getString("passwordHash"))
                 .append("passwordIterations", pending.getInteger("passwordIterations", ITERATIONS))
@@ -170,14 +176,14 @@ public final class AuthService {
                 throw new AuthException("An account with this email already exists.");
             }
             database.deletePendingRegistration(email);
-            verified = user(database.findUserById(id));
+            verified = user(bootstrapOwnerRole(database.findUserById(id)));
         } else {
             Document account = database.findUserByEmail(email);
             if (account == null || Boolean.TRUE.equals(account.getBoolean("emailVerified", false))
                 || !account.containsKey("passwordHash"))
                 throw new AuthException("This verification request has expired. Please create a new account.");
             database.markEmailVerified(account.getString("_id"));
-            verified = user(database.findUserById(account.getString("_id")));
+            verified = user(bootstrapOwnerRole(database.findUserById(account.getString("_id"))));
         }
         database.deleteEmailChallenge(email, "verify");
         return createLogin(verified);
@@ -346,7 +352,7 @@ public final class AuthService {
             throw new AuthException("Email or password is incorrect.");
         if (!Boolean.TRUE.equals(found.getBoolean("emailVerified", false)))
             throw new AuthException("Please verify your email before signing in. Use the resend verification option.");
-        return createLogin(user(found));
+        return createLogin(user(bootstrapOwnerRole(found)));
     }
 
     public Login googleLogin(String idToken, String ip) throws Exception {
@@ -426,13 +432,13 @@ public final class AuthService {
                 String id = java.util.UUID.randomUUID().toString();
                 database.createUser(new Document("_id", id).append("email", email)
                     .append("displayName", displayName).append("picture", picture)
-                    .append("emailVerified", true).append("googleSub", sub)
+                    .append("emailVerified", true).append("role", "USER").append("googleSub", sub)
                     .append("createdAt", new Date()).append("updatedAt", new Date())
                     .append("authProviders", List.of("google")));
                 account = database.findUserById(id);
             }
         }
-        return createLogin(user(account));
+        return createLogin(user(bootstrapOwnerRole(account)));
     }
 
     public User updateProfile(String userId, String requestedName, String picture) {
@@ -458,7 +464,8 @@ public final class AuthService {
         if (session == null) return null;
         database.touchSession(tokenHash, new Date());
         Document account = database.findUserById(session.getString("ownerId"));
-        return account == null || !Boolean.TRUE.equals(account.getBoolean("emailVerified", false)) ? null : user(account);
+        return account == null || !Boolean.TRUE.equals(account.getBoolean("emailVerified", false))
+            ? null : user(bootstrapOwnerRole(account));
     }
 
     public String activeSessionId(String rawToken) {
@@ -583,9 +590,24 @@ public final class AuthService {
             MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))); }
         catch (Exception e) { throw new IllegalStateException(e); }
     }
+    static boolean isOwnerEmail(String email) {
+        try { return OWNER_EMAIL.equals(normalizeEmail(email)); }
+        catch (AuthException invalid) { return false; }
+    }
+
+    private Document bootstrapOwnerRole(Document account) {
+        if (account == null || !Boolean.TRUE.equals(account.getBoolean("emailVerified", false))
+            || !isOwnerEmail(account.getString("email"))) return account;
+        database.ensureOwnerRole(account.getString("_id"), OWNER_EMAIL);
+        return database.findUserById(account.getString("_id"));
+    }
+
     private static User user(Document d) {
+        if (d == null) return null;
+        String role = d.getString("role");
+        if (!List.of("USER", "SUPPORT", "ANALYST", "ADMIN", "SUPER_ADMIN").contains(role)) role = "USER";
         return new User(d.getString("_id"), d.getString("email"), d.getString("displayName"),
-            d.getString("picture"), d.getBoolean("emailVerified", false));
+            d.getString("picture"), d.getBoolean("emailVerified", false), role);
     }
 
     public static class AuthException extends RuntimeException {

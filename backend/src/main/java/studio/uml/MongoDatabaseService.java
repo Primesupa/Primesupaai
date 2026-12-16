@@ -151,7 +151,16 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
     }
 
     public void createUser(Document user) {
+        if (!user.containsKey("role")) user.append("role", "USER");
         collection("users").insertOne(user);
+    }
+
+    public void ensureOwnerRole(String userId, String ownerEmail) {
+        if (userId == null || userId.isBlank() || ownerEmail == null || ownerEmail.isBlank()) return;
+        collection("users").updateOne(Filters.and(Filters.eq("_id", userId),
+            Filters.eq("email", ownerEmail), Filters.eq("emailVerified", true),
+            Filters.ne("role", "SUPER_ADMIN")),
+            Updates.combine(Updates.set("role", "SUPER_ADMIN"), Updates.set("updatedAt", new java.util.Date())));
     }
 
     public void savePendingRegistration(Document pending) {

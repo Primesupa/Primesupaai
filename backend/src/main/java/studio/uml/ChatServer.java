@@ -899,7 +899,7 @@ public final class ChatServer {
     private static ObjectNode userJson(AuthService.User user) {
         return JSON.createObjectNode().put("id", user.id()).put("email", user.email())
             .put("displayName", user.displayName()).put("picture", user.picture())
-            .put("emailVerified", user.emailVerified());
+            .put("emailVerified", user.emailVerified()).put("role", user.role());
     }
 
     private static String cookie(HttpExchange x, String name) {
