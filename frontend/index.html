@@ -324,7 +324,7 @@
           </div>
           <form id="authForm" class="auth-form" autocomplete="on" hidden>
             <div id="authNameWrap" class="auth-field" hidden>
-              <label for="authName">Your name</label>
+              <label class="sr-only" for="authName">Your name</label>
               <input id="authName" type="text" maxlength="80" autocomplete="name" placeholder="Your name">
             </div>
             <div id="authEmailField" class="auth-field">
@@ -344,15 +344,17 @@
               <p id="authPasswordError" class="auth-field-error"></p>
               <p id="authCapsLockHint" class="auth-capslock-hint" role="status" hidden>Caps Lock is on.</p>
             </div>
-            <button id="forgotPasswordButton" class="auth-inline-link" type="button" hidden>Forgot password?</button>
-            <button id="resendExistingButton" class="auth-inline-link" type="button" hidden>Resend email verification code</button>
+            <div class="auth-actions">
+              <button id="forgotPasswordButton" class="auth-inline-link" type="button" hidden>Forgot password?</button>
+              <button id="resendExistingButton" class="auth-inline-link" type="button" hidden>Resend email verification code</button>
+              <button id="authSubmit" class="auth-submit" type="submit">Sign in</button>
+            </div>
             <div id="captchaMount" class="captcha-mount" hidden>
               <div id="authTurnstile"></div>
             </div>
             <p id="captchaStatus" class="captcha-status" role="status" aria-live="polite"></p>
             <button id="captchaRetry" class="captcha-retry" type="button" hidden>Retry security check</button>
             <p id="authError" class="auth-error" role="alert" aria-live="polite"></p>
-            <button id="authSubmit" class="auth-submit" type="submit">Sign in</button>
           </form>
           <p class="auth-consent" hidden>By continuing you agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">Terms</a> and <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</p>
           <section id="authVerifyPanel" class="auth-flow-panel" hidden>
@@ -399,10 +401,9 @@
           </section>
 
         </div>
-                  <p class="auth-switch" hidden hidden><span id="authSwitchText">New to Primesupa?</span> <button id="authSwitch" type="button" disabled>Create an account</button></p>
+                  <p class="auth-switch" hidden><span id="authSwitchText">New to Primesupa?</span> <button id="authSwitch" type="button" disabled>Create an account</button></p>
       </section>
         </div>
-        <p class="auth-panel-footer">FLEURBYTE <span>·</span> BUILT FOR BIG IDEAS</p>
       </section>
     </main>
     <section class="auth-loading" id="authLoading" role="status" aria-live="polite" aria-label="Signing in" hidden>
