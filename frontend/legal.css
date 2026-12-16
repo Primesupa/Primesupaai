@@ -35,7 +35,7 @@ a:focus-visible{outline:2px solid var(--legal-text);outline-offset:4px;border-ra
 .legal-skip{position:absolute;z-index:10;top:10px;left:12px;transform:translateY(-160%);padding:8px 12px;border:1px solid var(--legal-line-strong);border-radius:7px;background:var(--legal-panel);color:var(--legal-text)}
 .legal-skip:focus{transform:translateY(0)}
 .legal-progress{position:fixed;z-index:20;top:0;left:0;width:100%;height:2px;transform:scaleX(0);transform-origin:left center;background:var(--legal-text);pointer-events:none}
-.legal-space{position:fixed;z-index:-1;inset:0;overflow:hidden;pointer-events:none;background:
+.legal-space{position:fixed;z-index:0;inset:0;overflow:hidden;pointer-events:none;background:
   radial-gradient(ellipse at 78% 12%,rgba(91,105,119,.095),transparent 34%),
   radial-gradient(ellipse at 18% 55%,rgba(75,84,98,.075),transparent 38%),
   radial-gradient(ellipse at 82% 88%,rgba(107,100,91,.055),transparent 34%),
@@ -49,7 +49,7 @@ a:focus-visible{outline:2px solid var(--legal-text);outline-offset:4px;border-ra
   radial-gradient(1px 1px at 91% 82%,rgba(220,226,230,.36) 98%,transparent);
   background-size:430px 390px;transform:translate3d(0,0,0)}
 .legal-space:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 0%,rgba(255,255,255,.012) 45%,transparent 100%);opacity:.12}
-.legal-site{position:relative;width:min(var(--legal-width),calc(100% - 64px));margin:0 auto}
+.legal-site{position:relative;z-index:1;width:min(var(--legal-width),calc(100% - 64px));margin:0 auto}
 .legal-topbar{height:72px;display:flex;align-items:center;justify-content:space-between;gap:24px;border-bottom:1px solid var(--legal-line)}
 .legal-brand{display:inline-flex;align-items:center;gap:10px;color:var(--legal-text);text-decoration:none;font-size:12px;font-weight:760;letter-spacing:.13em}
 .legal-brand img{width:25px;height:25px;object-fit:contain}

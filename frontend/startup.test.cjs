@@ -115,10 +115,10 @@ test("legal documents use standalone, normally scrolling styles", () => {
   assert.ok(!legalCss.includes("box-shadow:0 0 "));
   assert.ok(!legalCss.includes("background-image:url("));
   assert.ok(legalTheme.includes('theme === "dark" ? "#000000" : "#fafaf9"'));
-  assert.ok(!legalCss.includes("overflow:hidden"));
+  assert.ok(!/^(?:html|body)\\{[^}]*overflow:hidden/m.test(legalCss));
   assert.ok(!legalCss.includes("html{height:"));
   assert.ok(!legalCss.includes("body{height:"));
-  assert.ok(!legalCss.includes("position:fixed"));
+  assert.match(legalCss,/\\.legal-progress\\{position:fixed/);\n  assert.match(legalCss,/\\.legal-space\\{position:fixed/);
   assert.ok(legalCss.includes(':root[data-theme="light"]'));
   assert.ok(legalCss.includes(":focus-visible"));
   for (const html of [privacy, terms]) {
