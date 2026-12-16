@@ -91,7 +91,7 @@ test("chat history empty state does not reference an undeclared search query", (
   assert.doesNotMatch(app, /empty\.textContent = query \?/);
 });
 
-test("legal documents use standalone, normally scrolling styles", () => {
+test("legal documents use standalone, section-based space scrolling styles", () => {
   const fs = require("node:fs");
   const path = require("node:path");
   const privacy = fs.readFileSync(path.join(__dirname, "privacy.html"), "utf8");
@@ -119,7 +119,11 @@ test("legal documents use standalone, normally scrolling styles", () => {
   assert.ok(!legalCss.includes("html{height:"));
   assert.ok(!legalCss.includes("body{height:"));
   assert.ok(legalCss.includes(".legal-progress{position:fixed"));
-  assert.ok(legalCss.includes(".legal-space{position:fixed"));
+  assert.match(legalCss, /\\.legal-space\\s*\\{\\s*position:fixed/);
+  assert.ok(legalCss.includes("scroll-snap-type:y proximity"));
+  assert.ok(legalCss.includes("scroll-snap-align:start"));
+  assert.ok(legalCss.includes("spaceFar") && legalCss.includes("spaceMid") && legalCss.includes("spaceNear"));
+  assert.ok(legalCss.includes("brightness(0) invert(1)"));
   assert.ok(legalCss.includes(':root[data-theme="light"]'));
   assert.ok(legalCss.includes(":focus-visible"));
   for (const html of [privacy, terms]) {
