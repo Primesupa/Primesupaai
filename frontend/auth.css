@@ -2629,3 +2629,70 @@
     transition:none;
   }
 }
+
+
+/* Dark mode gets a deeper smoked-glass finish with living amber refraction. */
+.auth-screen:is(:root[data-theme="dark"] *) .auth-actions .auth-submit {
+  color:#fff8f1;
+  border:1px solid rgba(255,190,139,.68);
+  background:
+    radial-gradient(110% 175% at 14% -42%,rgba(255,255,255,.34) 0%,rgba(255,255,255,.09) 28%,transparent 62%),
+    radial-gradient(88% 150% at 92% 125%,rgba(255,112,42,.52) 0%,rgba(255,112,42,.08) 46%,transparent 72%),
+    radial-gradient(62% 115% at 48% 0%,rgba(255,255,255,.12) 0%,transparent 72%),
+    linear-gradient(115deg,#151311 0%,#292019 48%,#171310 100%);
+  background-size:100% 100%,100% 100%,100% 100%,230% 230%;
+  background-position:0 0,0 0,0 0,0% 50%;
+  -webkit-backdrop-filter:blur(24px) saturate(1.75);
+  backdrop-filter:blur(24px) saturate(1.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.48),
+    inset 0 -1px 0 rgba(255,132,73,.20),
+    inset 1px 0 0 rgba(255,255,255,.10),
+    0 3px 8px rgba(0,0,0,.42),
+    0 12px 30px rgba(0,0,0,.34),
+    0 0 0 1px rgba(255,153,91,.10),
+    0 0 24px rgba(245,105,44,.20);
+  text-shadow:0 1px 8px rgba(255,215,185,.22);
+  animation:authDarkGlassFlow 6.8s ease-in-out infinite,authDarkGlassPulse 4.6s ease-in-out infinite;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-actions .auth-submit:before {
+  width:38%;
+  background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.10) 16%,rgba(255,255,255,.72) 48%,rgba(255,184,135,.26) 68%,transparent 100%);
+  filter:blur(1px);
+  animation:authWetGlassSweep 5.1s cubic-bezier(.42,0,.32,1) infinite;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-actions .auth-submit:hover:not(:disabled) {
+  border-color:rgba(255,207,171,.92);
+  filter:saturate(1.22) brightness(1.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.62),
+    inset 0 -1px 0 rgba(255,151,93,.30),
+    0 7px 16px rgba(0,0,0,.42),
+    0 18px 42px rgba(0,0,0,.38),
+    0 0 34px rgba(255,117,55,.34),
+    0 0 72px rgba(255,117,55,.13);
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-actions .auth-submit:active:not(:disabled) {
+  border-color:rgba(255,174,119,.72);
+  box-shadow:inset 0 2px 8px rgba(0,0,0,.52),0 4px 14px rgba(255,110,49,.16);
+}
+@keyframes authDarkGlassFlow {
+  0%,100% { background-position:0 0,0 0,0 0,0% 50%; }
+  50% { background-position:0 0,0 0,0 0,100% 50%; }
+}
+@keyframes authDarkGlassPulse {
+  0%,100% {
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.42),inset 0 -1px 0 rgba(255,132,73,.16),0 3px 8px rgba(0,0,0,.42),0 12px 30px rgba(0,0,0,.34),0 0 0 1px rgba(255,153,91,.09),0 0 20px rgba(245,105,44,.16);
+  }
+  50% {
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.58),inset 0 -1px 0 rgba(255,132,73,.26),0 4px 10px rgba(0,0,0,.44),0 14px 34px rgba(0,0,0,.36),0 0 0 1px rgba(255,177,123,.18),0 0 34px rgba(245,105,44,.30);
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .auth-screen:is(:root[data-theme="dark"] *) .auth-actions .auth-submit {
+    animation:none;
+  }
+  .auth-screen:is(:root[data-theme="dark"] *) .auth-actions .auth-submit:before {
+    animation:none;
+  }
+}

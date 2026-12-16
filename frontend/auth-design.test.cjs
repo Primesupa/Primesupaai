@@ -228,3 +228,15 @@ test("primary auth action has restrained wet-glass motion and accessible states"
  assert.match(glass,/\.auth-submit:disabled\s*\{[^}]*animation:none/s);
  assert.match(glass,/@media \(prefers-reduced-motion:reduce\)[\s\S]*?\.auth-submit:before\s*\{[^}]*animation:none/s);
 });
+
+
+test("dark theme primary auth action uses layered smoked glass and independent fluid motion",()=>{
+ const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
+ const darkGlass=stylesheet.slice(stylesheet.lastIndexOf("Dark mode gets a deeper smoked-glass"));
+ assert.match(darkGlass,/data-theme="dark"[\s\S]*?backdrop-filter:\s*blur\(24px\) saturate\(1\.75\)/);
+ assert.match(darkGlass,/authDarkGlassFlow 6\.8s ease-in-out infinite/);
+ assert.match(darkGlass,/authDarkGlassPulse 4\.6s ease-in-out infinite/);
+ assert.match(darkGlass,/authWetGlassSweep 5\.1s cubic-bezier\(\.42,0,\.32,1\) infinite/);
+ assert.match(darkGlass,/0 0 34px rgba\(245,105,44,\.30\)/);
+ assert.match(darkGlass,/@media \(prefers-reduced-motion:reduce\)[\s\S]*?\.auth-submit:before\s*\{[^}]*animation:none/s);
+});
