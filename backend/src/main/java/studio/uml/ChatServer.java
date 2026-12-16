@@ -518,7 +518,7 @@ public final class ChatServer {
                 .put("databaseReady", databaseReady);
             send(x, 200, JSON.writeValueAsString(health), "application/json");
         });
-        registerContext(server,"/api/public-config", x -> { if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return; } ObjectNode config = JSON.createObjectNode().put("lastUpdated", "15 December 2026");
+        registerContext(server,"/api/public-config", x -> { if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return; } ObjectNode config = JSON.createObjectNode().put("lastUpdated", "16 December 2026");
             try {
                 config.put("termsSha256", sha256(frontend.resolve("terms.html")));
                 config.put("privacySha256", sha256(frontend.resolve("privacy.html")));
@@ -2746,7 +2746,7 @@ public final class ChatServer {
             + "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; worker-src 'self' blob:; "
             + "frame-src 'self' https://accounts.google.com/gsi/ https://challenges.cloudflare.com; object-src 'self'; "
             + "connect-src 'self' https://accounts.google.com/gsi/ https://oauth2.googleapis.com; "
-            + "img-src 'self' data: blob: https://*.googleusercontent.com https://images.unsplash.com");
+            + "img-src 'self' data: blob: https://*.googleusercontent.com");
         if ("HEAD".equalsIgnoreCase(x.getRequestMethod())) {
             x.getResponseHeaders().set("Content-Length", Integer.toString(bytes.length));
             x.sendResponseHeaders(status, -1);

@@ -23,7 +23,7 @@ class LegalDocumentIntegrityTest {
         assertTrue(Files.isRegularFile(serverError));
         String termsHtml = Files.readString(terms);
         String privacyHtml = Files.readString(privacy);
-        assertTrue(termsHtml.contains("data-last-updated>15 December 2026</span>"));
+        assertTrue(termsHtml.contains("data-last-updated>16 December 2026</span>"));
         assertTrue(privacyHtml.contains("data-last-updated>15 December 2026</span>"));
         String sourceText = Files.readString(source);
         assertTrue(sourceText.contains("Effective date: 15 December 2026"));
@@ -39,11 +39,12 @@ class LegalDocumentIntegrityTest {
         assertTrue(termsHtml.contains("export eligible account data as JSON"));
         String providerScript = Files.readString(providers);
         for (String provider : java.util.List.of("Google Gemini API", "Google Sign-In", "Cloudflare Workers AI",
-                "Cloudflare Turnstile", "MongoDB Atlas", "Render", "Tavily", "Kroki (kroki.io)", "Google Fonts", "jsDelivr", "Unsplash")) {
+                "Cloudflare Turnstile", "MongoDB Atlas", "Render", "Tavily", "Kroki (kroki.io)", "Google Fonts", "jsDelivr")) {
             assertTrue(providerScript.contains(provider), "Privacy provider list is missing " + provider);
         }
-        assertEquals("552d0d7f2bd1200a15f0a6b4428c881e21d2029a23dcb96b74a382feb22f4197", ChatServer.sha256(terms));
-        assertEquals("375d4d489677be99e9ad8799c8c980ab4e3ea3944564c7580b2a86d5601c439c", ChatServer.sha256(privacy));
+        assertFalse(providerScript.contains("Unsplash"), "the removed image provider must not remain disclosed");
+        assertEquals("65c6f134b6c01086044962df54dee1dbcb30ce67ccaf85f49d2931cbab4f26d3", ChatServer.sha256(terms));
+        assertEquals("593830006fc6c9d1eca0a7968f5b2953499c502860143cb4dbf6a38cdd6465b8", ChatServer.sha256(privacy));
         String notFoundHtml = Files.readString(notFound);
         String serverErrorHtml = Files.readString(serverError);
         assertTrue(notFoundHtml.contains("404") && notFoundHtml.contains("Return to Primesupa"));
