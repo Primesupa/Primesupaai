@@ -85,7 +85,7 @@ class AuthServiceTest {
 
 
     @Test
-    void googleOnlyAccountsUseGoogleRecoveryNoticeInsteadOfPasswordReset() {
+    void verifiedGoogleOnlyAccountsCanSetTheirFirstPasswordByEmailRecovery() {
         org.bson.Document googleOnly = new org.bson.Document("emailVerified", true)
             .append("authProviders", java.util.List.of("google"));
         org.bson.Document passwordAccount = new org.bson.Document("emailVerified", true)
@@ -93,11 +93,14 @@ class AuthServiceTest {
             .append("passwordHash", "stored-hash");
         org.bson.Document unverified = new org.bson.Document("emailVerified", false)
             .append("authProviders", java.util.List.of("google"));
+        org.bson.Document unknownProvider = new org.bson.Document("emailVerified", true)
+            .append("authProviders", java.util.List.of("unknown"));
 
-        assertTrue(AuthService.isGoogleOnlyAccount(googleOnly));
-        assertFalse(AuthService.isGoogleOnlyAccount(passwordAccount));
-        assertFalse(AuthService.isGoogleOnlyAccount(unverified));
-        assertFalse(AuthService.isGoogleOnlyAccount(null));
+        assertTrue(AuthService.canReceivePasswordReset(googleOnly));
+        assertTrue(AuthService.canReceivePasswordReset(passwordAccount));
+        assertFalse(AuthService.canReceivePasswordReset(unverified));
+        assertFalse(AuthService.canReceivePasswordReset(unknownProvider));
+        assertFalse(AuthService.canReceivePasswordReset(null));
     }
 
     @Test

@@ -211,7 +211,8 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
     public void updatePassword(String userId, String salt, String hash, int iterations) {
         collection("users").updateOne(Filters.eq("_id", userId), Updates.combine(
             Updates.set("passwordSalt", salt), Updates.set("passwordHash", hash),
-            Updates.set("passwordIterations", iterations), Updates.set("updatedAt", new java.util.Date())));
+            Updates.set("passwordIterations", iterations), Updates.addToSet("authProviders", "password"),
+            Updates.set("updatedAt", new java.util.Date())));
         collection("sessions").deleteMany(Filters.eq("ownerId", userId));
     }
 

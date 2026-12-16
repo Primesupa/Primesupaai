@@ -223,15 +223,7 @@ public final class AuthService {
         requireEmailDelivery();
         Document account = database.findUserByEmail(email);
         if (account == null || !Boolean.TRUE.equals(account.getBoolean("emailVerified", false))) return;
-        if (isGoogleOnlyAccount(account)) {
-            try {
-                emailService.sendGoogleOnlyAccountNotice(email, account.getString("displayName"));
-            } catch (Exception error) {
-                logRecoveryEmailFailure("google_only_notice", email, error);
-            }
-            return;
-        }
-        if (!account.containsKey("passwordHash")) return;
+        if (!canReceivePasswordReset(account)) return;
         try {
             sendCode(email, "reset", account.getString("displayName"));
         } catch (Exception error) {
@@ -239,9 +231,9 @@ public final class AuthService {
         }
     }
 
-    static boolean isGoogleOnlyAccount(Document account) {
-        if (account == null || !Boolean.TRUE.equals(account.getBoolean("emailVerified", false))
-            || account.containsKey("passwordHash")) return false;
+    static boolean canReceivePasswordReset(Document account) {
+        if (account == null || !Boolean.TRUE.equals(account.getBoolean("emailVerified", false))) return false;
+        if (account.containsKey("passwordHash")) return true;
         Object providers = account.get("authProviders");
         return providers instanceof List<?> list && list.contains("google");
     }
@@ -265,8 +257,7 @@ public final class AuthService {
         validatePassword(newPassword);
         checkedChallenge(email, "reset", code);
         Document account = database.findUserByEmail(email);
-        if (account == null || !Boolean.TRUE.equals(account.getBoolean("emailVerified", false))
-            || !account.containsKey("passwordHash"))
+        if (!canReceivePasswordReset(account))
             throw new AuthException("This recovery request is no longer valid. Request a new code.");
         byte[] salt = new byte[16];
         RANDOM.nextBytes(salt);
