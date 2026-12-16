@@ -205,3 +205,13 @@ test("signup requires separate, versioned acceptance of the Terms and Privacy Po
  assert.match(css,/\.auth-screen \.auth-form>\.auth-consent/);
  assert.match(css,/\.auth-screen \.auth-consent-item input/);
 });
+
+
+test("auth account switch and legal links occupy separate reserved footer rows",()=>{
+ const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
+ assert.match(stylesheet,/\.auth-screen \.auth-switch\s*\{[^}]*bottom:\s*64px/s);
+ assert.match(stylesheet,/\.auth-screen \.auth-legal-links\s*\{[^}]*bottom:\s*22px/s);
+ assert.match(stylesheet,/@media \(max-width:700px\)[\s\S]*?\.auth-screen \.auth-switch\s*\{[^}]*bottom:\s*calc\(max\(18px,env\(safe-area-inset-bottom\)\) \+ 54px\)/);
+ assert.match(stylesheet,/@media \(max-width:700px\)[\s\S]*?\.auth-screen \.auth-legal-links\s*\{[^}]*bottom:\s*max\(18px,env\(safe-area-inset-bottom\)\)/);
+ assert.match(stylesheet,/\.auth-screen \.auth-panel\s*\{[^}]*padding-bottom:\s*108px/s);
+});

@@ -2447,3 +2447,45 @@
  .auth-screen .auth-switch { bottom:calc(max(24px,env(safe-area-inset-bottom)) + 30px); }
  .auth-screen .auth-panel { padding-bottom:112px; }
 }
+
+
+/* Keep the account switch and legal navigation in separate footer rows. */
+.auth-screen .auth-panel {
+  padding-bottom:108px;
+}
+.auth-screen .auth-switch {
+  bottom:64px;
+  z-index:3;
+  max-width:min(100% - 44px,420px);
+  margin-inline:auto;
+}
+.auth-screen .auth-legal-links {
+  right:clamp(22px,3vw,40px);
+  bottom:22px;
+  left:auto;
+  z-index:2;
+  white-space:nowrap;
+}
+@media (max-width:700px) {
+  .auth-screen .auth-panel {
+    padding-bottom:132px;
+  }
+  .auth-screen .auth-switch {
+    right:18px;
+    bottom:calc(max(18px,env(safe-area-inset-bottom)) + 54px);
+    left:18px;
+    width:auto;
+    max-width:none;
+  }
+  .auth-screen .auth-legal-links {
+    right:22px;
+    bottom:max(18px,env(safe-area-inset-bottom));
+    left:22px;
+    justify-content:flex-end;
+  }
+}
+@media (max-height:560px) and (min-width:701px) {
+  .auth-screen .auth-panel {
+    min-height:560px;
+  }
+}
