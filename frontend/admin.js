@@ -179,7 +179,31 @@
         select.setAttribute("aria-label","Status for "+ticket.ticketId);
         const save=el("button","admin-action-button","Update status");save.type="button";save.dataset.ticketId=ticket.ticketId;
         save.addEventListener("click",async()=>{save.disabled=true;try{const result=await request("/api/admin/support/"+encodeURIComponent(ticket.ticketId)+"/status",{method:"POST",body:JSON.stringify({status:select.value})});toast(result.emailNoticeDelayed?"Ticket updated; the email notification is delayed.":result.emailNoticeSent?"Ticket updated and requester notified.":result.statusChanged===false?"Ticket status is unchanged.":"Support ticket updated.");await loadTickets();}catch(error){toast(error.message);save.disabled=false;}});
-        actions.append(select,save);card.append(actions);target.append(card);
+        const replyToggle=el("button","admin-action-button","Reply by email");replyToggle.type="button";
+        const composer=el("form","admin-ticket-reply");composer.hidden=true;
+        const recipient=el("div","admin-ticket-reply-recipient","To: "+(ticket.email||"No requester email"));
+        const textarea=el("textarea","admin-ticket-reply-input");textarea.rows=5;textarea.maxLength=8000;textarea.required=true;
+        textarea.placeholder="Write a message to the requester…";textarea.setAttribute("aria-label","Email reply for "+ticket.ticketId);
+        const composerFooter=el("div","admin-ticket-reply-footer"),hint=el("small","admin-ticket-reply-hint","Sent from Primesupa Support. Maximum 8,000 characters.");
+        const send=el("button","admin-action-button admin-reply-send","Send email");send.type="submit";send.disabled=!ticket.email;
+        const cancel=el("button","admin-action-button","Cancel");cancel.type="button";
+        cancel.addEventListener("click",()=>{composer.hidden=true;textarea.value="";replyToggle.focus();});
+        composerFooter.append(hint,cancel,send);composer.append(recipient,textarea,composerFooter);
+        replyToggle.disabled=!ticket.email;
+        replyToggle.title=ticket.email?"Send an email reply to "+ticket.email:"This ticket has no requester email address";
+        replyToggle.addEventListener("click",()=>{composer.hidden=!composer.hidden;if(!composer.hidden)textarea.focus();});
+        composer.addEventListener("submit",async event=>{
+          event.preventDefault();
+          const message=textarea.value.trim();
+          if(!message){textarea.focus();return;}
+          send.disabled=true;replyToggle.disabled=true;
+          try{
+            await request("/api/admin/support/"+encodeURIComponent(ticket.ticketId)+"/reply",{method:"POST",body:JSON.stringify({message})});
+            toast("Email sent to "+ticket.email+".");textarea.value="";composer.hidden=true;
+            await loadTickets();
+          }catch(error){toast(error.message);send.disabled=false;replyToggle.disabled=false;}
+        });
+        actions.append(replyToggle,select,save);card.append(actions,composer);target.append(card);
       });
     }catch(error){target.replaceChildren(el("div","admin-empty",error.message));}
   }
