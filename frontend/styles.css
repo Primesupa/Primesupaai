@@ -2834,10 +2834,8 @@ body:has(.legal-shell) .legal-shell {
 
 /* Cosmic workspace visibility: keep the live chat surfaces transparent so the
    fixed universe can actually be seen through the conversation area. */
-:root[data-theme="dark"] .main-panel,
-:root:not([data-theme]) .main-panel,
-:root[data-theme="dark"] .workspace,
-:root:not([data-theme]) .workspace {
+.main-panel,
+.workspace {
   background: transparent !important;
 }
 .workspace-space__canvas {
