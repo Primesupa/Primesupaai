@@ -119,7 +119,7 @@ test("legal documents use standalone, section-based space scrolling styles", () 
   assert.ok(!legalCss.includes("html{height:"));
   assert.ok(!legalCss.includes("body{height:"));
   assert.ok(legalCss.includes(".legal-progress{position:fixed"));
-  assert.match(legalCss, /\\.legal-space\\s*\\{\\s*position:fixed/);
+  assert.match(legalCss, /\.legal-space\s*\{\s*position:fixed/);
   assert.ok(legalCss.includes("scroll-snap-type:y proximity"));
   assert.ok(legalCss.includes("scroll-snap-align:start"));
   assert.ok(legalCss.includes("spaceFar") && legalCss.includes("spaceMid") && legalCss.includes("spaceNear"));
