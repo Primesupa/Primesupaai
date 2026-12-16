@@ -2220,7 +2220,7 @@
   pointer-events:none;
 }
 .auth-screen .auth-tabs {
-  display:none!important;
+  display:none;
 }
 .auth-screen .auth-panel-content {
   position:relative;
@@ -2360,8 +2360,9 @@
   text-underline-offset:3px;
 }
 .auth-screen .auth-switch[hidden],
-.auth-screen .auth-form [hidden] {
-  display:none!important;
+.auth-screen .auth-form #forgotPasswordButton[hidden],
+.auth-screen .auth-form #resendExistingButton[hidden] {
+  display:none;
 }
 .auth-screen .auth-flow-panel {
   position:relative;
