@@ -693,18 +693,40 @@ public final class ChatServer {
                 send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().set("tickets", items)), "application/json"); return;
             }
             if (path.startsWith("/api/admin/support/") && "POST".equals(method)) {
-                if (!AdminAccessControl.allows(actor, AdminAccessControl.Permission.MANAGE_SUPPORT)) { sendError(x, 403, "You do not have permission to update support requests."); return; }
+                if (!AdminAccessControl.allows(actor, AdminAccessControl.Permission.MANAGE_SUPPORT)) { sendError(x, 403, "You do not have permission to manage support requests."); return; }
                 if (!sameOrigin(x) || !validCsrf(x)) { sendError(x, 403, "Request verification failed. Refresh and try again."); return; }
                 String suffix = path.substring("/api/admin/support/".length());
-                if (!suffix.matches("PS-[A-HJ-NP-Z2-9]{6}/status")) { sendError(x, 400, "Invalid support ticket identifier."); return; }
+                if (!suffix.matches("PS-[A-HJ-NP-Z2-9]{6}/(status|reply)")) { sendError(x, 400, "Invalid support ticket identifier."); return; }
                 byte[] body = x.getRequestBody().readNBytes(16_385);
                 if (body.length > 16_384) { sendError(x, 413, "Request is too large."); return; }
-
-                String status = JSON.readTree(body).path("status").asText("");
+                JsonNode input = JSON.readTree(body);
+                boolean replyAction = suffix.endsWith("/reply");
+                String id = suffix.substring(0, suffix.lastIndexOf('/'));
+                if (replyAction) {
+                    String replyMessage = input.path("message").asText("").strip();
+                    if (replyMessage.isBlank() || replyMessage.length() > 8000) {
+                        sendError(x, 400, "Write a message of 1 to 8,000 characters before sending."); return;
+                    }
+                    org.bson.Document ticket = database.adminFindSupportTicket(id);
+                    if (ticket == null) { sendError(x, 404, "Support ticket not found."); return; }
+                    String recipient = ticket.getString("email");
+                    if (recipient == null || recipient.isBlank()) { sendError(x, 409, "This ticket has no valid requester email address."); return; }
+                    try {
+                        String noReply = System.getenv().getOrDefault("NO_REPLY_EMAIL", "").strip();
+                        new EmailService(System.getenv()).sendSupportReply(recipient, ticket.getString("name"),
+                            id, ticket.getString("subject"), replyMessage, noReply);
+                    } catch (Exception mailFailure) {
+                        System.err.println("Support reply email failed (" + mailFailure.getClass().getSimpleName() + ").");
+                        sendError(x, 502, "The email could not be sent. Check the email service and try again."); return;
+                    }
+                    database.recordAdminAudit(actor.id(), "support.ticket.reply.sent", id);
+                    send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().put("ok", true).put("sent", true)), "application/json");
+                    return;
+                }
+                String status = input.path("status").asText("");
                 if (!java.util.Set.of("new", "in_progress", "waiting_for_user", "resolved", "closed").contains(status)) {
                     sendError(x, 400, "Choose a valid support status."); return;
                 }
-                String id = suffix.substring(0, suffix.length() - "/status".length());
                 org.bson.Document previous = database.adminUpdateSupportStatus(id, status);
                 if (previous == null) { sendError(x, 404, "Support ticket not found."); return; }
                 String previousStatus = previous.getString("status") == null ? "new" : previous.getString("status");
