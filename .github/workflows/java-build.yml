@@ -23,6 +23,7 @@ jobs:
         run: |
           node --check frontend/startup-core.js
           node --check frontend/app.js
+          node --check frontend/admin.js
           node --check frontend/pdf-viewer.mjs
           node --test frontend/pdf-viewer-css.test.cjs
           node --test frontend/pdf-viewer-open-smoke.test.mjs

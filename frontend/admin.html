@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en" data-theme="dark" class="admin-document">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#000000">
+  <title>Admin Console · Primesupa</title>
+  <script src="/theme-init.js"></script>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/admin.css">
+</head>
+<body class="admin-page">
+  <div class="admin-shell">
+    <aside class="admin-sidebar" id="adminSidebar" aria-label="Administration navigation">
+      <a class="admin-brand" href="/" aria-label="Return to Primesupa">
+        <img src="/brand-mark.svg" alt="">
+        <span><b>Primesupa</b><small>CONTROL CENTER</small></span>
+      </a>
+      <div class="admin-nav-label">WORKSPACE</div>
+      <nav class="admin-nav" aria-label="Admin sections">
+        <button type="button" data-admin-nav="overview" class="active"><span class="admin-nav-icon">◫</span>Overview</button>
+        <button type="button" data-admin-nav="users" id="adminUsersNav" hidden><span class="admin-nav-icon">♙</span>Users</button>
+        <button type="button" data-admin-nav="roles" id="adminRolesNav" hidden><span class="admin-nav-icon">♢</span>Roles & permissions</button>
+        <button type="button" data-admin-nav="support" id="adminSupportNav" hidden><span class="admin-nav-icon">▤</span>Support inbox</button>
+        <button type="button" data-admin-nav="audit" id="adminAuditNav" hidden><span class="admin-nav-icon">≡</span>Audit log</button>
+        <button type="button" data-admin-nav="health"><span class="admin-nav-icon">⌁</span>System health</button>
+      </nav>
+      <div class="admin-sidebar-bottom">
+        <div class="admin-identity">
+          <span class="admin-avatar" id="adminAvatar">P</span>
+          <span><b id="adminName">Loading account</b><small id="adminRole">Verifying access</small></span>
+        </div>
+        <a class="admin-back-link" href="/">← Back to Primesupa</a>
+      </div>
+    </aside>
+    <button class="admin-mobile-backdrop" id="adminMobileBackdrop" type="button" aria-label="Close admin navigation" hidden></button>
+    <main class="admin-main">
+      <header class="admin-topbar">
+        <button class="admin-mobile-menu" id="adminMobileMenu" type="button" aria-label="Open admin navigation">☰</button>
+        <div class="admin-breadcrumb"><span>Primesupa</span><i>/</i><b>Administration</b></div>
+        <div class="admin-topbar-right">
+          <span class="admin-secure-label"><span></span>Protected workspace</span>
+          <a class="admin-home-link" href="/">Open assistant ↗</a>
+        </div>
+      </header>
+      <div class="admin-content">
+        <div class="admin-page-heading">
+          <div><p class="admin-eyebrow">PLATFORM MANAGEMENT</p><h1 id="adminPageTitle">Overview</h1><p id="adminPageDescription">A live view of your Primesupa platform.</p></div>
+          <button class="admin-refresh" id="adminRefresh" type="button">↻ <span>Refresh data</span></button>
+        </div>
+
+        <section class="admin-view" id="view-overview">
+          <div class="admin-metric-grid" id="adminMetrics" aria-live="polite">
+            <div class="admin-loading-card">Loading platform metrics…</div>
+          </div>
+          <div class="admin-overview-grid">
+            <article class="admin-panel">
+              <div class="admin-panel-heading"><div><h2>Platform snapshot</h2><p>Current account and product activity.</p></div><span class="admin-live-pill">LIVE</span></div>
+              <div class="admin-snapshot-list" id="adminSnapshot"></div>
+            </article>
+            <article class="admin-panel admin-security-panel">
+              <div class="admin-panel-heading"><div><h2>Security posture</h2><p>Administrative access boundaries.</p></div></div>
+              <div class="admin-security-item"><span class="admin-security-icon">✓</span><span><b>Server-side authorization</b><small>Every admin API request checks the signed-in account role.</small></span></div>
+              <div class="admin-security-item"><span class="admin-security-icon">✓</span><span><b>Owner protection</b><small>The Super Admin account cannot be demoted or suspended.</small></span></div>
+              <div class="admin-security-item"><span class="admin-security-icon">✓</span><span><b>Audited administration</b><small>Role changes, account status changes, and support actions are recorded.</small></span></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="admin-view" id="view-users" hidden>
+          <div class="admin-panel">
+            <div class="admin-panel-heading admin-users-heading"><div><h2>Registered accounts</h2><p>Find accounts and review their access status. Authentication secrets are never displayed.</p></div><span id="adminUserCount" class="admin-count-label">— accounts</span></div>
+            <form class="admin-search-form" id="adminUserSearchForm">
+              <label class="admin-search"><span>⌕</span><input id="adminUserSearch" type="search" maxlength="120" placeholder="Search by name or email" autocomplete="off"></label>
+              <button type="submit" class="admin-secondary-button">Search</button>
+            </form>
+            <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>ACCOUNT</th><th>ROLE</th><th>STATUS</th><th>EMAIL</th><th>JOINED</th><th>ACTIONS</th></tr></thead><tbody id="adminUsersBody"><tr><td colspan="6" class="admin-empty">Loading accounts…</td></tr></tbody></table></div>
+            <p class="admin-table-note">Only account profile metadata is shown here. Private chat content is not included in the directory.</p>
+          </div>
+        </section>
+
+        <section class="admin-view" id="view-roles" hidden>
+          <article class="admin-panel">
+            <div class="admin-panel-heading"><div><h2>Roles & permissions</h2><p>Primesupa uses least-privilege roles with server-enforced capabilities.</p></div></div>
+            <div class="admin-table-wrap"><table class="admin-table admin-permission-table"><thead><tr><th>ROLE</th><th>OVERVIEW</th><th>USERS</th><th>ROLES</th><th>SUPPORT</th><th>AUDIT</th></tr></thead><tbody>
+              <tr><td><b>Super Admin</b><small>Platform owner</small></td><td>Full</td><td>Manage</td><td>Manage</td><td>Manage</td><td>View</td></tr>
+              <tr><td><b>Admin</b><small>Operations</small></td><td>View</td><td>View</td><td>—</td><td>Manage</td><td>—</td></tr>
+              <tr><td><b>Support</b><small>Customer support</small></td><td>—</td><td>—</td><td>—</td><td>View / update</td><td>—</td></tr>
+              <tr><td><b>Analyst</b><small>Read-only analytics</small></td><td>View</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+              <tr><td><b>User</b><small>Default account</small></td><td>—</td><td>—</td><td>—</td><td>Own requests</td><td>—</td></tr>
+            </tbody></table></div>
+            <div class="admin-note"><b>Owner safeguard</b><span>The initial Super Admin is assigned to the verified owner account. The role cannot be assigned to another account through this dashboard.</span></div>
+          </article>
+        </section>
+
+        <section class="admin-view" id="view-support" hidden>
+          <div class="admin-panel">
+            <div class="admin-panel-heading"><div><h2>Support inbox</h2><p>Review incoming requests and update their workflow status.</p></div><span id="adminSupportCount" class="admin-count-label">— tickets</span></div>
+            <div class="admin-ticket-list" id="adminTickets"><div class="admin-empty">Loading support requests…</div></div>
+          </div>
+        </section>
+
+        <section class="admin-view" id="view-audit" hidden>
+          <div class="admin-panel">
+            <div class="admin-panel-heading"><div><h2>Administrative audit log</h2><p>Trace privileged actions and support operations.</p></div></div>
+            <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>EVENT</th><th>ACTOR ID</th><th>TARGET</th><th>TIME</th></tr></thead><tbody id="adminAuditBody"><tr><td colspan="4" class="admin-empty">Loading audit events…</td></tr></tbody></table></div>
+            <p class="admin-table-note">Audit entries exclude passwords, session tokens, and private message content.</p>
+          </div>
+        </section>
+
+        <section class="admin-view" id="view-health" hidden>
+          <div class="admin-health-grid">
+            <article class="admin-panel"><div class="admin-panel-heading"><div><h2>Application service</h2><p>Live status from the Primesupa health endpoint.</p></div></div><div id="adminServiceHealth" class="admin-health-result">Checking service…</div></article>
+            <article class="admin-panel"><div class="admin-panel-heading"><div><h2>Connected configuration</h2><p>Public readiness indicators only. No credentials are exposed.</p></div></div><div id="adminConfigHealth" class="admin-health-result">Checking configuration…</div></article>
+          </div>
+        </section>
+        <footer class="admin-footer"><span>PRIMESUPA · FLEURBYTE</span><span>Administrative actions are permission-checked and audited.</span></footer>
+      </div>
+    </main>
+  </div>
+  <div class="admin-toast" id="adminToast" role="status" aria-live="polite" hidden></div>
+  <script defer src="/admin.js"></script>
+</body>
+</html>

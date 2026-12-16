@@ -3,7 +3,7 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
-const files=["index.html","help.html","privacy.html","terms.html","404.html","500.html"];
+const files=["index.html","help.html","privacy.html","terms.html","404.html","500.html","admin.html"];
 test("frontend HTML contains no inline event handlers or javascript URLs",()=>{
  for(const file of files){
   const source=fs.readFileSync(path.join(__dirname,file),"utf8");

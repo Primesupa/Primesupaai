@@ -3074,6 +3074,8 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     document.querySelector("#accountMenuAvatar").replaceChildren();
     renderAccountMenuAvatar(user||{displayName:"P"});
     document.querySelector(".account-menu-logout-label").textContent="Log out "+name;
+    const adminItem=document.querySelector("#adminDashboardMenuItem");
+    if(adminItem)adminItem.hidden=!user||!["SUPER_ADMIN","ADMIN","SUPPORT","ANALYST"].includes(user.role);
   }
   function positionAccountMenu(){
     if(window.matchMedia("(max-width: 680px)").matches)return;
@@ -3148,6 +3150,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       });
       return;
     }
+    if(action==="admin"){closeAccountMenu();window.location.assign("/admin.html");return;}
     if(action==="settings"||action==="account"){openAccountPanel("account",{mobileView:false});return;}
     if(action==="edit"){openAccountPanel("account",{focusTarget:"name"});return;}
     if(action==="memory"){openSettingsSection("memory");return;}
