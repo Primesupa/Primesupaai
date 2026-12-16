@@ -107,7 +107,7 @@ test("legal documents use standalone, section-based space scrolling styles", () 
   }
   assert.ok(legalCss.includes("--legal-bg:#000"));
   assert.ok(legalCss.includes("--legal-panel:#080909"));
-  assert.ok(legalCss.includes("legalRailProgress"));
+  assert.ok(legalCss.includes(".legal-scroll-rail__marker:active{cursor:grabbing}"));
   assert.ok(legalCss.includes("animation-timeline:scroll(root block)"));
   assert.ok(legalCss.includes("@media(prefers-reduced-motion:reduce)"));
   assert.ok(legalCss.includes("grid-template-columns:220px minmax(0,var(--legal-reading))"));
@@ -124,7 +124,7 @@ test("legal documents use standalone, section-based space scrolling styles", () 
   assert.ok(legalCss.includes("scroll-snap-align:start"));
   assert.ok(legalCss.includes("spaceFar") && legalCss.includes("spaceMid") && legalCss.includes("spaceNear"));
   assert.ok(legalCss.includes("animation:spaceNear 1ms linear both"));
-  assert.ok(legalCss.includes("animation:legalRailTravel 1ms linear both"));
+  assert.ok(legalCss.includes("touch-action:none"));
   assert.ok(legalCss.includes("@keyframes legalLogoBreath"));
   assert.ok(!legalCss.includes("\\n"));
   assert.ok(legalCss.includes("overflow:clip"));
@@ -135,6 +135,9 @@ test("legal documents use standalone, section-based space scrolling styles", () 
     assert.ok(html.includes('class="legal-space"'));
     assert.ok(html.includes('class="legal-scroll-rail"'));
     assert.ok(html.includes('class="legal-scroll-rail__marker"'));
+    assert.ok(html.includes('role="scrollbar"'));
+    assert.ok(html.includes('aria-controls="legal-content"'));
+    assert.ok(html.includes('src="/legal-scroll.js?v=20261216-draggable-logo-1"'));
     assert.ok(html.includes('src="/brand-mark.svg"'));
     assert.ok(html.includes('class="legal-sidebar"'));
     assert.ok(html.includes('class="legal-content"'));
