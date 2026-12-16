@@ -137,6 +137,12 @@ test("dark auth uses the requested quiet palette and a seamless panel edge",()=>
  assert.doesNotMatch(stylesheet,/!important/i);
 });
 
+test("light-mode desktop sign-in panel has a straight bottom edge",()=>{
+ const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
+ assert.match(stylesheet,/@media\s*\(min-width:\s*701px\)[\s\S]*?\.auth-screen \.auth-panel\s*\{[^}]*border-radius:\s*0/s);
+ assert.match(stylesheet,/@media\s*\(max-width:\s*700px\)[\s\S]*?\.auth-screen \.auth-panel\s*\{[^}]*border-radius:\s*30px 30px 0 0/s);
+});
+
 test("login and signup share a stable heading anchor and stay inside their own columns",()=>{
  const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
  assert.match(stylesheet,/@media\s*\(min-width:\s*701px\)[\s\S]*?\.auth-screen \.auth-panel-content\s*\{[^}]*margin-top:\s*clamp\(/);
