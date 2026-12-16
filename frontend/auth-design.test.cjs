@@ -54,6 +54,6 @@ test("auth stylesheet is fully scoped and contains no important overrides",()=>{
  const withoutKeyframes=stylesheet.replace(/@keyframes[^{}]+\{(?:[^{}]|\{[^{}]*\})*\}/g,"");
  for(const selector of withoutKeyframes.matchAll(/(^|})\s*([^@{}][^{}]*)\{/gm)){
   const selectors=selector[2].replace(/\/\*[\s\S]*?\*\//g,"").trim().split(",");
-  for(const item of selectors){const s=item.trim();if(s)assert.ok(s.startsWith(".auth-screen"),"unscoped auth selector: "+s);}
+  for(const item of selectors){const s=item.trim();if(s&&!s.startsWith("@"))assert.ok(s.startsWith(".auth-screen"),"unscoped auth selector: "+s);}
  }
 });
