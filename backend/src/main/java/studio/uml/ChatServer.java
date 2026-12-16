@@ -1035,7 +1035,9 @@ public final class ChatServer {
             stage = "credential_authentication";
             if ("register".equals(action)) {
                 authService.register(input.path("email").asText(""), input.path("password").asText(""),
-                    input.path("name").asText(""), captcha, ip, hostname);
+                    input.path("name").asText(""), captcha, ip, hostname,
+                    input.path("acceptTerms").asBoolean(false), input.path("acceptPrivacy").asBoolean(false),
+                    input.path("termsVersion").asText(""), input.path("privacyVersion").asText(""));
                 send(x, 202, JSON.writeValueAsString(JSON.createObjectNode().put("ok", true)
                     .put("verificationRequired", true)
                     .put("message", "A verification code has been sent to your email address.")), "application/json");
