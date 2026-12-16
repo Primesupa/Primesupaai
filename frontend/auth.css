@@ -2080,3 +2080,101 @@
   }
 }
 
+/* Keep hidden authentication states hidden despite the custom layout display rules. */
+.auth-screen [hidden] {
+  display:none;
+}
+
+/* The default and dark appearance match Fey's black sign-in canvas. */
+.auth-screen:is(:root[data-theme="dark"] *) .auth-panel {
+  background:#000;
+  color:#f5f6fa;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .auth-panel:before {
+  background:radial-gradient(ellipse at center,rgba(36,43,67,.42) 0%,rgba(16,20,34,.22) 34%,rgba(0,0,0,0) 72%);
+  -webkit-mask:none;
+  mask:none;
+}
+
+/* Retain a real, readable light mode rather than leaving a dark form on white. */
+.auth-screen:is(:root[data-theme="light"] *) {
+  --a-sheet:#f7f8fb;
+  --a-text:#252936;
+  --a-muted:#747987;
+  --a-line:#d8dce6;
+  --a-link:#4d5c7a;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-panel {
+  background:#f7f8fb;
+  color:#252936;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-panel:before {
+  background:radial-gradient(ellipse at center,rgba(202,211,231,.55) 0%,rgba(235,239,247,.28) 42%,rgba(247,248,251,0) 74%);
+  -webkit-mask:none;
+  mask:none;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-card-heading h2 {
+  color:#252936;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-intro,
+.auth-screen:is(:root[data-theme="light"] *) .auth-tabs #authSignupTab:before {
+  color:#747987;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-tabs #authSignupTab:after {
+  color:#252936;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-field input,
+.auth-screen:is(:root[data-theme="light"] *) .auth-flow-panel .auth-form input {
+  border-color:#d8dce6;
+  background:#fff;
+  color:#252936;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 8px 24px rgba(33,42,62,.06);
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-field input::placeholder {
+  color:#858b99;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-password-toggle {
+  color:#687084;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-actions .auth-submit {
+  border-color:#aeb6c8;
+  color:#343b4d;
+}
+.auth-screen:is(:root[data-theme="light"] *) .google-custom-button {
+  color:#343b4d;
+}
+.auth-screen:is(:root[data-theme="light"] *) .google-custom-button:hover {
+  background:rgba(37,41,54,.06);
+  color:#171b27;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-consent {
+  border-color:#d8dce6;
+  background:rgba(255,255,255,.7);
+  color:#52596a;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-consent-heading,
+.auth-screen:is(:root[data-theme="light"] *) .auth-consent-item {
+  color:#252936;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-consent a {
+  color:#4d5c7a;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-startup-status {
+  border-color:#d8dce6;
+  background:rgba(255,255,255,.82);
+  color:#52596a;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-startup-spinner {
+  border-color:#d8dce6;
+  border-top-color:#66718a;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-flow-panel .auth-submit {
+  border-color:#c5cbda;
+  background:#e8ebf2;
+  color:#252936;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-flow-panel>.auth-inline-link,
+.auth-screen:is(:root[data-theme="light"] *) .auth-actions .auth-inline-link {
+  color:#59647d;
+}
+
