@@ -23,8 +23,8 @@ class LegalDocumentIntegrityTest {
         assertTrue(Files.isRegularFile(serverError));
         String termsHtml = Files.readString(terms);
         String privacyHtml = Files.readString(privacy);
-        assertTrue(termsHtml.contains("data-last-updated>16 December 2026</span>"));
-        assertTrue(privacyHtml.contains("data-last-updated>16 December 2026</span>"));
+        assertTrue(termsHtml.contains("data-last-updated>16 December 2026</strong>"));
+        assertTrue(privacyHtml.contains("data-last-updated>16 December 2026</strong>"));
         String sourceText = Files.readString(source);
         assertTrue(sourceText.contains("Effective date: 16 December 2026"));
         assertTrue(sourceText.contains("three per rolling 24-hour period"));
@@ -36,6 +36,8 @@ class LegalDocumentIntegrityTest {
         assertTrue(sourceText.contains("emailed to our support inbox through our email service"));
         assertTrue(privacyHtml.contains("Diagram text you ask Primesupa to render is sent to the Kroki rendering service."));
         assertFalse(privacyHtml.contains("A data export feature is not available"));
+        assertFalse(termsHtml.contains("API credentials") || privacyHtml.contains("API credentials"));
+        assertFalse(termsHtml.contains("Gemini") || privacyHtml.contains("Gemini"));
         assertTrue(termsHtml.contains("export eligible account data as JSON"));
         String providerScript = Files.readString(providers);
         for (String provider : java.util.List.of("Google Sign-In", "Cloudflare Workers AI",
