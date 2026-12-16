@@ -10,6 +10,8 @@ class AdminAccessControlTest {
 
     @Test void rolesReceiveOnlyTheirIntendedCapabilities() {
         assertTrue(AdminAccessControl.allows(user("SUPER_ADMIN"), AdminAccessControl.Permission.MANAGE_ROLES));
+        assertTrue(AdminAccessControl.allows(user("SUPER_ADMIN"), AdminAccessControl.Permission.MANAGE_QUOTAS));
+        assertFalse(AdminAccessControl.allows(user("ADMIN"), AdminAccessControl.Permission.MANAGE_QUOTAS));
         assertTrue(AdminAccessControl.allows(user("ADMIN"), AdminAccessControl.Permission.VIEW_USERS));
         assertFalse(AdminAccessControl.allows(user("ADMIN"), AdminAccessControl.Permission.MANAGE_ROLES));
         assertTrue(AdminAccessControl.allows(user("ANALYST"), AdminAccessControl.Permission.VIEW_OVERVIEW));

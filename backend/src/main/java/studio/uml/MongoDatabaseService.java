@@ -756,6 +756,54 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
             .into(new java.util.ArrayList<>());
     }
 
+    public Document adminUserDetails(String userId, long nowMillis) {
+        Document user = collection("users").find(Filters.eq("_id", userId))
+            .projection(new Document("email", 1).append("displayName", 1).append("picture", 1)
+                .append("emailVerified", 1).append("role", 1).append("status", 1)
+                .append("createdAt", 1).append("updatedAt", 1).append("quotaOverrides", 1)).first();
+        if (user == null) return null;
+        java.time.Instant instant = java.time.Instant.ofEpochMilli(nowMillis);
+        long dayStart = instant.atZone(java.time.ZoneOffset.UTC).toLocalDate()
+            .atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
+        Document quotas = new Document();
+        for (String kind : java.util.List.of("image", "pdf", "pdf_upload", "transcribe")) {
+            int windowDefault = "image".equals(kind) ? 5 : "pdf".equals(kind) ? 10 : "pdf_upload".equals(kind) ? 10 : 20;
+            int dailyDefault = "image".equals(kind) ? 15 : "pdf".equals(kind) ? 30 : 0;
+            int windowMinutes = ("pdf_upload".equals(kind) || "transcribe".equals(kind)) ? 1 : 60;
+            Document overrides = user.get("quotaOverrides", Document.class);
+            Document override = overrides == null ? null : overrides.get(kind, Document.class);
+            int windowLimit = override != null && override.get("windowLimit") instanceof Number n
+                ? n.intValue() : windowDefault;
+            int dailyLimit = override != null && override.get("dailyLimit") instanceof Number n
+                ? n.intValue() : dailyDefault;
+            long windowStart = nowMillis - windowMinutes * 60_000L;
+            var base = Filters.and(Filters.eq("ownerId", userId), Filters.eq("kind", kind),
+                Filters.or(Filters.eq("status", "committed"),
+                    Filters.and(Filters.eq("status", "reserved"), Filters.gt("expireAt", new java.util.Date(nowMillis)))));
+            long windowUsed = collection("usage_reservations").countDocuments(Filters.and(base,
+                Filters.gte("createdAt", new java.util.Date(windowStart))));
+            long dailyUsed = collection("usage_reservations").countDocuments(Filters.and(base,
+                Filters.gte("createdAt", new java.util.Date(dayStart))));
+            quotas.append(kind, new Document("windowLimit", windowLimit).append("dailyLimit", dailyLimit)
+                .append("windowMinutes", windowMinutes).append("windowUsed", windowUsed).append("dailyUsed", dailyUsed));
+        }
+        long sessions = collection("sessions").countDocuments(Filters.and(Filters.eq("ownerId", userId),
+            Filters.gt("expiresAt", new java.util.Date(nowMillis))));
+        user.remove("quotaOverrides");
+        return new Document("user", user).append("activeSessions", sessions).append("quotas", quotas);
+    }
+
+    public boolean adminUpdateQuota(String userId, String kind, int windowLimit, int dailyLimit) {
+        if (!java.util.Set.of("image", "pdf", "pdf_upload", "transcribe").contains(kind)
+            || windowLimit < 1 || windowLimit > 500 || dailyLimit < 0 || dailyLimit > 5000) return false;
+        var result = collection("users").updateOne(Filters.and(Filters.eq("_id", userId),
+            Filters.ne("role", "SUPER_ADMIN")), Updates.combine(
+                Updates.set("quotaOverrides." + kind + ".windowLimit", windowLimit),
+                Updates.set("quotaOverrides." + kind + ".dailyLimit", dailyLimit),
+                Updates.set("updatedAt", new java.util.Date())));
+        return result.getMatchedCount() == 1;
+    }
+
     public long adminCountUsers() { return collection("users").countDocuments(); }
     public long adminCountAdmins() { return collection("users").countDocuments(Filters.in("role",
         java.util.List.of("SUPER_ADMIN", "ADMIN", "SUPPORT", "ANALYST"))); }
@@ -823,6 +871,20 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
             int hourlyLimit, int dailyLimit, int globalDailyCap, long nowMillis) {
         if (kind == null || ownerId == null || ownerId.isBlank()) throw new IllegalArgumentException("Invalid usage reservation.");
         String kindName = kind.name().toLowerCase(java.util.Locale.ROOT);
+        Document account = collection("users").find(Filters.eq("_id", ownerId))
+            .projection(new Document("role", 1).append("quotaOverrides", 1)).first();
+        if (account != null && !"SUPER_ADMIN".equals(account.getString("role"))) {
+            Document overrides = account.get("quotaOverrides", Document.class);
+            Document override = overrides == null ? null : overrides.get(kindName, Document.class);
+            if (override != null) {
+                Object window = override.get("windowLimit");
+                Object daily = override.get("dailyLimit");
+                if (window instanceof Number number && number.intValue() >= 1 && number.intValue() <= 500)
+                    hourlyLimit = number.intValue();
+                if (daily instanceof Number number && number.intValue() >= 0 && number.intValue() <= 5000)
+                    dailyLimit = number.intValue();
+            }
+        }
         String counterId = kindName + ":" + ownerId;
         String globalId = kindName + ":global";
         java.util.Date now = new java.util.Date(nowMillis);

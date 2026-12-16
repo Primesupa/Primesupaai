@@ -4,7 +4,7 @@ import java.util.Set;
 
 /** Central role-to-capability policy for the administrative surface. */
 final class AdminAccessControl {
-    enum Permission { VIEW_OVERVIEW, VIEW_USERS, MANAGE_ROLES, MANAGE_ACCOUNTS, VIEW_SUPPORT, MANAGE_SUPPORT, VIEW_AUDIT }
+    enum Permission { VIEW_OVERVIEW, VIEW_USERS, MANAGE_ROLES, MANAGE_ACCOUNTS, VIEW_SUPPORT, MANAGE_SUPPORT, VIEW_AUDIT, MANAGE_QUOTAS }
     private AdminAccessControl() {}
 
     static boolean allows(AuthService.User user, Permission permission) {
@@ -13,7 +13,7 @@ final class AdminAccessControl {
         return switch (permission) {
             case VIEW_OVERVIEW -> Set.of("SUPER_ADMIN", "ADMIN", "ANALYST").contains(role);
             case VIEW_USERS -> Set.of("SUPER_ADMIN", "ADMIN").contains(role);
-            case MANAGE_ROLES, MANAGE_ACCOUNTS, VIEW_AUDIT -> "SUPER_ADMIN".equals(role);
+            case MANAGE_ROLES, MANAGE_ACCOUNTS, VIEW_AUDIT, MANAGE_QUOTAS -> "SUPER_ADMIN".equals(role);
             case VIEW_SUPPORT, MANAGE_SUPPORT -> Set.of("SUPER_ADMIN", "ADMIN", "SUPPORT").contains(role);
         };
     }

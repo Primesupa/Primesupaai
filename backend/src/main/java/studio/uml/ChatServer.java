@@ -598,6 +598,32 @@ public final class ChatServer {
                 }
                 send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().set("users", items)), "application/json"); return;
             }
+            if (path.startsWith("/api/admin/users/") && "GET".equals(method)) {
+                if (!AdminAccessControl.allows(actor, AdminAccessControl.Permission.VIEW_USERS)) { sendError(x, 403, "You do not have permission to view account details."); return; }
+                String userId = path.substring("/api/admin/users/".length());
+                if (!userId.matches("[a-fA-F0-9-]{36}")) { sendError(x, 400, "Invalid account identifier."); return; }
+                org.bson.Document details = database.adminUserDetails(userId, System.currentTimeMillis());
+                if (details == null) { sendError(x, 404, "Account not found."); return; }
+                org.bson.Document user = details.get("user", org.bson.Document.class);
+                ObjectNode out = JSON.createObjectNode();
+                out.put("id", userId).put("email", user.getString("email"))
+                    .put("displayName", user.getString("displayName"))
+                    .put("emailVerified", user.getBoolean("emailVerified", false))
+                    .put("role", user.getString("role") == null ? "USER" : user.getString("role"))
+                    .put("status", user.getString("status") == null ? "ACTIVE" : user.getString("status"))
+                    .put("createdAt", dateMillis(user.get("createdAt")))
+                    .put("updatedAt", dateMillis(user.get("updatedAt")))
+                    .put("activeSessions", details.getLong("activeSessions"));
+                ObjectNode quotaOutput = out.putObject("quotas");
+                org.bson.Document quotaDocs = details.get("quotas", org.bson.Document.class);
+                for (String kind : java.util.List.of("image", "pdf", "pdf_upload", "transcribe")) {
+                    org.bson.Document q = quotaDocs.get(kind, org.bson.Document.class);
+                    quotaOutput.putObject(kind).put("windowLimit", q.getInteger("windowLimit"))
+                        .put("dailyLimit", q.getInteger("dailyLimit")).put("windowMinutes", q.getInteger("windowMinutes"))
+                        .put("windowUsed", q.getLong("windowUsed")).put("dailyUsed", q.getLong("dailyUsed"));
+                }
+                send(x, 200, JSON.writeValueAsString(out), "application/json"); return;
+            }
             if (path.startsWith("/api/admin/users/") && "POST".equals(method)) {
                 if (!sameOrigin(x) || !validCsrf(x)) { sendError(x, 403, "Request verification failed. Refresh and try again."); return; }
                 String suffix = path.substring("/api/admin/users/".length());
@@ -616,6 +642,24 @@ public final class ChatServer {
                     if (!database.adminUpdateRole(parts[0], role)) { sendError(x, 409, "The account role could not be changed."); return; }
                     database.recordAdminAudit(actor.id(), "account.role.changed:" + role, parts[0]);
                     send(x, 200, "{\"ok\":true}", "application/json"); return;
+                }
+                if ("quotas".equals(parts[1])) {
+                    if (!AdminAccessControl.allows(actor, AdminAccessControl.Permission.MANAGE_QUOTAS)) { sendError(x, 403, "Only the Super Admin can manage account quotas."); return; }
+                    String kind = input.path("kind").asText("");
+                    JsonNode windowNode = input.path("windowLimit");
+                    JsonNode dailyNode = input.path("dailyLimit");
+                    if (!java.util.Set.of("image", "pdf", "pdf_upload", "transcribe").contains(kind)
+                        || !windowNode.isIntegralNumber() || !dailyNode.isIntegralNumber()
+                        || windowNode.asInt() < 1 || windowNode.asInt() > 500
+                        || dailyNode.asInt() < 0 || dailyNode.asInt() > 5000) {
+                        sendError(x, 400, "Choose a supported quota and valid limits."); return;
+                    }
+                    if (!database.adminUpdateQuota(parts[0], kind, windowNode.asInt(), dailyNode.asInt())) {
+                        sendError(x, 409, "The account quota could not be changed."); return;
+                    }
+                    database.recordAdminAudit(actor.id(), "account.quota.changed:" + kind
+                        + ":window=" + windowNode.asInt() + ":daily=" + dailyNode.asInt(), parts[0]);
+                    send(x, 200, "{\\"ok\\":true}", "application/json"); return;
                 }
                 if ("status".equals(parts[1])) {
                     if (!AdminAccessControl.allows(actor, AdminAccessControl.Permission.MANAGE_ACCOUNTS)) { sendError(x, 403, "Only the Super Admin can suspend accounts."); return; }
