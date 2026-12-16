@@ -137,6 +137,23 @@ test("dark auth uses the requested quiet palette and a seamless panel edge",()=>
  assert.doesNotMatch(stylesheet,/!important/i);
 });
 
+test("auth loading screen is a minimal animated Primesupa mark",()=>{
+ const loading=html.slice(html.indexOf('<section class="auth-loading"'),html.indexOf('<section class="profile-dialog"'));
+ assert.match(loading,/class="auth-loading-mark" src="\/brand-mark\.svg"/);
+ assert.doesNotMatch(loading,/(auth-loading-card|auth-loading-orbit|auth-loading-kicker|authLoadingTitle|authLoadingMessage|auth-loading-track)/);
+ const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
+ assert.match(stylesheet,/@keyframes authMarkSweep[\s\S]*?translate3d\(-42px,0,0\)[\s\S]*?blur\(12px\)/);
+ assert.match(stylesheet,/\.auth-screen \.auth-loading-mark\s*\{[^}]*animation:\s*authMarkSweep/s);
+ assert.match(stylesheet,/prefers-reduced-motion:\s*reduce[\s\S]*?\.auth-screen \.auth-loading-mark/);
+});
+
+test("auth hero headline is deliberately positioned and softly revealed",()=>{
+ const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
+ assert.match(stylesheet,/\.auth-screen \.auth-story\s*\{[^}]*margin-top:\s*clamp\(92px,14vh,150px\)/s);
+ assert.match(stylesheet,/@keyframes authStoryReveal[\s\S]*?filter:blur\(11px\)[\s\S]*?filter:blur\(0\)/);
+ assert.match(stylesheet,/\.auth-screen \.auth-story h1 span:nth-child\(3\)\s*\{\s*animation-delay:380ms\s*\}/);
+});
+
 test("light-mode desktop sign-in panel has a straight bottom edge",()=>{
  const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
  assert.match(stylesheet,/@media\s*\(min-width:\s*701px\)[\s\S]*?\.auth-screen \.auth-panel\s*\{[^}]*border-radius:\s*0/s);
