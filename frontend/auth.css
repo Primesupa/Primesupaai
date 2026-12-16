@@ -2178,3 +2178,245 @@
   color:#59647d;
 }
 
+/* Final sign-in layout correction: recovery action and account switch are real flow elements. */
+.auth-screen .auth-panel {
+  isolation:isolate;
+  overflow:hidden;
+  padding-bottom:88px;
+  border-radius:0;
+  box-shadow:none;
+}
+.auth-screen .auth-panel:before {
+  content:"";
+  position:absolute;
+  z-index:0;
+  top:5%;
+  left:50%;
+  width:min(980px,120vw);
+  height:min(620px,78vh);
+  margin:0;
+  transform:translateX(-50%);
+  aspect-ratio:auto;
+  background:
+    radial-gradient(ellipse at 50% 48%,rgba(74,99,178,.34) 0%,rgba(53,73,137,.24) 25%,rgba(30,44,91,.15) 48%,transparent 74%),
+    radial-gradient(ellipse at 50% 50%,rgba(73,53,133,.18) 0%,transparent 68%);
+  -webkit-mask:none;
+  mask:none;
+  filter:blur(30px);
+  opacity:1;
+  pointer-events:none;
+}
+.auth-screen .auth-panel:after {
+  content:"";
+  position:absolute;
+  z-index:0;
+  top:50%;
+  left:50%;
+  width:min(620px,88vw);
+  height:min(480px,72vh);
+  transform:translate(-50%,-50%);
+  background:radial-gradient(ellipse at center,rgba(48,67,126,.23) 0%,rgba(35,48,92,.13) 38%,transparent 72%);
+  filter:blur(38px);
+  pointer-events:none;
+}
+.auth-screen .auth-tabs {
+  display:none!important;
+}
+.auth-screen .auth-panel-content {
+  position:relative;
+  z-index:1;
+  flex:1 1 auto;
+  min-height:0;
+  width:min(100%,360px);
+  max-width:360px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.auth-screen .auth-card {
+  width:100%;
+  margin:auto 0;
+}
+.auth-screen .auth-card-heading {
+  margin-bottom:26px;
+}
+.auth-screen .auth-card-heading h2 {
+  font-size:20px;
+  letter-spacing:-.04em;
+}
+.auth-screen .auth-intro {
+  font-size:12px;
+  line-height:1.6;
+}
+.auth-screen .auth-form {
+  position:relative;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:12px;
+  align-items:stretch;
+}
+.auth-screen .auth-form>.auth-field,
+.auth-screen .auth-form>.auth-consent,
+.auth-screen .auth-form>.captcha-mount,
+.auth-screen .auth-form>.captcha-status,
+.auth-screen .auth-form>.auth-error,
+.auth-screen .auth-form>#captchaRetry {
+  grid-column:1;
+}
+.auth-screen .auth-field input {
+  height:44px;
+  min-height:44px;
+  padding:0 16px;
+  border-radius:999px;
+  border:1px solid #30374b;
+  background:rgba(24,29,43,.94);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 10px 34px rgba(0,0,0,.22);
+}
+.auth-screen .auth-password-wrap .auth-field input,
+.auth-screen .auth-password-wrap input {
+  padding-right:48px;
+}
+.auth-screen .auth-password-toggle {
+  right:10px;
+}
+.auth-screen .auth-form #forgotPasswordButton,
+.auth-screen .auth-form #resendExistingButton {
+  position:static;
+  display:block;
+  grid-column:1;
+  justify-self:end;
+  width:max-content;
+  max-width:100%;
+  margin:-2px 2px 0 0;
+  padding:3px 0;
+  color:#aeb7cc;
+  font:500 11px/1.4 Inter,system-ui,sans-serif;
+  text-align:right;
+  text-decoration:none;
+}
+.auth-screen .auth-form #forgotPasswordButton:hover,
+.auth-screen .auth-form #resendExistingButton:hover {
+  color:#f0f2f8;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+.auth-screen .auth-actions {
+  position:static;
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  width:100%;
+  min-height:38px;
+  margin:0;
+}
+.auth-screen .auth-actions .auth-submit {
+  position:relative;
+  top:auto;
+  right:auto;
+  display:grid;
+  place-items:center;
+  width:36px;
+  min-width:36px;
+  height:36px;
+  min-height:36px;
+  padding:0;
+  border:1px solid #697493;
+  border-radius:50%;
+  background:rgba(35,43,64,.72);
+  color:#f3f5fb;
+  box-shadow:0 0 18px rgba(88,112,177,.16);
+}
+.auth-screen .auth-actions .auth-submit:after {
+  font-size:18px;
+}
+.auth-screen .auth-actions .auth-submit:hover:not(:disabled) {
+  border-color:#aab8dc;
+  background:rgba(67,83,125,.36);
+  box-shadow:0 0 22px rgba(105,132,204,.24);
+}
+.auth-screen .auth-consent {
+  margin-top:4px;
+}
+.auth-screen .auth-switch {
+  position:absolute;
+  z-index:2;
+  right:18px;
+  bottom:30px;
+  left:18px;
+  width:auto;
+  margin:0;
+  color:#858b9b;
+  font:400 12px/1.5 Inter,system-ui,sans-serif;
+  text-align:center;
+}
+.auth-screen .auth-switch button {
+  color:#edf0f8;
+  font:600 12px/1.5 Inter,system-ui,sans-serif;
+  text-decoration:none;
+}
+.auth-screen .auth-switch button:hover:not(:disabled) {
+  color:#fff;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+.auth-screen .auth-switch[hidden],
+.auth-screen .auth-form [hidden] {
+  display:none!important;
+}
+.auth-screen .auth-flow-panel {
+  position:relative;
+  z-index:1;
+  width:min(100%,360px);
+}
+.auth-screen .auth-flow-panel .auth-form {
+  display:grid;
+  gap:12px;
+}
+.auth-screen .auth-theme-toggle {
+  z-index:5;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-panel:before {
+  background:
+    radial-gradient(ellipse at 50% 48%,rgba(113,139,198,.24) 0%,rgba(143,160,203,.17) 30%,rgba(185,194,218,.10) 52%,transparent 76%),
+    radial-gradient(ellipse at 50% 50%,rgba(147,133,197,.12) 0%,transparent 68%);
+  filter:blur(32px);
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-panel:after {
+  background:radial-gradient(ellipse at center,rgba(133,151,198,.15) 0%,rgba(160,171,204,.08) 42%,transparent 74%);
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-form #forgotPasswordButton,
+.auth-screen:is(:root[data-theme="light"] *) .auth-form #resendExistingButton {
+  color:#64718e;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-switch {
+  color:#777f91;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-switch button {
+  color:#30394e;
+}
+@media (max-width:700px) {
+  .auth-screen .auth-panel {
+    min-height:100svh;
+    padding:20px 22px 84px;
+  }
+  .auth-screen .auth-panel:before {
+    top:10%;
+    width:130vw;
+    height:min(560px,72vh);
+    filter:blur(34px);
+  }
+  .auth-screen .auth-panel:after {
+    width:110vw;
+    height:62vh;
+  }
+  .auth-screen .auth-switch {
+    bottom:max(24px,env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .auth-screen .auth-panel:before,
+  .auth-screen .auth-panel:after {
+    filter:none;
+  }
+}
+

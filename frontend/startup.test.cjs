@@ -183,3 +183,28 @@ test("account sheet actions synchronously clear overlays before opening the sett
   assert.ok(styles.includes(".account-panel .settings-dialog.mobile-section-view .settings-content{display:block}"));
   assert.ok(styles.includes(".app-shell.mobile-sidebar-open + .mobile-drawer-backdrop"));
 });
+
+test("Fey-style sign-in keeps recovery, submit, and create-account controls in a stable layout", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+  const css = fs.readFileSync(path.join(__dirname, "auth.css"), "utf8");
+  const formStart = html.indexOf('<form id="authForm"');
+  const formEnd = html.indexOf("</form>", formStart);
+  const form = html.slice(formStart, formEnd);
+  assert.ok(form.indexOf('id="authPasswordField"') < form.indexOf('id="forgotPasswordButton"'));
+  assert.ok(form.indexOf('id="forgotPasswordButton"') < form.indexOf('class="auth-actions"'));
+  assert.ok(form.indexOf('class="auth-actions"') < form.indexOf('id="authSubmit"'));
+  assert.doesNotMatch(form, /class="auth-actions">\s*<button id="forgotPasswordButton"/);
+  assert.match(html, /class="auth-switch" hidden/);
+  assert.match(html, /id="authSwitch"[^>]*>Create an account</);
+  assert.match(app, /switchRow\)switchRow\.hidden=!authConfigReady/);
+  assert.match(app, /switchButton\.textContent=registerMode\?"Sign in":"Create an account"/);
+  assert.match(css, /\.auth-form #forgotPasswordButton[\s\S]*?justify-self:end/);
+  assert.match(css, /\.auth-actions\s*\{\s*position:static/);
+  assert.match(css, /\.auth-switch\s*\{\s*position:absolute/);
+  assert.match(css, /\.auth-panel:before\s*\{[\s\S]*?rgba\(74,99,178,\.34\)/);
+  assert.match(css, /\.auth-panel:after\s*\{/);
+});
+

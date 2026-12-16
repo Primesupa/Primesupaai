@@ -2669,7 +2669,9 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     passwordInput.type="password";passwordToggle.setAttribute("aria-label","Show password");passwordToggle.setAttribute("aria-pressed","false");
     forgotButton.hidden=registerMode;resendExistingButton.hidden=true;
     form.hidden=!authConfigReady;verifyPanel.hidden=true;resetPanel.hidden=true;
-    if(switchRow)switchRow.hidden=true;switchButton.hidden=true;
+    if(switchRow)switchRow.hidden=!authConfigReady;
+    if(switchText)switchText.textContent=registerMode?"Already have an account?":"Don't have an account yet?";
+    switchButton.textContent=registerMode?"Sign in":"Create an account";switchButton.hidden=false;
     captchaMount.hidden=false;captchaRetry.hidden=!turnstileLoadFailed;
     googleHost.hidden=registerMode||pendingGoogle||!authConfigReady||!googleAvailable;
     divider.hidden=registerMode||!authConfigReady||!googleAvailable;
