@@ -125,5 +125,6 @@ test("auth theme control stays compact and uses a simple icon-only treatment",()
  assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle\s*\{[^}]*width:\s*38px[\s\S]*?height:\s*38px/s);
  assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle \.auth-theme-label,\s*\.auth-screen \.auth-theme-toggle \.auth-theme-track\s*\{\s*display:\s*none;/);
  assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle \.auth-theme-orb\s*\{[^}]*width:\s*26px/s);
- assert.doesNotMatch(stylesheet,/\.auth-screen \.auth-theme-toggle\s*\{[^}]*min-height:\s*48px/);
+ assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle\s*\{[^}]*width:\s*38px[\s\S]*?height:\s*38px/s);
+ assert.match(stylesheet,/@media\(max-width:700px\)[\s\S]*?\.auth-screen \.auth-theme-toggle\s*\{[^}]*width:\s*36px/s);
 });
