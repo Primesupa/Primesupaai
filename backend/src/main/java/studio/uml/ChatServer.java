@@ -659,7 +659,7 @@ public final class ChatServer {
                     }
                     database.recordAdminAudit(actor.id(), "account.quota.changed:" + kind
                         + ":window=" + windowNode.asInt() + ":daily=" + dailyNode.asInt(), parts[0]);
-                    send(x, 200, "{\\"ok\\":true}", "application/json"); return;
+                    send(x, 200, "{\"ok\":true}", "application/json"); return;
                 }
                 if ("status".equals(parts[1])) {
                     if (!AdminAccessControl.allows(actor, AdminAccessControl.Permission.MANAGE_ACCOUNTS)) { sendError(x, 403, "Only the Super Admin can suspend accounts."); return; }
