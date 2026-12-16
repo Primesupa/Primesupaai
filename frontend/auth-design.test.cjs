@@ -57,3 +57,8 @@ test("auth stylesheet is fully scoped and contains no important overrides",()=>{
   for(const item of selectors){const s=item.trim();if(s&&!s.startsWith("@"))assert.ok(s.startsWith(".auth-screen"),"unscoped auth selector: "+s);}
  }
 });
+
+test("sign-in loading overlay is inside the scoped auth screen",()=>{
+ const screen=html.slice(html.indexOf('<section class="auth-screen"'),html.indexOf('<section class="profile-dialog"'));
+ assert.match(screen,/<section class="auth-loading" id="authLoading"/);
+});
