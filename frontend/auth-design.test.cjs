@@ -119,3 +119,11 @@ test("light-mode auth theme switch stays visible and has contrasting glass surfa
  assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle\[data-theme="light"\] \.auth-theme-label\s*\{[^}]*color:\s*#29231d/s);
  assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle\[data-theme="light"\] \.auth-theme-orb\s*\{[^}]*color:\s*#9a4b0d/s);
 });
+
+test("auth theme control stays compact and uses a simple icon-only treatment",()=>{
+ const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
+ assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle\s*\{[^}]*width:\s*38px[\s\S]*?height:\s*38px/s);
+ assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle \.auth-theme-label,\s*\.auth-screen \.auth-theme-toggle \.auth-theme-track\s*\{\s*display:\s*none;/);
+ assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle \.auth-theme-orb\s*\{[^}]*width:\s*26px/s);
+ assert.doesNotMatch(stylesheet,/\.auth-screen \.auth-theme-toggle\s*\{[^}]*min-height:\s*48px/);
+});
