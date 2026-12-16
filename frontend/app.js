@@ -2692,7 +2692,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
         sitekey:config.turnstileSiteKey,
         theme:root.dataset.theme==="light"?"light":"dark",
         size:"flexible",
-        appearance:"interaction-only",
+        appearance:"always",
         language:"en",
         retry:"never",
         "refresh-expired":"manual",
