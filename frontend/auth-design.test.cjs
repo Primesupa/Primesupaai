@@ -86,3 +86,13 @@ test("hero art previews the actual library UML request",()=>{
  const artwork=fs.readFileSync(path.join(root,"auth-hero.svg"),"utf8");
  for(const phrase of ["Create a class diagram for a library system","Library","Book","Member","Generated with Primesupa UML Studio"])assert.ok(artwork.includes(phrase),"missing preview content: "+phrase);
 });
+
+test("auth brand wordmark stays white in every anchor state",()=>{
+ const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
+ assert.match(stylesheet,/\.auth-screen\s+a\.auth-brand[\s\S]*?color\s*:\s*#fff/i);
+ assert.match(stylesheet,/\.auth-screen\s+\.auth-brand\s+span\s*\{[^}]*color\s*:\s*#fff/i);
+});
+test("auth hero uses the approved concise product slogan",()=>{
+ assert.match(auth,/Create clear diagrams and bring your ideas to life\./);
+ assert.doesNotMatch(auth,/Your partner for diagrams, code and big ideas\./);
+});

@@ -52,6 +52,15 @@
   background:radial-gradient(circle,rgba(255,176,92,.55),transparent 68%);
   pointer-events:none
 }
+.auth-screen a.auth-brand,
+.auth-screen a.auth-brand:visited,
+.auth-screen a.auth-brand:hover,
+.auth-screen a.auth-brand:focus-visible {
+  color:#fff;
+}
+.auth-screen .auth-brand span {
+  color:#fff;
+}
 .auth-screen .auth-brand {
   position:relative;
   z-index:2;
