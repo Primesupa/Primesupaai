@@ -43,11 +43,11 @@ html::-webkit-scrollbar{display:none;width:0;height:0}
   --rail-height:clamp(220px,54vh,460px);
   position:fixed;z-index:30;top:50%;right:clamp(14px,2vw,28px);
   width:34px;height:var(--rail-height);transform:translateY(-50%);
-  pointer-events:none
+  pointer-events:auto;touch-action:none;user-select:none
 }
 .legal-scroll-rail__track{
-  position:absolute;top:17px;bottom:17px;left:50%;width:1px;overflow:hidden;
-  transform:translateX(-50%);border-radius:4px;background:rgba(220,230,240,.18)
+  position:absolute;top:17px;bottom:17px;left:50%;width:3px;overflow:hidden;
+  transform:translateX(-50%);border-radius:4px;background:rgba(220,230,240,.18);cursor:pointer
 }
 .legal-scroll-rail__progress{
   position:absolute;inset:0;transform:scaleY(0);transform-origin:top center;
@@ -55,9 +55,11 @@ html::-webkit-scrollbar{display:none;width:0;height:0}
 }
 .legal-scroll-rail__marker{
   position:absolute;top:0;left:50%;width:34px;height:34px;display:grid;place-items:center;
-  transform:translateX(-50%);border:0;border-radius:0;background:transparent;box-shadow:none;
-  -webkit-backdrop-filter:none;backdrop-filter:none
+  padding:0;transform:translateX(-50%);border:0;border-radius:0;background:transparent;box-shadow:none;
+  -webkit-backdrop-filter:none;backdrop-filter:none;cursor:grab;touch-action:none;z-index:2
 }
+.legal-scroll-rail__marker:active{cursor:grabbing}
+.legal-scroll-rail__marker:focus-visible{outline:1px solid var(--legal-text);outline-offset:4px;border-radius:3px}
 .legal-scroll-rail__marker img{
   display:block;width:29px;height:29px;object-fit:contain;filter:var(--legal-logo-filter)
     drop-shadow(0 0 3px rgba(190,225,255,.98))
@@ -181,8 +183,7 @@ html::-webkit-scrollbar{display:none;width:0;height:0}
   .legal-space__stars--near{animation:spaceNear 1ms linear both;animation-timeline:scroll(root block)}
   .legal-space__nebula{animation:spaceNebula 1ms linear both;animation-timeline:scroll(root block)}
   .legal-space__horizon{animation:spaceHorizon 1ms linear both;animation-timeline:scroll(root block)}
-  .legal-scroll-rail__progress{animation:legalRailProgress 1ms linear both;animation-timeline:scroll(root block)}
-  .legal-scroll-rail__marker{animation:legalRailTravel 1ms linear both;animation-timeline:scroll(root block)}
+
 }
 @supports (animation-timeline:view()){
   .legal-section{animation:legalSectionReveal 1ms linear both;animation-timeline:view();animation-range:entry 0% entry 30%}
@@ -208,8 +209,6 @@ html::-webkit-scrollbar{display:none;width:0;height:0}
   from{transform:translate3d(-50%,18vh,-100px) rotateX(74deg) rotateZ(-1deg) scale(1.02)}
   to{transform:translate3d(-50%,-86vh,-100px) rotateX(74deg) rotateZ(3deg) scale(1.12)}
 }
-@keyframes legalRailProgress{to{transform:scaleY(1)}}
-@keyframes legalRailTravel{to{top:calc(100% - 36px)}}
 @keyframes legalSectionReveal{
   from{opacity:.88;transform:translate3d(0,18px,0)}
   to{opacity:1;transform:translate3d(0,0,0)}
