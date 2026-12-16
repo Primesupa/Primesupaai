@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (selector, root=document) => root.querySelector(selector);
-  const state = { user:null, csrf:"", view:"overview", metrics:null, users:[], tickets:[], audit:[], toastTimer:0 };
+  const state = { user:null, csrf:"", view:"overview", metrics:null, users:[], tickets:[], audit:[], selectedUser:null, toastTimer:0 };
   const roles = ["SUPER_ADMIN","ADMIN","SUPPORT","ANALYST"];
   const can = {
     overview: () => !!state.user && ["SUPER_ADMIN","ADMIN","ANALYST"].includes(state.user.role),
@@ -90,19 +90,71 @@
         addCell(row,user.emailVerified?"Verified":"Unverified");
         addCell(row,date(user.createdAt));
         const actions=el("td");
+        const details=el("button","admin-action-button","Details");details.type="button";details.dataset.action="details";details.dataset.userId=user.id;actions.append(details);
         if(can.manage()&&user.role!=="SUPER_ADMIN"){
           const select=el("select","admin-inline-select");select.setAttribute("aria-label","Role for "+(user.email||"account"));
           ["USER","SUPPORT","ANALYST","ADMIN"].forEach(role=>{const option=el("option","",role);option.value=role;option.selected=role===(user.role||"USER");select.append(option);});
           const save=el("button","admin-action-button","Save role");save.type="button";save.dataset.action="role";save.dataset.userId=user.id;
           const status=el("button","admin-action-button "+(user.status==="SUSPENDED"?"":"danger"),user.status==="SUSPENDED"?"Reactivate":"Suspend");status.type="button";status.dataset.action="status";status.dataset.userId=user.id;status.dataset.nextStatus=user.status==="SUSPENDED"?"ACTIVE":"SUSPENDED";
           actions.append(select,save,status);
-        }else actions.textContent=user.role==="SUPER_ADMIN"?"Protected owner":(can.manage()?"—":"Read only");
+        }else actions.append(el("span","",user.role==="SUPER_ADMIN"?"Protected owner":(can.manage()?"—":"Read only"));
         row.append(actions);body.append(row);
       });
     }catch(error){body.replaceChildren();const row=el("tr");const cell=el("td","admin-empty",error.message);cell.colSpan=6;row.append(cell);body.append(row);}
   }
+  async function openUserDetails(userId){
+    const panel=$("#adminUserDetails");panel.hidden=false;panel.replaceChildren(el("div","admin-loading-card","Loading account details…"));
+    try{
+      const data=await request("/api/admin/users/"+encodeURIComponent(userId));state.selectedUser=data;
+      const user=data,heading=el("div","admin-user-details-heading"),headingText=el("div");
+      headingText.append(el("h3","","Account details"),el("p","",user.email||""));
+      const close=el("button","admin-action-button","Close");close.type="button";close.addEventListener("click",()=>{panel.hidden=true;panel.replaceChildren();state.selectedUser=null;});
+      heading.append(headingText,close);
+      const summary=el("div","admin-user-summary");
+      [[ "Display name",user.displayName||"Unnamed account" ],["Role",user.role],["Status",user.status],
+       ["Email verification",user.emailVerified?"Verified":"Not verified"],["Joined",date(user.createdAt)],
+       ["Last profile update",date(user.updatedAt)],["Active sessions",Number(user.activeSessions||0).toLocaleString()]].forEach(([label,value])=>{
+        const item=el("div","admin-user-summary-item");item.append(el("small","",label),el("b","",value));summary.append(item);
+      });
+      const quotaTitle=el("div","admin-quota-heading");quotaTitle.append(el("h4","","Usage & quotas"),
+        el("p","",can.manage()&&user.role!=="SUPER_ADMIN"?"Adjust limits for this account. Changes apply to new requests immediately.":"Current usage and effective limits."));
+      const quotaGrid=el("div","admin-quota-grid");
+      const labels={image:"Image generation",pdf:"PDF generation",pdf_upload:"PDF uploads",transcribe:"Voice transcription"};
+      Object.entries(user.quotas||{}).forEach(([kind,q])=>{
+        const card=el("article","admin-quota-card"),top=el("div","admin-quota-card-top");
+        top.append(el("b","",labels[kind]||kind),el("span","",q.windowMinutes===1?"Per minute":"Per hour"));
+        const usage=el("p","admin-quota-usage",Number(q.windowUsed||0)+" / "+q.windowLimit+" in current window · "+Number(q.dailyUsed||0)+" / "+(q.dailyLimit===0?"No daily cap":q.dailyLimit)+" today");
+        card.append(top,usage);
+        if(can.manage()&&user.role!=="SUPER_ADMIN"){
+          const controls=el("div","admin-quota-controls");
+          const windowLabel=el("label","");windowLabel.append(el("span","","Window limit"));
+          const windowInput=el("input","admin-quota-input");windowInput.type="number";windowInput.min="1";windowInput.max="500";windowInput.value=String(q.windowLimit);windowInput.setAttribute("aria-label",labels[kind]+" window limit");
+          const dailyLabel=el("label","");dailyLabel.append(el("span","","Daily limit"));
+          const dailyInput=el("input","admin-quota-input");dailyInput.type="number";dailyInput.min="0";dailyInput.max="5000";dailyInput.value=String(q.dailyLimit);dailyInput.setAttribute("aria-label",labels[kind]+" daily limit");
+          windowLabel.append(windowInput);dailyLabel.append(dailyInput);
+          const save=el("button","admin-action-button","Save limits");save.type="button";save.dataset.action="quota";save.dataset.kind=kind;save.dataset.userId=userId;
+          controls.append(windowLabel,dailyLabel,save);card.append(controls);
+        }
+        quotaGrid.append(card);
+      });
+      panel.replaceChildren(heading,summary,quotaTitle,quotaGrid);
+      panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+    }catch(error){panel.replaceChildren(el("div","admin-empty",error.message));}
+  }
+  async function saveQuota(button){
+    const row=button.closest(".admin-quota-card"),inputs=row?row.querySelectorAll("input"):[],windowLimit=Number(inputs[0]?.value),dailyLimit=Number(inputs[1]?.value);
+    if(!row||!Number.isInteger(windowLimit)||windowLimit<1||windowLimit>500||!Number.isInteger(dailyLimit)||dailyLimit<0||dailyLimit>5000){toast("Enter a window limit from 1 to 500 and a daily limit from 0 to 5000.");return;}
+    button.disabled=true;
+    try{
+      await request("/api/admin/users/"+encodeURIComponent(button.dataset.userId)+"/quotas",{method:"POST",body:JSON.stringify({kind:button.dataset.kind,windowLimit,dailyLimit})});
+      toast("Account quota updated and audited.");await openUserDetails(button.dataset.userId);
+    }catch(error){toast(error.message);button.disabled=false;}
+  }
   async function saveUserAction(button){
-    const row=button.closest("tr"),userId=button.dataset.userId,action=button.dataset.action;
+    const userId=button.dataset.userId,action=button.dataset.action;
+    if(action==="details"){await openUserDetails(userId);return;}
+    if(action==="quota"){await saveQuota(button);return;}
+    const row=button.closest("tr");
     if(!row||!userId)return;
     const payload=action==="role"?{role:$("select",row).value}:{status:button.dataset.nextStatus};
     button.disabled=true;
