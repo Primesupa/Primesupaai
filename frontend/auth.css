@@ -91,6 +91,7 @@
   opacity:.96
 }
 .auth-screen .auth-hero-art {
+  animation:authAppear 500ms ease-out both;
   position:relative;
   z-index:2;
   flex:1;
@@ -102,11 +103,11 @@
   padding-right:clamp(0px,5vw,70px)
 }
 .auth-screen .auth-hero-art img {
-  width:min(560px,100%);
+  width:min(520px,100%);
   height:auto;
   display:block;
-  filter:drop-shadow(0 38px 34px rgba(80,28,0,.42));
-  animation:authFloat 7s ease-in-out infinite
+  filter:none;
+  animation:authFloat 8s ease-in-out 500ms infinite;
 }
 .auth-screen .auth-hero-foot {
   position:relative;
@@ -119,12 +120,22 @@
   opacity:.9;
   font-weight:600
 }
+@keyframes authAppear {
+  from {
+    opacity:0;
+    transform:translateY(14px)
+  }
+  to {
+    opacity:1;
+    transform:translateY(0)
+  }
+}
 @keyframes authFloat {
   0%,100% {
-    transform:translateY(0) rotate(-.4deg)
+    transform:translateY(0)
   }
   50% {
-    transform:translateY(-12px) rotate(.4deg)
+    transform:translateY(-6px)
   }
 }
 .auth-screen .auth-panel {
@@ -771,6 +782,7 @@
   }
 }
 @media(prefers-reduced-motion:reduce) {
+  .auth-screen .auth-hero-art,
   .auth-screen .auth-hero-art img {
     animation:none
   }
