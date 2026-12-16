@@ -56,6 +56,19 @@ class EmailServiceTest {
     }
 
     @Test
+    void supportReplyEmailIsBrandedAndEscapesRequesterVisibleContent() {
+        String html = EmailService.supportReplyEmailHtml("Alice", "PS-ABC234",
+            "Billing <question>", "Hello <script>alert(1)</script>\\nWe are looking into this.");
+        assertTrue(html.contains("PRIMESUPA"));
+        assertTrue(html.contains("brand-mark.svg"));
+        assertTrue(html.contains("PS-ABC234"));
+        assertTrue(html.contains("Billing &lt;question&gt;"));
+        assertTrue(html.contains("Hello &lt;script&gt;alert(1)&lt;/script&gt;"));
+        assertFalse(html.contains("<script>alert(1)</script>"));
+        assertTrue(html.contains("Fleurbyte. All rights reserved."));
+    }
+
+    @Test
     void acceptsGmailStartTlsConfigurationOnPaidSmtpHosts() {
         EmailService email = new EmailService(Map.of(
             "EMAIL_PROVIDER", "smtp", "SMTP_HOST", "smtp.gmail.com", "SMTP_PORT", "587",
