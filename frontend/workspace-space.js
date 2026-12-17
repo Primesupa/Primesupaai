@@ -120,7 +120,7 @@
  const once=new WeakSet();
  function arriveAt(target,opts={}){
   const win=opts.window||window,doc=opts.document||document,media=opts.media||win.matchMedia("(prefers-reduced-motion: reduce)");
-  if(media.matches||doc.hidden||!target||!target.isConnected||typeof Element==="undefined"||!Element.prototype.animate)return Promise.resolve(false);
+  if(media.matches||doc.hidden||!target||!target.isConnected)return Promise.resolve(false);
   if(once.has(target))return Promise.resolve(false);once.add(target);
   if(typeof target.animate!=="function")return Promise.resolve(false);
   const rect=target.getBoundingClientRect(),w=win.innerWidth,h=win.innerHeight;
