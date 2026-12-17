@@ -156,6 +156,9 @@ window.PRIMESUPA_HELP_CONTENT = {
     ]}
   ],
   releaseNotes: [
+    {date:"2026-12-17",title:"Clearer provider sign-in",items:[
+      "The login and sign-up screens now explain that email and password sign-in can be used alongside available identity providers."
+    ]},
     {date:"2026-12-17",title:"GitHub and Discord sign-in",items:[
       "Sign in or create an account with GitHub or Discord when the provider is enabled by the deployment owner.",
       "Provider buttons appear only when both server-side OAuth credentials are configured.",

@@ -58,3 +58,10 @@ test("OAuth auth markup has no escaped whitespace or inline event attributes", (
   assert.equal(links.length, 2);
   for (const link of links) assert.doesNotMatch(link, /\son[a-z][a-z0-9_-]*\s*=/i);
 });
+
+test("login and sign-up subtitles describe provider sign-in consistently", () => {
+  assert.match(html, /Enter your email and password, or continue with a provider\./);
+  assert.match(app, /Enter your details to create a secure Primesupa account, or continue with a provider\./);
+  assert.doesNotMatch(html, /continue with Google\./);
+  assert.doesNotMatch(app, /continue with Google\./);
+});

@@ -29,3 +29,6 @@
 - Added optional GitHub and Discord OAuth sign-in using server-side authorization-code exchange, PKCE, single-use state and verified-email account linking.
 - Added safe linking for existing accounts, including password credential invalidation and session revocation for unverified pre-registrations.
 - Added provider-aware sign-in buttons, friendly OAuth error feedback, Help guidance and updated privacy disclosures.
+
+## 1.2.1 — 2026-12-17
+- Updated the login and sign-up subtitles to describe the available identity-provider sign-in options consistently.

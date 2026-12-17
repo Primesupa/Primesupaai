@@ -2722,7 +2722,9 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       loginTab.setAttribute("aria-selected",String(!registerMode));signupTab.setAttribute("aria-selected",String(registerMode));
     }
     heading.textContent=registerMode?"Welcome to Primesupa":"Login to Primesupa";
-    intro.textContent=registerMode?"Enter your details to create a secure Primesupa account.":"Enter your email and password, or continue with Google.";
+    intro.textContent=registerMode
+      ?"Enter your details to create a secure Primesupa account, or continue with a provider."
+      :"Enter your email and password, or continue with a provider.";
 
     nameWrap.hidden=!registerMode;authNameInput.required=registerMode;
     passwordInput.autocomplete=registerMode?"new-password":"current-password";
