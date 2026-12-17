@@ -217,7 +217,7 @@ test("workspace uses one fixed canvas and no duplicate CSS universe layers",()=>
  const css=fs.readFileSync(path.join(__dirname,"styles.css"),"utf8");
  const motion=fs.readFileSync(path.join(__dirname,"workspace-space.js"),"utf8");
  assert.match(html,/class="workspace-space" aria-hidden="true"><\/div>/);
- assert.match(html,/workspace-space\.js\?v=20261217-theme-polish-3/);
+ assert.match(html,/workspace-space\.js\?v=20261217-theme-polish-4/);
  assert.doesNotMatch(html,/workspace-space__(?:stars|nebula|dust|comets|horizon)/);
  assert.match(css,/\.workspace-space\{position:fixed/);
  assert.match(css,/\.workspace-space__canvas\{position:fixed/);

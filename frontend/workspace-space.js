@@ -11,9 +11,10 @@
   const win=env.window,doc=env.document,canvas=env.canvas,ctx=env.context,media=env.media||{matches:false};
   const now=env.now||(()=>win.performance.now()),rand=seeded(env.seed||0x51A7E);
   let width=1,height=1,dpr=1,raf=0,last=0,hidden=Boolean(doc.hidden),running=false,destroyed=false;
-  let pointer={x:0,y:0,targetX:0,targetY:0},quality=1,glowEnabled=true,frameTimes=[],nextComet=0,comet=null,stars={far:[],mid:[],near:[]},staticCanvas=null,staticCtx=null,glowSprite=null;
+  let pointer={x:0,y:0,targetX:0,targetY:0},quality=1,glowEnabled=true,frameTimes=[],nextComet=0,comet=null,stars={far:[],mid:[],near:[]},staticCanvas=null,staticCtx=null,glowSprite=null,themeTransition=null,renderedLight=false;
   const mobile=()=>width<720;
   const light=()=>doc.documentElement?.dataset?.theme==="light";
+  renderedLight=light();
   const random=(a,b)=>a+rand()*(b-a);
   function makeStar(depth){
    return{x:rand(),y:rand(),size:random(.4,1.8),depth,phase:random(0,Math.PI*2),speed:random(.65,1.35),brightness:random(.34,.86),temperature:rand(),driftX:random(.00012,.00028),driftY:random(-.000035,.000035)};
@@ -83,13 +84,13 @@
   }
   function drawComet(timestamp){
    if(media.matches)return;
-   if(!comet&&timestamp>=nextComet)comet={start:timestamp,duration:random(850,1250),x:random(-width*.1,width*.5),y:random(-height*.1,height*.35),vx:random(width*.34,width*.68),vy:0,sprite:makeCometSprite()};
+   if(!comet&&timestamp>=nextComet)comet={start:timestamp,nextAt:timestamp+random(7000,16000),duration:random(850,1250),x:random(-width*.1,width*.5),y:random(-height*.1,height*.35),vx:random(width*.34,width*.68),vy:0,sprite:makeCometSprite()};
    if(!comet)return;
    const t=clamp((timestamp-comet.start)/comet.duration,0,1),ease=t*t*(3-2*t);
    const x=comet.x+comet.vx*ease,y=comet.y+comet.vx*.55*ease,fade=Math.min(1,t*7,(1-t)*6);
    if(comet.sprite){const tailLength=comet.vx*.095;ctx.save();ctx.globalAlpha=fade;ctx.translate(x,y);ctx.rotate(Math.atan2(.052,.095));ctx.drawImage(comet.sprite,-tailLength,-4,tailLength,8);ctx.restore();}
    ctx.globalAlpha=fade;ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x,y,1.5,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
-   if(t>=1){comet=null;nextComet=timestamp+random(6000,15000);}
+   if(t>=1){nextComet=comet.nextAt;comet=null;}
   }
   function draw(timestamp,staticFrame){
    const delta=last?Math.min(.05,Math.max(0,(timestamp-last)/1000)):0;last=timestamp;
@@ -97,7 +98,9 @@
    ctx.clearRect(0,0,width,height);
    const breath=staticFrame?1:1+.02*Math.sin(timestamp/1000*(Math.PI*2/56));
    const hazeOpacity=staticFrame?1:1+.02*Math.sin(timestamp/1000*(Math.PI*2/56));
-   ctx.save();ctx.globalAlpha=(light()?.76:.88)*hazeOpacity;ctx.translate(width/2,height/2);ctx.scale(breath,breath);ctx.drawImage(staticCanvas,-width/2,-height/2,width,height);ctx.restore();
+   const drawSky=(source,alpha)=>{ctx.save();ctx.globalAlpha=alpha*hazeOpacity;ctx.translate(width/2,height/2);ctx.scale(breath,breath);ctx.drawImage(source,-width/2,-height/2,width,height);ctx.restore();};
+   if(themeTransition){const progress=clamp((timestamp-themeTransition.start)/themeTransition.duration,0,1);drawSky(themeTransition.canvas,themeTransition.alpha*(1-progress));drawSky(staticCanvas,(light()?.76:.88)*progress);if(progress>=1)themeTransition=null;}
+   else drawSky(staticCanvas,light()?.76:.88);
    drawStars(staticFrame?0:delta,timestamp);
    if(!staticFrame)drawComet(timestamp);
    if(!staticFrame){frameTimes.push(delta*1000);if(frameTimes.length>60)frameTimes.shift();if(frameTimes.length===60){const avg=frameTimes.reduce((a,b)=>a+b,0)/60;if(avg>22&&quality>.75){quality=.75;glowEnabled=false;ensureStars();}else if(avg<18.5&&quality<1){quality=Math.min(1,quality+.025);if(quality>.95)glowEnabled=true;ensureStars();}}}
@@ -109,7 +112,7 @@
   function pause(){running=false;if(raf)win.cancelAnimationFrame(raf);raf=0;last=0;}
   function resume(){if(destroyed||hidden)return;pause();running=true;if(media.matches){draw(now(),true);running=false;return;}last=0;raf=win.requestAnimationFrame(tick);}
   function onVisibility(){hidden=Boolean(doc.hidden);if(hidden)pause();else resume();}
-  function onMotion(){if(media.matches){pause();draw(now(),true);}else resume();}
+  function onMotion(){if(media.matches){themeTransition=null;pause();draw(now(),true);}else resume();}
   function onPointer(event){pointer.targetX=clamp((event.clientX/width-.5)*12,-6,6);pointer.targetY=clamp((event.clientY/height-.5)*9,-4.5,4.5);}
   let resizeTimer=0;
   win.addEventListener("resize",onResize,{passive:true});
@@ -118,7 +121,16 @@
   win.addEventListener("deviceorientation",event=>{if(event.gamma!=null){pointer.targetX=clamp(event.gamma*.12,-5,5);pointer.targetY=clamp(event.beta*.08,-4,4);}},{passive:true});
   doc.addEventListener("visibilitychange",onVisibility);
   if(media.addEventListener)media.addEventListener("change",onMotion);else media.addListener(onMotion);
-  const themeObserver=win.MutationObserver?new win.MutationObserver(()=>{if(resizeTimer)win.clearTimeout(resizeTimer);resizeTimer=win.setTimeout(resize,150);}):null;
+  const themeObserver=win.MutationObserver?new win.MutationObserver(()=>{
+   if(resizeTimer){win.clearTimeout(resizeTimer);resizeTimer=0;}
+   if(staticCanvas&&!media.matches&&!hidden){
+    const previous=doc.createElement("canvas");previous.width=staticCanvas.width;previous.height=staticCanvas.height;
+    const previousContext=previous.getContext("2d");
+    if(previousContext){previousContext.drawImage(staticCanvas,0,0);themeTransition={canvas:previous,alpha:renderedLight?.76:.88,start:now(),duration:350};}
+    else themeTransition=null;
+   }else themeTransition=null;
+   renderedLight=light();resize();
+  }):null;
   themeObserver?.observe(doc.documentElement,{attributes:true,attributeFilter:["data-theme"]});
   resize();nextComet=now()+random(7000,16000);if(!media.matches&&!hidden)resume();
   return{pause,resume,resize,draw,drawFrame:draw,getStars:()=>JSON.parse(JSON.stringify(stars)),getState:()=>({raf,running,hidden,quality,dpr,width,height}),destroy(){destroyed=true;pause();win.removeEventListener("resize",onResize);win.removeEventListener("pointermove",onPointer);doc.removeEventListener("visibilitychange",onVisibility);if(media.removeEventListener)media.removeEventListener("change",onMotion);themeObserver?.disconnect();if(resizeTimer)win.clearTimeout(resizeTimer);canvas.remove();}};

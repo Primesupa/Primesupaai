@@ -9,14 +9,14 @@ const source=fs.readFileSync(path.join(__dirname,"workspace-space.js"),"utf8");
 function makeRuntime({reduced=false,hidden=false}={}){
  const queue=new Map();let nextId=0,gradients=0,cancelled=[];
  const gradient={addColorStop(){}};
- const context={globalAlpha:1,save(){},restore(){},setTransform(){},clearRect(){},translate(){},rotate(){},scale(){},drawImage(){},createRadialGradient(){gradients++;return gradient;},createLinearGradient(){gradients++;return{addColorStop(){}};},fillRect(){},beginPath(){},arc(){},fill(){},stroke(){},moveTo(){},lineTo(){}};
+ const drawImages=[];const context={globalAlpha:1,save(){},restore(){},setTransform(){},clearRect(){},translate(){},rotate(){},scale(){},drawImage(...args){drawImages.push({alpha:this.globalAlpha,args});},createRadialGradient(){gradients++;return gradient;},createLinearGradient(){gradients++;return{addColorStop(){}};},fillRect(){},beginPath(){},arc(){},fill(){},stroke(){},moveTo(){},lineTo(){}};
  const makeCanvas=()=>({width:0,height:0,style:{},className:"",setAttribute(){},getContext(){return context;},remove(){this.removed=true;}});
  const canvas=makeCanvas(),listeners={};
  const document={hidden,documentElement:{dataset:{theme:"dark"}},createElement:makeCanvas,addEventListener(type,fn){(listeners[type]??=[]).push(fn);},removeEventListener(){},dispatch(type){for(const fn of listeners[type]||[])fn();}};
- const media={matches:reduced,addEventListener(){},removeEventListener(){},addListener(){}};
- const window={innerWidth:1280,innerHeight:800,devicePixelRatio:2,performance:{now:()=>1000},matchMedia:()=>media,addEventListener(type,fn){(listeners["window:"+type]??=[]).push(fn);},removeEventListener(){},requestAnimationFrame(fn){const id=++nextId;queue.set(id,fn);return id;},cancelAnimationFrame(id){cancelled.push(id);queue.delete(id);},setTimeout(fn){fn();return 1;},clearTimeout(){}};
+ const media={matches:reduced,addEventListener(){},removeEventListener(){},addListener(){}};let observer=null;
+ const window={innerWidth:1280,innerHeight:800,devicePixelRatio:2,performance:{now:()=>1000},matchMedia:()=>media,MutationObserver:class{constructor(callback){observer={callback};}observe(){}disconnect(){}},addEventListener(type,fn){(listeners["window:"+type]??=[]).push(fn);},removeEventListener(){},requestAnimationFrame(fn){const id=++nextId;queue.set(id,fn);return id;},cancelAnimationFrame(id){cancelled.push(id);queue.delete(id);},setTimeout(fn){fn();return 1;},clearTimeout(){}};
  const instance=api.createUniverse({window,document,canvas,context,media,now:()=>1000,seed:12345});
- return{instance,queue,window,document,media,canvas,get gradients(){return gradients;},cancelled};
+ return{instance,queue,window,document,media,canvas,drawImages,themeChanged(){observer?.callback();},get gradients(){return gradients;},cancelled};
 }
 test("seeded star positions remain stable across a debounced viewport resize",()=>{
  const env=makeRuntime();const before=env.instance.getStars();env.window.innerWidth=1440;env.window.innerHeight=900;env.instance.resize();const after=env.instance.getStars();
@@ -33,12 +33,24 @@ test("static gradients are pre-rendered and comet tail gradients are created onc
  const cometDraw=source.slice(source.indexOf("function drawComet"),source.indexOf("function draw(timestamp"));
  assert.doesNotMatch(cometDraw,/createLinearGradient/,"the per-frame comet path must not create gradients");
  assert.match(source,/function makeCometSprite\(\)/);
+ assert.match(source,/nextAt:timestamp\+random\(7000,16000\)/);
 });
 test("animation pauses when the document becomes hidden and resumes visibly",()=>{
  const env=makeRuntime();assert.equal(env.queue.size,1);env.document.hidden=true;env.document.dispatch("visibilitychange");assert.equal(env.queue.size,0);assert.ok(env.cancelled.length>0);env.document.hidden=false;env.document.dispatch("visibilitychange");assert.equal(env.queue.size,1);
 });
 test("reduced motion paints one static frame and schedules no animation frame",()=>{
  const env=makeRuntime({reduced:true});assert.equal(env.queue.size,0);assert.equal(env.instance.getState().running,false);
+});
+test("theme changes crossfade the old and new pre-rendered skies over 350ms",()=>{
+ const env=makeRuntime();env.document.documentElement.dataset.theme="light";env.themeChanged();
+ env.drawImages.length=0;env.instance.drawFrame(1000,false);
+ assert.ok(env.drawImages[0].alpha>.8,"the old sky starts fully visible");
+ assert.equal(env.drawImages[1].alpha,0,"the new sky starts transparent");
+ env.drawImages.length=0;env.instance.drawFrame(1175,false);
+ assert.ok(Math.abs(env.drawImages[0].alpha-.44)<.02,"the old sky fades halfway at 175ms");
+ assert.ok(Math.abs(env.drawImages[1].alpha-.38)<.02,"the new sky fades in halfway at 175ms");
+ env.drawImages.length=0;env.instance.drawFrame(1350,false);
+ assert.ok(Math.abs(env.drawImages[0].alpha-.76)<.02,"the new sky is fully visible at 350ms");
 });
 test("frame delta is clamped to 50ms regardless of a long scheduling pause",()=>{
  const env=makeRuntime();const before=env.instance.getStars().far[0].x;env.instance.drawFrame(1000,false);env.instance.drawFrame(3000,false);const after=env.instance.getStars().far[0].x;const moved=(before-after+1)%1;assert.ok(moved<.001,"a two-second gap must advance no more than a 50ms frame");
