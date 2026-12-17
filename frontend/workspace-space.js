@@ -135,7 +135,7 @@
   const angle=Math.atan2(endY-startY,endX-startX)*180/Math.PI;
   cometNode.style.setProperty("--comet-angle",angle+"deg");
   const keyframes=[{transform:"translate3d("+startX+"px,"+startY+"px,0) rotate("+angle+"deg)",opacity:0},{transform:"translate3d("+(startX+(endX-startX)*.18)+"px,"+(startY+(endY-startY)*.18)+"px,0) rotate("+angle+"deg)",opacity:1,offset:.18},{transform:"translate3d("+(startX+(endX-startX)*.84)+"px,"+(startY+(endY-startY)*.84)+"px,0) rotate("+angle+"deg)",opacity:1,offset:.84},{transform:"translate3d("+endX+"px,"+endY+"px,0) rotate("+angle+"deg)",opacity:0}];
-  const animations=[],nodes=[layer];let finished=false,scrollHandler;
+  const animations=[],nodes=[layer];let finished=false,scrollHandler,visibilityHandler;
   const cleanup=()=>{if(finished)return;finished=true;win.removeEventListener("scroll",scrollHandler,true);for(const animation of animations)try{animation.cancel();}catch(_){}nodes.forEach(node=>node.remove());};
   const cancelIfOut=()=>{if(!target.isConnected){cleanup();return;}const r=message.getBoundingClientRect();if(r.bottom<0||r.top>h)cleanup();};
   scrollHandler=cancelIfOut;win.addEventListener("scroll",scrollHandler,true);
@@ -147,11 +147,11 @@
     if(finished||!target.isConnected||doc.hidden){done();return;}
     cometNode.remove();const logo=target;
     const pulse=logo.animate([{transform:"scale(1)",opacity:1},{transform:"scale(1.06)",opacity:1,offset:.45},{transform:"scale(1)",opacity:1}],{duration:420,easing:"cubic-bezier(.2,.8,.2,1)"});animations.push(pulse);
-    for(let i=0;i<12;i++){const p=doc.createElement("i");p.className="cosmic-arrival-particle";layer.append(p);const dx=(randUnit(i)*42-21),dy=(randUnit(i+19)*42-21);const a=p.animate([{transform:"translate3d(0,0,0) scale(.8)",opacity:.82},{transform:"translate3d("+dx+"px,"+dy+"px,0) scale(.2)",opacity:0}],{duration:560,easing:"ease-out",fill:"forwards"});animations.push(a);}
+    for(let i=0;i<12;i++){const p=doc.createElement("i");p.className="cosmic-arrival-particle";p.style.left=endX+"px";p.style.top=endY+"px";layer.append(p);const dx=(randUnit(i)*42-21),dy=(randUnit(i+19)*42-21);const a=p.animate([{transform:"translate3d(0,0,0) scale(.8)",opacity:.82},{transform:"translate3d("+dx+"px,"+dy+"px,0) scale(.2)",opacity:0}],{duration:560,easing:"ease-out",fill:"forwards"});animations.push(a);}
     Promise.all(animations.slice(1).map(a=>a.finished.catch(()=>{}))).then(done);
    };
    motion.finished.then(burst,done);
-   doc.addEventListener("visibilitychange",()=>{if(doc.hidden)done();},{once:true});
+   visibilityHandler=()=>{if(doc.hidden)done();};doc.addEventListener("visibilitychange",visibilityHandler,{once:true});
    if(win.IntersectionObserver){const observer=new win.IntersectionObserver(entries=>{if(!entries[0]?.isIntersecting){observer.disconnect();done();}});observer.observe(message);animations.push({cancel:()=>observer.disconnect()});}
   });
  }
