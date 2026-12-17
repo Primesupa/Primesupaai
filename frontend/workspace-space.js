@@ -93,7 +93,7 @@
    ctx.save();ctx.globalAlpha=light()?.76:.88;ctx.translate(width/2,height/2);ctx.scale(breath,breath);ctx.drawImage(staticCanvas,-width/2,-height/2,width,height);ctx.restore();
    drawStars(staticFrame?0:delta,timestamp);
    if(!staticFrame)drawComet(timestamp);
-   if(!staticFrame){frameTimes.push(delta*1000);if(frameTimes.length>60)frameTimes.shift();if(frameTimes.length===60){const avg=frameTimes.reduce((a,b)=>a+b,0)/60;if(avg>22&&quality>.74){quality*=.75;glowEnabled=false;ensureStars();}else if(avg<18.5&&quality<1){quality=Math.min(1,quality+.025);if(quality>.95)glowEnabled=true;ensureStars();}}}
+   if(!staticFrame){frameTimes.push(delta*1000);if(frameTimes.length>60)frameTimes.shift();if(frameTimes.length===60){const avg=frameTimes.reduce((a,b)=>a+b,0)/60;if(avg>22&&quality>.75){quality=.75;glowEnabled=false;ensureStars();}else if(avg<18.5&&quality<1){quality=Math.min(1,quality+.025);if(quality>.95)glowEnabled=true;ensureStars();}}}
   }
   function tick(timestamp){
    raf=0;if(!running||hidden||destroyed||media.matches)return;
