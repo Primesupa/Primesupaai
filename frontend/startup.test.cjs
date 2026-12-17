@@ -230,7 +230,7 @@ test("workspace uses one fixed canvas and no duplicate CSS universe layers",()=>
 test("sign-in clears auth hashes and Turnstile remains collapsed until interaction",()=>{
  const app=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
  const html=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
- const css=fs.readFileSync(path.join(__dirname,"styles.css"),"utf8");
+ const css=fs.readFileSync(path.join(__dirname,"auth.css"),"utf8");
  assert.match(app,/history\.replaceState\(null,"",window\.location\.pathname\+window\.location\.search\)/);
  assert.match(app,/if\(activeUser\)\{clearAuthHash\(\);return;\}/);
  assert.match(app,/appearance:"interaction-only"/);
