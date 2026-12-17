@@ -2696,3 +2696,19 @@
     animation:none;
   }
 }
+
+/* Auth keeps its links neutral until hover; brand wordmarks remain white. */
+.auth-screen a:not(.auth-submit):not(.auth-google),
+.auth-consent a,
+.auth-brand,
+.auth-brand .brand-name{color:var(--auth-secondary,#d0d0d0)!important;text-decoration:none;text-decoration-color:transparent}
+.auth-screen a:not(.auth-submit):not(.auth-google):hover,
+.auth-consent a:hover{color:var(--auth-foreground,#fff)!important;text-decoration:underline;text-decoration-color:#f6821f;text-underline-offset:4px}
+.auth-screen .brand,.auth-screen .brand-name,.auth-brand,.auth-brand span,.auth-panel-brand span{color:#fff!important}
+.auth-submit:disabled{opacity:.64;filter:saturate(.62);cursor:not-allowed}
+.auth-submit.is-busy::after,.auth-submit.is-captcha-pending::after{content:"";width:13px;height:13px;flex:0 0 13px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:authInlineSpin .72s linear infinite}
+@keyframes authInlineSpin{to{transform:rotate(360deg)}}
+.captcha-mount{max-height:0;margin:0;overflow:hidden;opacity:0;transition:max-height .24s ease,opacity .18s ease,margin .24s ease}
+.captcha-mount.is-expanded{max-height:180px;margin:0 0 12px;opacity:1}
+.captcha-mount #authTurnstile{min-height:0}
+.captcha-mount.is-expanded #authTurnstile{min-height:65px}
