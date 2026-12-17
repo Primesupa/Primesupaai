@@ -44,7 +44,7 @@ test("OAuth auth controls use scoped, responsive and keyboard-visible styles", (
     /\.auth-screen \.oauth-provider-button:focus-visible/,
     /\.auth-screen \.oauth-error/,
     /\.auth-screen \.oauth-provider-button\[hidden\][\s\S]*?display:none/,
-    /\.auth-screen:is\(:root\[data-theme="dark"\] \*\) \.oauth-provider-button/,
+    /\.auth-screen \.oauth-provider-button\{[^}]*color:#f5f5f4/,
     /\.auth-screen:is\(:root\[data-theme="light"\] \*\) \.oauth-provider-button/,
     /@media \(max-width:700px\)[\s\S]*?\.auth-screen \.oauth-provider-button/
   ]) assert.match(css, selector, "missing OAuth auth style " + selector);
