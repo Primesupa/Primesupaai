@@ -132,3 +132,27 @@ test("browser mount exposes the supported PrimesupaSpace controls",()=>{
  const starDraw=source.slice(source.indexOf("function drawStars"),source.indexOf("function drawComet"));
  assert.doesNotMatch(starDraw,/createRadialGradient/);
 });
+
+
+test("mobile arrival stays clear of the topbar and fixed composer",async()=>{
+ const nodes=[],calls=[];
+ const makeNode=()=>{const node={style:{setProperty(){}},children:[],isConnected:true,removed:false,className:"",setAttribute(){},append(...items){this.children.push(...items);for(const item of items)item.parentElement=this;},remove(){this.removed=true;this.isConnected=false;if(this.parentElement){const i=this.parentElement.children.indexOf(this);if(i>=0)this.parentElement.children.splice(i,1);}},animate(frames,options){const animation={frames,options,finished:Promise.resolve(),cancel(){}};calls.push({node:this,frames,options,animation});return animation;},getBoundingClientRect(){return{left:20,top:180,right:370,bottom:420,width:350,height:240};},closest(){return this;},querySelectorAll(){return[];}};nodes.push(node);return node;};
+ const body={children:[],append(node){this.children.push(node);node.parentElement=this;}};
+ const listeners={};
+ const document={hidden:false,body,createElement:makeNode,querySelector(selector){if(selector===".composer-area")return{getBoundingClientRect:()=>({top:720})};if(selector===".topbar")return{getBoundingClientRect:()=>({bottom:56})};return null;},addEventListener(type,fn){(listeners[type]??=[]).push(fn);},removeEventListener(type,fn){listeners[type]=(listeners[type]||[]).filter(item=>item!==fn);}};
+ const window={innerWidth:390,innerHeight:844,matchMedia:()=>({matches:false}),addEventListener(){},removeEventListener(){}};
+ const target=makeNode();target.closest=()=>target;target.querySelectorAll=()=>[];
+ assert.equal(await api.arriveAt(target,{window,document,media:{matches:false}}),true);
+ const comet=calls.find(call=>call.node.className==="cosmic-arrival-comet");
+ assert.ok(comet);assert.ok(comet.frames.every(frame=>frame.transform.includes("rotate(0deg)")),"mobile comet path must remain horizontal");
+ assert.equal(body.children.length,0,"arrival overlay is cleaned up after its animation");
+});
+
+test("mobile arrival skips a message that reaches into the composer dock",async()=>{
+ const body={children:[],append(node){this.children.push(node);}};
+ const document={hidden:false,body,createElement(){throw new Error("must not create an overlay for an obscured message");},querySelector(selector){if(selector===".composer-area")return{getBoundingClientRect:()=>({top:700})};if(selector===".topbar")return{getBoundingClientRect:()=>({bottom:56})};return null;}};
+ const window={innerWidth:390,innerHeight:844,matchMedia:()=>({matches:false})};
+ const target={isConnected:true,animate(){throw new Error("an obscured mobile message must be skipped before animation");},closest(){return this;},getBoundingClientRect(){return{left:20,top:500,right:370,bottom:710,width:350,height:210};}};
+ assert.equal(await api.arriveAt(target,{window,document,media:{matches:false}}),false);
+ assert.equal(body.children.length,0);
+});

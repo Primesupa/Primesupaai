@@ -11,3 +11,8 @@
 ## 1.1.0 — 2026-12-17
 - Unified Settings, account, Help, picker, search, confirmation and message popouts with a shared dark/light glass surface system.
 - Added lighter blurred overlays, readable input surfaces, responsive blur and reduced-transparency fallbacks.
+
+## 1.1.1 — 2026-12-17
+- Removed the opaque composer dock background and kept only a short sky-coloured fade at the bottom on phones.
+- Grouped assistant logo, name and timestamp together; refined sidebar footer surfaces and the dark active-nav accent.
+- Kept the mobile scroll rail clear of the composer and constrained the arrival comet to the visible message region.

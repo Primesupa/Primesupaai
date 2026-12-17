@@ -2929,3 +2929,30 @@ body:has(.legal-shell) .legal-shell {
     transform:translateY(8px) scale(.98);
   }
 }
+
+
+/* Composer dock stays transparent so the universe remains visible around the input. */
+:root{--composer-dock-fade:linear-gradient(to top,rgba(0,0,0,.26),transparent 28px)}
+:root[data-theme="light"]{--composer-dock-fade:linear-gradient(to top,rgba(241,243,245,.46),transparent 28px)}
+@media(prefers-color-scheme:light){:root:not([data-theme]){--composer-dock-fade:linear-gradient(to top,rgba(241,243,245,.46),transparent 28px)}}
+.composer-area,.welcome>.composer-area{background:transparent}
+@media(max-width:680px){.composer-area,.welcome>.composer-area{background:var(--composer-dock-fade)}}
+
+/* Message identity and time read as one compact left-aligned header. */
+.message-meta{justify-content:flex-start;gap:8px}
+.message-meta time{margin-left:2px;color:var(--color-text-muted);font-size:11px;font-weight:400;letter-spacing:0}
+
+/* The dark active item keeps its surface cue without the orange edge stripe. */
+:root[data-theme="dark"] .side-link.selected::before{display:none}
+:root:not([data-theme]) .side-link.selected::before{display:none}
+:root[data-theme="light"] .sidebar-bottom{background:var(--sidebar);border-top:1px solid var(--color-border)}
+@media(prefers-color-scheme:light){:root:not([data-theme]) .sidebar-bottom{background:var(--sidebar);border-top:1px solid var(--color-border)}}
+
+/* Keep the mobile scroll mark centred in the conversation, away from the dock. */
+@media(max-width:760px){
+  .chat-scroll-rail{--chat-rail-height:clamp(132px,28vh,210px);top:46%;right:2px;width:28px}
+  .chat-scroll-rail__marker{width:28px;height:28px}
+  .chat-scroll-rail__marker img{width:24px;height:24px}
+  .messages{padding-right:34px}
+  .cosmic-arrival-comet{width:128px}
+}

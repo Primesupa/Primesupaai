@@ -149,13 +149,19 @@
   if(!rect.width||!rect.height||rect.bottom<0||rect.top>h)return Promise.resolve(false);
   const message=target.closest?.(".message")||target,box=message.getBoundingClientRect();
   if(!box.width||!box.height||box.bottom<0||box.top>h)return Promise.resolve(false);
+  const smallScreen=w<=760;
+  if(smallScreen){
+   const dock=doc.querySelector?.(".composer-area"),topbar=doc.querySelector?.(".topbar");
+   const dockTop=dock?.getBoundingClientRect?.().top??h,topbarBottom=topbar?.getBoundingClientRect?.().bottom??56;
+   if(box.top<topbarBottom+8||box.bottom>dockTop-8)return Promise.resolve(false);
+  }
   const layer=doc.createElement("div");layer.className="cosmic-arrival-layer";layer.setAttribute("aria-hidden","true");
   const wake=doc.createElement("div");wake.className="cosmic-arrival-wake";wake.style.left=box.left+"px";wake.style.top=box.top+"px";wake.style.width=box.width+"px";wake.style.height=box.height+"px";wake.style.willChange="transform,opacity";
   const cometNode=doc.createElement("div");cometNode.className="cosmic-arrival-comet";cometNode.style.willChange="transform,opacity";
   layer.append(wake,cometNode);doc.body.append(layer);
-  const angle=30,radians=angle*Math.PI/180,ux=Math.cos(radians),uy=Math.sin(radians);
+  const angle=smallScreen?0:30,radians=angle*Math.PI/180,ux=Math.cos(radians),uy=Math.sin(radians);
   const centerX=(box.left+box.right)/2,centerY=(box.top+box.bottom)/2;
-  const halfSpan=Math.abs(ux)*box.width/2+Math.abs(uy)*box.height/2,travel=halfSpan+64,pathLength=travel*2,tailLength=176;
+  const halfSpan=Math.abs(ux)*box.width/2+Math.abs(uy)*box.height/2,travel=halfSpan+64,pathLength=travel*2,tailLength=smallScreen?88:176;
   const headStartX=centerX-ux*travel,headStartY=centerY-uy*travel,headEndX=centerX+ux*travel,headEndY=centerY+uy*travel;
   const startX=headStartX-ux*tailLength,startY=headStartY-uy*tailLength,endX=headEndX-ux*tailLength,endY=headEndY-uy*tailLength;
   cometNode.style.setProperty("--comet-angle",angle+"deg");
