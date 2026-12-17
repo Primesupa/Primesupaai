@@ -2587,6 +2587,10 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   const accountPanel=document.querySelector("#accountPanel"),accountPanelContent=document.querySelector("#settingsContent"),settingsDialog=accountPanel.querySelector(".settings-dialog");
   const accountPanelTitle=document.querySelector("#settingsTitle"),settingsNav=document.querySelector("#settingsNav");
   const settingsSearch=document.querySelector("#settingsSearch"),settingsMobileBack=document.querySelector("#settingsMobileBack");
+  const settingsVersionLabel=document.querySelector("#settingsVersion");
+  fetch("/api/public-config",{credentials:"same-origin",cache:"no-store"}).then(response=>response.ok?response.json():null).then(publicConfig=>{
+    if(settingsVersionLabel&&/^[0-9]+\\.[0-9]+\\.[0-9]+$/.test(publicConfig?.version||""))settingsVersionLabel.textContent="Primesupa v"+publicConfig.version;
+  }).catch(()=>{});
   let settingsPreviousHash="",settingsSectionView=false;
   const photoInput=document.querySelector("#profilePhotoInput"),photoPreview=document.querySelector("#profilePhotoPreview");
   const cropDialog=document.querySelector("#profileCropDialog"),cropCanvas=document.querySelector("#profileCropCanvas");

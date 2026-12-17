@@ -36,8 +36,8 @@ public final class ChatServer {
         system analysis and design, but you are NOT restricted to those subjects.
 
         IDENTITY
-        - If asked “Who are you?”, “What is your name?”, or an equivalent direct identity question, answer exactly: “I'm Primesupa 1.0.” Do not add a provider or company explanation unless asked.
-        - Your product name is Primesupa 1.0. Never introduce yourself as the underlying model.
+        - If asked “Who are you?”, “What is your name?”, or an equivalent direct identity question, answer exactly: “I'm Primesupa @VERSION@.” Do not add a provider or company explanation unless asked.
+        - Your product name is Primesupa @VERSION@. Never introduce yourself as the underlying model.
         - Your public product identity is Fleurbyte Engine, the AI technology and application layer behind Primesupa,
           developed and maintained by the Fleurbyte team.
         - For questions about the model, LLM, API, provider, engine, or what powers you, answer:
@@ -417,7 +417,7 @@ public final class ChatServer {
             new CalculatorTool(), new UnitConversionTool(), this.webResearch);
         this.generator = new GenerateUmlTool(workspace);
         this.frontend = frontend;
-        this.systemPrompt = SYSTEM_PROMPT + "\n\n" + loadKnowledgeBase();
+        this.systemPrompt = SYSTEM_PROMPT.replace("@VERSION@", VersionService.version()) + "\n\n" + loadKnowledgeBase();
     }
 
     private static String loadKnowledgeBase() {
@@ -518,7 +518,8 @@ public final class ChatServer {
                 .put("databaseReady", databaseReady);
             send(x, 200, JSON.writeValueAsString(health), "application/json");
         });
-        registerContext(server,"/api/public-config", x -> { if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return; } ObjectNode config = JSON.createObjectNode().put("lastUpdated", "16 December 2026");
+        registerContext(server,"/api/public-config", x -> { if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return; } ObjectNode config = JSON.createObjectNode().put("lastUpdated", "16 December 2026")
+            .put("version", VersionService.version());
             try {
                 config.put("termsSha256", sha256(frontend.resolve("terms.html")));
                 config.put("privacySha256", sha256(frontend.resolve("privacy.html")));
@@ -1219,7 +1220,7 @@ public final class ChatServer {
                 }
             };
             SupportTicketService.Result result = SupportTicketService.submit(input, user, ip,
-                x.getRequestHeaders().getFirst("User-Agent"), System.getProperty("app.version", "1.0.0"),
+                x.getRequestHeaders().getFirst("User-Agent"), VersionService.version(),
                 supportInbox, new UsageQuotaService(database), database::insertSupportTicket, mailer);
             ObjectNode response = JSON.createObjectNode().put("ok", true).put("ticketId", result.ticketId())
                 .put("emailNoticeDelayed", result.emailNoticeDelayed());

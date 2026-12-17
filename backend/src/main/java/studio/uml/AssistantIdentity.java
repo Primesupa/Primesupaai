@@ -47,6 +47,11 @@ final class AssistantIdentity {
         + "what\\s+company\\s+(?:made|built|developed)\\s+you)\\b.*"
     );
 
+    private static final Pattern VERSION_QUESTION = Pattern.compile(
+        "(?is).*\\b(?:what|which)\\s+(?:is\\s+)?(?:your\\s+)?version\\b.*"
+        + "|(?is).*\\bwhat\\s+version\\s+are\\s+you\\b.*"
+    );
+
     private static final Pattern NAME_QUESTION = Pattern.compile(
         "(?is).*\\b(?:what\\s+is\\s+your\\s+name|what's\\s+your\\s+name|who\\s+are\\s+you)\\b.*"
     );
@@ -56,7 +61,7 @@ final class AssistantIdentity {
     static String responseFor(String message) {
         if (message == null || message.isBlank() || message.length() > 12000) return null;
         String normalized = message.strip().toLowerCase(Locale.ROOT);
-        if (NAME_QUESTION.matcher(normalized).matches()) return "I'm Primesupa 1.0.";
+        if (NAME_QUESTION.matcher(normalized).matches() || VERSION_QUESTION.matcher(normalized).matches()) return VersionService.identity();
         if (FOUNDER_QUESTION.matcher(normalized).matches()) return FOUNDER_ANSWER;
         if (FLEURBYTE_QUESTION.matcher(normalized).matches()) return TEAM_ANSWER;
         if (ENGINE_QUESTION.matcher(normalized).matches()) return ENGINE_ANSWER;

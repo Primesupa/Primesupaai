@@ -151,6 +151,10 @@ window.PRIMESUPA_HELP_CONTENT = {
     ]}
   ],
   releaseNotes: [
+    {date:"2026-12-17",title:"Primesupa 1.0.1",items:[
+      "The app now reports its runtime version consistently in assistant identity answers, Settings and the Help Center.",
+      "A version bump is required for every frontend or backend change, with release notes kept alongside each release."
+    ]},
     {date:"2026-12-15",title:"A clearer Help Center",items:[
       "Browse 29 practical guides across chats, images, PDFs, UML, memory, account security and privacy.",
       "Search article titles, summaries and content, and find product updates in one place.",

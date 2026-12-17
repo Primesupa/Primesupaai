@@ -177,6 +177,10 @@
   search?.addEventListener("input",()=>{clearTimeout(debounce);debounce=setTimeout(()=>performSearch(search.value),180);});
   search?.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();performSearch(search.value);}});
   document.querySelector("#helpYear").textContent=String(new Date().getFullYear());
+  const helpVersion=document.querySelector("#helpVersion");
+  fetch("/api/public-config",{credentials:"same-origin",cache:"no-store"}).then(response=>response.ok?response.json():null).then(publicConfig=>{
+    if(helpVersion&&/^[0-9]+\\.[0-9]+\\.[0-9]+$/.test(publicConfig?.version||""))helpVersion.textContent="Primesupa v"+publicConfig.version;
+  }).catch(()=>{});
   const themeButton=document.querySelector("#helpThemeToggle");
   themeButton?.addEventListener("click",()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=next;try{localStorage.setItem("primesupa-theme",next);}catch(_){};const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=next==="dark"?"#000000":"#fafaf8";});
   window.addEventListener("storage",event=>{if(event.key==="primesupa-theme"&&(event.newValue==="dark"||event.newValue==="light"))document.documentElement.dataset.theme=event.newValue;});
