@@ -2712,3 +2712,5 @@
 .captcha-mount.is-expanded{max-height:180px;margin:0 0 12px;opacity:1}
 .captcha-mount #authTurnstile{min-height:0}
 .captcha-mount.is-expanded #authTurnstile{min-height:65px}
+
+@media(prefers-reduced-motion:reduce){.auth-screen .auth-actions .auth-submit.is-busy::after,.auth-screen .auth-actions .auth-submit.is-captcha-pending::after{animation:none}.captcha-mount{transition:none}}
