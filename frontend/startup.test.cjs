@@ -224,7 +224,7 @@ test("workspace uses one fixed canvas and no duplicate CSS universe layers",()=>
  assert.match(motion,/function createUniverse\(env\)/);
  assert.match(motion,/Math\.min\(\.05/);
  assert.match(motion,/requestAnimationFrame\(tick\)/);
- assert.match(motion,/win\\.PrimesupaSpace=/);
+ assert.match(motion,/win\.PrimesupaSpace=/);
  assert.match(motion,/arriveAt:/);assert.match(motion,/pause:/);assert.match(motion,/resume:/);
 });
 test("sign-in clears auth hashes and Turnstile remains collapsed until interaction",()=>{
