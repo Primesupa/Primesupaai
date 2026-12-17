@@ -35,3 +35,6 @@
 
 ## 1.2.2 — 2026-12-17
 - Explicitly classified temporary browser-bound OAuth state records as non-user-scoped; account deletion remains limited to the owning user's data.
+
+## 1.3.0 — 2026-12-17
+- Redesigned sign-in and sign-up with neutral primary actions, refined fields, responsive identity-provider controls, and reduced-motion support.

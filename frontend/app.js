@@ -48,6 +48,12 @@ const workspace = document.querySelector(".workspace");
 const sendButton = document.querySelector(".send-button");
 const themeToggle = document.querySelector("#themeToggle");
 const authThemeToggle = document.querySelector("#authThemeToggle");
+const authScreen=document.querySelector("#authScreen");
+if(authScreen&&window.matchMedia("(hover:hover) and (pointer:fine)").matches&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+ let spotX=window.innerWidth/2,spotY=window.innerHeight*.35,targetX=spotX,targetY=spotY,spotFrame=0;
+ const drawAuthSpot=()=>{spotX+=(targetX-spotX)*.12;spotY+=(targetY-spotY)*.12;authScreen.style.setProperty("--auth-spot-x",spotX+"px");authScreen.style.setProperty("--auth-spot-y",spotY+"px");if(Math.abs(targetX-spotX)+Math.abs(targetY-spotY)>1)spotFrame=requestAnimationFrame(drawAuthSpot);else spotFrame=0;};
+ authScreen.addEventListener("pointermove",event=>{targetX=event.clientX;targetY=event.clientY;if(!spotFrame)spotFrame=requestAnimationFrame(drawAuthSpot);},{passive:true});
+}
 const root = document.documentElement;
 const backgroundAnimationStorageKey="primesupa-background-animation";
 const backgroundAnimationQuery=window.matchMedia("(prefers-reduced-motion: reduce)");
