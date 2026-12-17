@@ -210,6 +210,7 @@ test("Fey-style sign-in keeps recovery, submit, and create-account controls in a
 
 
 test("workspace uses one fixed canvas and no duplicate CSS universe layers",()=>{
+ const fs=require("node:fs");const path=require("node:path");
  const html=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
  const css=fs.readFileSync(path.join(__dirname,"styles.css"),"utf8");
  const motion=fs.readFileSync(path.join(__dirname,"workspace-space.js"),"utf8");
