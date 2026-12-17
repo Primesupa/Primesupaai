@@ -48,7 +48,7 @@ test("arrival animation cleans every temporary node and is a no-op under reduced
  const before=nodes.length;const noMotion=await api.arriveAt(target,{window,document,media:{matches:true}});assert.equal(noMotion,false);assert.equal(nodes.length,before);
 });
 test("browser mount exposes the supported PrimesupaSpace controls",()=>{
- assert.match(source,/window\.PrimesupaSpace=/);assert.match(source,/arriveAt:/);assert.match(source,/pause:/);assert.match(source,/resume:/);
+ assert.match(source,/win\\.PrimesupaSpace=/);assert.match(source,/arriveAt:/);assert.match(source,/pause:/);assert.match(source,/resume:/);
  const starDraw=source.slice(source.indexOf("function drawStars"),source.indexOf("function drawComet"));
  assert.doesNotMatch(starDraw,/createRadialGradient/);
 });
