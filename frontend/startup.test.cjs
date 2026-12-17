@@ -1,5 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const Startup = require("./startup-core.js");
 
 test("malformed legacy localStorage chats are skipped without throwing", () => {
