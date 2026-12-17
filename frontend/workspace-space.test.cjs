@@ -37,8 +37,8 @@ test("frame delta is clamped to 50ms regardless of a long scheduling pause",()=>
 });
 test("arrival animation cleans every temporary node and is a no-op under reduced motion",async()=>{
  const nodes=[];
- const makeNode=()=>{const node={style:{setProperty(){}},children:[],isConnected:true,removed:false,className:"",setAttribute(){},append(...items){this.children.push(...items);},remove(){this.removed=true;this.isConnected=false;},animate(){return{finished:Promise.resolve(),cancel(){}};},getBoundingClientRect(){return{left:100,top:120,right:600,bottom:420,width:500,height:300};},closest(){return this;}};nodes.push(node);return node;};
- const body={children:[],append(node){this.children.push(node);},};
+ const makeNode=()=>{const node={style:{setProperty(){}},children:[],isConnected:true,removed:false,className:"",setAttribute(){},append(...items){this.children.push(...items);},remove(){this.removed=true;this.isConnected=false;if(this.parentElement){const i=this.parentElement.children.indexOf(this);if(i>=0)this.parentElement.children.splice(i,1);}},animate(){return{finished:Promise.resolve(),cancel(){}};},getBoundingClientRect(){return{left:100,top:120,right:600,bottom:420,width:500,height:300};},closest(){return this;}};nodes.push(node);return node;};
+ const body={children:[],append(node){this.children.push(node);node.parentElement=this;},};
  const listeners={};const document={hidden:false,body,createElement:makeNode,addEventListener(type,fn){(listeners[type]??=[]).push(fn);},removeEventListener(){},dispatch(type){for(const fn of listeners[type]||[])fn();}};
  const window={innerWidth:1000,innerHeight:800,matchMedia:()=>({matches:false}),addEventListener(){},removeEventListener(){},IntersectionObserver:null};
  const Element=function(){};Element.prototype.animate=function(){};
@@ -49,5 +49,6 @@ test("arrival animation cleans every temporary node and is a no-op under reduced
 });
 test("browser mount exposes the supported PrimesupaSpace controls",()=>{
  assert.match(source,/window\.PrimesupaSpace=/);assert.match(source,/arriveAt:/);assert.match(source,/pause:/);assert.match(source,/resume:/);
- assert.doesNotMatch(source,/createRadialGradient\([^]*?function drawStars/);
+ const starDraw=source.slice(source.indexOf("function drawStars"),source.indexOf("function drawComet"));
+ assert.doesNotMatch(starDraw,/createRadialGradient/);
 });
