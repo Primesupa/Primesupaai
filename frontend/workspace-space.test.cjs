@@ -42,7 +42,7 @@ test("arrival animation cleans every temporary node and is a no-op under reduced
  const listeners={};const document={hidden:false,body,createElement:makeNode,addEventListener(type,fn){(listeners[type]??=[]).push(fn);},removeEventListener(){},dispatch(type){for(const fn of listeners[type]||[])fn();}};
  const window={innerWidth:1000,innerHeight:800,matchMedia:()=>({matches:false}),addEventListener(){},removeEventListener(){},IntersectionObserver:null};
  const Element=function(){};Element.prototype.animate=function(){};
- const target=makeNode();target.closest=()=>target;target.animate=()=>({finished:Promise.resolve(),cancel(){}});
+ const target=makeNode();target.closest=()=>target;target.animate=()=>{const animation={finished:Promise.resolve(),cancel(){cancelledAnimations.push(this);}};return animation;};
  const result=await api.arriveAt(target,{window,document,media:{matches:false}});
  assert.equal(result,true);assert.equal(body.children.length,0);assert.ok(nodes.some(node=>node.removed));assert.ok(cancelledAnimations.length>=14,"all comet, wake, pulse and particle animations must be cancelled during cleanup");
  const before=nodes.length;const noMotion=await api.arriveAt(target,{window,document,media:{matches:true}});assert.equal(noMotion,false);assert.equal(nodes.length,before);
