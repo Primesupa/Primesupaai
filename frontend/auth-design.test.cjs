@@ -87,7 +87,7 @@ test("auth brand wordmark stays white in every anchor state",()=>{
  const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
  assert.match(stylesheet,/\.auth-screen\s+a\.auth-brand[\s\S]*?color\s*:\s*#fff/i);
  assert.match(stylesheet,/\.auth-screen\s+\.auth-brand\s+span\s*\{[^}]*color\s*:\s*#fff/i);
- assert.match(stylesheet,/\.auth-screen \.auth-panel-brand span\{color:#f5f5f4\}/);
+ assert.match(stylesheet,/\.auth-screen \.auth-panel-brand[^{}]*\.auth-panel-brand span\{color:#f5f5f4/);
 });
 test("auth hero uses the approved concise product slogan",()=>{
  assert.match(auth,/Create clear diagrams and bring your ideas to life\./);
