@@ -7,7 +7,8 @@ const root=__dirname;
 const css=fs.readFileSync(path.join(root,"auth.css"),"utf8");
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
 const app=fs.readFileSync(path.join(root,"app.js"),"utf8");
-const refresh=css.slice(css.lastIndexOf("Premium auth refresh:"));
+const marker=css.lastIndexOf("Premium auth refresh:");
+const refresh=css.slice(css.indexOf("*/",marker)+2);
 test("auth stylesheet contains no important declarations and refresh selectors are scoped",()=>{
  assert.doesNotMatch(css,/!important/i);
  const source=refresh.replace(/@keyframes[^{]+\{[^}]*\}/g,"");
