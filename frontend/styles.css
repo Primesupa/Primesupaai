@@ -2794,21 +2794,6 @@ body:has(.legal-shell) .legal-shell {
   .chat-scroll-rail__marker { transition:none; }
 }
 
-/* Auth is deliberately neutral: the warm brand accent appears only on interaction. */
-.auth-screen a:not(.auth-submit):not(.auth-google),
-.auth-consent a,
-.auth-brand,
-.auth-brand .brand-name{color:var(--auth-secondary,#d0d0d0)!important;text-decoration:none;text-decoration-color:transparent}
-.auth-screen a:not(.auth-submit):not(.auth-google):hover,
-.auth-consent a:hover{color:var(--auth-foreground,#fff)!important;text-decoration:underline;text-decoration-color:#f6821f;text-underline-offset:4px}
-.auth-screen .brand,.auth-screen .brand-name,.auth-brand .brand-name,.brand .brand-name{color:#fff!important}
-.auth-submit:disabled{opacity:.64;filter:saturate(.62);cursor:not-allowed}
-.auth-submit.is-busy::after,.auth-submit.is-captcha-pending::after{content:"";width:13px;height:13px;flex:0 0 13px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:authInlineSpin .72s linear infinite}
-@keyframes authInlineSpin{to{transform:rotate(360deg)}}
-.captcha-mount{max-height:0;margin:0;overflow:hidden;opacity:0;transition:max-height .24s ease,opacity .18s ease,margin .24s ease}
-.captcha-mount.is-expanded{max-height:180px;margin:0 0 12px;opacity:1}
-.captcha-mount #authTurnstile{min-height:0}
-.captcha-mount.is-expanded #authTurnstile{min-height:65px}
 .cosmic-arrival-layer{position:fixed;inset:0;z-index:24;overflow:hidden;pointer-events:none;contain:layout style}
 .cosmic-arrival-comet{position:absolute;left:0;top:0;width:176px;height:3px;border-radius:50%;transform-origin:0 50%;background:linear-gradient(90deg,transparent 0%,rgba(202,220,246,.08) 48%,rgba(255,255,255,.82) 88%,rgba(246,130,31,.3) 100%);filter:drop-shadow(0 0 5px rgba(255,255,255,.6));will-change:transform,opacity}
 .cosmic-arrival-comet:after{content:"";position:absolute;right:-3px;top:-3px;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.95),0 0 18px rgba(246,130,31,.3)}
