@@ -151,6 +151,9 @@ window.PRIMESUPA_HELP_CONTENT = {
     ]}
   ],
   releaseNotes: [
+    {date:"2026-12-17",title:"Primesupa 1.0.2",items:[
+      "The runtime version label now reads the validated public version directly in Settings and the Help Center."
+    ]},
     {date:"2026-12-17",title:"Primesupa 1.0.1",items:[
       "The app now reports its runtime version consistently in assistant identity answers, Settings and the Help Center.",
       "A version bump is required for every frontend or backend change, with release notes kept alongside each release."
