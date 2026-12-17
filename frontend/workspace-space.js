@@ -83,14 +83,15 @@
    tail.addColorStop(0,"rgba(255,255,255,0)");tail.addColorStop(.68,"rgba(201,218,246,"+(.26*fade)+")");tail.addColorStop(.94,"rgba(255,255,255,"+(.75*fade)+")");tail.addColorStop(1,"rgba(246,130,31,"+(.3*fade)+")");
    ctx.strokeStyle=tail;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x-comet.vx*.095,y-comet.vx*.052);ctx.lineTo(x,y);ctx.stroke();
    ctx.globalAlpha=fade;ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x,y,1.5,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
-   if(t>=1){comet=null;nextComet=timestamp+random(7000,16000);}
+   if(t>=1){comet=null;nextComet=timestamp+random(6000,15000);}
   }
   function draw(timestamp,staticFrame){
    const delta=last?Math.min(.05,Math.max(0,(timestamp-last)/1000)):0;last=timestamp;
    pointer.x+=(pointer.targetX-pointer.x)*Math.min(1,delta*1.7);pointer.y+=(pointer.targetY-pointer.y)*Math.min(1,delta*1.7);
    ctx.clearRect(0,0,width,height);
    const breath=staticFrame?1:1+.02*Math.sin(timestamp/1000*(Math.PI*2/56));
-   ctx.save();ctx.globalAlpha=light()?.76:.88;ctx.translate(width/2,height/2);ctx.scale(breath,breath);ctx.drawImage(staticCanvas,-width/2,-height/2,width,height);ctx.restore();
+   const hazeOpacity=staticFrame?1:1+.02*Math.sin(timestamp/1000*(Math.PI*2/56));
+   ctx.save();ctx.globalAlpha=(light()?.76:.88)*hazeOpacity;ctx.translate(width/2,height/2);ctx.scale(breath,breath);ctx.drawImage(staticCanvas,-width/2,-height/2,width,height);ctx.restore();
    drawStars(staticFrame?0:delta,timestamp);
    if(!staticFrame)drawComet(timestamp);
    if(!staticFrame){frameTimes.push(delta*1000);if(frameTimes.length>60)frameTimes.shift();if(frameTimes.length===60){const avg=frameTimes.reduce((a,b)=>a+b,0)/60;if(avg>22&&quality>.75){quality=.75;glowEnabled=false;ensureStars();}else if(avg<18.5&&quality<1){quality=Math.min(1,quality+.025);if(quality>.95)glowEnabled=true;ensureStars();}}}
