@@ -2157,7 +2157,14 @@
   color:#252936;
 }
 .auth-screen:is(:root[data-theme="light"] *) .auth-consent a {
-  color:#4d5c7a;
+  color:#343a46;
+}
+.auth-screen:is(:root[data-theme="light"] *) .auth-consent a:hover,
+.auth-screen:is(:root[data-theme="light"] *) .auth-consent a:focus-visible {
+  color:#252936;
+  text-decoration:underline;
+  text-decoration-color:#f6821f;
+  text-underline-offset:3px;
 }
 .auth-screen:is(:root[data-theme="light"] *) .auth-startup-status {
   border-color:#d8dce6;
