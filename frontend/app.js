@@ -2682,7 +2682,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     divider.hidden=registerMode||!authConfigReady||!googleAvailable;
     googleUnavailable.hidden=registerMode||!config||googleAvailable||googleConfigured;
     if(registerMode)googleError.textContent="";
-    submitButton.disabled=true;submitButton.textContent="Verifying…";
+    submitButton.disabled=true;submitButton.textContent="Continue";
     if(!turnstileAvailable&&config?.captchaEnabled&&config.turnstileSiteKey){
       captchaStatus.textContent=turnstileLoadFailed
         ?"Security check couldn't load. Turn off your ad blocker for this site or refresh."
@@ -2707,7 +2707,9 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
         sitekey:config.turnstileSiteKey,
         theme:root.dataset.theme==="light"?"light":"dark",
         size:"flexible",
-        appearance:"always",
+        appearance:"interaction-only",
+        "before-interactive-callback":()=>{captchaMount.hidden=false;captchaMount.classList.add("is-expanded");captchaMount.setAttribute("aria-hidden","false");submitButton.classList.remove("is-captcha-pending");},
+        "after-interactive-callback":()=>captchaMount.classList.add("is-expanded"),
         language:"en",
         retry:"never",
         "refresh-expired":"manual",
@@ -2717,13 +2719,14 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
           captchaToken=typeof token==="string"?token:"";
           captchaStatus.textContent="";
           captchaRetry.hidden=true;
+          captchaMount.classList.remove("is-expanded");captchaMount.setAttribute("aria-hidden","true");
           submitButton.disabled=!captchaToken;
-          submitButton.textContent=captchaToken?captchaLabel():"Verifying…";
+          submitButton.textContent="Continue";submitButton.classList.toggle("is-captcha-pending",!captchaToken);
         },
         "expired-callback":()=>{
           captchaToken="";
           submitButton.disabled=true;
-          submitButton.textContent="Verifying…";
+          submitButton.textContent="Continue";
           captchaStatus.textContent="Your security check expired. Please verify again.";
           captchaRetry.hidden=false;
           try{window.turnstile.reset(turnstileWidgetId);}catch(_){}
@@ -2731,14 +2734,14 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
         "error-callback":()=>{
           captchaToken="";
           submitButton.disabled=true;
-          submitButton.textContent="Verifying…";
+          submitButton.textContent="Continue";
           captchaStatus.textContent="We couldn't verify your browser. Please retry the security check.";
           captchaRetry.hidden=false;
         },
         "timeout-callback":()=>{
           captchaToken="";
           submitButton.disabled=true;
-          submitButton.textContent="Verifying…";
+          submitButton.textContent="Continue";
           captchaStatus.textContent="The security check timed out. Please try again.";
           captchaRetry.hidden=false;
         }
@@ -2757,9 +2760,9 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(turnstileWidgetId!==null&&window.turnstile){
       try{window.turnstile.reset(turnstileWidgetId);}catch(_){}
     }
-    captchaMount.hidden=false;
-    submitButton.disabled=true;
-    submitButton.textContent="Verifying…";
+    captchaMount.hidden=false;captchaMount.classList.remove("is-expanded");captchaMount.setAttribute("aria-hidden","true");
+    submitButton.disabled=true;submitButton.classList.add("is-captcha-pending");
+    submitButton.textContent="Continue";
     if(turnstileAvailable)captchaStatus.textContent="";
     else if(turnstileLoadFailed)captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
     captchaRetry.hidden=!turnstileLoadFailed;
@@ -2782,7 +2785,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   }
   captchaRetry.addEventListener("click",async()=>{
     captchaToken="";captchaRetry.hidden=true;captchaStatus.textContent="Loading security check…";
-    submitButton.disabled=true;submitButton.textContent="Verifying…";
+    submitButton.disabled=true;submitButton.textContent="Continue";
     if(turnstileWidgetId!==null&&window.turnstile){
       try{window.turnstile.reset(turnstileWidgetId);captchaStatus.textContent="";return;}catch(_){}
     }
@@ -2841,7 +2844,11 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     const initials=(user?.displayName||user?.email||"P").trim().charAt(0).toUpperCase()||"P";
     renderAvatar(document.querySelector("#accountMenuAvatar"),user?.picture,initials);
   }
+  function clearAuthHash(){
+    if(window.location.hash==="#login"||window.location.hash==="#signup")history.replaceState(null,"",window.location.pathname+window.location.search);
+  }
   function activateAccount(user,showGreeting=false,deferChatLoad=false){
+    clearAuthHash();
     window.primesupaResetSessionExpiry?.();
     activeUser=user;
     draftStorageKey=DRAFT_STORE_KEY+":"+user.id;
@@ -2883,7 +2890,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       errorBox.textContent="Please read and accept both the Terms of Service and Privacy Policy before creating your account.";
       (termsAcceptedInput?.checked?privacyAcceptedInput:termsAcceptedInput)?.focus();return;
     }
-    submitButton.disabled=true;submitButton.textContent=registerMode?"Creating account…":"Signing in…";form.setAttribute("aria-busy","true");
+    submitButton.disabled=true;submitButton.classList.remove("is-captcha-pending");submitButton.classList.add("is-busy");submitButton.textContent="Continue";form.setAttribute("aria-busy","true");
     try{
       if(!config||!csrfToken)throw new Error("Account setup is still loading. Refresh the page and try again.");
       if(!config.captchaEnabled||!turnstileAvailable)throw new Error("Security check couldn't load. Turn off your ad blocker for this site or refresh.");
@@ -2908,7 +2915,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       }
       resetCaptcha();
     }
-    finally{hideAuthLoading();form.setAttribute("aria-busy","false");submitButton.disabled=!csrfToken||!config?.captchaEnabled||!turnstileAvailable||!captchaToken;submitButton.textContent=captchaToken?captchaLabel():"Verifying…";}
+    finally{hideAuthLoading();form.setAttribute("aria-busy","false");submitButton.classList.remove("is-busy");submitButton.disabled=!csrfToken||!config?.captchaEnabled||!turnstileAvailable||!captchaToken;submitButton.classList.toggle("is-captcha-pending",!captchaToken);submitButton.textContent="Continue";}
   }
   function setGoogleButtonBusy(busy,label){
     googleBusy=busy;
@@ -3754,6 +3761,6 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   document.querySelector("#backFromResetButton").addEventListener("click",()=>setMode(false));
   loginTab.addEventListener("click",()=>setMode(false,{focus:true}));
   signupTab.addEventListener("click",()=>setMode(true,{focus:true}));
-  window.addEventListener("popstate",()=>{if(PrimesupaAuthMode.isModeHash(window.location.hash))setMode(PrimesupaAuthMode.modeFromHash(window.location.hash)==="signup",{history:false});});
+  window.addEventListener("popstate",()=>{if(activeUser){clearAuthHash();return;}if(PrimesupaAuthMode.isModeHash(window.location.hash))setMode(PrimesupaAuthMode.modeFromHash(window.location.hash)==="signup",{history:false});});
   form.addEventListener("submit",submitAuth);switchButton.addEventListener("click",()=>setMode(!registerMode));setMode(PrimesupaAuthMode.modeFromHash(window.location.hash)==="signup",{history:false});initialize();
 })();
