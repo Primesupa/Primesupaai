@@ -53,6 +53,34 @@ test("theme changes crossfade the old and new pre-rendered skies over 350ms",()=
  assert.equal(env.drawImages[0].alpha,0,"the old sky is fully faded at 350ms");
  assert.ok(Math.abs(env.drawImages[1].alpha-.76)<.02,"the new sky is fully visible at 350ms");
 });
+test("background animation Full, Reduced and Off modes apply live",()=>{
+ const env=makeRuntime();const full=env.instance.getState().starCounts;const fullCount=full.far+full.mid+full.near;
+ assert.equal(env.instance.getState().motionMode,"full");
+ const initialGradients=env.gradients;
+ assert.equal(env.instance.setMotionMode("reduced"),true);
+ const reduced=env.instance.getState().starCounts;
+ assert.equal(env.instance.getState().motionMode,"reduced");
+ assert.ok(reduced.far+reduced.mid+reduced.near<fullCount,"Reduced uses fewer stars");
+ env.instance.drawFrame(20000,false);
+ assert.equal(env.gradients,initialGradients,"Reduced does not create shooting-star sprites");
+ assert.equal(env.queue.size,1,"Reduced keeps the ambient background loop");
+ assert.equal(env.instance.setMotionMode("off"),true);
+ assert.equal(env.instance.getState().running,false);
+ assert.equal(env.queue.size,0,"Off cancels the animation frame loop");
+ env.instance.drawFrame(40000,false);
+ assert.equal(env.gradients,initialGradients,"Off does not create shooting stars");
+ assert.equal(env.instance.setMotionMode("full"),true);
+ assert.equal(env.instance.getState().motionMode,"full");
+ assert.equal(env.queue.size,1,"Full resumes the animation loop live");
+ const restored=env.instance.getState().starCounts;
+ assert.equal(restored.far+restored.mid+restored.near,fullCount);
+});
+test("Reduced and Off modes suppress the falling-star reply effect",async()=>{
+ const win={matchMedia:()=>({matches:false})},doc={hidden:false},media={matches:false};
+ api.setMotionMode("reduced");assert.equal(await api.arriveAt(null,{window:win,document:doc,media}),false);
+ api.setMotionMode("off");assert.equal(await api.arriveAt(null,{window:win,document:doc,media}),false);
+ api.setMotionMode("full");
+});
 test("frame delta is clamped to 50ms regardless of a long scheduling pause",()=>{
  const env=makeRuntime();const before=env.instance.getStars().far[0].x;env.instance.drawFrame(1000,false);env.instance.drawFrame(3000,false);const after=env.instance.getStars().far[0].x;const moved=(before-after+1)%1;assert.ok(moved<.001,"a two-second gap must advance no more than a 50ms frame");
 });

@@ -49,6 +49,34 @@ const sendButton = document.querySelector(".send-button");
 const themeToggle = document.querySelector("#themeToggle");
 const authThemeToggle = document.querySelector("#authThemeToggle");
 const root = document.documentElement;
+const backgroundAnimationStorageKey="primesupa-background-animation";
+const backgroundAnimationQuery=window.matchMedia("(prefers-reduced-motion: reduce)");
+let backgroundAnimationSaved=false;
+function readBackgroundAnimation(){
+  try{const saved=window.localStorage.getItem(backgroundAnimationStorageKey);if(["full","reduced","off"].includes(saved)){backgroundAnimationSaved=true;return saved;}}catch(_){}
+  return backgroundAnimationQuery.matches?"reduced":"full";
+}
+let backgroundAnimationMode=readBackgroundAnimation();
+function effectiveBackgroundAnimation(){
+  return backgroundAnimationQuery.matches&&backgroundAnimationMode==="full"?"reduced":backgroundAnimationMode;
+}
+function applyBackgroundAnimation(mode,persist=false){
+  if(!["full","reduced","off"].includes(mode))return;
+  backgroundAnimationMode=mode;
+  if(persist){backgroundAnimationSaved=true;try{window.localStorage.setItem(backgroundAnimationStorageKey,mode);}catch(_){}}
+  window.PrimesupaSpace?.setMotionMode(effectiveBackgroundAnimation());
+  document.querySelectorAll('input[name="backgroundAnimation"]').forEach(radio=>{
+    radio.checked=radio.value===effectiveBackgroundAnimation();
+    radio.disabled=radio.value==="full"&&backgroundAnimationQuery.matches;
+  });
+}
+function syncBackgroundAnimationPreference(event){
+  if(!backgroundAnimationSaved)backgroundAnimationMode=event.matches?"reduced":"full";
+  applyBackgroundAnimation(backgroundAnimationMode,false);
+}
+if(backgroundAnimationQuery.addEventListener)backgroundAnimationQuery.addEventListener("change",syncBackgroundAnimationPreference);
+else if(backgroundAnimationQuery.addListener)backgroundAnimationQuery.addListener(syncBackgroundAnimationPreference);
+applyBackgroundAnimation(backgroundAnimationMode,false);
 const Startup = window.PrimesupaStartup;
 const serviceStatusDismiss=document.getElementById("serviceStatusDismiss");
 serviceStatusDismiss?.addEventListener("click",()=>{const banner=document.getElementById("serviceStatusBanner");if(banner)banner.hidden=true;});
@@ -3433,6 +3461,23 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       const row=add("label","settings-choice-row","Dark appearance",card);
       const toggle=document.createElement("input");toggle.type="checkbox";toggle.checked=root.dataset.theme!=="light";toggle.addEventListener("change",()=>applyTheme(toggle.checked?"dark":"light",true));row.append(toggle);
       add("p","settings-description","Your choice is saved in this browser and applies across the workspace.",card);
+      const animationCard=add("section","settings-card");
+      const animationGroup=add("fieldset","settings-radio-group",undefined,animationCard);
+      add("legend","settings-radio-legend","Background animation",animationGroup);
+      add("p","settings-description","Choose how much motion appears behind your conversations.",animationGroup);
+      const animationModes=[
+        ["full","Full","Full starfield, shooting stars and reply arrival."],
+        ["reduced","Reduced","Fewer stars; no shooting stars or reply arrival."],
+        ["off","Off","A still sky with no background animation."]
+      ];
+      animationModes.forEach(([value,title,description])=>{
+        const row=add("label","settings-radio-row",undefined,animationGroup);
+        const radio=add("input","",undefined,row);radio.type="radio";radio.name="backgroundAnimation";radio.value=value;
+        radio.checked=value===effectiveBackgroundAnimation();radio.disabled=value==="full"&&backgroundAnimationQuery.matches;
+        const copy=add("span","settings-radio-copy",undefined,row);
+        add("strong","",title,copy);add("small","",description,copy);
+        radio.addEventListener("change",()=>{if(radio.checked)applyBackgroundAnimation(value,true);});
+      });
     }else if(section==="personalization"){
       add("p","settings-description","Control how Primesupa uses saved information to make responses more relevant.");
       const card=add("section","settings-card");add("h3","","Memory and personalization",card);

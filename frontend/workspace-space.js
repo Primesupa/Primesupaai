@@ -7,10 +7,12 @@
  "use strict";
  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
  function seeded(seed){let value=seed>>>0;return()=>{value=(value+0x6D2B79F5)|0;let t=value;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
+ let selectedMotionMode="full";
+ const validMotionMode=mode=>mode==="full"||mode==="reduced"||mode==="off";
  function createUniverse(env){
   const win=env.window,doc=env.document,canvas=env.canvas,ctx=env.context,media=env.media||{matches:false};
   const now=env.now||(()=>win.performance.now()),rand=seeded(env.seed||0x51A7E);
-  let width=1,height=1,dpr=1,raf=0,last=0,hidden=Boolean(doc.hidden),running=false,destroyed=false;
+  let width=1,height=1,dpr=1,raf=0,last=0,hidden=Boolean(doc.hidden),running=false,destroyed=false,motionMode=validMotionMode(env.motionMode)?env.motionMode:selectedMotionMode;
   let pointer={x:0,y:0,targetX:0,targetY:0},quality=1,glowEnabled=true,frameTimes=[],nextComet=0,comet=null,stars={far:[],mid:[],near:[]},staticCanvas=null,staticCtx=null,glowSprite=null,themeTransition=null,renderedLight=false;
   const mobile=()=>width<720;
   const light=()=>doc.documentElement?.dataset?.theme==="light";
@@ -21,7 +23,7 @@
   }
   function countForArea(){return Math.max(90,Math.min(mobile()?260:620,Math.round(width*height/(mobile()?4800:3900))));}
   function ensureStars(){
-   const total=Math.max(1,Math.round(countForArea()*quality));
+   const total=Math.max(1,Math.round(countForArea()*quality*(motionMode==="reduced"?.55:1)));
    for(const [name,portion,depth] of [["far",.52,.22],["mid",.32,.56],["near",.16,1]]){
     const count=Math.max(1,Math.round(total*portion));
     while(stars[name].length<count)stars[name].push(makeStar(depth));
@@ -83,7 +85,7 @@
    return sprite;
   }
   function drawComet(timestamp){
-   if(media.matches)return;
+   if(media.matches||motionMode!=="full")return;
    if(!comet&&timestamp>=nextComet)comet={start:timestamp,nextAt:timestamp+random(7000,16000),duration:random(850,1250),x:random(-width*.1,width*.5),y:random(-height*.1,height*.35),vx:random(width*.34,width*.68),vy:0,sprite:makeCometSprite()};
    if(!comet)return;
    const t=clamp((timestamp-comet.start)/comet.duration,0,1),ease=t*t*(3-2*t);
@@ -106,13 +108,14 @@
    if(!staticFrame){frameTimes.push(delta*1000);if(frameTimes.length>60)frameTimes.shift();if(frameTimes.length===60){const avg=frameTimes.reduce((a,b)=>a+b,0)/60;if(avg>22&&quality>.75){quality=.75;glowEnabled=false;ensureStars();}else if(avg<18.5&&quality<1){quality=Math.min(1,quality+.025);if(quality>.95)glowEnabled=true;ensureStars();}}}
   }
   function tick(timestamp){
-   raf=0;if(!running||hidden||destroyed||media.matches)return;
+   raf=0;if(!running||hidden||destroyed||media.matches||motionMode==="off")return;
    draw(timestamp,false);raf=win.requestAnimationFrame(tick);
   }
   function pause(){running=false;if(raf)win.cancelAnimationFrame(raf);raf=0;last=0;}
-  function resume(){if(destroyed||hidden)return;pause();running=true;if(media.matches){draw(now(),true);running=false;return;}last=0;raf=win.requestAnimationFrame(tick);}
+  function resume(){if(destroyed||hidden)return;pause();running=true;if(media.matches||motionMode==="off"){draw(now(),true);running=false;return;}last=0;raf=win.requestAnimationFrame(tick);}
   function onVisibility(){hidden=Boolean(doc.hidden);if(hidden)pause();else resume();}
-  function onMotion(){if(media.matches){themeTransition=null;pause();draw(now(),true);}else resume();}
+  function onMotion(){if(media.matches||motionMode==="off"){themeTransition=null;pause();draw(now(),true);}else resume();}
+  function setMotionMode(mode){if(!validMotionMode(mode))return false;if(mode===motionMode)return true;motionMode=mode;ensureStars();if(mode==="full")nextComet=now()+random(7000,16000);if(mode==="off"||media.matches){pause();draw(now(),true);running=false;}else resume();return true;}
   function onPointer(event){pointer.targetX=clamp((event.clientX/width-.5)*12,-6,6);pointer.targetY=clamp((event.clientY/height-.5)*9,-4.5,4.5);}
   let resizeTimer=0;
   win.addEventListener("resize",onResize,{passive:true});
@@ -133,13 +136,13 @@
   }):null;
   themeObserver?.observe(doc.documentElement,{attributes:true,attributeFilter:["data-theme"]});
   resize();nextComet=now()+random(7000,16000);if(!media.matches&&!hidden)resume();
-  return{pause,resume,resize,draw,drawFrame:draw,getStars:()=>JSON.parse(JSON.stringify(stars)),getState:()=>({raf,running,hidden,quality,dpr,width,height}),destroy(){destroyed=true;pause();win.removeEventListener("resize",onResize);win.removeEventListener("pointermove",onPointer);doc.removeEventListener("visibilitychange",onVisibility);if(media.removeEventListener)media.removeEventListener("change",onMotion);themeObserver?.disconnect();if(resizeTimer)win.clearTimeout(resizeTimer);canvas.remove();}};
+  return{pause,resume,resize,draw,drawFrame:draw,setMotionMode,getStars:()=>JSON.parse(JSON.stringify(stars)),getState:()=>({raf,running,hidden,quality,dpr,width,height,motionMode,starCounts:{far:stars.far.length,mid:stars.mid.length,near:stars.near.length}}),destroy(){destroyed=true;pause();win.removeEventListener("resize",onResize);win.removeEventListener("pointermove",onPointer);doc.removeEventListener("visibilitychange",onVisibility);if(media.removeEventListener)media.removeEventListener("change",onMotion);themeObserver?.disconnect();if(resizeTimer)win.clearTimeout(resizeTimer);canvas.remove();}};
  }
  let instance=null;
  const once=new WeakSet();
  function arriveAt(target,opts={}){
   const win=opts.window||window,doc=opts.document||document,media=opts.media||win.matchMedia("(prefers-reduced-motion: reduce)");
-  if(media.matches||doc.hidden||!target||!target.isConnected)return Promise.resolve(false);
+  if(selectedMotionMode!=="full"||media.matches||doc.hidden||!target||!target.isConnected)return Promise.resolve(false);
   if(once.has(target))return Promise.resolve(false);once.add(target);
   if(typeof target.animate!=="function")return Promise.resolve(false);
   const rect=target.getBoundingClientRect(),w=win.innerWidth,h=win.innerHeight;
@@ -202,8 +205,9 @@
   const context=canvas.getContext("2d",{alpha:true,desynchronized:true});if(!context){canvas.remove();return;}
   const media=win.matchMedia("(prefers-reduced-motion: reduce)");
   instance=createUniverse({window:win,document:win.document,canvas,context,media,now:()=>win.performance.now()});
-  win.PrimesupaSpace={arriveAt:(el,opts)=>arriveAt(el,{window:win,document:win.document,media,...opts}),pause:()=>instance?.pause(),resume:()=>instance?.resume()};
+  win.PrimesupaSpace={arriveAt:(el,opts)=>arriveAt(el,{window:win,document:win.document,media,...opts}),pause:()=>instance?.pause(),resume:()=>instance?.resume(),setMotionMode};
   win.PrimesupaWorkspaceSpace=win.PrimesupaSpace;
  }
- return{createUniverse,mount,arriveAt};
+ function setMotionMode(mode){if(!validMotionMode(mode))return false;selectedMotionMode=mode;instance?.setMotionMode(mode);return true;}
+ return{createUniverse,mount,arriveAt,setMotionMode};
 });
