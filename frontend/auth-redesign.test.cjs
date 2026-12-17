@@ -11,7 +11,7 @@ const marker=css.lastIndexOf("Premium auth refresh:");
 const refresh=css.slice(css.indexOf("*/",marker)+2);
 test("auth stylesheet contains no important declarations and refresh selectors are scoped",()=>{
  assert.doesNotMatch(css,/!important/i);
- const source=refresh.replace(/@keyframes[^{]+\{[^}]*\}/g,"");
+ const source=refresh.replace(/@keyframes[^{}]*\{(?:[^{}]|\{[^{}]*\})*\}/g,"");
  for(const match of source.matchAll(/([^{}]+)\{[^{}]*\}/g)){
   const selector=match[1].trim();
   if(selector.startsWith("@"))continue;
