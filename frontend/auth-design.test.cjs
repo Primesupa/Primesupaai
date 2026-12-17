@@ -148,7 +148,15 @@ test("auth loading screen is a minimal animated Primesupa mark",()=>{
 });
 
 test("primary auth action remains a labeled button and legal links stay visible",()=>{
- assert.match(auth,/id="authSubmit"[^>]*>Sign in<\/button>/);
+ assert.match(auth,/id="captchaMount" class="captcha-mount"/);
+ assert.ok(auth.indexOf('id="captchaMount"')<auth.indexOf('class="auth-actions"'));
+ const app=fs.readFileSync(path.join(root,"app.js"),"utf8");
+ assert.match(app,/appearance:"interaction-only"/);
+ assert.match(app,/"before-interactive-callback"/);
+ assert.match(app,/history\.replaceState\(null,"",window\.location\.pathname\+window\.location\.search\)/);
+ assert.doesNotMatch(app,/textContent="Verifying…"/);
+
+ assert.match(auth,/id="authSubmit"[^>]*>Continue<\/button>/);
  assert.match(auth,/class="auth-panel-brand"[\s\S]*?src="\/brand-mark\.svg"/);
  assert.match(auth,/class="auth-legal-links"[\s\S]*?href="\/privacy"[\s\S]*?href="\/terms"/);
  const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
