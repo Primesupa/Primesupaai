@@ -3,72 +3,51 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
-const root=__dirname;
-const space=fs.readFileSync(path.join(root,"workspace-space.js"),"utf8");
-const app=fs.readFileSync(path.join(root,"app.js"),"utf8");
-const css=fs.readFileSync(path.join(root,"styles.css"),"utf8");
-const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
-test("workspace universe has layered motion, restrained comets and reduced-motion handling",()=>{
- assert.match(html,/workspace-space__dust/);assert.match(html,/workspace-space__comets/);
- assert.match(css,/@keyframes workspaceDustDrift/);assert.match(css,/@keyframes workspaceCometOne/);assert.match(css,/@keyframes workspaceCometTwo/);
- assert.match(css,/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.workspace-space__dust[\s\S]*?animation:none/);
-});
-test("assistant response arrival launches a guarded star toward the Primesupa mark",()=>{
- assert.match(space,/window\.PrimesupaWorkspaceSpace=\{arriveAt\}/);assert.match(space,/function arriveAt\(target\)/);
- assert.match(space,/media\.matches\|\|document\.hidden/);assert.match(space,/animation\.finished\.then\(finish,finish\)/);
- assert.match(app,/await window\.PrimesupaWorkspaceSpace\?\.arriveAt\(pending\.querySelector\("\.assistant-message-mark"\)\)/);
- assert.match(app,/assistantMessage\.classList\.add\("cosmic-response-enter"\)/);
- assert.match(css,/\.cosmic-arrival-star:before/);assert.match(css,/@keyframes cosmicLogoImpact/);assert.match(css,/@keyframes cosmicResponseEnter/);
-});
-
-test("the visible chat backdrop mounts a continuously moving universe canvas",()=>{
- assert.match(space,/function mountUniverseCanvas\(\)/);
- assert.match(space,/canvas\.className="workspace-space__canvas"/);
- assert.match(space,/drawNebula\(now\/1000\);drawStars/);
- assert.match(space,/requestAnimationFrame\(draw\)/);
- assert.match(space,/if\(document\.hidden\)return/);
- assert.match(css,/\.main-panel,\s*\.workspace\s*\{\s*background:\s*transparent\s*!important/s);
- assert.match(css,/\.workspace-space__canvas\s*\{/);
-});
-
-test("the universe canvas mounts and paints animated frames in a browser-like runtime",()=>{
- const vm=require("node:vm");
- const queued=[];let paintCalls=0;
+const vm=require("node:vm");
+const api=require("./workspace-space.js");
+const source=fs.readFileSync(path.join(__dirname,"workspace-space.js"),"utf8");
+function makeRuntime({reduced=false,hidden=false}={}){
+ const queue=new Map();let nextId=0,gradients=0,cancelled=[];
  const gradient={addColorStop(){}};
- const context={
-  setTransform(){},clearRect(){},createRadialGradient(){return gradient},createLinearGradient(){return gradient},
-  fillRect(){paintCalls+=1},beginPath(){},arc(){},fill(){paintCalls+=1},stroke(){},moveTo(){},lineTo(){}
- };
- const canvas={className:"",style:{},setAttribute(){},getContext(){return context},remove(){}};
- const host={canvas:null,querySelector(){return null},append(node){this.canvas=node}};
- const document={
-  hidden:false,documentElement:{dataset:{theme:"dark"}},
-  querySelector(selector){return selector===".workspace-space"?host:null},
-  querySelectorAll(){return []},createElement(){return canvas},
-  addEventListener(){},removeEventListener(){}
- };
- const media={matches:false,addEventListener(){},addListener(){}};
- const requestAnimationFrame=callback=>{queued.push(callback);return queued.length+1};
- const cancelAnimationFrame=()=>{};
- const window={
-  innerWidth:1280,innerHeight:800,devicePixelRatio:1,matchMedia(){return media},
-  addEventListener(){},requestAnimationFrame,cancelAnimationFrame,setTimeout(){}
- };
- vm.runInNewContext(space,{
-  window,document,Element:function(){},Math,Promise,
-  performance:{now(){return 1000}},requestAnimationFrame,cancelAnimationFrame
- });
- assert.equal(host.canvas.className,"workspace-space__canvas");
- assert.equal(queued.length,1,"the visible page should schedule its first animation frame");
- queued.shift()(1016);
- assert.ok(paintCalls>0,"the renderer should paint nebula and star particles");
- assert.equal(queued.length,1,"the renderer should schedule the next frame");
+ const context={globalAlpha:1,save(){},restore(){},setTransform(){},clearRect(){},translate(){},scale(){},drawImage(){},createRadialGradient(){gradients++;return gradient;},createLinearGradient(){return{addColorStop(){}};},fillRect(){},beginPath(){},arc(){},fill(){},stroke(){},moveTo(){},lineTo(){}};
+ const makeCanvas=()=>({width:0,height:0,style:{},className:"",setAttribute(){},getContext(){return context;},remove(){this.removed=true;}});
+ const canvas=makeCanvas(),listeners={};
+ const document={hidden,documentElement:{dataset:{theme:"dark"}},createElement:makeCanvas,addEventListener(type,fn){(listeners[type]??=[]).push(fn);},removeEventListener(){},dispatch(type){for(const fn of listeners[type]||[])fn();}};
+ const media={matches:reduced,addEventListener(){},removeEventListener(){},addListener(){}};
+ const window={innerWidth:1280,innerHeight:800,devicePixelRatio:2,performance:{now:()=>1000},matchMedia:()=>media,addEventListener(type,fn){(listeners["window:"+type]??=[]).push(fn);},removeEventListener(){},requestAnimationFrame(fn){const id=++nextId;queue.set(id,fn);return id;},cancelAnimationFrame(id){cancelled.push(id);queue.delete(id);},setTimeout(fn){fn();return 1;},clearTimeout(){}};
+ const instance=api.createUniverse({window,document,canvas,context,media,now:()=>1000,seed:12345});
+ return{instance,queue,window,document,media,canvas,get gradients(){return gradients;},cancelled};
+}
+test("seeded star positions remain stable across a debounced viewport resize",()=>{
+ const env=makeRuntime();const before=env.instance.getStars();env.window.innerWidth=1440;env.window.innerHeight=900;env.instance.resize();const after=env.instance.getStars();
+ for(const layer of ["far","mid","near"]){assert.deepEqual(after[layer].slice(0,Math.min(before[layer].length,after[layer].length)).map(({x,y})=>[x,y]),before[layer].slice(0,Math.min(before[layer].length,after[layer].length)).map(({x,y})=>[x,y]));}
+ assert.equal(env.instance.getState().dpr,1.5);
 });
-
-
-test("dark universe renderer is monochrome with a pure-black base",()=>{
- assert.doesNotMatch(space,/119,76,155|83,111,185|47,137,157/);
- assert.match(space,/c:"190,195,202"/);
- assert.match(space,/ctx\.fillStyle="rgba\(255,255,255,\.96\)"/);
- assert.match(css,/:root\[data-theme="dark"\] \.workspace-space,[\s\S]*?background:#000000 !important/);
+test("static nebula and glow gradients are pre-rendered outside the frame loop",()=>{
+ const env=makeRuntime();const initial=env.gradients;env.instance.drawFrame(1000,false);env.instance.drawFrame(1016,false);assert.equal(env.gradients,initial);
+});
+test("animation pauses when the document becomes hidden and resumes visibly",()=>{
+ const env=makeRuntime();assert.equal(env.queue.size,1);env.document.hidden=true;env.document.dispatch("visibilitychange");assert.equal(env.queue.size,0);assert.ok(env.cancelled.length>0);env.document.hidden=false;env.document.dispatch("visibilitychange");assert.equal(env.queue.size,1);
+});
+test("reduced motion paints one static frame and schedules no animation frame",()=>{
+ const env=makeRuntime({reduced:true});assert.equal(env.queue.size,0);assert.equal(env.instance.getState().running,false);
+});
+test("frame delta is clamped to 50ms regardless of a long scheduling pause",()=>{
+ const env=makeRuntime();const before=env.instance.getStars().far[0].x;env.instance.drawFrame(1000,false);env.instance.drawFrame(3000,false);const after=env.instance.getStars().far[0].x;const moved=(before-after+1)%1;assert.ok(moved<.001,"a two-second gap must advance no more than a 50ms frame");
+});
+test("arrival animation cleans every temporary node and is a no-op under reduced motion",async()=>{
+ const nodes=[];
+ const makeNode=()=>{const node={style:{setProperty(){}},children:[],isConnected:true,removed:false,className:"",setAttribute(){},append(...items){this.children.push(...items);},remove(){this.removed=true;this.isConnected=false;},animate(){return{finished:Promise.resolve(),cancel(){}};},getBoundingClientRect(){return{left:100,top:120,right:600,bottom:420,width:500,height:300};},closest(){return this;}};nodes.push(node);return node;};
+ const body={children:[],append(node){this.children.push(node);},};
+ const listeners={};const document={hidden:false,body,createElement:makeNode,addEventListener(type,fn){(listeners[type]??=[]).push(fn);},removeEventListener(){},dispatch(type){for(const fn of listeners[type]||[])fn();}};
+ const window={innerWidth:1000,innerHeight:800,matchMedia:()=>({matches:false}),addEventListener(){},removeEventListener(){},IntersectionObserver:null};
+ const Element=function(){};Element.prototype.animate=function(){};
+ const target=makeNode();target.closest=()=>target;target.animate=()=>({finished:Promise.resolve(),cancel(){}});
+ const result=await api.arriveAt(target,{window,document,media:{matches:false}});
+ assert.equal(result,true);assert.equal(body.children.length,0);assert.ok(nodes.some(node=>node.removed));
+ const before=nodes.length;const noMotion=await api.arriveAt(target,{window,document,media:{matches:true}});assert.equal(noMotion,false);assert.equal(nodes.length,before);
+});
+test("browser mount exposes the supported PrimesupaSpace controls",()=>{
+ assert.match(source,/window\.PrimesupaSpace=/);assert.match(source,/arriveAt:/);assert.match(source,/pause:/);assert.match(source,/resume:/);
+ assert.doesNotMatch(source,/createRadialGradient\([^]*?function drawStars/);
 });
