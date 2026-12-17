@@ -35,16 +35,25 @@ test("reduced motion paints one static frame and schedules no animation frame",(
 test("frame delta is clamped to 50ms regardless of a long scheduling pause",()=>{
  const env=makeRuntime();const before=env.instance.getStars().far[0].x;env.instance.drawFrame(1000,false);env.instance.drawFrame(3000,false);const after=env.instance.getStars().far[0].x;const moved=(before-after+1)%1;assert.ok(moved<.001,"a two-second gap must advance no more than a 50ms frame");
 });
-test("arrival animation cleans every temporary node and is a no-op under reduced motion",async()=>{
- const nodes=[],cancelledAnimations=[];
- const makeNode=()=>{const node={style:{setProperty(){}},children:[],isConnected:true,removed:false,className:"",setAttribute(){},append(...items){this.children.push(...items);},remove(){this.removed=true;this.isConnected=false;if(this.parentElement){const i=this.parentElement.children.indexOf(this);if(i>=0)this.parentElement.children.splice(i,1);}},animate(){const animation={finished:Promise.resolve(),cancel(){cancelledAnimations.push(this);}};return animation;},getBoundingClientRect(){return{left:100,top:120,right:600,bottom:420,width:500,height:300};},closest(){return this;}};nodes.push(node);return node;};
- const body={children:[],append(node){this.children.push(node);node.parentElement=this;},};
- const listeners={};const document={hidden:false,body,createElement:makeNode,addEventListener(type,fn){(listeners[type]??=[]).push(fn);},removeEventListener(){},dispatch(type){for(const fn of listeners[type]||[])fn();}};
+test("arrival burst precedes the delayed logo pulse and finish removes listeners and every temporary node",async()=>{
+ const nodes=[],cancelledAnimations=[],animationCalls=[];
+ const makeNode=()=>{const node={style:{setProperty(){}},children:[],isConnected:true,removed:false,className:"",setAttribute(){},append(...items){this.children.push(...items);for(const item of items)item.parentElement=this;},remove(){this.removed=true;this.isConnected=false;if(this.parentElement){const i=this.parentElement.children.indexOf(this);if(i>=0)this.parentElement.children.splice(i,1);}},animate(frames,options){const animation={frames,options,finished:Promise.resolve(),cancel(){cancelledAnimations.push(this);}};animationCalls.push({node:this,frames,options,animation});return animation;},getBoundingClientRect(){return{left:100,top:120,right:600,bottom:420,width:500,height:300};},closest(){return this;}};nodes.push(node);return node;};
+ const body={children:[],append(node){this.children.push(node);node.parentElement=this;}};
+ const listeners={};const document={hidden:false,body,createElement:makeNode,addEventListener(type,fn){(listeners[type]??=[]).push(fn);},removeEventListener(type,fn){listeners[type]=(listeners[type]||[]).filter(item=>item!==fn);},dispatch(type){for(const fn of [...(listeners[type]||[])])fn();}};
  const window={innerWidth:1000,innerHeight:800,matchMedia:()=>({matches:false}),addEventListener(){},removeEventListener(){},IntersectionObserver:null};
- const Element=function(){};Element.prototype.animate=function(){};
- const target=makeNode();target.closest=()=>target;target.animate=()=>{const animation={finished:Promise.resolve(),cancel(){cancelledAnimations.push(this);}};return animation;};
+ const target=makeNode();target.closest=()=>target;
  const result=await api.arriveAt(target,{window,document,media:{matches:false}});
- assert.equal(result,true);assert.equal(body.children.length,0);assert.ok(nodes.some(node=>node.removed));assert.ok(cancelledAnimations.length>=14,"all comet, wake, pulse and particle animations must be cancelled during cleanup");
+ assert.equal(result,true);
+ assert.equal(body.children.length,0);
+ assert.ok(nodes.some(node=>node.removed));
+ assert.equal((listeners.visibilitychange||[]).length,0,"finish must remove its visibilitychange listener");
+ const particles=animationCalls.filter(call=>call.node.className==="cosmic-arrival-particle");
+ assert.equal(particles.length,12,"the burst must create 10–16 particles");
+ assert.ok(particles.every(call=>call.options.duration===450),"particle burst should last about 450ms");
+ const pulse=animationCalls.find(call=>call.node===target&&call.options.delay===120);
+ assert.ok(pulse,"logo pulse must begin about 120ms after the burst starts");
+ assert.equal(pulse.options.duration,420);
+ assert.ok(cancelledAnimations.length>=14,"finish must cancel comet, wake, pulse and particle animations");
  const before=nodes.length;const noMotion=await api.arriveAt(target,{window,document,media:{matches:true}});assert.equal(noMotion,false);assert.equal(nodes.length,before);
 });
 test("browser mount exposes the supported PrimesupaSpace controls",()=>{
