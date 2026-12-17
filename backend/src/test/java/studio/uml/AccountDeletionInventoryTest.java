@@ -31,11 +31,15 @@ class AccountDeletionInventoryTest {
         while (matcher.find()) discovered.add(matcher.group(1));
         Set<String> expected = Set.of(
             "audit_events", "chat_locks", "conversations", "email_challenges", "images", "memories",
-            "messages", "pdf_files", "pdf_generation_quota", "support_tickets", "pending_actions", "pending_registrations",
+            "messages", "oauth_states", "pdf_files", "pdf_generation_quota", "support_tickets", "pending_actions", "pending_registrations",
             "sessions", "usage_counters", "usage_reservations", "users"
         );
-        assertEquals(expected, discovered, "A new Mongo collection must be reviewed and added to the deletion policy");
-        assertEquals(expected, MongoDatabaseService.accountDeletionFilters("owner-123", "person@example.test").keySet());
+        assertEquals(Set.of("oauth_states"), MongoDatabaseService.nonUserScopedCollections(),
+            "Non-user-scoped collections must be explicitly classified and reviewed");
+        assertEquals(expected, discovered, "A new Mongo collection must be reviewed and classified");
+        Set<String> userScoped = new TreeSet<>(expected);
+        userScoped.removeAll(MongoDatabaseService.nonUserScopedCollections());
+        assertEquals(userScoped, MongoDatabaseService.accountDeletionFilters("owner-123", "person@example.test").keySet());
     }
 
     @Test

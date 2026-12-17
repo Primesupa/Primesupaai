@@ -762,6 +762,12 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
             .sort(Sorts.descending("createdAt")).into(new java.util.ArrayList<>());
     }
 
+    // OAuth states are browser-bound, contain no account identifier and expire through their TTL index.
+    // They are intentionally excluded from per-account deletion so one user cannot invalidate another user's sign-in.
+    static java.util.Set<String> nonUserScopedCollections() {
+        return java.util.Set.of("oauth_states");
+    }
+
     static java.util.Map<String, org.bson.conversions.Bson> accountDeletionFilters(String ownerId, String email) {
         if (ownerId == null || ownerId.isBlank()) return java.util.Map.of();
         var filters = new java.util.LinkedHashMap<String, org.bson.conversions.Bson>();

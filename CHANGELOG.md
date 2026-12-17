@@ -32,3 +32,6 @@
 
 ## 1.2.1 — 2026-12-17
 - Updated the login and sign-up subtitles to describe the available identity-provider sign-in options consistently.
+
+## 1.2.2 — 2026-12-17
+- Explicitly classified temporary browser-bound OAuth state records as non-user-scoped; account deletion remains limited to the owning user's data.
