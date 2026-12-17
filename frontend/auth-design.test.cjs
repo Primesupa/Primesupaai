@@ -15,14 +15,10 @@ test("auth tabs map cleanly to login/signup hashes and browser history",()=>{
  assert.equal(Mode.isModeHash("#signup"),true);assert.equal(Mode.isModeHash("#settings"),false);
 });
 test("auth light and dark palettes meet WCAG contrast",()=>{
- assert.ok(contrast("#1a1209","#F6821F")>=4.5,"light primary button");
- assert.ok(contrast("#6b645b","#fcfaf6")>=4.5,"light muted text");
- assert.ok(contrast("#b4530a","#fcfaf6")>=4.5,"light link");
- assert.ok(contrast("#D6D6D5","#121311")>=4.5,"dark muted text");
- assert.ok(contrast("#F0A36D","#121311")>=4.5,"dark link");
- assert.ok(contrast("#0A0A09","#D9782D")>=4.5,"dark primary button");
- assert.ok(contrast("#FAF8F9","#0A0A09")>=15,"dark primary text");
- assert.ok(contrast("#E5E5E4","#0A0A09")>=15,"dark secondary text");
+ assert.ok(contrast("#111111","#f5f5f4")>=15,"dark primary button");
+ assert.ok(contrast("#f5f5f4","#0A0A09")>=15,"dark primary text");
+ assert.ok(contrast("#ffffff","#111111")>=15,"light primary button");
+ assert.ok(contrast("#555b64","#f1f3f5")>=4.5,"light muted text");
 });
 
 test("auth controls have associated labels, autocomplete and no inline handlers",()=>{
@@ -90,7 +86,7 @@ test("hero art previews the actual library UML request",()=>{
 test("auth brand wordmark stays white in every anchor state",()=>{
  const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
  assert.match(stylesheet,/\.auth-screen\s+a\.auth-brand[\s\S]*?color\s*:\s*#fff/i);
- assert.match(stylesheet,/\.auth-screen\s+\.auth-brand\s+span\s*\{[^}]*color\s*:\s*#fff/i);
+ assert.match(stylesheet,/\.auth-screen\s+\.auth-brand\s+span\s*\{[^}]*color\s*:\s*#fff/i);\n assert.match(stylesheet,/\.auth-screen \.auth-panel-brand span\{color:#f5f5f4\}/);
 });
 test("auth hero uses the approved concise product slogan",()=>{
  assert.match(auth,/Create clear diagrams and bring your ideas to life\./);
@@ -112,12 +108,11 @@ test("workspace accent uses Primesupa orange in both themes",()=>{
  assert.doesNotMatch(workspace,/--accent-text:\s*#1d9bf0/i);
 });
 
-test("light-mode auth theme switch stays visible and has contrasting glass surfaces",()=>{
+test("light-mode auth theme switch stays visible with neutral contrast",()=>{
  const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
- assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle\[data-theme="light"\]\s*\{[^}]*color:\s*#29231d/s);
- assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle\[data-theme="light"\]\s*\{[^}]*background:\s*linear-gradient/s);
- assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle\[data-theme="light"\] \.auth-theme-label\s*\{[^}]*color:\s*#29231d/s);
- assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle\[data-theme="light"\] \.auth-theme-orb\s*\{[^}]*color:\s*#9a4b0d/s);
+ assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle\[data-theme="light"\]\s*\{[^}]*color:#17191d/s);
+ assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle\[data-theme="light"\]\s*\{[^}]*background:rgba\(255,255,255,.9\)/s);
+ assert.match(stylesheet,/\.auth-screen \.auth-theme-toggle\[data-theme="light"\] \.auth-theme-orb\s*\{[^}]*color:#17191d/s);
 });
 
 test("auth theme control stays compact and uses a simple icon-only treatment",()=>{
@@ -129,11 +124,11 @@ test("auth theme control stays compact and uses a simple icon-only treatment",()
  assert.match(stylesheet,/@media\(max-width:700px\)[\s\S]*?\.auth-screen \.auth-theme-toggle\s*\{[^}]*width:\s*36px/s);
 });
 
-test("dark auth uses the requested quiet palette and a seamless panel edge",()=>{
+test("dark auth uses the neutral premium palette and a seamless panel edge",()=>{
  const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
- for(const value of ["#0A0A09","#121311","#FAF8F9","#E5E5E4","#D6D6D5","#EFEDEF"])assert.ok(stylesheet.includes(value),"missing dark palette value "+value);
+ for(const value of ["#0A0A09","#121311","#f5f5f4","#E5E5E4","#D6D6D5"])assert.ok(stylesheet.includes(value),"missing dark palette value "+value);
  assert.match(stylesheet,/\.auth-screen:is\(:root\[data-theme="dark"\] \*\) \.auth-panel\s*\{[^}]*border-radius:\s*0/s);
- assert.match(stylesheet,/\.auth-screen:is\(:root\[data-theme="dark"\] \*\) \.auth-hero\s*\{[^}]*background:\s*#0A0A09/s);
+ assert.match(stylesheet,/\.auth-screen \.auth-panel-brand[\s\S]*?color:#f5f5f4/);
  assert.doesNotMatch(stylesheet,/!important/i);
 });
 
@@ -217,34 +212,28 @@ test("signup requires separate, versioned acceptance of the Terms and Privacy Po
 
 test("auth account switch and legal links share a centered footer axis",()=>{
  const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
- const centeredFooter=stylesheet.slice(stylesheet.lastIndexOf("Center the two auth footer rows"));
- assert.match(centeredFooter,/\.auth-screen \.auth-switch\s*\{[^}]*right:\s*0;[^}]*left:\s*0;[^}]*text-align:\s*center/s);
- assert.match(centeredFooter,/\.auth-screen \.auth-legal-links\s*\{[^}]*right:\s*0;[^}]*left:\s*0;[^}]*justify-content:\s*center/s);
- assert.match(centeredFooter,/@media \(max-width:700px\)[\s\S]*?\.auth-screen \.auth-switch\s*\{[^}]*right:\s*0;[^}]*left:\s*0;[^}]*width:\s*100%/s);
- assert.match(centeredFooter,/@media \(max-width:700px\)[\s\S]*?\.auth-screen \.auth-legal-links\s*\{[^}]*justify-content:\s*center/s);
- assert.match(stylesheet,/\.auth-screen \.auth-panel\s*\{[^}]*padding-bottom:\s*108px/s);
+ const followup=stylesheet.slice(stylesheet.lastIndexOf("Primesupa auth follow-up"));
+ assert.match(followup,/\.auth-screen \.auth-switch\{margin:32px 0 0/);
+ assert.match(followup,/\.auth-screen \.auth-panel\{min-height:100dvh;padding:calc\(52px/);
+ assert.match(followup,/\.auth-screen \.auth-legal-links\{animation-delay:480ms/);
 });
 
 
-test("primary auth action has restrained wet-glass motion and accessible states",()=>{
+test("primary auth action uses a solid neutral surface and accessible states",()=>{
  const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
- const glass=stylesheet.slice(stylesheet.lastIndexOf("A softly animated wet-glass finish"));
- assert.match(glass,/backdrop-filter:\s*blur\(18px\) saturate\(1\.45\)/);
- assert.match(glass,/authWetGlassDrift 9s ease-in-out infinite/);
- assert.match(glass,/authWetGlassSweep 7\.2s cubic-bezier\(\.45,0,\.35,1\) infinite/);
- assert.match(glass,/\.auth-submit:focus-visible\s*\{[^}]*outline:/s);
- assert.match(glass,/\.auth-submit:disabled\s*\{[^}]*animation:none/s);
- assert.match(glass,/@media \(prefers-reduced-motion:reduce\)[\s\S]*?\.auth-submit:before\s*\{[^}]*animation:none/s);
+ const followup=stylesheet.slice(stylesheet.lastIndexOf("Primesupa auth follow-up"));
+ assert.match(followup,/background:#f5f5f4;color:#111;box-shadow:0 4px 14px rgba\(0,0,0,.35\)/);
+ assert.match(followup,/hover:not\(:disabled\)[\s\S]*?box-shadow:0 6px 18px rgba\(0,0,0,.35\)/);
+ assert.match(followup,/\.auth-submit:focus-visible[\s\S]*?outline:2px solid currentColor/);
+ assert.match(followup,/\.auth-submit:disabled[\s\S]*?opacity:.45/);
+ assert.doesNotMatch(followup,/rgba\(246,130,31|#F6821F/i);
 });
 
 
-test("dark theme primary auth action uses layered smoked glass and independent fluid motion",()=>{
+test("dark theme primary auth action stays neutral with no orange glow",()=>{
  const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
- const darkGlass=stylesheet.slice(stylesheet.lastIndexOf("Dark mode gets a deeper smoked-glass"));
- assert.match(darkGlass,/data-theme="dark"[\s\S]*?backdrop-filter:\s*blur\(24px\) saturate\(1\.75\)/);
- assert.match(darkGlass,/authDarkGlassFlow 6\.8s ease-in-out infinite/);
- assert.match(darkGlass,/authDarkGlassPulse 4\.6s ease-in-out infinite/);
- assert.match(darkGlass,/authWetGlassSweep 5\.1s cubic-bezier\(\.42,0,\.32,1\) infinite/);
- assert.match(darkGlass,/0 0 34px rgba\(245,105,44,\.30\)/);
- assert.match(darkGlass,/@media \(prefers-reduced-motion:reduce\)[\s\S]*?\.auth-submit:before\s*\{[^}]*animation:none/s);
+ const followup=stylesheet.slice(stylesheet.lastIndexOf("Primesupa auth follow-up"));
+ assert.match(followup,/data-theme="dark"[\s\S]*?background:#f5f5f4;color:#111/);
+ assert.match(followup,/box-shadow:0 4px 14px rgba\(0,0,0,.35\)/);
+ assert.doesNotMatch(stylesheet,/box-shadow\s*:[^;}]*rgba\(246,130,31|box-shadow\s*:[^;}]*#F6821F/i);
 });

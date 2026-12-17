@@ -2616,7 +2616,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   const cropDialog=document.querySelector("#profileCropDialog"),cropCanvas=document.querySelector("#profileCropCanvas");
   const cropContext=cropCanvas.getContext("2d"),cropZoomInput=document.querySelector("#profileCropZoom");
   let cropSourceImage=null,cropObjectUrl="",cropZoom=1,cropOffsetX=0,cropOffsetY=0,cropPointers=new Map(),cropPinchDistance=0,cropPinchZoom=1,cropDragPoint=null;
-  let config=null,csrfToken="",registerMode=false,captchaToken="",pendingPicture=null,googleAvailable=false,googleConfigured=false,githubEnabled=false,discordEnabled=false,googleCodeClient=null,googleBusy=false,turnstileAvailable=false,turnstileLoadPromise=null;
+  let config=null,csrfToken="",registerMode=false,captchaToken="",pendingPicture=null,googleAvailable=false,googleConfigured=false,githubEnabled=false,discordEnabled=false,googleCodeClient=null,googleBusy=false,turnstileAvailable=false,turnstileLoadPromise=null,authModeTransitionTimer=null;
   let authConfigReady=false;
   const authStartupStatus=document.querySelector("#authStartupStatus");
   const authStartupMessage=document.querySelector("#authStartupMessage");
@@ -2642,16 +2642,16 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(googleError&&waiting)googleError.textContent="";
   }
   function updateOAuthProviderVisibility(waiting=false){
-    let anyEnabled=false;
+    let enabledCount=0;
     for(const link of oauthLinks){
       const provider=link.dataset.oauthProvider;
       const enabled=!waiting&&(provider==="github"?githubEnabled:provider==="discord"?discordEnabled:false);
       link.hidden=!enabled;
-      if(enabled){link.setAttribute("href","/api/auth/"+provider+"/start");anyEnabled=true;}
+      if(enabled){link.setAttribute("href","/api/auth/"+provider+"/start");enabledCount++;}
       else link.removeAttribute("href");
     }
-    if(oauthHost)oauthHost.hidden=waiting||!anyEnabled;
-    return anyEnabled;
+    if(oauthHost){oauthHost.hidden=waiting||enabledCount===0;oauthHost.classList.toggle("is-single-provider",enabledCount===1);}
+    return enabledCount>0;
   }
   function delay(ms){return new Promise(resolve=>window.setTimeout(resolve,ms));}
   async function fetchAuthConfigWithRetry(){
@@ -2727,12 +2727,25 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       loginTab.classList.toggle("is-active",!registerMode);signupTab.classList.toggle("is-active",registerMode);
       loginTab.setAttribute("aria-selected",String(!registerMode));signupTab.setAttribute("aria-selected",String(registerMode));
     }
-    heading.textContent=registerMode?"Welcome to Primesupa":"Login to Primesupa";
-    intro.textContent=registerMode
+    form.dataset.mode=registerMode?"signup":"login";
+    const nextHeading=registerMode?"Welcome to Primesupa":"Login to Primesupa";
+    const nextIntro=registerMode
       ?"Enter your details to create a secure Primesupa account, or continue with a provider."
       :"Enter your email and password, or continue with a provider.";
-
-    nameWrap.hidden=!registerMode;authNameInput.required=registerMode;
+    const modeLabels=[heading,intro,submitButton];
+    const fadeModeLabels=authConfigReady&&!form.hidden&&!window.matchMedia("(prefers-reduced-motion: reduce)").matches&&modeLabels.every(element=>typeof element.animate==="function");
+    if(authModeTransitionTimer!==null){window.clearTimeout(authModeTransitionTimer);authModeTransitionTimer=null;}
+    if(fadeModeLabels){
+      modeLabels.forEach(element=>element.animate([{opacity:1,transform:"translateY(0)"},{opacity:0,transform:"translateY(3px)"}],{duration:90,easing:"ease-out",fill:"forwards"}));
+      authModeTransitionTimer=window.setTimeout(()=>{
+        heading.textContent=nextHeading;intro.textContent=nextIntro;submitButton.textContent="Continue";
+        modeLabels.forEach(element=>element.animate([{opacity:0,transform:"translateY(3px)"},{opacity:1,transform:"translateY(0)"}],{duration:160,easing:"ease-out"}));
+        authModeTransitionTimer=null;
+      },90);
+    }else{
+      heading.textContent=nextHeading;intro.textContent=nextIntro;submitButton.textContent="Continue";
+    }
+    authNameInput.required=registerMode;
     passwordInput.autocomplete=registerMode?"new-password":"current-password";
     passwordInput.minLength=registerMode?12:1;
     emailField.hidden=false;passwordField.hidden=false;passwordInput.required=true;
@@ -2749,7 +2762,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     divider.hidden=!authConfigReady||!((!registerMode&&!pendingGoogle&&googleAvailable)||(!pendingGoogle&&(githubEnabled||discordEnabled)));
     googleUnavailable.hidden=registerMode||!config||googleAvailable||googleConfigured||githubEnabled||discordEnabled;
     if(registerMode)googleError.textContent="";
-    submitButton.disabled=true;submitButton.textContent="Continue";
+    submitButton.disabled=true;
     if(!turnstileAvailable&&config?.captchaEnabled&&config.turnstileSiteKey){
       captchaStatus.textContent=turnstileLoadFailed
         ?"Security check couldn't load. Turn off your ad blocker for this site or refresh."
