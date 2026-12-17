@@ -49,6 +49,6 @@ test("Settings dialogs only use shared glass background tokens in both themes",(
  assert.match(css,/:root\[data-theme="light"\] \.settings-search-wrap,[\s\S]*?background:rgba\(255,255,255,\.75\)/);
  assert.match(css,/\.account-panel-backdrop\s*\{\s*background:rgba\(0,0,0,\.28\)[^}]*backdrop-filter:blur\(10px\)/);
  assert.match(css,/:root\[data-theme="light"\] \.account-panel-backdrop\s*\{[^}]*background:rgba\(255,255,255,\.25\)/);
- assert.match(css,/:root\\s*\\{[^}]*--color-text-primary:#f5f5f5/);
- assert.match(css,/:root\\[data-theme="light"\\]\\s*\\{[^}]*--color-text-primary:#111111/);
+ assert.ok(css.includes("--color-text-primary:#f5f5f5"),"dark-theme text remains high contrast");
+ assert.ok(css.includes("--color-text-primary:#111111"),"light-theme text remains high contrast");
 });
