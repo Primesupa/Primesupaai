@@ -135,12 +135,12 @@
   const angle=Math.atan2(endY-startY,endX-startX)*180/Math.PI;
   cometNode.style.setProperty("--comet-angle",angle+"deg");
   const keyframes=[{transform:"translate3d("+startX+"px,"+startY+"px,0) rotate("+angle+"deg)",opacity:0},{transform:"translate3d("+(startX+(endX-startX)*.18)+"px,"+(startY+(endY-startY)*.18)+"px,0) rotate("+angle+"deg)",opacity:1,offset:.18},{transform:"translate3d("+(startX+(endX-startX)*.84)+"px,"+(startY+(endY-startY)*.84)+"px,0) rotate("+angle+"deg)",opacity:1,offset:.84},{transform:"translate3d("+endX+"px,"+endY+"px,0) rotate("+angle+"deg)",opacity:0}];
-  const animations=[],nodes=[layer];let finished=false,scrollHandler,visibilityHandler;
-  const cleanup=()=>{if(finished)return;finished=true;win.removeEventListener("scroll",scrollHandler,true);for(const animation of animations)try{animation.cancel();}catch(_){}nodes.forEach(node=>node.remove());};
+  const animations=[],nodes=[layer];let finished=false,scrollHandler,visibilityHandler,observer=null;
+  const cleanup=()=>{if(finished)return;finished=true;win.removeEventListener("scroll",scrollHandler,true);for(const animation of animations)try{animation.cancel();}catch(_){}observer?.disconnect();nodes.forEach(node=>node.remove());};
   const cancelIfOut=()=>{if(!target.isConnected){cleanup();return;}const r=message.getBoundingClientRect();if(r.bottom<0||r.top>h)cleanup();};
   scrollHandler=cancelIfOut;win.addEventListener("scroll",scrollHandler,true);
   const motion=cometNode.animate(keyframes,{duration:1000,easing:"cubic-bezier(.22,.68,.18,1)",fill:"forwards"});animations.push(motion);
-  wake.animate([{opacity:0,transform:"scale(.985)"},{opacity:.48,transform:"scale(1)",offset:.35},{opacity:0,transform:"scale(1.01)"}],{duration:650,easing:"ease-out"}).onfinish=()=>wake.remove();
+  const wakeMotion=wake.animate([{opacity:0,transform:"scale(.985)"},{opacity:.48,transform:"scale(1)",offset:.35},{opacity:0,transform:"scale(1.01)"}],{duration:650,easing:"ease-out"});animations.push(wakeMotion);wakeMotion.onfinish=()=>wake.remove();
   return new Promise(resolve=>{
    let resolved=false;const done=()=>{if(resolved)return;resolved=true;cleanup();resolve(true);};
    const burst=()=>{
@@ -152,7 +152,7 @@
    };
    motion.finished.then(burst,done);
    visibilityHandler=()=>{if(doc.hidden)done();};doc.addEventListener("visibilitychange",visibilityHandler,{once:true});
-   if(win.IntersectionObserver){const observer=new win.IntersectionObserver(entries=>{if(!entries[0]?.isIntersecting){observer.disconnect();done();}});observer.observe(message);animations.push({cancel:()=>observer.disconnect()});}
+   if(win.IntersectionObserver){observer=new win.IntersectionObserver(entries=>{if(!entries[0]?.isIntersecting)done();});observer.observe(message);}
   });
  }
  function randUnit(n){const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x);}
