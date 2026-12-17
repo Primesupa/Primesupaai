@@ -16,3 +16,6 @@
 - Removed the opaque composer dock background and kept only a short sky-coloured fade at the bottom on phones.
 - Grouped assistant logo, name and timestamp together; refined sidebar footer surfaces and the dark active-nav accent.
 - Kept the mobile scroll rail clear of the composer and constrained the arrival comet to the visible message region.
+
+## 1.1.2 — 2026-12-17
+- Removed the opaque white sticky-footer fill from the sidebar profile and Collapse sidebar area in light mode; the footer now inherits the sidebar surface in both themes with only a 1px top border.

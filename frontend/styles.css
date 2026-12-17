@@ -1398,7 +1398,7 @@ a:not(.brand){color:var(--accent-text)}
 .sidebar-content::-webkit-scrollbar-thumb{border-radius:8px;background:var(--border)}
 .sidebar-history{min-height:0;flex:0 0 auto;overflow:visible;display:flex;flex-direction:column}
 .chat-history{min-height:0;overflow:visible;display:flex;flex-direction:column;gap:2px}
-.sidebar-bottom{position:relative;z-index:2;flex:0 0 auto;margin-top:0;padding-bottom:4px;background:var(--sidebar)}
+.sidebar-bottom{position:relative;z-index:2;flex:0 0 auto;margin-top:0;padding-bottom:4px;background:transparent;box-shadow:none;border-top:1px solid var(--border)}
 img[src="/brand-mark.svg"]{object-fit:contain}
 :root:not([data-theme="light"]) img[src="/brand-mark.svg"]{filter:brightness(0) invert(1)}
 :root[data-theme="light"] img[src="/brand-mark.svg"]{filter:none}
@@ -2945,8 +2945,8 @@ body:has(.legal-shell) .legal-shell {
 /* The dark active item keeps its surface cue without the orange edge stripe. */
 :root[data-theme="dark"] .side-link.selected::before{display:none}
 :root:not([data-theme]) .side-link.selected::before{display:none}
-:root[data-theme="light"] .sidebar-bottom{background:var(--sidebar);border-top:1px solid var(--color-border)}
-@media(prefers-color-scheme:light){:root:not([data-theme]) .sidebar-bottom{background:var(--sidebar);border-top:1px solid var(--color-border)}}
+/* Sidebar footer inherits the sidebar surface in both themes. */
+.sidebar-bottom{background:transparent;box-shadow:none;border-top:1px solid var(--border)}
 
 /* Keep the mobile scroll mark centred in the conversation, away from the dock. */
 @media(max-width:760px){

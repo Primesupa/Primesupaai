@@ -151,6 +151,9 @@ window.PRIMESUPA_HELP_CONTENT = {
     ]}
   ],
   releaseNotes: [
+    {date:"2026-12-17",title:"Sidebar footer blends into the sidebar",items:[
+      "The account profile and Collapse sidebar area now inherit the sidebar surface in both themes, with a single subtle top border."
+    ]},
     {date:"2026-12-17",title:"Composer and message polish",items:[
       "The composer dock is transparent so the universe background remains visible around the message box.",
       "Assistant identity and timestamps now sit together on the left of each message header.",
