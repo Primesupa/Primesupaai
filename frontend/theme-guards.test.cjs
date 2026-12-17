@@ -21,5 +21,5 @@ test("auth presentation is neutral until hover and keeps the wordmark white",()=
  const css=fs.readFileSync(path.join(root,"auth.css"),"utf8");
  assert.match(css,/\.auth-screen a:not\(\.auth-submit\):not\(\.auth-google\)[\s\S]*?color:var\(--auth-secondary/);
  assert.match(css,/\.auth-consent a:hover[\s\S]*?text-decoration-color:#f6821f/);
- assert.match(css,/\.auth-brand span[\s\S]*?color:#fff!important/);
+ assert.match(css,/\.auth-screen \.auth-brand span\s*\{\s*color:#fff/);
 });
