@@ -2898,3 +2898,7 @@
 @media(max-width:359px){.auth-screen .oauth-providers{grid-template-columns:1fr}}
 @media(hover:none){.auth-screen .auth-actions .auth-submit:before{display:none}}
 @media(prefers-reduced-motion:reduce){.auth-screen *,.auth-screen *:before,.auth-screen *:after{animation:none;transition:none;scroll-behavior:auto}}
+
+/* The labels remain visually present while preserving their accessible associations. */
+.auth-screen .auth-field label.sr-only{position:absolute;width:auto;height:auto;margin:0;padding:0;overflow:visible;clip:auto;clip-path:none;white-space:nowrap;top:17px;left:15px;color:var(--auth-muted);font-size:14px;line-height:1;pointer-events:none;transform-origin:left top;transition:transform 180ms ease-out,color 180ms ease-out}
+.auth-screen .auth-field:focus-within label.sr-only,.auth-screen .auth-field:has(input:not(:placeholder-shown)) label.sr-only{transform:translateY(-7px) scale(.78);color:var(--auth-muted)}

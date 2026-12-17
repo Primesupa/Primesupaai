@@ -53,6 +53,8 @@ test("auth markup has no escaped literal newlines or inline handlers",()=>{
 test("provider actions use equal columns, single-provider full width and narrow stacking",()=>{
  assert.match(refresh,/\.auth-screen \.oauth-providers\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
  assert.match(refresh,/\.auth-screen \.oauth-providers:has\(\.oauth-provider-button:not\(\[hidden\]\):only-child\)/);
+ assert.match(refresh,/\.auth-screen \.auth-field label\.sr-only\{position:absolute;width:auto;height:auto/);
+ assert.match(refresh,/\.auth-screen \.auth-field:focus-within label\.sr-only/);
  assert.match(refresh,/@media\(max-width:359px\)[\s\S]*?\.auth-screen \.oauth-providers\{grid-template-columns:1fr\}/);
 });
 test("spotlight follows a fine pointer without running on touch or reduced motion",()=>{

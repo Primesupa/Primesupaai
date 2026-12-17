@@ -38,3 +38,6 @@
 
 ## 1.3.0 — 2026-12-17
 - Redesigned sign-in and sign-up with neutral primary actions, refined fields, responsive identity-provider controls, and reduced-motion support.
+
+## 1.3.1 — 2026-12-17
+- Keep floating field labels visible while retaining their screen-reader label associations.

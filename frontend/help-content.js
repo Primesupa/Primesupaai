@@ -156,6 +156,7 @@ window.PRIMESUPA_HELP_CONTENT = {
     ]}
   ],
   releaseNotes: [
+    {date:"2026-12-17",title:"Clearer sign-in fields",items:["Field labels stay visible and move smoothly as you focus or complete each field."]},
     {date:"2026-12-17",title:"A calmer sign-in experience",items:["The sign-in and sign-up screens now share a refined, responsive layout with clearer fields and provider actions."]},
     {date:"2026-12-17",title:"Clearer provider sign-in",items:[
       "The login and sign-up screens now explain that email and password sign-in can be used alongside available identity providers."
