@@ -64,3 +64,11 @@ test("the universe canvas mounts and paints animated frames in a browser-like ru
  assert.ok(paintCalls>0,"the renderer should paint nebula and star particles");
  assert.equal(queued.length,1,"the renderer should schedule the next frame");
 });
+
+
+test("dark universe renderer is monochrome with a pure-black base",()=>{
+ assert.doesNotMatch(space,/119,76,155|83,111,185|47,137,157/);
+ assert.match(space,/c:"190,195,202"/);
+ assert.match(space,/ctx\.fillStyle="rgba\(255,255,255,\.96\)"/);
+ assert.match(css,/:root\[data-theme="dark"\] \.workspace-space,[\s\S]*?background:#000000 !important/);
+});

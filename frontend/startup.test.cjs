@@ -217,11 +217,27 @@ test("workspace uses the Privacy page's layered orbital backdrop", () => {
  const motion = fs.readFileSync(path.join(__dirname, "workspace-space.js"), "utf8");
  assert.match(html, /class="workspace-space" aria-hidden="true"/);
  for (const layer of ["workspace-space__nebula", "workspace-space__stars--far", "workspace-space__stars--mid", "workspace-space__stars--near", "workspace-space__horizon", "workspace-space__dust", "workspace-space__comets"]) assert.ok(html.includes(layer), "missing orbital layer " + layer);
-    assert.match(html, /workspace-space\.js\?v=20261217-cosmic-chat-[23]/);
+    assert.match(html, /workspace-space\.js\?v=20261217-cosmic-chat-[34]/);
  assert.match(css, /perspective:1100px/);
  assert.match(css, /@keyframes workspaceStarDriftFar/);
  assert.match(css, /:root\[data-theme="light"\] \.workspace-space/);
  assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*?\.workspace-space__stars/);
  assert.match(motion, /prefers-reduced-motion:\s*reduce/);
  assert.match(motion, /pointermove/);
+});
+
+
+test("chat scroll rail reuses the Privacy logo scrollbar",()=>{
+ const fs=require("node:fs");
+ const path=require("node:path");
+ const html=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
+ const css=fs.readFileSync(path.join(__dirname,"styles.css"),"utf8");
+ const script=fs.readFileSync(path.join(__dirname,"chat-scroll-rail.js"),"utf8");
+ assert.match(html,/class="chat-scroll-rail"[^>]*aria-label="Chat scroll control"/);
+ assert.match(html,/role="scrollbar"[^>]*aria-controls="messages"/);
+ assert.match(html,/src="\/brand-mark\.svg"/);
+ assert.match(html,/chat-scroll-rail\.js\?v=20261217-logo-scroll-1/);
+ assert.match(css,/\.chat-scroll-rail__marker img[\s\S]*?chatScrollLogoBreath/);
+ assert.match(css,/\.messages::-webkit-scrollbar\s*\{\s*display:none/);
+ for(const feature of ["pointerdown","pointermove","pointerup","ArrowDown","PageDown","Home","End","scrollHeight","scrollTo"])assert.ok(script.includes(feature),"missing chat scrollbar behavior "+feature);
 });

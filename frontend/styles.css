@@ -2849,3 +2849,118 @@ body:has(.legal-shell) .legal-shell {
   opacity: .98;
 }
 :root[data-theme="light"] .workspace-space__canvas { opacity: .42; }
+
+
+/* Vantablack universe: pure black canvas with monochrome atmospheric detail. */
+:root[data-theme="dark"] .workspace-space,
+:root:not([data-theme]) .workspace-space { background:#000000 !important; }
+:root[data-theme="dark"] .workspace-space__nebula,
+:root:not([data-theme]) .workspace-space__nebula {
+  opacity:.34;
+  background:
+    radial-gradient(ellipse at 22% 34%,rgba(220,224,230,.035),transparent 28%),
+    radial-gradient(ellipse at 74% 72%,rgba(145,151,160,.025),transparent 31%),
+    radial-gradient(ellipse at 52% 4%,rgba(255,255,255,.018),transparent 34%),
+    radial-gradient(ellipse at 43% 88%,rgba(180,185,192,.02),transparent 38%);
+  filter:blur(34px);
+}
+:root[data-theme="dark"] .workspace-space__dust,
+:root:not([data-theme]) .workspace-space__dust {
+  opacity:.32;
+  background-image:
+    radial-gradient(1px 1px at 4% 18%,rgba(255,255,255,.72) 98%,transparent),
+    radial-gradient(1.2px 1.2px at 13% 72%,rgba(226,230,236,.66) 98%,transparent),
+    radial-gradient(1px 1px at 22% 41%,rgba(255,255,255,.58) 98%,transparent),
+    radial-gradient(1.4px 1.4px at 31% 9%,rgba(232,235,240,.7) 98%,transparent),
+    radial-gradient(1px 1px at 39% 84%,rgba(226,230,236,.6) 98%,transparent),
+    radial-gradient(1.2px 1.2px at 48% 28%,rgba(255,255,255,.72) 98%,transparent),
+    radial-gradient(1px 1px at 57% 66%,rgba(220,224,230,.58) 98%,transparent),
+    radial-gradient(1.4px 1.4px at 66% 15%,rgba(232,235,240,.62) 98%,transparent),
+    radial-gradient(1px 1px at 74% 91%,rgba(255,255,255,.58) 98%,transparent),
+    radial-gradient(1.2px 1.2px at 83% 44%,rgba(226,230,236,.7) 98%,transparent),
+    radial-gradient(1px 1px at 93% 24%,rgba(255,255,255,.62) 98%,transparent);
+}
+:root[data-theme="dark"] .workspace-space__stars--far,
+:root:not([data-theme]) .workspace-space__stars--far {
+  background-image:
+    radial-gradient(1px 1px at 8% 14%,rgba(255,255,255,.72) 98%,transparent),
+    radial-gradient(1px 1px at 26% 66%,rgba(230,233,238,.54) 98%,transparent),
+    radial-gradient(1px 1px at 44% 29%,rgba(255,255,255,.6) 98%,transparent),
+    radial-gradient(1px 1px at 63% 78%,rgba(230,233,238,.48) 98%,transparent),
+    radial-gradient(1px 1px at 82% 18%,rgba(255,255,255,.66) 98%,transparent),
+    radial-gradient(1px 1px at 94% 55%,rgba(230,233,238,.5) 98%,transparent),
+    radial-gradient(1px 1px at 17% 92%,rgba(232,235,240,.52) 98%,transparent),
+    radial-gradient(1px 1px at 71% 42%,rgba(230,233,238,.56) 98%,transparent);
+}
+:root[data-theme="dark"] .workspace-space__stars--mid,
+:root:not([data-theme]) .workspace-space__stars--mid {
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 32%,rgba(255,255,255,.68) 98%,transparent),
+    radial-gradient(1px 1px at 34% 84%,rgba(230,233,238,.55) 98%,transparent),
+    radial-gradient(1.5px 1.5px at 58% 12%,rgba(255,255,255,.58) 98%,transparent),
+    radial-gradient(1px 1px at 77% 61%,rgba(230,233,238,.62) 98%,transparent);
+}
+:root[data-theme="dark"] .workspace-space__stars--near,
+:root:not([data-theme]) .workspace-space__stars--near {
+  background-image:
+    radial-gradient(1px 1px at 18% 24%,rgba(255,255,255,.7) 98%,transparent),
+    radial-gradient(1px 1px at 49% 58%,rgba(230,233,238,.55) 98%,transparent),
+    radial-gradient(1px 1px at 88% 83%,rgba(255,255,255,.6) 98%,transparent);
+}
+:root[data-theme="dark"] .workspace-space__horizon,
+:root:not([data-theme]) .workspace-space__horizon {
+  border-color:rgba(255,255,255,.055);
+  box-shadow:0 -18px 70px rgba(255,255,255,.018),inset 0 18px 60px rgba(255,255,255,.012);
+  background:radial-gradient(ellipse at 50% 0%,rgba(255,255,255,.018),transparent 48%);
+}
+:root[data-theme="dark"] .workspace-space__comets:before,
+:root[data-theme="dark"] .workspace-space__comets:after,
+:root:not([data-theme]) .workspace-space__comets:before,
+:root:not([data-theme]) .workspace-space__comets:after {
+  background:linear-gradient(90deg,transparent,rgba(235,238,242,.18) 38%,rgba(255,255,255,.95));
+  box-shadow:0 0 8px rgba(255,255,255,.38),0 0 22px rgba(255,255,255,.12);
+}
+
+/* Chat scroll rail: the same draggable glowing Primesupa mark as Privacy. */
+.conversation { position:relative; overflow:visible; }
+.messages { padding-right:8px; scrollbar-width:none; -ms-overflow-style:none; }
+.messages::-webkit-scrollbar { display:none; width:0; height:0; }
+.chat-scroll-rail {
+  --chat-rail-height:clamp(180px,48vh,390px);
+  position:absolute;z-index:8;top:50%;right:-43px;width:34px;height:var(--chat-rail-height);
+  transform:translateY(-50%);pointer-events:auto;touch-action:none;user-select:none;
+}
+.chat-scroll-rail[hidden] { display:none !important; }
+.chat-scroll-rail__track {
+  position:absolute;top:17px;bottom:17px;left:50%;width:3px;overflow:hidden;
+  transform:translateX(-50%);border-radius:4px;background:rgba(220,230,240,.18);cursor:pointer;
+}
+.chat-scroll-rail__progress {
+  position:absolute;inset:0;transform:scaleY(0);transform-origin:top center;
+  border-radius:inherit;background:rgba(220,230,240,.62);
+}
+.chat-scroll-rail__marker {
+  --marker-y:0px;position:absolute;top:0;left:50%;width:34px;height:34px;
+  display:grid;place-items:center;padding:0;transform:translate3d(-50%,var(--marker-y),0);
+  border:0;border-radius:0;background:transparent;box-shadow:none;cursor:grab;touch-action:none;z-index:2;
+  transition:transform 90ms linear;
+}
+.chat-scroll-rail__marker:active,.chat-scroll-rail__marker.is-dragging { cursor:grabbing;transition:none; }
+.chat-scroll-rail__marker:focus-visible { outline:1px solid var(--text);outline-offset:4px;border-radius:3px; }
+.chat-scroll-rail__marker img {
+  display:block;width:29px;height:29px;object-fit:contain;
+  filter:drop-shadow(0 0 3px rgba(190,225,255,.98)) drop-shadow(0 0 9px rgba(115,190,255,.82)) drop-shadow(0 0 18px rgba(90,150,255,.58));
+  opacity:1;animation:chatScrollLogoBreath 3.8s ease-in-out infinite;will-change:transform,opacity;
+}
+@keyframes chatScrollLogoBreath { 0%,100%{transform:scale(.92);opacity:.78} 50%{transform:scale(1.06);opacity:1} }
+@media(max-width:900px) { .chat-scroll-rail { right:-28px; } }
+@media(max-width:680px) {
+  .chat-scroll-rail { --chat-rail-height:clamp(160px,38vh,280px);right:-9px;width:30px; }
+  .chat-scroll-rail__marker { width:30px;height:30px; }
+  .chat-scroll-rail__marker img { width:26px;height:26px; }
+  .messages { padding-right:30px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .chat-scroll-rail__marker img { animation:none; }
+  .chat-scroll-rail__marker { transition:none; }
+}

@@ -23,18 +23,22 @@ function mountUniverseCanvas(){
   canvas.style.width=width+"px";canvas.style.height=height+"px";
   ctx.setTransform(dpr,0,0,dpr,0,0);
   const count=Math.min(width<700?105:190,Math.round(width*height/(width<700?6200:5200)));
-  stars=Array.from({length:count},()=>({x:random(0,width),y:random(0,height),size:random(.35,1.35),depth:random(.25,1),phase:random(0,Math.PI*2),twinkle:random(.5,1.6),hue:Math.random()<.22?random(205,225):random(0,0)}));
+  stars=Array.from({length:count},()=>({x:random(0,width),y:random(0,height),size:random(.35,1.35),depth:random(.25,1),phase:random(0,Math.PI*2),twinkle:random(.5,1.6),hue:0}));
   streak=null;nextStreak=performance.now()+random(6500,11500);
   if(reduced())draw(performance.now(),true);
  }
  function drawNebula(time){
   const light=document.documentElement.dataset.theme==="light";
-  const strength=light?.075:.2;
-  const clouds=[
-   {x:.2,y:.34,r:.48,c:light?"92,132,171":"83,111,185",a:strength},
-   {x:.78,y:.68,r:.43,c:light?"160,117,158":"119,76,155",a:strength*.72},
-   {x:.53,y:.08,r:.38,c:light?"190,133,91":"246,130,31",a:strength*.34},
-   {x:.43,y:.88,r:.34,c:light?"78,143,157":"47,137,157",a:strength*.56}
+  const clouds=light?[
+   {x:.2,y:.34,r:.48,c:"92,132,171",a:.075},
+   {x:.78,y:.68,r:.43,c:"160,117,158",a:.054},
+   {x:.53,y:.08,r:.38,c:"190,133,91",a:.026},
+   {x:.43,y:.88,r:.34,c:"78,143,157",a:.041}
+  ]:[
+   {x:.2,y:.34,r:.48,c:"190,195,202",a:.038},
+   {x:.78,y:.68,r:.43,c:"116,122,132",a:.026},
+   {x:.53,y:.08,r:.38,c:"225,228,232",a:.018},
+   {x:.43,y:.88,r:.34,c:"145,151,160",a:.022}
   ];
   ctx.globalCompositeOperation="screen";
   for(let i=0;i<clouds.length;i++){
@@ -57,7 +61,7 @@ function mountUniverseCanvas(){
    const pulse=.68+.32*Math.sin(time*star.twinkle+star.phase);
    const alpha=(.28+star.depth*.55)*pulse*(light?.54:1);
    ctx.globalAlpha=alpha;
-   ctx.fillStyle=star.hue?"rgba(188,211,255,.95)":"rgba(239,244,255,.96)";
+   ctx.fillStyle="rgba(255,255,255,.96)";
    ctx.beginPath();ctx.arc(star.x,star.y,star.size*(.7+star.depth*.55),0,Math.PI*2);ctx.fill();
    if(star.size>1.12&&!light){
     ctx.globalAlpha=alpha*.38;ctx.fillRect(star.x-.45,star.y-3, .9,6);ctx.fillRect(star.x-3,star.y-.45,6,.9);
