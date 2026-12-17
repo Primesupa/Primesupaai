@@ -9,7 +9,7 @@ const source=fs.readFileSync(path.join(__dirname,"workspace-space.js"),"utf8");
 function makeRuntime({reduced=false,hidden=false}={}){
  const queue=new Map();let nextId=0,gradients=0,cancelled=[];
  const gradient={addColorStop(){}};
- const context={globalAlpha:1,save(){},restore(){},setTransform(){},clearRect(){},translate(){},scale(){},drawImage(){},createRadialGradient(){gradients++;return gradient;},createLinearGradient(){return{addColorStop(){}};},fillRect(){},beginPath(){},arc(){},fill(){},stroke(){},moveTo(){},lineTo(){}};
+ const context={globalAlpha:1,save(){},restore(){},setTransform(){},clearRect(){},translate(){},rotate(){},scale(){},drawImage(){},createRadialGradient(){gradients++;return gradient;},createLinearGradient(){gradients++;return{addColorStop(){}};},fillRect(){},beginPath(){},arc(){},fill(){},stroke(){},moveTo(){},lineTo(){}};
  const makeCanvas=()=>({width:0,height:0,style:{},className:"",setAttribute(){},getContext(){return context;},remove(){this.removed=true;}});
  const canvas=makeCanvas(),listeners={};
  const document={hidden,documentElement:{dataset:{theme:"dark"}},createElement:makeCanvas,addEventListener(type,fn){(listeners[type]??=[]).push(fn);},removeEventListener(){},dispatch(type){for(const fn of listeners[type]||[])fn();}};
@@ -23,8 +23,16 @@ test("seeded star positions remain stable across a debounced viewport resize",()
  for(const layer of ["far","mid","near"]){assert.deepEqual(after[layer].slice(0,Math.min(before[layer].length,after[layer].length)).map(({x,y})=>[x,y]),before[layer].slice(0,Math.min(before[layer].length,after[layer].length)).map(({x,y})=>[x,y]));}
  assert.equal(env.instance.getState().dpr,1.5);
 });
-test("static nebula and glow gradients are pre-rendered outside the frame loop",()=>{
- const env=makeRuntime();const initial=env.gradients;env.instance.drawFrame(1000,false);env.instance.drawFrame(1016,false);assert.equal(env.gradients,initial);
+test("static gradients are pre-rendered and comet tail gradients are created once per comet",()=>{
+ const env=makeRuntime();const initial=env.gradients;
+ env.instance.drawFrame(20000,false);
+ const afterCometStart=env.gradients;
+ assert.equal(afterCometStart,initial+1,"a comet should create exactly one offscreen tail gradient");
+ env.instance.drawFrame(20016,false);env.instance.drawFrame(20032,false);
+ assert.equal(env.gradients,afterCometStart,"subsequent comet frames must reuse the sprite without creating gradients");
+ const cometDraw=source.slice(source.indexOf("function drawComet"),source.indexOf("function draw(timestamp"));
+ assert.doesNotMatch(cometDraw,/createLinearGradient/,"the per-frame comet path must not create gradients");
+ assert.match(source,/function makeCometSprite\(\)/);
 });
 test("animation pauses when the document becomes hidden and resumes visibly",()=>{
  const env=makeRuntime();assert.equal(env.queue.size,1);env.document.hidden=true;env.document.dispatch("visibilitychange");assert.equal(env.queue.size,0);assert.ok(env.cancelled.length>0);env.document.hidden=false;env.document.dispatch("visibilitychange");assert.equal(env.queue.size,1);

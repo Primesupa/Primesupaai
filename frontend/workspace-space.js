@@ -73,15 +73,21 @@
    }
    ctx.globalAlpha=1;
   }
+  function makeCometSprite(){
+   const sprite=doc.createElement("canvas");sprite.width=128;sprite.height=8;
+   const spriteContext=sprite.getContext("2d");if(!spriteContext)return null;
+   const tail=spriteContext.createLinearGradient(0,0,128,0);
+   tail.addColorStop(0,"rgba(255,255,255,0)");tail.addColorStop(.68,"rgba(201,218,246,.26)");tail.addColorStop(.94,"rgba(255,255,255,.75)");tail.addColorStop(1,"rgba(246,130,31,.3)");
+   spriteContext.fillStyle=tail;spriteContext.fillRect(0,0,128,8);
+   return sprite;
+  }
   function drawComet(timestamp){
    if(media.matches)return;
-   if(!comet&&timestamp>=nextComet)comet={start:timestamp,duration:random(850,1250),x:random(-width*.1,width*.5),y:random(-height*.1,height*.35),vx:random(width*.34,width*.68),vy:0};
+   if(!comet&&timestamp>=nextComet)comet={start:timestamp,duration:random(850,1250),x:random(-width*.1,width*.5),y:random(-height*.1,height*.35),vx:random(width*.34,width*.68),vy:0,sprite:makeCometSprite()};
    if(!comet)return;
    const t=clamp((timestamp-comet.start)/comet.duration,0,1),ease=t*t*(3-2*t);
    const x=comet.x+comet.vx*ease,y=comet.y+comet.vx*.55*ease,fade=Math.min(1,t*7,(1-t)*6);
-   const tail=ctx.createLinearGradient(x-comet.vx*.095,y-comet.vx*.052,x,y);
-   tail.addColorStop(0,"rgba(255,255,255,0)");tail.addColorStop(.68,"rgba(201,218,246,"+(.26*fade)+")");tail.addColorStop(.94,"rgba(255,255,255,"+(.75*fade)+")");tail.addColorStop(1,"rgba(246,130,31,"+(.3*fade)+")");
-   ctx.strokeStyle=tail;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(x-comet.vx*.095,y-comet.vx*.052);ctx.lineTo(x,y);ctx.stroke();
+   if(comet.sprite){const tailLength=comet.vx*.095;ctx.save();ctx.globalAlpha=fade;ctx.translate(x,y);ctx.rotate(Math.atan2(.052,.095));ctx.drawImage(comet.sprite,-tailLength,-4,tailLength,8);ctx.restore();}
    ctx.globalAlpha=fade;ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x,y,1.5,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
    if(t>=1){comet=null;nextComet=timestamp+random(6000,15000);}
   }
