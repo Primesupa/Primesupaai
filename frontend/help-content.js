@@ -151,6 +151,11 @@ window.PRIMESUPA_HELP_CONTENT = {
     ]}
   ],
   releaseNotes: [
+    {date:"2026-12-17",title:"Settings glass surfaces",items:[
+      "Fixed the Settings dialog to use the shared translucent glass surface in dark and light themes.",
+      "Made nested settings cards, navigation states and fields translucent while keeping text and controls readable.",
+      "Lightened and blurred the Settings backdrop so the workspace remains visible behind the dialog."
+    ]},
     {date:"2026-12-17",title:"Sidebar footer blends into the sidebar",items:[
       "The account profile and Collapse sidebar area now inherit the sidebar surface in both themes, with a single subtle top border."
     ]},

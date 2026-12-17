@@ -19,3 +19,8 @@
 
 ## 1.1.2 — 2026-12-17
 - Removed the opaque white sticky-footer fill from the sidebar profile and Collapse sidebar area in light mode; the footer now inherits the sidebar surface in both themes with only a 1px top border.
+
+## 1.1.3 — 2026-12-17
+- Fixed the Settings dialog specificity conflict so shared glass tokens control its surface in both themes.
+- Made Settings cards, navigation states and inputs translucent, and softened the blurred backdrop while preserving readable text.
+- Added a Node regression guard for opaque Settings dialog backgrounds.
