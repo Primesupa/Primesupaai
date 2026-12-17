@@ -2703,12 +2703,7 @@ body:has(.legal-shell) .legal-shell {
 .starter-icon{background:rgba(246,130,31,.1);color:var(--workspace-accent-bright)}
 .composer:focus-within{border-color:rgba(246,130,31,.56);box-shadow:0 0 0 3px rgba(246,130,31,.09),0 18px 52px rgba(0,0,0,.18)}
 .composer-context:focus-visible,.attach-button:focus-visible,.send-button:focus-visible{outline-color:var(--workspace-accent)}
-:root[data-theme="light"] .workspace-space{
-  background:
-    radial-gradient(ellipse at 50% 105%,rgba(246,130,31,.08),transparent 42%),
-    radial-gradient(ellipse at 82% 12%,rgba(99,119,153,.065),transparent 34%),
-    #f5f4f1;
-}
+:root[data-theme="light"] .workspace-space{background:#f1f3f5}
 :root[data-theme="light"] .sidebar{background:rgba(250,249,247,.82);border-right-color:rgba(70,70,65,.12)}
 :root[data-theme="light"] .topbar{background:linear-gradient(180deg,rgba(250,249,247,.9),transparent)}
 :root[data-theme="light"] .starter-card,:root[data-theme="light"] .composer{background:rgba(255,255,255,.76);border-color:rgba(50,50,45,.14)}
