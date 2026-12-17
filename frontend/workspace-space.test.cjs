@@ -50,7 +50,8 @@ test("theme changes crossfade the old and new pre-rendered skies over 350ms",()=
  assert.ok(Math.abs(env.drawImages[0].alpha-.44)<.02,"the old sky fades halfway at 175ms");
  assert.ok(Math.abs(env.drawImages[1].alpha-.38)<.02,"the new sky fades in halfway at 175ms");
  env.drawImages.length=0;env.instance.drawFrame(1350,false);
- assert.ok(Math.abs(env.drawImages[0].alpha-.76)<.02,"the new sky is fully visible at 350ms");
+ assert.equal(env.drawImages[0].alpha,0,"the old sky is fully faded at 350ms");
+ assert.ok(Math.abs(env.drawImages[1].alpha-.76)<.02,"the new sky is fully visible at 350ms");
 });
 test("frame delta is clamped to 50ms regardless of a long scheduling pause",()=>{
  const env=makeRuntime();const before=env.instance.getStars().far[0].x;env.instance.drawFrame(1000,false);env.instance.drawFrame(3000,false);const after=env.instance.getStars().far[0].x;const moved=(before-after+1)%1;assert.ok(moved<.001,"a two-second gap must advance no more than a 50ms frame");
