@@ -115,7 +115,7 @@
   function resume(){if(destroyed||hidden)return;pause();running=true;if(media.matches||motionMode==="off"){draw(now(),true);running=false;return;}last=0;raf=win.requestAnimationFrame(tick);}
   function onVisibility(){hidden=Boolean(doc.hidden);if(hidden)pause();else resume();}
   function onMotion(){if(media.matches||motionMode==="off"){themeTransition=null;pause();draw(now(),true);}else resume();}
-  function setMotionMode(mode){if(!validMotionMode(mode))return false;if(mode===motionMode)return true;motionMode=mode;ensureStars();if(mode==="full")nextComet=now()+random(7000,16000);if(mode==="off"||media.matches){pause();draw(now(),true);running=false;}else resume();return true;}
+  function setMotionMode(mode){if(!validMotionMode(mode))return false;if(mode===motionMode)return true;motionMode=mode;ensureStars();if(mode!=="full")comet=null;if(mode==="full")nextComet=now()+random(7000,16000);if(mode==="off"||media.matches){themeTransition=null;pause();draw(now(),true);running=false;}else resume();return true;}
   function onPointer(event){pointer.targetX=clamp((event.clientX/width-.5)*12,-6,6);pointer.targetY=clamp((event.clientY/height-.5)*9,-4.5,4.5);}
   let resizeTimer=0;
   win.addEventListener("resize",onResize,{passive:true});

@@ -81,6 +81,19 @@ test("Reduced and Off modes suppress the falling-star reply effect",async()=>{
  api.setMotionMode("off");assert.equal(await api.arriveAt(null,{window:win,document:doc,media}),false);
  api.setMotionMode("full");
 });
+test("Off clears an in-progress theme crossfade and Reduced discards an active comet",()=>{
+ const env=makeRuntime();
+ env.document.documentElement.dataset.theme="light";env.themeChanged();env.drawImages.length=0;
+ env.instance.setMotionMode("off");
+ const skyLayers=env.drawImages.filter(item=>item.args[0]?.width===1280&&item.args[0]?.height===800);
+ assert.equal(skyLayers.length,1,"Off must paint one static sky, not freeze a partially crossfaded pair");
+ env.instance.setMotionMode("full");
+ env.drawImages.length=0;env.instance.drawFrame(20000,false);
+ assert.ok(env.drawImages.some(item=>item.args[0]?.width===128&&item.args[0]?.height===8),"Full starts a comet sprite");
+ env.instance.setMotionMode("reduced");env.instance.setMotionMode("full");
+ env.drawImages.length=0;env.instance.drawFrame(1001,false);
+ assert.equal(env.drawImages.some(item=>item.args[0]?.width===128&&item.args[0]?.height===8),false,"a comet from before Reduced must not reappear after Full is restored");
+});
 test("frame delta is clamped to 50ms regardless of a long scheduling pause",()=>{
  const env=makeRuntime();const before=env.instance.getStars().far[0].x;env.instance.drawFrame(1000,false);env.instance.drawFrame(3000,false);const after=env.instance.getStars().far[0].x;const moved=(before-after+1)%1;assert.ok(moved<.001,"a two-second gap must advance no more than a 50ms frame");
 });
