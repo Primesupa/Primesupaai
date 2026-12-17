@@ -16,8 +16,7 @@
   const light=()=>doc.documentElement?.dataset?.theme==="light";
   const random=(a,b)=>a+rand()*(b-a);
   function makeStar(depth){
-   const palette=light()?["#66717c","#59636d","#85765f"]:["#d9e8ff","#ffffff","#ffe1b2"];
-   return{x:rand(),y:rand(),size:random(.4,1.8),depth,phase:random(0,Math.PI*2),speed:random(.65,1.35),brightness:random(.34,.86),color:palette[Math.floor(rand()*palette.length)],driftX:random(.00012,.00028),driftY:random(-.000035,.000035)};
+   return{x:rand(),y:rand(),size:random(.4,1.8),depth,phase:random(0,Math.PI*2),speed:random(.65,1.35),brightness:random(.34,.86),temperature:rand(),driftX:random(.00012,.00028),driftY:random(-.000035,.000035)};
   }
   function countForArea(){return Math.max(90,Math.min(mobile()?260:620,Math.round(width*height/(mobile()?4800:3900))));}
   function ensureStars(){
@@ -68,7 +67,8 @@
     star.y=(star.y+star.driftY*delta+1)%1;
     const pulse=.83+.17*Math.sin(time*.001*star.speed+star.phase),alpha=star.brightness*pulse*(isLight?.52:1);
     const x=star.x*width+pointer.x*star.depth,y=star.y*height+pointer.y*star.depth,r=star.size*(.58+star.depth*.42);
-    ctx.globalAlpha=alpha;ctx.fillStyle=isLight?"#303b47":star.color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    const color=isLight?(star.temperature>.82?"#7b6b55":"#394550"):(star.temperature<.18?"#d9e8ff":star.temperature>.86?"#ffe1b2":"#ffffff");
+    ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
     if(name==="near"&&glowEnabled&&star.size>1.25){ctx.globalAlpha=alpha*.45;ctx.drawImage(glowSprite,x-16,y-16,32,32);}
    }
    ctx.globalAlpha=1;
@@ -93,7 +93,7 @@
    ctx.save();ctx.globalAlpha=light()?.76:.88;ctx.translate(width/2,height/2);ctx.scale(breath,breath);ctx.drawImage(staticCanvas,-width/2,-height/2,width,height);ctx.restore();
    drawStars(staticFrame?0:delta,timestamp);
    if(!staticFrame)drawComet(timestamp);
-   if(!staticFrame){frameTimes.push(delta*1000);if(frameTimes.length>60)frameTimes.shift();if(frameTimes.length===60){const avg=frameTimes.reduce((a,b)=>a+b,0)/60;if(avg>22&&quality>.74){quality*=.75;glowEnabled=false;ensureStars();}else if(avg<16&&quality<1){quality=Math.min(1,quality+.025);if(quality>.95)glowEnabled=true;ensureStars();}}}
+   if(!staticFrame){frameTimes.push(delta*1000);if(frameTimes.length>60)frameTimes.shift();if(frameTimes.length===60){const avg=frameTimes.reduce((a,b)=>a+b,0)/60;if(avg>22&&quality>.74){quality*=.75;glowEnabled=false;ensureStars();}else if(avg<18.5&&quality<1){quality=Math.min(1,quality+.025);if(quality>.95)glowEnabled=true;ensureStars();}}}
   }
   function tick(timestamp){
    raf=0;if(!running||hidden||destroyed||media.matches)return;
@@ -104,7 +104,6 @@
   function onVisibility(){hidden=Boolean(doc.hidden);if(hidden)pause();else resume();}
   function onMotion(){if(media.matches){pause();draw(now(),true);}else resume();}
   function onPointer(event){pointer.targetX=clamp((event.clientX/width-.5)*12,-6,6);pointer.targetY=clamp((event.clientY/height-.5)*9,-4.5,4.5);}
-  const resizeObserver=win.ResizeObserver?new win.ResizeObserver(()=>{if(resizeTimer)win.clearTimeout(resizeTimer);resizeTimer=win.setTimeout(resize,150);}):null;
   let resizeTimer=0;
   win.addEventListener("resize",onResize,{passive:true});
   function onResize(){if(resizeTimer)win.clearTimeout(resizeTimer);resizeTimer=win.setTimeout(resize,150);}
@@ -112,8 +111,10 @@
   win.addEventListener("deviceorientation",event=>{if(event.gamma!=null){pointer.targetX=clamp(event.gamma*.12,-5,5);pointer.targetY=clamp(event.beta*.08,-4,4);}},{passive:true});
   doc.addEventListener("visibilitychange",onVisibility);
   if(media.addEventListener)media.addEventListener("change",onMotion);else media.addListener(onMotion);
+  const themeObserver=win.MutationObserver?new win.MutationObserver(()=>{if(resizeTimer)win.clearTimeout(resizeTimer);resizeTimer=win.setTimeout(resize,150);}):null;
+  themeObserver?.observe(doc.documentElement,{attributes:true,attributeFilter:["data-theme"]});
   resize();nextComet=now()+random(7000,16000);if(!media.matches&&!hidden)resume();
-  return{pause,resume,resize,draw,drawFrame:draw,getStars:()=>JSON.parse(JSON.stringify(stars)),getState:()=>({raf,running,hidden,quality,dpr,width,height}),destroy(){destroyed=true;pause();win.removeEventListener("resize",onResize);win.removeEventListener("pointermove",onPointer);doc.removeEventListener("visibilitychange",onVisibility);if(media.removeEventListener)media.removeEventListener("change",onMotion);resizeObserver?.disconnect();if(resizeTimer)win.clearTimeout(resizeTimer);canvas.remove();}};
+  return{pause,resume,resize,draw,drawFrame:draw,getStars:()=>JSON.parse(JSON.stringify(stars)),getState:()=>({raf,running,hidden,quality,dpr,width,height}),destroy(){destroyed=true;pause();win.removeEventListener("resize",onResize);win.removeEventListener("pointermove",onPointer);doc.removeEventListener("visibilitychange",onVisibility);if(media.removeEventListener)media.removeEventListener("change",onMotion);themeObserver?.disconnect();if(resizeTimer)win.clearTimeout(resizeTimer);canvas.remove();}};
  }
  let instance=null;
  const once=new WeakSet();
@@ -121,6 +122,7 @@
   const win=opts.window||window,doc=opts.document||document,media=opts.media||win.matchMedia("(prefers-reduced-motion: reduce)");
   if(media.matches||doc.hidden||!target||!target.isConnected||typeof Element==="undefined"||!Element.prototype.animate)return Promise.resolve(false);
   if(once.has(target))return Promise.resolve(false);once.add(target);
+  if(typeof target.animate!=="function")return Promise.resolve(false);
   const rect=target.getBoundingClientRect(),w=win.innerWidth,h=win.innerHeight;
   if(!rect.width||!rect.height||rect.bottom<0||rect.top>h)return Promise.resolve(false);
   const message=target.closest?.(".message")||target,box=message.getBoundingClientRect();
@@ -128,8 +130,8 @@
   const wake=doc.createElement("div");wake.className="cosmic-arrival-wake";wake.style.left=box.left+"px";wake.style.top=box.top+"px";wake.style.width=box.width+"px";wake.style.height=box.height+"px";
   const cometNode=doc.createElement("div");cometNode.className="cosmic-arrival-comet";
   layer.append(wake,cometNode);doc.body.append(layer);
-  const startX=clamp(box.left-box.width*.12,12,w-12),startY=clamp(box.top-90,12,h-12);
-  const endX=clamp(box.right+box.width*.08,12,w-12),endY=clamp(box.bottom+90,12,h-12);
+  const startX=clamp(box.left-90,12,w-12),startY=clamp(box.top-80,12,h-12);
+  const endX=clamp(box.right+90,12,w-12),endY=clamp(startY+(endX-startX)*.577,12,h-12);
   const angle=Math.atan2(endY-startY,endX-startX)*180/Math.PI;
   cometNode.style.setProperty("--comet-angle",angle+"deg");
   const keyframes=[{transform:"translate3d("+startX+"px,"+startY+"px,0) rotate("+angle+"deg)",opacity:0},{transform:"translate3d("+(startX+(endX-startX)*.18)+"px,"+(startY+(endY-startY)*.18)+"px,0) rotate("+angle+"deg)",opacity:1,offset:.18},{transform:"translate3d("+(startX+(endX-startX)*.84)+"px,"+(startY+(endY-startY)*.84)+"px,0) rotate("+angle+"deg)",opacity:1,offset:.84},{transform:"translate3d("+endX+"px,"+endY+"px,0) rotate("+angle+"deg)",opacity:0}];
