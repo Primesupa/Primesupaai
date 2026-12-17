@@ -2677,7 +2677,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(switchRow)switchRow.hidden=!authConfigReady;
     if(switchText)switchText.textContent=registerMode?"Already have an account?":"Don't have an account yet?";
     switchButton.textContent=registerMode?"Sign in":"Create an account";switchButton.hidden=false;
-    captchaMount.hidden=false;captchaRetry.hidden=!turnstileLoadFailed;
+    captchaMount.hidden=false;captchaMount.classList.remove("is-expanded");captchaMount.setAttribute("aria-hidden","true");captchaRetry.hidden=!turnstileLoadFailed;
     googleHost.hidden=registerMode||pendingGoogle||!authConfigReady||!googleAvailable;
     divider.hidden=registerMode||!authConfigReady||!googleAvailable;
     googleUnavailable.hidden=registerMode||!config||googleAvailable||googleConfigured;
@@ -2708,7 +2708,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
         theme:root.dataset.theme==="light"?"light":"dark",
         size:"flexible",
         appearance:"interaction-only",
-        "before-interactive-callback":()=>{captchaMount.hidden=false;captchaMount.classList.add("is-expanded");captchaMount.setAttribute("aria-hidden","false");submitButton.classList.remove("is-captcha-pending");},
+        "before-interactive-callback":()=>{captchaMount.hidden=false;captchaMount.classList.add("is-expanded");captchaMount.setAttribute("aria-hidden","false");},
         "after-interactive-callback":()=>captchaMount.classList.add("is-expanded"),
         language:"en",
         retry:"never",
