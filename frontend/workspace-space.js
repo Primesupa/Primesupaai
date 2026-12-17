@@ -145,29 +145,49 @@
   const rect=target.getBoundingClientRect(),w=win.innerWidth,h=win.innerHeight;
   if(!rect.width||!rect.height||rect.bottom<0||rect.top>h)return Promise.resolve(false);
   const message=target.closest?.(".message")||target,box=message.getBoundingClientRect();
+  if(!box.width||!box.height||box.bottom<0||box.top>h)return Promise.resolve(false);
   const layer=doc.createElement("div");layer.className="cosmic-arrival-layer";layer.setAttribute("aria-hidden","true");
-  const wake=doc.createElement("div");wake.className="cosmic-arrival-wake";wake.style.left=box.left+"px";wake.style.top=box.top+"px";wake.style.width=box.width+"px";wake.style.height=box.height+"px";
-  const cometNode=doc.createElement("div");cometNode.className="cosmic-arrival-comet";
+  const wake=doc.createElement("div");wake.className="cosmic-arrival-wake";wake.style.left=box.left+"px";wake.style.top=box.top+"px";wake.style.width=box.width+"px";wake.style.height=box.height+"px";wake.style.willChange="transform,opacity";
+  const cometNode=doc.createElement("div");cometNode.className="cosmic-arrival-comet";cometNode.style.willChange="transform,opacity";
   layer.append(wake,cometNode);doc.body.append(layer);
-  const startX=clamp(box.left-90,12,w-12),startY=clamp(box.top-80,12,h-12);
-  const endX=clamp(box.right+90,12,w-12),endY=clamp(startY+(endX-startX)*.577,12,h-12);
-  const angle=Math.atan2(endY-startY,endX-startX)*180/Math.PI;
+  const angle=30,radians=angle*Math.PI/180,ux=Math.cos(radians),uy=Math.sin(radians);
+  const centerX=(box.left+box.right)/2,centerY=(box.top+box.bottom)/2;
+  const halfSpan=Math.abs(ux)*box.width/2+Math.abs(uy)*box.height/2,travel=halfSpan+64,pathLength=travel*2,tailLength=176;
+  const headStartX=centerX-ux*travel,headStartY=centerY-uy*travel,headEndX=centerX+ux*travel,headEndY=centerY+uy*travel;
+  const startX=headStartX-ux*tailLength,startY=headStartY-uy*tailLength,endX=headEndX-ux*tailLength,endY=headEndY-uy*tailLength;
   cometNode.style.setProperty("--comet-angle",angle+"deg");
   const keyframes=[{transform:"translate3d("+startX+"px,"+startY+"px,0) rotate("+angle+"deg)",opacity:0},{transform:"translate3d("+(startX+(endX-startX)*.18)+"px,"+(startY+(endY-startY)*.18)+"px,0) rotate("+angle+"deg)",opacity:1,offset:.18},{transform:"translate3d("+(startX+(endX-startX)*.84)+"px,"+(startY+(endY-startY)*.84)+"px,0) rotate("+angle+"deg)",opacity:1,offset:.84},{transform:"translate3d("+endX+"px,"+endY+"px,0) rotate("+angle+"deg)",opacity:0}];
-  const animations=[],nodes=[layer];let finished=false,scrollHandler,visibilityHandler,observer=null,finish=()=>{};
+  const animations=[],nodes=[layer],highlightAnimations=[];let finished=false,scrollHandler,visibilityHandler,observer=null,finish=()=>{};
+  const textTargets=message.querySelectorAll?.(".message-body .message-copy, .message-body li")||[];
+  for(const textTarget of textTargets){
+   const textRect=textTarget.getBoundingClientRect();
+   if(!textRect.width||!textRect.height||textRect.bottom<0||textRect.top>h)continue;
+   const corners=[[textRect.left,textRect.top],[textRect.right,textRect.top],[textRect.left,textRect.bottom],[textRect.right,textRect.bottom]];
+   const along=corners.map(([x,y])=>(x-headStartX)*ux+(y-headStartY)*uy);
+   const across=corners.map(([x,y])=>(x-headStartX)*-uy+(y-headStartY)*ux);
+   if(Math.min(...along)>pathLength||Math.max(...along)<0||Math.min(...across)>0||Math.max(...across)<0)continue;
+   const progress=clamp(Math.min(...along)/pathLength,0,1);
+   const highlight=doc.createElement("span");highlight.className="cosmic-arrival-highlight";highlight.style.left=textRect.left+"px";highlight.style.top=textRect.top+"px";highlight.style.width=textRect.width+"px";highlight.style.height=textRect.height+"px";highlight.style.willChange="opacity";
+   layer.append(highlight);nodes.push(highlight);
+   const highlightAnimation=highlight.animate([{opacity:0},{opacity:.36,offset:.42},{opacity:0}],{duration:180,delay:Math.max(0,progress*1000-60),easing:"ease-out",fill:"forwards"});
+   animations.push(highlightAnimation);highlightAnimations.push(highlightAnimation);
+   highlightAnimation.finished.then(()=>{highlight.style.willChange="";},()=>{highlight.style.willChange="";});
+  }
   const cleanup=()=>{if(finished)return;finished=true;win.removeEventListener("scroll",scrollHandler,true);if(visibilityHandler)doc.removeEventListener("visibilitychange",visibilityHandler);for(const animation of animations)try{animation.cancel();}catch(_){}observer?.disconnect();nodes.forEach(node=>node.remove());};
   const cancelIfOut=()=>{if(!target.isConnected){finish();return;}const r=message.getBoundingClientRect();if(r.bottom<0||r.top>h)finish();};
   scrollHandler=cancelIfOut;win.addEventListener("scroll",scrollHandler,true);
-  const motion=cometNode.animate(keyframes,{duration:1000,easing:"cubic-bezier(.22,.68,.18,1)",fill:"forwards"});animations.push(motion);
-  const wakeMotion=wake.animate([{opacity:0,transform:"scale(.985)"},{opacity:.48,transform:"scale(1)",offset:.35},{opacity:0,transform:"scale(1.01)"}],{duration:650,easing:"ease-out"});animations.push(wakeMotion);wakeMotion.onfinish=()=>wake.remove();
+  const motion=cometNode.animate(keyframes,{duration:1000,easing:"cubic-bezier(.42,0,.58,1)",fill:"forwards"});animations.push(motion);
+  const wakeMotion=wake.animate([{opacity:0,transform:"scale(.985)"},{opacity:.48,transform:"scale(1)",offset:.35},{opacity:0,transform:"scale(1.01)"}],{duration:650,easing:"ease-out"});animations.push(wakeMotion);wakeMotion.onfinish=()=>{wake.style.willChange="";wake.remove();};
   return new Promise(resolve=>{
    let resolved=false;finish=()=>{if(resolved)return;resolved=true;cleanup();resolve(true);};
    const burst=()=>{
     if(finished||!target.isConnected||doc.hidden){finish();return;}
     cometNode.remove();
-    const burstAnimations=[];
-    for(let i=0;i<12;i++){const p=doc.createElement("i");p.className="cosmic-arrival-particle";p.style.left=endX+"px";p.style.top=endY+"px";layer.append(p);const dx=(randUnit(i)*42-21),dy=(randUnit(i+19)*42-21);const a=p.animate([{transform:"translate3d(0,0,0) scale(.8)",opacity:.82},{transform:"translate3d("+dx+"px,"+dy+"px,0) scale(.2)",opacity:0}],{duration:450,easing:"ease-out",fill:"forwards"});animations.push(a);burstAnimations.push(a);}
+    const burstAnimations=highlightAnimations.slice();
+    for(let i=0;i<12;i++){const p=doc.createElement("i");p.className="cosmic-arrival-particle";p.style.left=headEndX+"px";p.style.top=headEndY+"px";p.style.willChange="transform,opacity";layer.append(p);const dx=(randUnit(i)*42-21),dy=(randUnit(i+19)*42-21);const a=p.animate([{transform:"translate3d(0,0,0) scale(.8)",opacity:.82},{transform:"translate3d("+dx+"px,"+dy+"px,0) scale(.2)",opacity:0}],{duration:450,easing:"ease-out",fill:"forwards"});animations.push(a);burstAnimations.push(a);a.finished.then(()=>{p.style.willChange="";},()=>{p.style.willChange="";});}
+    const previousLogoWillChange=target.style.willChange;target.style.willChange="transform,opacity";
     const pulse=target.animate([{transform:"scale(1)",opacity:1},{transform:"scale(1.06)",opacity:1,offset:.45},{transform:"scale(1)",opacity:1}],{duration:420,delay:120,easing:"cubic-bezier(.2,.8,.2,1)"});animations.push(pulse);burstAnimations.push(pulse);
+    pulse.finished.then(()=>{target.style.willChange=previousLogoWillChange;},()=>{target.style.willChange=previousLogoWillChange;});
     Promise.all(burstAnimations.map(a=>a.finished.catch(()=>{}))).then(finish);
    };
    motion.finished.then(burst,finish);

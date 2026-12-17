@@ -58,23 +58,32 @@ test("frame delta is clamped to 50ms regardless of a long scheduling pause",()=>
 });
 test("arrival burst precedes the delayed logo pulse and finish removes listeners and every temporary node",async()=>{
  const nodes=[],cancelledAnimations=[],animationCalls=[];
- const makeNode=()=>{const node={style:{setProperty(){}},children:[],isConnected:true,removed:false,className:"",setAttribute(){},append(...items){this.children.push(...items);for(const item of items)item.parentElement=this;},remove(){this.removed=true;this.isConnected=false;if(this.parentElement){const i=this.parentElement.children.indexOf(this);if(i>=0)this.parentElement.children.splice(i,1);}},animate(frames,options){const animation={frames,options,finished:Promise.resolve(),cancel(){cancelledAnimations.push(this);}};animationCalls.push({node:this,frames,options,animation});return animation;},getBoundingClientRect(){return{left:100,top:120,right:600,bottom:420,width:500,height:300};},closest(){return this;}};nodes.push(node);return node;};
+ const makeNode=()=>{const node={style:{setProperty(){}},children:[],isConnected:true,removed:false,className:"",setAttribute(){},append(...items){this.children.push(...items);for(const item of items)item.parentElement=this;},remove(){this.removed=true;this.isConnected=false;if(this.parentElement){const i=this.parentElement.children.indexOf(this);if(i>=0)this.parentElement.children.splice(i,1);}},animate(frames,options){const animation={frames,options,finished:Promise.resolve(),cancel(){cancelledAnimations.push(this);}};animationCalls.push({node:this,frames,options,animation});return animation;},getBoundingClientRect(){return{left:100,top:120,right:600,bottom:420,width:500,height:300};},closest(){return this;},querySelectorAll(){return[];}};nodes.push(node);return node;};
  const body={children:[],append(node){this.children.push(node);node.parentElement=this;}};
  const listeners={};const document={hidden:false,body,createElement:makeNode,addEventListener(type,fn){(listeners[type]??=[]).push(fn);},removeEventListener(type,fn){listeners[type]=(listeners[type]||[]).filter(item=>item!==fn);},dispatch(type){for(const fn of [...(listeners[type]||[])])fn();}};
  const window={innerWidth:1000,innerHeight:800,matchMedia:()=>({matches:false}),addEventListener(){},removeEventListener(){},IntersectionObserver:null};
- const target=makeNode();target.closest=()=>target;
+ const target=makeNode();target.closest=()=>target;const textNode=makeNode();textNode.className="message-copy";textNode.getBoundingClientRect=()=>({left:200,top:220,right:500,bottom:300,width:300,height:80});target.querySelectorAll=()=>[textNode];
  const result=await api.arriveAt(target,{window,document,media:{matches:false}});
  assert.equal(result,true);
  assert.equal(body.children.length,0);
  assert.ok(nodes.some(node=>node.removed));
  assert.equal((listeners.visibilitychange||[]).length,0,"finish must remove its visibilitychange listener");
+ const comet=animationCalls.find(call=>call.node.className==="cosmic-arrival-comet");
+ assert.ok(comet,"the comet animation must cross the message");
+ assert.equal(comet.options.duration,1000);
+ assert.equal(comet.options.easing,"cubic-bezier(.42,0,.58,1)");
+ assert.ok(comet.frames.every(frame=>frame.transform.includes("rotate(30deg)")),"the comet path must enter at 30 degrees");
+ const highlights=animationCalls.filter(call=>call.node.className==="cosmic-arrival-highlight");
+ assert.equal(highlights.length,1,"text crossed by the comet receives one temporary highlight");
+ assert.equal(highlights[0].options.duration,180);
+ assert.ok(highlights[0].frames.every(frame=>Object.keys(frame).every(key=>key==="opacity")),"text highlight changes opacity only");
  const particles=animationCalls.filter(call=>call.node.className==="cosmic-arrival-particle");
  assert.equal(particles.length,12,"the burst must create 10–16 particles");
  assert.ok(particles.every(call=>call.options.duration===450),"particle burst should last about 450ms");
  const pulse=animationCalls.find(call=>call.node===target&&call.options.delay===120);
  assert.ok(pulse,"logo pulse must begin about 120ms after the burst starts");
  assert.equal(pulse.options.duration,420);
- assert.ok(cancelledAnimations.length>=14,"finish must cancel comet, wake, pulse and particle animations");
+ assert.ok(cancelledAnimations.length>=15,"finish must cancel comet, wake, highlight, pulse and particle animations");
  const before=nodes.length;const noMotion=await api.arriveAt(target,{window,document,media:{matches:true}});assert.equal(noMotion,false);assert.equal(nodes.length,before);
 });
 test("browser mount exposes the supported PrimesupaSpace controls",()=>{

@@ -2717,10 +2717,11 @@ body:has(.legal-shell) .legal-shell {
 
 
 .cosmic-arrival-layer{position:fixed;inset:0;z-index:24;overflow:hidden;pointer-events:none;contain:layout style}
-.cosmic-arrival-comet{position:absolute;left:0;top:0;width:176px;height:3px;border-radius:50%;transform-origin:0 50%;background:linear-gradient(90deg,transparent 0%,rgba(202,220,246,.08) 48%,rgba(255,255,255,.82) 88%,rgba(246,130,31,.3) 100%);filter:drop-shadow(0 0 5px rgba(255,255,255,.6));will-change:transform,opacity}
+.cosmic-arrival-highlight{position:absolute;z-index:1;pointer-events:none;border-radius:4px;background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.13) 48%,rgba(246,130,31,.055) 62%,transparent 100%);filter:blur(4px);opacity:0}
+.cosmic-arrival-comet{position:absolute;left:0;top:0;width:176px;height:3px;border-radius:50%;transform-origin:0 50%;background:linear-gradient(90deg,transparent 0%,rgba(202,220,246,.08) 48%,rgba(255,255,255,.82) 88%,rgba(246,130,31,.3) 100%);filter:drop-shadow(0 0 5px rgba(255,255,255,.6))}
 .cosmic-arrival-comet:after{content:"";position:absolute;right:-3px;top:-3px;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.95),0 0 18px rgba(246,130,31,.3)}
-.cosmic-arrival-wake{position:absolute;z-index:0;border-radius:12px;background:linear-gradient(110deg,transparent 5%,rgba(255,255,255,.09) 45%,rgba(246,130,31,.055) 58%,transparent 92%);filter:blur(8px);will-change:transform,opacity}
-.cosmic-arrival-particle{position:absolute;left:0;top:0;width:3px;height:3px;border-radius:50%;background:rgba(255,244,225,.95);box-shadow:0 0 7px rgba(246,130,31,.42);will-change:transform,opacity}
+.cosmic-arrival-wake{position:absolute;z-index:0;border-radius:12px;background:linear-gradient(110deg,transparent 5%,rgba(255,255,255,.09) 45%,rgba(246,130,31,.055) 58%,transparent 92%);filter:blur(8px)}
+.cosmic-arrival-particle{position:absolute;left:0;top:0;width:3px;height:3px;border-radius:50%;background:rgba(255,244,225,.95);box-shadow:0 0 7px rgba(246,130,31,.42)}
 @media(prefers-reduced-motion:reduce){.cosmic-arrival-layer{display:none!important}}
 @media(prefers-reduced-motion:reduce){.workspace-space,.workspace-space__canvas{transition:none}}
 
@@ -2756,7 +2757,7 @@ body:has(.legal-shell) .legal-shell {
 .chat-scroll-rail__marker img {
   display:block;width:29px;height:29px;object-fit:contain;
   filter:drop-shadow(0 0 3px rgba(190,225,255,.98)) drop-shadow(0 0 9px rgba(115,190,255,.82)) drop-shadow(0 0 18px rgba(90,150,255,.58));
-  opacity:1;animation:chatScrollLogoBreath 3.8s ease-in-out infinite;will-change:transform,opacity;
+  opacity:1;animation:chatScrollLogoBreath 3.8s ease-in-out infinite;
 }
 @keyframes chatScrollLogoBreath { 0%,100%{transform:scale(.92);opacity:.78} 50%{transform:scale(1.06);opacity:1} }
 @media(max-width:900px) { .chat-scroll-rail { right:-28px; } }
@@ -2772,8 +2773,8 @@ body:has(.legal-shell) .legal-shell {
 }
 
 .cosmic-arrival-layer{position:fixed;inset:0;z-index:24;overflow:hidden;pointer-events:none;contain:layout style}
-.cosmic-arrival-comet{position:absolute;left:0;top:0;width:176px;height:3px;border-radius:50%;transform-origin:0 50%;background:linear-gradient(90deg,transparent 0%,rgba(202,220,246,.08) 48%,rgba(255,255,255,.82) 88%,rgba(246,130,31,.3) 100%);filter:drop-shadow(0 0 5px rgba(255,255,255,.6));will-change:transform,opacity}
+.cosmic-arrival-comet{position:absolute;left:0;top:0;width:176px;height:3px;border-radius:50%;transform-origin:0 50%;background:linear-gradient(90deg,transparent 0%,rgba(202,220,246,.08) 48%,rgba(255,255,255,.82) 88%,rgba(246,130,31,.3) 100%);filter:drop-shadow(0 0 5px rgba(255,255,255,.6))}
 .cosmic-arrival-comet:after{content:"";position:absolute;right:-3px;top:-3px;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.95),0 0 18px rgba(246,130,31,.3)}
-.cosmic-arrival-wake{position:absolute;z-index:0;border-radius:12px;background:linear-gradient(110deg,transparent 5%,rgba(255,255,255,.09) 45%,rgba(246,130,31,.055) 58%,transparent 92%);filter:blur(8px);will-change:transform,opacity}
-.cosmic-arrival-particle{position:absolute;left:0;top:0;width:3px;height:3px;border-radius:50%;background:rgba(255,244,225,.95);box-shadow:0 0 7px rgba(246,130,31,.42);will-change:transform,opacity}
+.cosmic-arrival-wake{position:absolute;z-index:0;border-radius:12px;background:linear-gradient(110deg,transparent 5%,rgba(255,255,255,.09) 45%,rgba(246,130,31,.055) 58%,transparent 92%);filter:blur(8px)}
+.cosmic-arrival-particle{position:absolute;left:0;top:0;width:3px;height:3px;border-radius:50%;background:rgba(255,244,225,.95);box-shadow:0 0 7px rgba(246,130,31,.42)}
 @media(prefers-reduced-motion:reduce){.cosmic-arrival-layer{display:none!important}}
