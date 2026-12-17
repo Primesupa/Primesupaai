@@ -76,7 +76,7 @@ test("arrival burst precedes the delayed logo pulse and finish removes listeners
  const highlights=animationCalls.filter(call=>call.node.className==="cosmic-arrival-highlight");
  assert.equal(highlights.length,1,"text crossed by the comet receives one temporary highlight");
  assert.equal(highlights[0].options.duration,180);
- assert.ok(highlights[0].frames.every(frame=>Object.keys(frame).every(key=>key==="opacity")),"text highlight changes opacity only");
+ assert.ok(highlights[0].frames.every(frame=>Object.keys(frame).every(key=>key==="opacity"||key==="offset")),"text highlight animates opacity only; offset controls timing");
  const particles=animationCalls.filter(call=>call.node.className==="cosmic-arrival-particle");
  assert.equal(particles.length,12,"the burst must create 10–16 particles");
  assert.ok(particles.every(call=>call.options.duration===450),"particle burst should last about 450ms");
