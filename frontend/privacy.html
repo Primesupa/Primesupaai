@@ -44,13 +44,13 @@
       <a href="#changes">Policy updates</a>
       <a href="#contact">Contact and requests</a>
     </nav>
-    <div class="legal-sidebar-meta"><span>Effective</span><strong>16 December 2026</strong></div>
+    <div class="legal-sidebar-meta"><span>Effective</span><strong>17 December 2026</strong></div>
   </aside>
   <main class="legal-content" id="legal-content">
     <div class="legal-eyebrow"><span class="legal-status-dot"></span> FLEURBYTE · PRIVACY INFORMATION</div>
     <h1>Privacy Policy</h1>
     <p class="legal-lead">Your information matters. This policy explains, in plain language, what Primesupa processes when you use the product, why it is needed, how it is handled, and which choices are available to you.</p>
-    <div class="legal-meta"><span>Effective date: <strong data-last-updated>16 December 2026</strong></span><span>Product: <strong>Primesupa by Fleurbyte</strong></span></div>
+    <div class="legal-meta"><span>Effective date: <strong data-last-updated>17 December 2026</strong></span><span>Product: <strong>Primesupa by Fleurbyte</strong></span></div>
     <div class="legal-callout"><strong>In short</strong><p>Primesupa processes account details to provide sign-in, conversation content and relevant files to answer your requests, and limited technical information to keep the Service reliable and secure. We do not sell personal data. You can use the in-app controls described below to manage eligible conversations, memories, sessions, exports, and account deletion.</p></div>
 
     <section class="legal-section" id="overview"><span class="legal-section-number">01</span><h2>Overview and who this policy covers</h2>
@@ -62,7 +62,7 @@
     <section class="legal-section" id="information"><span class="legal-section-number">02</span><h2>Information processed</h2>
       <p>The information processed depends on how you use Primesupa. It may include the following categories:</p>
       <h3>Account and identity information</h3>
-      <ul><li>Email address and display name used for your account.</li><li>Google account identifier and profile picture if you choose Google sign-in.</li><li>Authentication-provider identifiers, password hashes for password-based accounts, verification state, and account preferences.</li><li>Session records, session-token hashes, expiry information, and security events needed to maintain account access.</li></ul>
+      <ul><li>Email address and display name used for your account.</li><li>GitHub or Discord account ID, username, verified email address, and display name if you choose either provider. These are the only identity fields received from GitHub or Discord; Primesupa does not request avatars or other profile information from them.</li><li>Google account identifier and profile picture if you choose Google sign-in.</li><li>Authentication-provider identifiers, password hashes for password-based accounts, verification state, and account preferences.</li><li>Session records, session-token hashes, expiry information, and security events needed to maintain account access.</li></ul>
       <h3>Conversation and interaction information</h3>
       <ul><li>Prompts, messages, assistant replies, conversation titles, timestamps, and feedback you submit.</li><li>Relevant recent conversation context used to respond to a new message.</li><li>Memories you explicitly ask Primesupa to save, update, or delete.</li><li>Tool instructions, results, and action metadata needed to complete a feature you requested.</li></ul>
       <h3>Files and generated content</h3>
@@ -95,6 +95,8 @@
       <p>Primesupa uses service providers to host the product and deliver particular features. Depending on the feature you use and the deployment configuration, relevant information may be processed by:</p>
       <ul>
         <li><strong>Google sign-in:</strong> to authenticate you when you choose that sign-in method.</li>
+        <li><strong>GitHub sign-in:</strong> receives your GitHub account ID, username, verified email address, and display name only when you choose GitHub.</li>
+        <li><strong>Discord sign-in:</strong> receives your Discord account ID, username, verified email address, and display name only when you choose Discord.</li>
         <li><strong>Cloudflare:</strong> to support requested image generation and anti-abuse verification where those features are enabled.</li>
         <li><strong>MongoDB Atlas:</strong> to store account, session, conversation, memory, and related application records when configured.</li>
         <li><strong>Render:</strong> to host the Primesupa application in the current hosted deployment.</li>
@@ -116,7 +118,7 @@
     </section>
 
     <section class="legal-section" id="cookies"><span class="legal-section-number">08</span><h2>Cookies and browser storage</h2>
-      <p>Primesupa uses first-party cookies needed for sign-in and request protection. These include the session cookie named <code>primesupa_session</code> and the CSRF security cookie named <code>primesupa_csrf</code>. A session hint may also be used by the interface to coordinate account state. These cookies support product operation and security.</p>
+      <p>Primesupa uses first-party cookies needed for sign-in and request protection. These include the session cookie named <code>primesupa_session</code> and the CSRF security cookie named <code>primesupa_csrf</code>. A session hint may also be used by the interface to coordinate account state. These cookies support product operation and security. During GitHub or Discord sign-in, a short-lived HttpOnly state cookie binds the authentication response to your browser and expires after 10 minutes.</p>
       <p>The browser may store theme preferences, interface settings, account-scoped conversation cache, and temporary drafts in local or session storage. This allows the interface to remember preferences and preserve work during a browsing session. Browser storage is controlled by your browser and device; clearing it may sign you out, remove local drafts, or clear locally cached content.</p>
       <p>The application does not set an advertising cookie for cross-site ad tracking. Third-party assets or sign-in features may be subject to the relevant provider's own browser and privacy practices.</p>
     </section>

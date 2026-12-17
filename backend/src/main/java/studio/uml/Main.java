@@ -78,7 +78,7 @@ public final class Main {
         System.out.println("Email provider configured: " + email.isConfigured() + " (" + email.providerName() + ").");
         System.out.println("Email verification enabled: " + auth.emailVerificationConfigured() + ".");
         new ChatServer(gemini, new WorkspaceService(root), frontend,
-            env.getOrDefault("TAVILY_API_KEY", ""), database, auth).start(port);
+            env.getOrDefault("TAVILY_API_KEY", ""), database, auth, env, true).start(port);
         if (gemini.isConfigured()) {
             Thread geminiSmokeCheck = new Thread(() -> {
                 try {

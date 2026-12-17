@@ -1,7 +1,7 @@
 # Primesupa — Terms of Service and Privacy Policy
 
 **© 2026 Fleurbyte. All rights reserved.**  
-Effective date: 16 December 2026  
+Effective date: 17 December 2026  
 Product identity: Primesupa by Fleurbyte
 
 This file is the editorial source for the public legal pages at `frontend/terms.html` and `frontend/privacy.html`. Keep all statements aligned with implemented product behavior, enabled integrations, and the actual data lifecycle. Do not add secrets, credentials, or confidential implementation details to public legal copy.
@@ -18,7 +18,7 @@ Primesupa is a general-purpose AI assistant developed by Fleurbyte. Its product 
 - Account controls may include data export, conversation deletion, memory management, session revocation, and permanent account deletion.
 
 ## Privacy — information categories
-Account records may include email, display name, Google account identifier and profile picture when Google sign-in is selected, authentication-provider identifiers, salted password hashes, session-token hashes, and expiry/security metadata.
+Account records may include email, display name, Google account identifier and profile picture when Google sign-in is selected, or a GitHub/Discord account ID, username, verified email and display name when either provider is selected. GitHub and Discord provide only those identity fields; Primesupa does not request avatars or additional profile information from them. Account records may also include authentication-provider identifiers, salted password hashes, session-token hashes, and expiry/security metadata.
 
 Conversation records may include prompts, replies, titles, timestamps, message feedback, limited recent context, and tool results needed to complete a requested action. Explicitly requested memories are stored in the account database.
 
@@ -37,7 +37,7 @@ Account settings may provide JSON export of eligible profile fields, conversatio
 Users may delete individual chats, clear all chats, manage memories, revoke sessions, or permanently delete an account. Account deletion removes account-owned records through the server cleanup process and revokes active sessions. It clears the account-scoped local chat entry and the active tab's account-scoped draft. Other tabs/devices may retain session-scoped drafts until closed or browser storage is cleared. Backups, security logs, and legally required records may persist temporarily where necessary.
 
 ## Service providers
-Depending on the feature and deployment configuration, providers may include Google Sign-In, Cloudflare (requested image generation and anti-abuse verification), MongoDB Atlas (application database), Render (hosting), Tavily (web research), Kroki (requested PlantUML rendering), the configured email delivery provider, Google Fonts, and jsDelivr. The provider list is maintained in `frontend/legal-providers.js`. Relevant information may be processed by a provider only as needed for its role or a feature the user requests. Providers have their own terms and privacy notices, and processing may occur outside the user's country.
+Depending on the feature and deployment configuration, providers may include Google Sign-In, GitHub OAuth, Discord OAuth, Cloudflare (requested image generation and anti-abuse verification), MongoDB Atlas (application database), Render (hosting), Tavily (web research), Kroki (requested PlantUML rendering), the configured email delivery provider, Google Fonts, and jsDelivr. The provider list is maintained in `frontend/legal-providers.js`. Relevant information may be processed by a provider only as needed for its role or a feature the user requests. Providers have their own terms and privacy notices, and processing may occur outside the user's country.
 
 ## Security and legal limitations
 Safeguards include server-side credential handling, password hashing, session controls, request limits, and access restrictions. No service is completely secure. AI output is not professional advice and should be independently reviewed. Mandatory privacy, consumer, and other legal rights are not excluded by these documents.

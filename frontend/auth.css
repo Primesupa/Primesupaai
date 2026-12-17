@@ -1954,7 +1954,7 @@
 }
 .auth-screen .google-error,
 .auth-screen .google-unavailable {
-  color:#9699a5;
+  color:#b42318;
   font:400 11px/1.45 Inter,system-ui,sans-serif;
 }
 .auth-screen .auth-flow-panel {
@@ -2718,3 +2718,85 @@
 .auth-screen .captcha-mount #authTurnstile{min-height:0}
 .auth-screen .captcha-mount.is-expanded #authTurnstile{min-height:65px}
 @media(prefers-reduced-motion:reduce){.auth-screen .auth-actions .auth-submit.is-busy::after,.auth-screen .auth-actions .auth-submit.is-captcha-pending::after{animation:none}.auth-screen .captcha-mount{transition:none}}
+
+
+/* GitHub and Discord match the existing compact Google sign-in control. */
+.auth-screen .oauth-providers {
+  order:4;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:8px;
+  width:100%;
+  margin:12px 0 0;
+}
+.auth-screen .oauth-provider-button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  width:auto;
+  min-width:0;
+  height:28px;
+  min-height:28px;
+  padding:0 8px;
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:#e4e6ed;
+  font:400 11px/1 Inter,system-ui,sans-serif;
+  box-shadow:none;
+  text-decoration:none;
+  cursor:pointer;
+  transition:background .18s ease,color .18s ease;
+}
+.auth-screen .oauth-provider-button:hover {
+  border:0;
+  background:rgba(255,255,255,.06);
+  color:#fff;
+  text-decoration:none;
+}
+.auth-screen .oauth-provider-button:focus-visible {
+  outline:2px solid currentColor;
+  outline-offset:3px;
+}
+.auth-screen .oauth-provider-button svg {
+  width:14px;
+  height:14px;
+  flex:none;
+}
+.auth-screen .oauth-error {
+  order:5;
+  margin:8px 0 0;
+  color:#9699a5;
+  font:400 11px/1.45 Inter,system-ui,sans-serif;
+  text-align:center;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .oauth-error { color:#ffb4a8; }
+.auth-screen:is(:root[data-theme="light"] *) .oauth-error { color:#b42318; }
+.auth-screen:is(:root[data-theme="dark"] *) .oauth-provider-button {
+  color:#FAF8F9;
+}
+.auth-screen:is(:root[data-theme="dark"] *) .oauth-provider-button:hover {
+  background:rgba(250,248,249,.05);
+  color:#fff;
+}
+.auth-screen:is(:root[data-theme="light"] *) .oauth-provider-button {
+  color:#343b4d;
+}
+.auth-screen:is(:root[data-theme="light"] *) .oauth-provider-button:hover {
+  color:#171b27;
+  background:rgba(37,41,54,.06);
+}
+@media (max-width:700px) {
+  .auth-screen .oauth-providers { margin-top:10px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .auth-screen .oauth-provider-button { transition:none; }
+}
+
+.auth-screen .oauth-providers[hidden],
+.auth-screen .oauth-provider-button[hidden],
+.auth-screen .oauth-error[hidden] {
+  display:none;
+}

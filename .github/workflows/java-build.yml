@@ -32,6 +32,7 @@ jobs:
           node --check frontend/app.js
           node --check frontend/auth-mode-state.js
           node --test frontend/auth-design.test.cjs
+          node --test frontend/oauth-auth-guard.test.cjs
           node --test frontend/no-literal-newlines.test.cjs
           node --check frontend/admin.js
           node --check frontend/pdf-viewer.mjs

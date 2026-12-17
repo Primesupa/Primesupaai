@@ -84,6 +84,12 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
             new IndexOptions().unique(true).name("users_email_unique"));
         db.getCollection("users").createIndex(Indexes.ascending("googleSub"),
             new IndexOptions().unique(true).sparse(true).name("users_google_sub_unique"));
+        db.getCollection("users").createIndex(Indexes.ascending("githubId"),
+            new IndexOptions().unique(true).sparse(true).name("users_github_id_unique"));
+        db.getCollection("users").createIndex(Indexes.ascending("discordId"),
+            new IndexOptions().unique(true).sparse(true).name("users_discord_id_unique"));
+        db.getCollection("oauth_states").createIndex(Indexes.ascending("expiresAt"),
+            new IndexOptions().expireAfter(0L, TimeUnit.SECONDS).name("oauth_states_expiry_ttl"));
         db.getCollection("sessions").createIndex(Indexes.ascending("tokenHash"),
             new IndexOptions().unique(true).name("sessions_token_hash_unique"));
         db.getCollection("sessions").createIndex(
@@ -219,6 +225,63 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
 
     public Document findUserByEmail(String email) {
         return collection("users").find(Filters.eq("email", email)).first();
+    }
+
+    public void saveOAuthState(Document state) {
+        collection("oauth_states").insertOne(state);
+    }
+
+    public Document consumeOAuthState(String stateHash, java.util.Date now) {
+        if (stateHash == null || stateHash.isBlank() || now == null) return null;
+        return collection("oauth_states").findOneAndDelete(Filters.and(
+            Filters.eq("_id", stateHash), Filters.gt("expiresAt", now)));
+    }
+
+    public Document findUserByOAuthProvider(String provider, String providerId) {
+        if (providerId == null || providerId.isBlank()) return null;
+        String field = switch (provider) {
+            case "github" -> "githubId";
+            case "discord" -> "discordId";
+            default -> throw new IllegalArgumentException("Unsupported OAuth provider.");
+        };
+        return collection("users").find(Filters.eq(field, providerId)).first();
+    }
+
+    public Document createOAuthUser(Document account) {
+        createUser(account);
+        return findUserById(account.getString("_id"));
+    }
+
+    public Document linkOAuthIdentity(String userId, String expectedEmail, String provider, String providerId,
+                                      String displayName, boolean existingEmailVerified) {
+        String field = switch (provider) {
+            case "github" -> "githubId";
+            case "discord" -> "discordId";
+            default -> throw new IllegalArgumentException("Unsupported OAuth provider.");
+        };
+        if (userId == null || userId.isBlank() || expectedEmail == null || expectedEmail.isBlank()
+            || providerId == null || providerId.isBlank()) return null;
+        // Revoke first: an unverified pre-registration must lose every existing session
+        // before its password credentials are invalidated and the verified identity is linked.
+        if (!existingEmailVerified) revokeAllSessions(userId);
+        var changes = new java.util.ArrayList<org.bson.conversions.Bson>();
+        changes.add(Updates.set(field, providerId));
+        changes.add(Updates.set("emailVerified", true));
+        changes.add(Updates.addToSet("authProviders", provider));
+        changes.add(Updates.set("updatedAt", new java.util.Date()));
+        Document current = findUserById(userId);
+        if (current == null || !Boolean.TRUE.equals(current.getBoolean("displayNameCustom", false)))
+            changes.add(Updates.set("displayName", displayName));
+        if (!existingEmailVerified) {
+            changes.add(Updates.unset("passwordSalt"));
+            changes.add(Updates.unset("passwordHash"));
+            changes.add(Updates.unset("passwordIterations"));
+        }
+        var verification = existingEmailVerified
+            ? Filters.eq("emailVerified", true) : Filters.ne("emailVerified", true);
+        return collection("users").findOneAndUpdate(
+            Filters.and(Filters.eq("_id", userId), Filters.eq("email", expectedEmail), verification), Updates.combine(changes),
+            new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER));
     }
 
     public Document findUserByGoogleSub(String googleSub) {

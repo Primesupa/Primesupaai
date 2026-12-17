@@ -50,8 +50,8 @@ public final class AuthService {
     private static final String TEST_FAIL_SECRET = "2x0000000000000000000000000000000AA";
     private static final Map<String, GoogleIdTokenVerifier> GOOGLE_VERIFIERS = new ConcurrentHashMap<>();
     private static final String OWNER_EMAIL = normalizeEmail(System.getenv().getOrDefault("PRIMESUPA_OWNER_EMAIL", "youbs4reall@gmail.com"));
-    static final String TERMS_VERSION = "2026-12-16-revision-2";
-    static final String PRIVACY_VERSION = "2026-12-16-revision-2";
+    static final String TERMS_VERSION = "2026-12-17-revision-1";
+    static final String PRIVACY_VERSION = "2026-12-17-revision-1";
 
     static void validateRegistrationConsent(boolean termsAccepted, boolean privacyAccepted,
                                              String termsVersion, String privacyVersion) {
@@ -527,6 +527,14 @@ public final class AuthService {
 
     public void logout(String rawToken) {
         if (rawToken != null && !rawToken.isBlank() && rawToken.length() <= 256) database.deleteSession(sha256(rawToken));
+    }
+
+    Login createOAuthLogin(Document account) {
+        if (account == null || !Boolean.TRUE.equals(account.getBoolean("emailVerified", false)))
+            throw new AuthException("The identity provider could not verify this account.");
+        if ("SUSPENDED".equals(account.getString("status")))
+            throw new AuthException("This account is suspended. Contact Primesupa support.");
+        return createLogin(user(bootstrapOwnerRole(account)));
     }
 
     private Login createLogin(User user) {

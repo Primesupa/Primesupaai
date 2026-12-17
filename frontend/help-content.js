@@ -89,6 +89,11 @@ window.PRIMESUPA_HELP_CONTENT = {
       {type:"list",items:["For email, enter the address and password associated with your account.","For a new email account, complete the email verification step if prompted.","For Google, choose Continue with Google and follow the account selection steps."]},
       {type:"note",text:"Use the same sign-in method you used when creating the account. An account created with Google may not have a separate Primesupa password."}
     ]},
+    {slug:"sign-in-github-discord",collection:"account-security",title:"Sign in with GitHub or Discord",summary:"Use a verified GitHub or Discord email to sign in securely.",updated:"17 December 2026",blocks:[
+      {type:"paragraph",text:"When enabled for Primesupa, choose Continue with GitHub or Continue with Discord on the sign-in or sign-up screen. You will be redirected to that provider to review the requested access and approve the sign-in."},
+      {type:"list",items:["GitHub requests read access to your public profile and email addresses. Primesupa uses only an email marked both primary and verified.","Discord requests your identity and email. Primesupa uses the email only when Discord marks it verified.","Primesupa receives the provider account ID, username, verified email address and display name. It does not download avatars or other profile information.","If your provider account has no verified email, verify an email with GitHub or Discord and try again."]},
+      {type:"note",text:"Use the same provider again to return to the account linked to it. If a provider option is not shown, it is not enabled for the current Primesupa deployment."}
+    ]},
     {slug:"verification-codes",collection:"account-security",title:"Verification codes are not arriving",summary:"Try these steps when an email code is delayed or missing.",updated:"15 December 2026",blocks:[
       {type:"steps",items:["Check that the email address is spelled correctly.","Look in spam, junk and filtered folders.","Wait a few minutes before requesting another code.","Use the resend option if it is available, then use the newest code you receive.","If the message still does not arrive, contact support and include the approximate time of the request."]},
       {type:"note",text:"Verification codes expire and can only be used once. Never share a sign-in code with anyone."}
@@ -151,6 +156,11 @@ window.PRIMESUPA_HELP_CONTENT = {
     ]}
   ],
   releaseNotes: [
+    {date:"2026-12-17",title:"GitHub and Discord sign-in",items:[
+      "Sign in or create an account with GitHub or Discord when the provider is enabled by the deployment owner.",
+      "Provider buttons appear only when both server-side OAuth credentials are configured.",
+      "Only verified email addresses are accepted, with secure account linking and existing session protection."
+    ]},
     {date:"2026-12-17",title:"Settings glass surfaces",items:[
       "Fixed the Settings dialog to use the shared translucent glass surface in dark and light themes.",
       "Made nested settings cards, navigation states and fields translucent while keeping text and controls readable.",

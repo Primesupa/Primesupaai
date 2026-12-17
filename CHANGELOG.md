@@ -24,3 +24,8 @@
 - Fixed the Settings dialog specificity conflict so shared glass tokens control its surface in both themes.
 - Made Settings cards, navigation states and inputs translucent, and softened the blurred backdrop while preserving readable text.
 - Added a Node regression guard for opaque Settings dialog backgrounds.
+
+## 1.2.0 — 2026-12-17
+- Added optional GitHub and Discord OAuth sign-in using server-side authorization-code exchange, PKCE, single-use state and verified-email account linking.
+- Added safe linking for existing accounts, including password credential invalidation and session revocation for unverified pre-registrations.
+- Added provider-aware sign-in buttons, friendly OAuth error feedback, Help guidance and updated privacy disclosures.

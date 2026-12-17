@@ -216,6 +216,8 @@ public final class ChatServer {
     }
     private final MongoDatabaseService database;
     private final AuthService authService;
+    private final OAuthProviderService oauthProviders;
+    private final String publicBaseUrl;
     private final ImageGenerationService imageGeneration;
     private final ImageRepository imageRepository;
     private final FeedbackRepository feedbackRepository;
@@ -317,6 +319,22 @@ public final class ChatServer {
                FeedbackRepository feedbackRepository, ChatRepository chatRepository,
                ImageGenerationService imageGenerationOverride, DataExportRepository dataExportRepository,
                SessionRepository sessionRepository) {
+        this(llm, workspace, frontend, tavilyApiKey, database, authService, imageRepository,
+            feedbackRepository, chatRepository, imageGenerationOverride, dataExportRepository,
+            sessionRepository, System.getenv());
+    }
+
+    ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey,
+               MongoDatabaseService database, AuthService authService, java.util.Map<String, String> oauthEnvironment, boolean useOAuthEnvironment) {
+        this(llm, workspace, frontend, tavilyApiKey, database, authService, null, null, null,
+            null, null, null, useOAuthEnvironment ? oauthEnvironment : System.getenv());
+    }
+
+    ChatServer(GeminiClient llm, WorkspaceService workspace, Path frontend, String tavilyApiKey,
+               MongoDatabaseService database, AuthService authService, ImageRepository imageRepository,
+               FeedbackRepository feedbackRepository, ChatRepository chatRepository,
+               ImageGenerationService imageGenerationOverride, DataExportRepository dataExportRepository,
+               SessionRepository sessionRepository, java.util.Map<String, String> oauthEnvironment) {
         this.llm = llm;
         this.database = database == null ? MongoDatabaseService.disabled() : database;
         this.titleExecutor = java.util.concurrent.Executors.newFixedThreadPool(2, runnable -> {
@@ -327,6 +345,13 @@ public final class ChatServer {
         this.titleService = new ChatTitleService(this.database,
             prompt -> this.llm.generateConversationTitle(prompt), titleExecutor);
         this.authService = authService;
+        java.util.Map<String, String> oauthEnv = oauthEnvironment == null ? java.util.Map.of() : oauthEnvironment;
+        String configuredBase = oauthEnv.getOrDefault("PUBLIC_BASE_URL", "").strip();
+        if (configuredBase.isBlank()) configuredBase = oauthEnv.getOrDefault("APP_BASE_URL", "").strip();
+        if (configuredBase.isBlank()) configuredBase = oauthEnv.getOrDefault("RENDER_EXTERNAL_URL", "").strip();
+        this.publicBaseUrl = configuredBase;
+        this.oauthProviders = new OAuthProviderService(oauthEnv, this.database, this.authService,
+            OAuthProviderService.jdkHttpTransport());
         this.chatRepository = chatRepository == null ? new ChatRepository() {
             @Override public boolean isReady() { return ChatServer.this.database.isSchemaReady(); }
             @Override public AuthService.User authenticate(String rawToken) {
@@ -518,7 +543,7 @@ public final class ChatServer {
                 .put("databaseReady", databaseReady);
             send(x, 200, JSON.writeValueAsString(health), "application/json");
         });
-        registerContext(server,"/api/public-config", x -> { if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return; } ObjectNode config = JSON.createObjectNode().put("lastUpdated", "16 December 2026")
+        registerContext(server,"/api/public-config", x -> { if (!"GET".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"GET required\"}", "application/json"); return; } ObjectNode config = JSON.createObjectNode().put("lastUpdated", "17 December 2026")
             .put("version", VersionService.version());
             try {
                 config.put("termsSha256", sha256(frontend.resolve("terms.html")));
@@ -537,6 +562,10 @@ public final class ChatServer {
         registerContext(server,"/api/auth/login", x -> authAction(x, "login"));
         registerContext(server,"/api/auth/google", x -> authAction(x, "google"));
         registerContext(server,"/api/auth/google/code", x -> authAction(x, "google-code"));
+        registerContext(server,"/api/auth/github/start", x -> oauthStart(x, "github"));
+        registerContext(server,"/api/auth/github/callback", x -> oauthCallback(x, "github"));
+        registerContext(server,"/api/auth/discord/start", x -> oauthStart(x, "discord"));
+        registerContext(server,"/api/auth/discord/callback", x -> oauthCallback(x, "discord"));
         registerContext(server,"/api/auth/logout", x -> authAction(x, "logout"));
         registerContext(server,"/api/auth/account", this::deleteAccount);
         registerContext(server,"/api/auth/sessions", this::authSessions);
@@ -831,23 +860,123 @@ public final class ChatServer {
             x.getResponseHeaders().add("Set-Cookie", "primesupa_csrf=" + csrf + "; Path=/; SameSite=Lax"
                 + (isHttps(x) ? "; Secure" : ""));
         }
-        ObjectNode config = authConfigPayload(authService, ready, csrf);
+        ObjectNode config = authConfigPayload(authService, ready, csrf, oauthProviders);
         send(x, 200, JSON.writeValueAsString(config), "application/json");
     }
 
 
     static ObjectNode authConfigPayload(AuthService authService, boolean ready, String csrf) {
+        return authConfigPayload(authService, ready, csrf, null);
+    }
+
+    static ObjectNode authConfigPayload(AuthService authService, boolean ready, String csrf,
+                                        OAuthProviderService oauthProviders) {
         boolean googleEnabled = authService != null && authService.googleConfigured();
         boolean captchaEnabled = authService != null && authService.captchaEnabled();
         ObjectNode config = JSON.createObjectNode()
             .put("ready", ready)
             .put("googleEnabled", googleEnabled)
             .put("googleClientId", authService == null ? "" : authService.googleClientId())
+            .put("githubEnabled", oauthProviders != null && oauthProviders.githubEnabled())
+            .put("discordEnabled", oauthProviders != null && oauthProviders.discordEnabled())
             .put("captchaEnabled", captchaEnabled)
             .put("turnstileSiteKey", authService == null ? "" : authService.turnstileSiteKey())
             .put("emailVerificationEnabled", authService != null && authService.emailVerificationConfigured());
         if (ready && csrf != null && !csrf.isBlank()) config.put("csrfToken", csrf);
         return config;
+    }
+
+    private void oauthStart(HttpExchange x, String provider) throws IOException {
+        if (!"GET".equalsIgnoreCase(x.getRequestMethod())) {
+            send(x, 405, "GET required", "text/plain"); return;
+        }
+        if (!oauthProviders.isEnabled(provider)) { send(x, 404, "Not found", "text/plain"); return; }
+        if (authService == null || !database.isConfigured() || !database.isSchemaReady()) {
+            send(x, 503, "Sign-in is temporarily unavailable. Please try again.", "text/plain"); return;
+        }
+        try {
+            String callback = oauthCallbackUri(x, provider);
+            OAuthProviderService.StartResult start = oauthProviders.start(provider, callback, clientIp(x));
+            x.getResponseHeaders().add("Set-Cookie", oauthStateCookie(start.stateValue(), false));
+            redirect(x, start.authorizeUrl());
+        } catch (OAuthProviderService.OAuthException error) {
+            if ("rate_limited".equals(error.code())) {
+                x.getResponseHeaders().set("Retry-After", "900");
+                send(x, 429, "Please wait before trying sign-in again.", "text/plain");
+            } else {
+                send(x, 404, "Not found", "text/plain");
+            }
+        } catch (Exception error) {
+            send(x, 503, "Sign-in is temporarily unavailable. Please try again.", "text/plain");
+        }
+    }
+
+    private void oauthCallback(HttpExchange x, String provider) throws IOException {
+        if (!"GET".equalsIgnoreCase(x.getRequestMethod())) {
+            send(x, 405, "GET required", "text/plain"); return;
+        }
+        if (!oauthProviders.isEnabled(provider)) {
+            x.getResponseHeaders().add("Set-Cookie", oauthStateCookie("", true));
+            send(x, 404, "Not found", "text/plain"); return;
+        }
+        String errorCode = "failed";
+        try {
+            String callback = oauthCallbackUri(x, provider);
+            AuthService.Login login = oauthProviders.callback(provider,
+                queryParam(x.getRequestURI().getRawQuery(), "code"),
+                queryParam(x.getRequestURI().getRawQuery(), "state"),
+                cookie(x, "__Host-oauth_state"),
+                queryParam(x.getRequestURI().getRawQuery(), "error"), callback);
+            authService.setSessionUserAgent(login.sessionToken(), x.getRequestHeaders().getFirst("User-Agent"));
+            x.getResponseHeaders().add("Set-Cookie", sessionCookie(login.sessionToken(), x, false));
+            x.getResponseHeaders().add("Set-Cookie", sessionHintCookie(x, false));
+            x.getResponseHeaders().add("Set-Cookie", oauthStateCookie("", true));
+            redirect(x, "/");
+            return;
+        } catch (OAuthProviderService.OAuthException error) {
+            errorCode = switch (error.code()) {
+                case "no_verified_email" -> "no_verified_email";
+                case "cancelled" -> "cancelled";
+                case "invalid_state" -> "invalid_state";
+                default -> "failed";
+            };
+        } catch (Exception ignored) {
+            errorCode = "failed";
+        }
+        x.getResponseHeaders().add("Set-Cookie", oauthStateCookie("", true));
+        redirect(x, "/?auth_error=" + java.net.URLEncoder.encode(errorCode, StandardCharsets.UTF_8));
+    }
+
+    private static String oauthStateCookie(String value, boolean clear) {
+        return "__Host-oauth_state=" + value + "; Path=/; HttpOnly; Secure; SameSite=Lax"
+            + (clear ? "; Max-Age=0" : "; Max-Age=600");
+    }
+
+    private static void redirect(HttpExchange x, String location) throws IOException {
+        x.getResponseHeaders().set("Location", location);
+        x.getResponseHeaders().set("Cache-Control", "no-store");
+        x.getResponseHeaders().set("Referrer-Policy", "no-referrer");
+        x.sendResponseHeaders(302, -1);
+        x.close();
+    }
+
+    private String oauthCallbackUri(HttpExchange x, String provider) {
+        String base = publicBaseUrl;
+        if (base.isBlank()) {
+            String host = x.getRequestHeaders().getFirst("X-Forwarded-Host");
+            if (host == null || host.isBlank()) host = x.getRequestHeaders().getFirst("Host");
+            if (host == null || !host.matches("[A-Za-z0-9.-]+(?::[0-9]{1,5})?"))
+                throw new IllegalArgumentException("Invalid public host.");
+            base = (isHttps(x) ? "https" : "http") + "://" + host;
+        }
+        java.net.URI uri = java.net.URI.create(base);
+        String scheme = uri.getScheme();
+        boolean localHttp = "http".equalsIgnoreCase(scheme) && uri.getHost() != null
+            && ("localhost".equalsIgnoreCase(uri.getHost()) || "127.0.0.1".equals(uri.getHost()));
+        if ((! "https".equalsIgnoreCase(scheme) && !localHttp) || uri.getHost() == null
+            || uri.getRawUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null)
+            throw new IllegalArgumentException("Invalid public base URL.");
+        return scheme + "://" + uri.getRawAuthority() + "/api/auth/" + provider + "/callback";
     }
 
     private String googleClientIdForClient() {

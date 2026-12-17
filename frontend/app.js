@@ -2494,6 +2494,20 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   const passwordToggle=document.querySelector("#togglePassword"),captchaStatus=document.querySelector("#captchaStatus");
   const switchText=document.querySelector("#authSwitchText"),googleHost=document.querySelector("#googleSignIn");
   const googleUnavailable=document.querySelector("#googleUnavailable"),divider=document.querySelector("#authDivider");
+  const oauthHost=document.querySelector("#oauthProviders"),oauthLinks=[...document.querySelectorAll("[data-oauth-provider]")];
+  const oauthError=document.querySelector("#oauthError");
+  const authQuery=new URLSearchParams(window.location.search),oauthErrorCode=authQuery.get("auth_error");
+  if(oauthErrorCode){
+    if(oauthError){
+      oauthError.textContent=oauthErrorCode==="no_verified_email"
+        ?"Your GitHub/Discord account has no verified email. Verify it there and try again."
+        :"Sign-in was cancelled or failed. Please try again.";
+      oauthError.hidden=false;
+    }
+    authQuery.delete("auth_error");
+    const remainingQuery=authQuery.toString();
+    history.replaceState(history.state,"",window.location.pathname+(remainingQuery?"?"+remainingQuery:"")+window.location.hash);
+  }
   const captchaContainer=document.querySelector("#authTurnstile");
   const captchaRetry=document.querySelector("#captchaRetry");
   let turnstileWidgetId=null,turnstileLoadFailed=false;
@@ -2596,7 +2610,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   const cropDialog=document.querySelector("#profileCropDialog"),cropCanvas=document.querySelector("#profileCropCanvas");
   const cropContext=cropCanvas.getContext("2d"),cropZoomInput=document.querySelector("#profileCropZoom");
   let cropSourceImage=null,cropObjectUrl="",cropZoom=1,cropOffsetX=0,cropOffsetY=0,cropPointers=new Map(),cropPinchDistance=0,cropPinchZoom=1,cropDragPoint=null;
-  let config=null,csrfToken="",registerMode=false,captchaToken="",pendingPicture=null,googleAvailable=false,googleConfigured=false,googleCodeClient=null,googleBusy=false,turnstileAvailable=false,turnstileLoadPromise=null;
+  let config=null,csrfToken="",registerMode=false,captchaToken="",pendingPicture=null,googleAvailable=false,googleConfigured=false,githubEnabled=false,discordEnabled=false,googleCodeClient=null,googleBusy=false,turnstileAvailable=false,turnstileLoadPromise=null;
   let authConfigReady=false;
   const authStartupStatus=document.querySelector("#authStartupStatus");
   const authStartupMessage=document.querySelector("#authStartupMessage");
@@ -2604,7 +2618,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   const authConsent=document.querySelector("#authConsent");
   const termsAcceptedInput=document.querySelector("#authTermsAccepted");
   const privacyAcceptedInput=document.querySelector("#authPrivacyAccepted");
-  const legalDocumentVersion="2026-12-16-revision-2";
+  const legalDocumentVersion="2026-12-17-revision-1";
   function setAuthStartupWaiting(waiting,showRetry=false){
     if(authStartupStatus)authStartupStatus.hidden=!waiting;
     if(authStartupMessage)authStartupMessage.textContent=showRetry
@@ -2615,10 +2629,23 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(switchRow)switchRow.hidden=waiting;
     if(submitButton)submitButton.disabled=waiting||!authConfigReady;
     if(switchButton)switchButton.disabled=waiting||!authConfigReady;
-    if(googleHost)googleHost.hidden=waiting||registerMode||pendingGoogle;
-    if(divider)divider.hidden=waiting||registerMode||pendingGoogle;
+    if(googleHost)googleHost.hidden=waiting||registerMode||pendingGoogle||!googleAvailable;
+    updateOAuthProviderVisibility(waiting);
+    if(divider)divider.hidden=waiting||!((!registerMode&&!pendingGoogle&&googleAvailable)||(!pendingGoogle&&(githubEnabled||discordEnabled)));
     if(googleUnavailable&&waiting)googleUnavailable.hidden=true;
     if(googleError&&waiting)googleError.textContent="";
+  }
+  function updateOAuthProviderVisibility(waiting=false){
+    let anyEnabled=false;
+    for(const link of oauthLinks){
+      const provider=link.dataset.oauthProvider;
+      const enabled=!waiting&&(provider==="github"?githubEnabled:provider==="discord"?discordEnabled:false);
+      link.hidden=!enabled;
+      if(enabled){link.setAttribute("href","/api/auth/"+provider+"/start");anyEnabled=true;}
+      else link.removeAttribute("href");
+    }
+    if(oauthHost)oauthHost.hidden=waiting||!anyEnabled;
+    return anyEnabled;
   }
   function delay(ms){return new Promise(resolve=>window.setTimeout(resolve,ms));}
   async function fetchAuthConfigWithRetry(){
@@ -2710,8 +2737,9 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     switchButton.textContent=registerMode?"Sign in":"Create an account";switchButton.hidden=false;
     captchaMount.hidden=false;captchaMount.classList.remove("is-expanded");captchaMount.setAttribute("aria-hidden","true");captchaRetry.hidden=!turnstileLoadFailed;
     googleHost.hidden=registerMode||pendingGoogle||!authConfigReady||!googleAvailable;
-    divider.hidden=registerMode||!authConfigReady||!googleAvailable;
-    googleUnavailable.hidden=registerMode||!config||googleAvailable||googleConfigured;
+    updateOAuthProviderVisibility(!authConfigReady||pendingGoogle);
+    divider.hidden=!authConfigReady||!((!registerMode&&!pendingGoogle&&googleAvailable)||(!pendingGoogle&&(githubEnabled||discordEnabled)));
+    googleUnavailable.hidden=registerMode||!config||googleAvailable||googleConfigured||githubEnabled||discordEnabled;
     if(registerMode)googleError.textContent="";
     submitButton.disabled=true;submitButton.textContent="Continue";
     if(!turnstileAvailable&&config?.captchaEnabled&&config.turnstileSiteKey){
@@ -2932,7 +2960,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       const result=await authRequest(registerMode?"/api/auth/register":"/api/auth/login",payload);
       passwordInput.value="";resetCaptcha();
       if(registerMode&&result.verificationRequired){
-        pendingEmail=emailInput.value.trim();form.hidden=true;googleHost.hidden=true;divider.hidden=true;switchButton.hidden=true;if(switchRow)switchRow.hidden=true;
+        pendingEmail=emailInput.value.trim();form.hidden=true;googleHost.hidden=true;oauthHost.hidden=true;divider.hidden=true;switchButton.hidden=true;if(switchRow)switchRow.hidden=true;
         verifyPanel.hidden=false;if(authTabs)authTabs.hidden=true;captchaMount.hidden=true;heading.textContent="Check your email";intro.textContent="Enter the six-digit code we sent to "+pendingEmail+".";
         setAuthMessage(verifyMessage,"The code expires in 10 minutes.","info");verifyCode.focus();return;
       }
@@ -3036,6 +3064,9 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       if(!csrfToken)throw new Error("Secure sign-in could not initialise. Please refresh the page.");
 
       googleConfigured=Boolean(config.googleEnabled&&config.googleClientId);
+      githubEnabled=Boolean(config.githubEnabled);
+      discordEnabled=Boolean(config.discordEnabled);
+      updateOAuthProviderVisibility(false);
       if(config.captchaEnabled&&config.turnstileSiteKey){
         loadTurnstile().catch(()=>{
           turnstileLoadFailed=true;
@@ -3064,15 +3095,15 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
           googleButton.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.74 7.18l7.65 5.94c4.47-4.13 7.13-10.2 7.13-17.59Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.86l-7.65-5.94c-2.13 1.43-4.88 2.27-8.25 2.27-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg><span>Continue with Google</span>';
           googleButton.addEventListener("click",startGoogleSignIn);
           googleHost.append(googleButton);
-          googleAvailable=true;googleHost.hidden=registerMode;divider.hidden=registerMode;googleUnavailable.hidden=true;googleError.textContent="";
+          googleAvailable=true;googleHost.hidden=registerMode;divider.hidden=!((!registerMode)||githubEnabled||discordEnabled);googleUnavailable.hidden=true;googleError.textContent="";
         }catch(error){
-          googleAvailable=false;googleCodeClient=null;googleHost.hidden=false;divider.hidden=registerMode;
+          googleAvailable=false;googleCodeClient=null;googleHost.hidden=githubEnabled||discordEnabled;divider.hidden=registerMode&&!(githubEnabled||discordEnabled);googleError.textContent=githubEnabled||discordEnabled?"":"Google sign-in could not load. Check your browser settings or continue with email.";
           const button=googleHost.querySelector("button");
           if(button){button.disabled=true;button.querySelector("span")?.replaceChildren(document.createTextNode("Google sign-in unavailable"));}
           googleUnavailable.hidden=true;googleError.textContent="Google sign-in could not load. Check your browser settings or continue with email.";
         }
       }else{
-        googleAvailable=false;googleHost.hidden=false;divider.hidden=registerMode;
+        googleAvailable=false;googleHost.hidden=githubEnabled||discordEnabled;divider.hidden=registerMode&&!(githubEnabled||discordEnabled);googleError.textContent=githubEnabled||discordEnabled?"":"Google sign-in is not configured. Please continue with email.";
         if(fallbackGoogle){fallbackGoogle.disabled=true;fallbackGoogle.querySelector("span")?.replaceChildren(document.createTextNode("Google sign-in unavailable"));}
         googleUnavailable.hidden=true;googleError.textContent="Google sign-in is not configured. Please continue with email.";
       }
@@ -3754,7 +3785,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   });
   forgotButton.addEventListener("click",()=>{
     if(authTabs)authTabs.hidden=true;
-    pendingEmail=emailInput.value.trim();resetEmailInput.value=pendingEmail;form.hidden=true;googleHost.hidden=true;divider.hidden=true;captchaMount.hidden=true;switchButton.hidden=true;if(switchRow)switchRow.hidden=true;
+    pendingEmail=emailInput.value.trim();resetEmailInput.value=pendingEmail;form.hidden=true;googleHost.hidden=true;oauthHost.hidden=true;divider.hidden=true;captchaMount.hidden=true;switchButton.hidden=true;if(switchRow)switchRow.hidden=true;
     resetPanel.hidden=false;resetRequestForm.hidden=false;resetConfirmForm.hidden=true;resetDelivery.hidden=true;
     resetEmailSuggestion.hidden=true;resetEmailSuggestion.replaceChildren();
     setAuthMessage(resetMessage,"Enter your account email, then request a recovery code.","info");
