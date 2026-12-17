@@ -209,24 +209,37 @@ test("Fey-style sign-in keeps recovery, submit, and create-account controls in a
 });
 
 
-test("workspace uses the Privacy page's layered orbital backdrop", () => {
- const fs = require("node:fs");
- const path = require("node:path");
- const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
- const css = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
- const motion = fs.readFileSync(path.join(__dirname, "workspace-space.js"), "utf8");
- assert.match(html, /class="workspace-space" aria-hidden="true"/);
- for (const layer of ["workspace-space__nebula", "workspace-space__stars--far", "workspace-space__stars--mid", "workspace-space__stars--near", "workspace-space__horizon", "workspace-space__dust", "workspace-space__comets"]) assert.ok(html.includes(layer), "missing orbital layer " + layer);
-    assert.match(html, /workspace-space\.js\?v=20261217-cosmic-chat-[34]/);
- assert.match(css, /perspective:1100px/);
- assert.match(css, /@keyframes workspaceStarDriftFar/);
- assert.match(css, /:root\[data-theme="light"\] \.workspace-space/);
- assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*?\.workspace-space__stars/);
- assert.match(motion, /prefers-reduced-motion:\s*reduce/);
- assert.match(motion, /pointermove/);
+test("workspace uses one fixed canvas and no duplicate CSS universe layers",()=>{
+ const html=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
+ const css=fs.readFileSync(path.join(__dirname,"styles.css"),"utf8");
+ const motion=fs.readFileSync(path.join(__dirname,"workspace-space.js"),"utf8");
+ assert.match(html,/class="workspace-space" aria-hidden="true"><\/div>/);
+ assert.match(html,/workspace-space\.js\?v=20261217-theme-polish-1/);
+ assert.doesNotMatch(html,/workspace-space__(?:stars|nebula|dust|comets|horizon)/);
+ assert.match(css,/\.workspace-space\{position:fixed/);
+ assert.match(css,/\.workspace-space__canvas\{position:fixed/);
+ assert.doesNotMatch(css,/\.workspace-space__(?:stars|nebula|dust|comets|horizon)/);
+ assert.doesNotMatch(css,/@keyframes workspace(?:StarDrift|Nebula|Horizon|Dust|Comet)/);
+ assert.match(motion,/function createUniverse\(env\)/);
+ assert.match(motion,/Math\.min\(\.05/);
+ assert.match(motion,/requestAnimationFrame\(tick\)/);
+ assert.match(motion,/window\.PrimesupaSpace=/);
+ assert.match(motion,/arriveAt:/);assert.match(motion,/pause:/);assert.match(motion,/resume:/);
 });
-
-
+test("sign-in clears auth hashes and Turnstile remains collapsed until interaction",()=>{
+ const app=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
+ const html=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
+ const css=fs.readFileSync(path.join(__dirname,"styles.css"),"utf8");
+ assert.match(app,/history\.replaceState\(null,"",window\.location\.pathname\+window\.location\.search\)/);
+ assert.match(app,/if\(activeUser\)\{clearAuthHash\(\);return;\}/);
+ assert.match(app,/appearance:"interaction-only"/);
+ assert.match(app,/"before-interactive-callback":\(\)=>\{[^}]*is-expanded/);
+ assert.match(html,/id="authSubmit"[^>]*>Continue<\/button>/);
+ assert.ok(html.indexOf('id="captchaMount"')<html.indexOf('class="auth-actions"'));
+ assert.match(css,/\.captcha-mount\{max-height:0/);
+ assert.match(css,/\.captcha-mount\.is-expanded\{max-height:180px/);
+ assert.doesNotMatch(app,/textContent="Verifying…"/);
+});
 test("chat scroll rail reuses the Privacy logo scrollbar",()=>{
  const fs=require("node:fs");
  const path=require("node:path");
