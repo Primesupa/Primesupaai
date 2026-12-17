@@ -103,3 +103,9 @@ test("entrance stagger uses 60ms steps and is disabled for reduced motion",()=>{
  for(const delay of ["animation-delay:0ms","animation-delay:60ms","animation-delay:120ms","animation-delay:180ms","animation-delay:240ms","animation-delay:300ms","animation-delay:360ms","animation-delay:420ms","animation-delay:480ms"])assert.ok(refresh.includes(delay),"missing "+delay);
  assert.match(refresh,/@media\(prefers-reduced-motion:reduce\)[\s\S]*?\.auth-screen \.auth-panel-brand[\s\S]*?animation:none/);
 });
+
+test("auth loading overlay retains neutral surfaces in both themes",()=>{
+ const loading=css.slice(css.lastIndexOf("Keep the auth loading overlay neutral"));
+ assert.match(loading,/\.auth-screen \.auth-loading\{background:rgba\(248,249,250,.97\)\}/);
+ assert.match(css,/\.auth-screen:is\(:root\[data-theme="dark"\] \*\) \.auth-loading\s*\{\s*background:rgba\(10,10,9,.97\)/);
+});

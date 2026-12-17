@@ -2744,3 +2744,6 @@
 /* The actual markup uses visually-visible sr-only labels; keep their resting baseline centred. */
 .auth-screen .auth-field label.sr-only{top:25px;transform:translateY(-50%)}
 .auth-screen .auth-field:focus-within label.sr-only,.auth-screen .auth-field:has(input:not(:placeholder-shown)) label.sr-only{transform:translateY(-13px) scale(.78)}
+
+/* Keep the auth loading overlay neutral in light mode; the dark override remains separate. */
+.auth-screen .auth-loading{background:rgba(248,249,250,.97)}
