@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="/theme-init.js?v=20261213-ui-audit-1"></script>
-  <link rel="stylesheet" href="/styles.css?v=20261217-cosmic-chat-4">
+  <link rel="stylesheet" href="/styles.css?v=20261217-theme-polish-1">
   <link rel="stylesheet" href="/auth.css?v=20261217-dark-glass-2">
   <link rel="stylesheet" href="/pdf-viewer.css?v=20261216-pdf-viewer-2">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
@@ -32,7 +32,7 @@
     <span id="serviceStatusMessage">Primesupa is temporarily unavailable. Your unsent draft stays saved in this tab.</span>
     <button type="button" aria-label="Dismiss service message" id="serviceStatusDismiss">×</button>
   </div>
-  <div class="workspace-space" aria-hidden="true"><div class="workspace-space__nebula"></div><div class="workspace-space__stars workspace-space__stars--far"></div><div class="workspace-space__stars workspace-space__stars--mid"></div><div class="workspace-space__stars workspace-space__stars--near"></div><div class="workspace-space__horizon"></div><div class="workspace-space__dust"></div><div class="workspace-space__comets"></div></div>
+  <div class="workspace-space" aria-hidden="true"></div>
   <div class="app-shell">
     <aside class="sidebar" id="mainSidebar" aria-label="Main navigation">
       <div class="sidebar-content">
@@ -375,13 +375,13 @@
             </div>
             <button id="forgotPasswordButton" class="auth-inline-link" type="button" hidden>Forgot password?</button>
             <button id="resendExistingButton" class="auth-inline-link" type="button" hidden>Resend email verification code</button>
-            <div class="auth-actions">
-              <button id="authSubmit" class="auth-submit" type="submit">Sign in</button>
-            </div>
             <div id="captchaMount" class="captcha-mount" hidden>
               <div id="authTurnstile"></div>
             </div>
-            <p id="captchaStatus" class="captcha-status" role="status" aria-live="polite"></p>
+<div class="auth-actions">
+              <button id="authSubmit" class="auth-submit" type="submit">Continue</button>
+            </div>
+                        <p id="captchaStatus" class="captcha-status" role="status" aria-live="polite"></p>
             <button id="captchaRetry" class="captcha-retry" type="button" hidden>Retry security check</button>
             <p id="authError" class="auth-error" role="alert" aria-live="polite"></p>
           </form>
@@ -578,8 +578,8 @@
   <script defer src="/generated-image-state.js?v=20261215-image-card-1"></script>
   <script defer src="/generation-loader-state.js?v=20261215-image-loader-1"></script>
   <script defer src="/generation-loader.js?v=20261215-image-loader-1"></script>
-  <script defer src="/workspace-space.js?v=20261217-cosmic-chat-4"></script>
+  <script defer src="/workspace-space.js?v=20261217-theme-polish-1"></script>
   <script defer src="/chat-scroll-rail.js?v=20261217-logo-scroll-1"></script>
-  <script defer src="/app.js?v=20261217-cosmic-chat-2"></script>
+  <script defer src="/app.js?v=20261217-theme-polish-1"></script>
 </body>
 </html>
