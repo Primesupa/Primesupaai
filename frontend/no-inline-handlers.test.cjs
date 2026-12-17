@@ -9,6 +9,8 @@ test("frontend HTML contains no inline event handlers or javascript URLs",()=>{
   const source=fs.readFileSync(path.join(__dirname,file),"utf8");
   assert.doesNotMatch(source, /\son[a-z][a-z0-9_-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, file+" contains inline event handler");
   assert.doesNotMatch(source, /javascript\s*:/i, file+" contains javascript URL");
+  assert.doesNotMatch(source, /\sstyle\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, file+" contains inline style");
+  assert.doesNotMatch(source, /<script(?![^>]*\bsrc=)[^>]*>/i, file+" contains an inline script");
  }
 });
 test("service status banner dismiss button is wired externally",()=>{
