@@ -1190,18 +1190,17 @@ async function submit(text, attachmentOverride = null) {
       preloadedImage = await preloadGeneratedImage(validImageIds[0], messageText);
       if (imageGenerationPanel.signal.aborted) return;
     }
-    if (!imageGenerationPanel && !data.imageToolCalled && !data.pdfToolCalled) {
-      try { await window.PrimesupaWorkspaceSpace?.arriveAt(pending.querySelector(".assistant-message-mark")); } catch (_) {}
-    }
     const reply = normalizeAssistantText(data.imageError ? "Image creation failed: " + data.imageError : (data.pdf?.message || data.reply || "The assistant returned an empty response."));
     if (data.pdf) pending.querySelector(".pdf-creating-skeleton")?.remove();
     const assistantMessageId = crypto.randomUUID();
     const assistantMessage = addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated), true, data.researchSources || null, data.imageIds || [], messageText,
       { messageId: assistantMessageId, suppressToolbar: Boolean(data.imageError), pdf: data.pdf || null, imageToolCalled: Boolean(data.imageToolCalled),
         generationPanel: imageGenerationPanel, preloadedImages: preloadedImage ? [preloadedImage] : [] });
-    assistantMessage.classList.add("cosmic-response-enter");
-    window.setTimeout(() => assistantMessage.classList.remove("cosmic-response-enter"), 760);
     pending.remove();
+    if (!imageGenerationPanel && !data.imageToolCalled && !data.pdfToolCalled) {
+      const arrival=window.PrimesupaSpace?.arriveAt(assistantMessage.querySelector(".assistant-message-mark"));
+      arrival?.catch(()=>{});
+    }
     if (data.imageError) {
       const retry = document.createElement("button"); retry.type = "button"; retry.className = "message-retry"; retry.textContent = "↻ Retry image";
       retry.addEventListener("click", () => { retry.disabled = true; const previous = assistantMessage.previousElementSibling; if (previous?.classList.contains("user")) previous.remove(); assistantMessage.remove(); submit(messageText, attachments); });
