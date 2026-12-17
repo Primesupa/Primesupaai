@@ -7,3 +7,7 @@
 
 ## 1.0.2 — 2026-12-17
 - Corrected the Settings and Help Center version labels to display the backend-validated version value.
+
+## 1.1.0 — 2026-12-17
+- Unified Settings, account, Help, picker, search, confirmation and message popouts with a shared dark/light glass surface system.
+- Added lighter blurred overlays, readable input surfaces, responsive blur and reduced-transparency fallbacks.

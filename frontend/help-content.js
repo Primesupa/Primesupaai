@@ -151,6 +151,11 @@ window.PRIMESUPA_HELP_CONTENT = {
     ]}
   ],
   releaseNotes: [
+    {date:"2026-12-17",title:"Glass popups across Primesupa",items:[
+      "Settings, account menus, Help, pickers, search, confirmations and message popouts now share a consistent translucent glass surface in dark and light themes.",
+      "Dialog backdrops use a lighter dim with blur so the workspace remains visible, while input surfaces stay more opaque for readability.",
+      "Glass effects adapt to smaller screens, reduced transparency preferences and browsers without backdrop-filter support."
+    ]},
     {date:"2026-12-17",title:"Primesupa 1.0.2",items:[
       "The runtime version label now reads the validated public version directly in Settings and the Help Center."
     ]},

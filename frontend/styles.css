@@ -2789,3 +2789,143 @@ body:has(.legal-shell) .legal-shell {
 .cosmic-arrival-wake{position:absolute;z-index:0;border-radius:12px;background:linear-gradient(110deg,transparent 5%,rgba(255,255,255,.09) 45%,rgba(246,130,31,.055) 58%,transparent 92%);filter:blur(8px)}
 .cosmic-arrival-particle{position:absolute;left:0;top:0;width:3px;height:3px;border-radius:50%;background:rgba(255,244,225,.95);box-shadow:0 0 7px rgba(246,130,31,.42)}
 @media(prefers-reduced-motion:reduce){.cosmic-arrival-layer{display:none!important}}
+
+/* Shared glass surfaces for every workspace popout. Keep all theme tuning in these tokens. */
+:root{
+  --glass-bg:rgba(24,24,27,.58);
+  --glass-border:rgba(255,255,255,.10);
+  --glass-blur:blur(24px) saturate(160%);
+  --glass-overlay:rgba(0,0,0,.28);
+  --glass-input-bg:rgba(8,8,10,.78);
+  --glass-solid-bg:#18181b;
+  --glass-shadow:0 24px 80px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.06);
+}
+:root[data-theme="light"]{
+  --glass-bg:rgba(255,255,255,.62);
+  --glass-border:rgba(0,0,0,.08);
+  --glass-overlay:rgba(255,255,255,.25);
+  --glass-input-bg:rgba(255,255,255,.88);
+  --glass-solid-bg:#fff;
+  --glass-shadow:0 24px 80px rgba(20,20,16,.14),inset 0 1px 0 rgba(255,255,255,.78);
+}
+
+.account-panel-card.settings-dialog,.settings-dialog,.account-menu,.account-help-menu,
+.history-menu,.attach-menu,.mode-picker,.command-dialog,.chat-dialog-panel,
+.profile-dialog-panel,.profile-crop-panel,.file-editor-dialog,.image-studio-dialog,
+.pdf-preview-panel,.message-more-menu,.message-feedback-popover,.message-action-toast,
+.service-status-banner,.drop-overlay-content{
+  background:var(--glass-bg);
+  border-color:var(--glass-border);
+  box-shadow:var(--glass-shadow);
+  -webkit-backdrop-filter:var(--glass-blur);
+  backdrop-filter:var(--glass-blur);
+}
+.account-panel-card.settings-dialog,.settings-dialog,.account-menu,.account-help-menu,
+.history-menu,.attach-menu,.mode-picker,.command-dialog,.chat-dialog-panel,
+.profile-dialog-panel,.profile-crop-panel,.file-editor-dialog,.image-studio-dialog,
+.pdf-preview-panel,.message-more-menu,.message-feedback-popover,.message-action-toast,
+.service-status-banner,.drop-overlay-content{
+  color:var(--color-text-primary);
+}
+
+/* Overlays dim lightly; they must not turn the workspace into a black sheet. */
+.chat-dialog-backdrop,.profile-dialog-backdrop,.account-panel-backdrop,.command-backdrop,
+.pdf-preview-backdrop,.profile-crop-backdrop,.account-menu-backdrop:not([hidden]),
+.file-editor,.generated-image-lightbox,.drop-overlay::before{
+  background:var(--glass-overlay);
+  -webkit-backdrop-filter:blur(10px);
+  backdrop-filter:blur(10px);
+}
+.chat-dialog-input,.settings-search-wrap,.settings-inline-form input,.settings-delete-input,
+.text-file-editor,.message-feedback-popover textarea{
+  background:var(--glass-input-bg);
+  color:var(--color-text-primary);
+}
+
+@keyframes glass-pop-in{
+  from{opacity:0;transform:translateY(8px) scale(.98)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes glass-pop-out{
+  from{opacity:1;transform:translateY(0) scale(1)}
+  to{opacity:0;transform:translateY(4px) scale(.985)}
+}
+.account-menu.is-open,.account-help-menu.is-open,.mode-picker:not([hidden]),
+.attach-menu:not([hidden]),.history-menu:not([hidden]),
+.command-palette:not([hidden]) .command-dialog,.chat-dialog:not([hidden]) .chat-dialog-panel,
+.account-panel:not([hidden]) .settings-dialog,.profile-dialog:not([hidden]) .profile-dialog-panel,
+.profile-crop-dialog:not([hidden]) .profile-crop-panel,.pdf-preview-modal:not([hidden]) .pdf-preview-panel,
+.file-editor:not([hidden]) .file-editor-dialog,.message-more-menu,.message-feedback-popover,
+.message-action-toast:not([hidden]),.service-status-banner:not([hidden]),.drop-overlay.is-visible .drop-overlay-content{
+  animation:glass-pop-in 200ms cubic-bezier(.2,.8,.2,1) both;
+}
+.account-menu.is-closing,.account-help-menu.is-closing,.mode-picker.is-closing,
+.attach-menu.is-closing,.history-menu.is-closing,.message-more-menu.is-closing,
+.message-feedback-popover.is-closing{
+  animation:glass-pop-out 120ms ease-in both;
+}
+
+@supports not (backdrop-filter:blur(1px)){
+  .account-panel-card.settings-dialog,.settings-dialog,.account-menu,.account-help-menu,
+  .history-menu,.attach-menu,.mode-picker,.command-dialog,.chat-dialog-panel,
+  .profile-dialog-panel,.profile-crop-panel,.file-editor-dialog,.image-studio-dialog,
+  .pdf-preview-panel,.message-more-menu,.message-feedback-popover,.message-action-toast,
+  .service-status-banner,.drop-overlay-content{background:var(--glass-solid-bg)}
+  .chat-dialog-backdrop,.profile-dialog-backdrop,.account-panel-backdrop,.command-backdrop,
+  .pdf-preview-backdrop,.profile-crop-backdrop,.account-menu-backdrop:not([hidden]),
+  .file-editor,.generated-image-lightbox,.drop-overlay::before{
+    -webkit-backdrop-filter:none;backdrop-filter:none;
+  }
+}
+@media(prefers-reduced-transparency:reduce){
+  .account-panel-card.settings-dialog,.settings-dialog,.account-menu,.account-help-menu,
+  .history-menu,.attach-menu,.mode-picker,.command-dialog,.chat-dialog-panel,
+  .profile-dialog-panel,.profile-crop-panel,.file-editor-dialog,.image-studio-dialog,
+  .pdf-preview-panel,.message-more-menu,.message-feedback-popover,.message-action-toast,
+  .service-status-banner,.drop-overlay-content{background:var(--glass-solid-bg)}
+  .chat-dialog-backdrop,.profile-dialog-backdrop,.account-panel-backdrop,.command-backdrop,
+  .pdf-preview-backdrop,.profile-crop-backdrop,.account-menu-backdrop:not([hidden]),
+  .file-editor,.generated-image-lightbox,.drop-overlay::before{
+    -webkit-backdrop-filter:none;backdrop-filter:none;
+  }
+}
+@media(max-width:760px){:root{--glass-blur:blur(14px) saturate(150%)}}
+@media(prefers-reduced-motion:reduce){
+  .account-menu.is-open,.account-help-menu.is-open,.mode-picker:not([hidden]),
+  .attach-menu:not([hidden]),.history-menu:not([hidden]),
+  .command-palette:not([hidden]) .command-dialog,.chat-dialog:not([hidden]) .chat-dialog-panel,
+  .account-panel:not([hidden]) .settings-dialog,.profile-dialog:not([hidden]) .profile-dialog-panel,
+  .profile-crop-dialog:not([hidden]) .profile-crop-panel,.pdf-preview-modal:not([hidden]) .pdf-preview-panel,
+  .file-editor:not([hidden]) .file-editor-dialog,.message-more-menu,.message-feedback-popover,
+  .message-action-toast:not([hidden]),.service-status-banner:not([hidden]),.drop-overlay.is-visible .drop-overlay-content,
+  .account-menu.is-closing,.account-help-menu.is-closing,.mode-picker.is-closing,
+  .attach-menu.is-closing,.history-menu.is-closing,.message-more-menu.is-closing,
+  .message-feedback-popover.is-closing{animation:none;transition:none;transform:none}
+}
+
+/* Discrete hidden-state transitions provide the shorter fade-out on close. */
+.account-menu,.account-help-menu,.history-menu,.attach-menu,.mode-picker,
+.message-more-menu,.message-feedback-popover,.message-action-toast,.service-status-banner,
+.command-palette,.chat-dialog,.account-panel,.profile-dialog,.profile-crop-dialog,
+.pdf-preview-modal,.file-editor,.generated-image-lightbox{
+  transition:opacity 200ms ease-out,transform 200ms ease-out,display 120ms allow-discrete;
+}
+.account-menu[hidden],.account-help-menu[hidden],.history-menu[hidden],.attach-menu[hidden],
+.mode-picker[hidden],.message-action-toast[hidden],.service-status-banner[hidden],
+.command-palette[hidden],.chat-dialog[hidden],.account-panel[hidden],.profile-dialog[hidden],
+.profile-crop-dialog[hidden],.pdf-preview-modal[hidden],.file-editor[hidden],
+.generated-image-lightbox[hidden]{
+  opacity:0;
+  transform:translateY(8px) scale(.98);
+}
+@starting-style{
+  .account-menu:not([hidden]),.account-help-menu:not([hidden]),.history-menu:not([hidden]),
+  .attach-menu:not([hidden]),.mode-picker:not([hidden]),.message-action-toast:not([hidden]),
+  .service-status-banner:not([hidden]),.command-palette:not([hidden]),.chat-dialog:not([hidden]),
+  .account-panel:not([hidden]),.profile-dialog:not([hidden]),.profile-crop-dialog:not([hidden]),
+  .pdf-preview-modal:not([hidden]),.file-editor:not([hidden]),.generated-image-lightbox:not([hidden]),
+  .message-more-menu,.message-feedback-popover{
+    opacity:0;
+    transform:translateY(8px) scale(.98);
+  }
+}
