@@ -798,7 +798,8 @@ void main() {
       },
       setTargets(pointData, colorData, sourceData) {
         if (pointData.length !== pointCount*3 || colorData.length !== pointCount*3 || (sourceData&&sourceData.length!==pointCount*3)) throw RangeError("Orb arrays must match point count");
-        const orderedTargets=permutePointAttributes(pointData,3,permutation,pointCount),orderedColors=permutePointAttributes(colorData,3,permutation,pointCount);
+        const orderedTargets = permutePointAttributes(pointData, 3, permutation, pointCount);
+        const orderedColors = permutePointAttributes(colorData, 3, permutation, pointCount);
         if(sourceData){const orderedSource=permutePointAttributes(sourceData,3,permutation,pointCount);for(let i=0;i<pointCount;i++){positions[i*4]=orderedSource[i*3];positions[i*4+1]=orderedSource[i*3+1];positions[i*4+2]=orderedSource[i*3+2];}gl.bindBuffer(gl.ARRAY_BUFFER,buffers[0]);gl.bufferData(gl.ARRAY_BUFFER,positions,gl.DYNAMIC_DRAW);morph=0;}
         targets.set(orderedTargets);
         colors.set(orderedColors);
