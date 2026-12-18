@@ -30,6 +30,8 @@ jobs:
         run: |
           node --check frontend/startup-core.js
           node --check frontend/app.js
+          node --check frontend/chat-failure-state.js
+          node --test frontend/chat-failure-state.test.cjs
           node --check frontend/auth-mode-state.js
           node --test frontend/auth-design.test.cjs
           node --test frontend/oauth-auth-guard.test.cjs

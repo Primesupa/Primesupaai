@@ -2,6 +2,7 @@
   const nativeFetch=window.fetch.bind(window);
   let sessionExpiryHandled=false;
   window.primesupaSessionExpired=false;
+  window.primesupaRetryLastFailedChat=null;
   window.primesupaResetSessionExpiry=()=>{sessionExpiryHandled=false;window.primesupaSessionExpired=false;};
   window.fetch=async function(resource,options){
     const raw=typeof resource==="string"?resource:(resource&&resource.url)||"";
@@ -13,21 +14,27 @@
       if(isApi){
         const banner=document.getElementById("serviceStatusBanner");
         const message=document.getElementById("serviceStatusMessage");
+        const retry=document.getElementById("serviceStatusRetry");
         if(banner&&message){
           if(response.status===502||response.status===503||response.status===504){
-            message.textContent="Primesupa is temporarily unavailable. Your unsent draft is saved in this tab.";
+            message.textContent="Primesupa is temporarily unavailable. Your message is still here — try again in a moment.";
+            if(retry)retry.hidden=false;
             banner.hidden=false;
           }else if(response.status===401&&sessionError?.errorCode==="SESSION_EXPIRED"&&document.querySelector("#authScreen")?.hidden===true){
             message.textContent="Your session expired. Your unsent draft is saved in this tab. Sign in again to continue.";
             banner.hidden=false;
             if(!sessionExpiryHandled){sessionExpiryHandled=true;window.primesupaSessionExpired=true;window.dispatchEvent(new Event("primesupa:session-expired"));}
-          }else if(response.ok){banner.hidden=true;}
+          }else if(response.ok){
+            banner.hidden=true;
+            if(retry)retry.hidden=true;
+            window.primesupaRetryLastFailedChat=null;
+          }
         }
       }
       return response;
     }catch(error){
-      if(isApi){const banner=document.getElementById("serviceStatusBanner"),message=document.getElementById("serviceStatusMessage");
-        if(banner&&message){message.textContent="Connection interrupted. Your draft is saved in this tab. Retry when the service is available.";banner.hidden=false;}}
+      if(isApi){const banner=document.getElementById("serviceStatusBanner"),message=document.getElementById("serviceStatusMessage"),retry=document.getElementById("serviceStatusRetry");
+        if(banner&&message){message.textContent="Connection interrupted. Your message is still here — try again in a moment.";if(retry)retry.hidden=false;banner.hidden=false;}}
       throw error;
     }
   };
@@ -588,6 +595,8 @@ applyBackgroundAnimation(backgroundAnimationMode,false);
 const Startup = window.PrimesupaStartup;
 const serviceStatusDismiss=document.getElementById("serviceStatusDismiss");
 serviceStatusDismiss?.addEventListener("click",()=>{const banner=document.getElementById("serviceStatusBanner");if(banner)banner.hidden=true;});
+const serviceStatusRetry=document.getElementById("serviceStatusRetry");
+serviceStatusRetry?.addEventListener("click",()=>window.primesupaRetryLastFailedChat?.());
 let sending = false;
 let activeUser = null;
 let conversationHistory = [];
@@ -1622,22 +1631,29 @@ async function preloadGeneratedImage(id, altText) {
   else await new Promise((resolve, reject) => { image.addEventListener("load", resolve, { once: true }); image.addEventListener("error", () => reject(new Error("The generated image could not be loaded.")), { once: true }); });
   return image;
 }
-async function submit(text, attachmentOverride = null) {
+async function submit(text, attachmentOverride = null, retryOptions = null) {
   const prompt = text.trim();
   let attachments = Array.isArray(attachmentOverride) ? attachmentOverride
     : attachmentOverride ? [attachmentOverride] : pendingAttachments.slice();
   const messageText = prompt || (attachments.length ? "Please analyze the attached files." : "");
   const saveRequested = isExplicitSaveRequest(messageText);
   if ((!messageText && !attachment) || sending) return;
-  const userMessageId = crypto.randomUUID();
-  const userMessage=addMessage("user", messageText, null, false, attachments, false, false, null, [], "", { messageId: userMessageId });
+  const userMessageId = retryOptions?.userMessageId || crypto.randomUUID();
+  const userMessage = retryOptions?.userMessage || addMessage("user", messageText, null, false, attachments, false, false, null, [], "", { messageId: userMessageId });
+  const requestHistory = retryOptions?.history || conversationHistory.slice(-16);
+  const requestMode = retryOptions?.mode || activeChatMode;
+  const requestChatId = retryOptions && Object.prototype.hasOwnProperty.call(retryOptions,"chatId")
+    ? retryOptions.chatId : activeChatId;
   pendingAttachments = [];
   updatePendingAttachment();
   input.value = "";
   clearDraft();
   resizeInput();
-  const pending = document.createElement("article");
+  const pending = retryOptions?.pending || document.createElement("article");
   pending.className = "message assistant pending";
+  pending.removeAttribute("role");
+  pending.removeAttribute("aria-live");
+  pending.replaceChildren();
   const hasPdf = attachments.some(item=>item.mimeType==="application/pdf"||item.file instanceof File);
   const retryImageGeneration = () => {
     const previous = pending.previousElementSibling;
@@ -1686,11 +1702,21 @@ async function submit(text, attachmentOverride = null) {
     const response = await fetch("/api/chat", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-CSRF-Token": window.primesupaCsrfToken || "", "X-Requested-With": "XMLHttpRequest" },
-      body: JSON.stringify({ message: messageText, userMessageId, mode: activeChatMode, history: conversationHistory.slice(-16), attachments, ...(activeChatId ? { chatId: activeChatId } : {}) }),
+      body: JSON.stringify({ message: messageText, userMessageId, mode: requestMode, history: requestHistory, attachments, ...(requestChatId ? { chatId: requestChatId } : {}) }),
       signal: imageGenerationPanel?.signal || AbortSignal.timeout(100000)
     });
     const data = await response.json().catch(() => ({}));
+    if(data.chatId&&activeUser){
+      activeChatId=data.chatId;
+      activeChatTitle=activeChatTitle==="New chat"?summarizeConversationTitle([{role:"user",content:messageText}]):activeChatTitle;
+      activeChatTitleSource=activeChatTitleSource||"auto-first-message";
+      const known=savedChats.find(chat=>chat.id===data.chatId);
+      if(known){known.serverCreated=true;}
+      else savedChats=[{id:data.chatId,title:activeChatTitle,titleSource:activeChatTitleSource,mode:requestMode,history:[],updatedAt:Date.now(),serverCreated:true},...savedChats].slice(0,13);
+      document.title=activeChatTitle+" · Primesupa";
+    }
     if (!response.ok) throw new Error(data.error || "The request could not be completed.");
+    retryOptions?.failureState?.retryFinished();
     if(data.user&&activeUser){activeUser=data.user;const accountName=document.querySelector(".auth-account-name");if(accountName){accountName.textContent=activeUser.displayName||activeUser.email;accountName.title=activeUser.email;}}
     if(data.chatId&&activeUser){
       activeChatId=data.chatId;
@@ -1727,7 +1753,7 @@ async function submit(text, attachmentOverride = null) {
         return;
       }
       preloadedImage = await preloadGeneratedImage(validImageIds[0], messageText);
-      if (imageGenerationPanel.signal.aborted) { stopThinkingOrb(); return; }
+      if (imageGenerationPanel.signal.aborted) { stopThinkingOrb({reason:"cancel"}); pending.remove(); return; }
     }
     const reply = normalizeAssistantText(data.imageError ? "Image creation failed: " + data.imageError : (data.pdf?.message || data.reply || "The assistant returned an empty response."));
     if (data.pdf) pending.querySelector(".pdf-creating-skeleton")?.remove();
@@ -1763,33 +1789,46 @@ async function submit(text, attachmentOverride = null) {
         : "We couldn't finish creating that image. Please try again.");
       return;
     }
-    pending.remove();
     persistDraft(messageText);
     if (window.primesupaSessionExpired) {
+      retryOptions?.failureState?.retryFinished();
       await failThinkingOrb();
+      pending.remove();
       pendingAttachments = attachments;
       updatePendingAttachment();
       return;
     }
-    const timedOut = error.name === "TimeoutError" || error.name === "AbortError";
-    const failureMessage = timedOut ? "That took longer than expected. Please try again in a moment."
-      : (error.message && !/GEMINI_|WEB_RESEARCH_|API[_ ]KEY|generativelanguage/i.test(error.message)
-        ? error.message : "I'm having trouble responding right now. Please try again in a moment.");
-    await failThinkingOrb();
-    const failed = addMessage("assistant", failureMessage,
-      null, false, null, false, true, null, [], "", { suppressToolbar: true });
-    const retry = document.createElement("button");
-    retry.type = "button";
-    retry.className = "message-retry";
-    retry.textContent = "↻ Retry";
-    retry.addEventListener("click", () => {
-      retry.disabled = true;
-      const previous = failed.previousElementSibling;
-      if (previous?.classList.contains("user")) previous.remove();
-      failed.remove();
-      submit(messageText, attachments);
+    const failureState = retryOptions?.failureState || window.PrimesupaChatFailureState.create({
+      message:messageText,userMessageId,mode:requestMode,history:requestHistory,
+      attachments,chatId:activeChatId
     });
-    failed.append(retry);
+    failureState.retryFinished();
+    const renderErrorCard = () => {
+      pending.className = "message assistant message-error-card";
+      pending.setAttribute("role","status");
+      pending.setAttribute("aria-live","polite");
+      pending.replaceChildren();
+      const meta=document.createElement("div");meta.className="message-meta";
+      const mark=document.createElement("img");mark.className="assistant-message-mark";mark.src="/brand-mark.svg";mark.alt="";
+      const author=document.createElement("span");author.textContent="Primesupa";meta.append(mark,author);
+      const copy=document.createElement("p");copy.className="message-copy";copy.textContent="Primesupa couldn't answer this time.";
+      const actions=document.createElement("div");actions.className="message-error-actions";
+      const retry=document.createElement("button");retry.type="button";retry.className="message-retry";retry.textContent="Try again";
+      const retryTurn=()=>{
+        if(sending)return;
+        const payload=failureState.beginRetry();
+        if(!payload)return;
+        window.primesupaRetryLastFailedChat=null;
+        submit(payload.message,payload.attachments,{...payload,userMessage,pending,failureState});
+      };
+      retry.addEventListener("click",retryTurn);
+      const dismiss=document.createElement("button");dismiss.type="button";dismiss.className="message-error-dismiss";dismiss.textContent="Dismiss";
+      dismiss.addEventListener("click",()=>pending.remove());
+      actions.append(retry,dismiss);
+      pending.append(meta,copy,actions);
+      window.primesupaRetryLastFailedChat=retryTurn;
+    };
+    await window.PrimesupaChatFailureState.failThenRender(failThinkingOrb,renderErrorCard);
   } finally {
     messages.classList.remove("is-generating");
     refreshAssistantToolbarStates();

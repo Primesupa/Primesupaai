@@ -3036,3 +3036,13 @@ body:has(.legal-shell) .legal-shell {
 .message{transition:opacity .25s ease}
 .message.orb-dimmed{opacity:.35}
 .messages.orb-layout-active{overflow-anchor:none}
+
+.message-error-card{padding:4px 0 10px}
+.message-error-card .message-meta{justify-content:flex-start}
+.message-error-card .message-copy{margin:0 0 2px}
+.message-error-actions{display:flex;align-items:center;gap:14px;margin-top:8px}
+.message-error-actions .message-retry{margin-top:0}
+.message-error-dismiss{padding:5px 2px;border:0;background:transparent;color:var(--color-text-muted);font:500 12px var(--font-ui);cursor:pointer}
+.message-error-dismiss:hover{color:var(--color-text-primary);text-decoration:underline}
+.service-status-banner #serviceStatusMessage{flex:1;min-width:0}
+.service-status-banner #serviceStatusRetry{flex:0 0 auto;width:auto;min-width:58px;height:30px;padding:0 10px;border:1px solid var(--color-border-strong);border-radius:8px;font-size:12px;font-weight:650}
