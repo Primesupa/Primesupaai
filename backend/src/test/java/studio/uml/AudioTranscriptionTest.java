@@ -47,7 +47,7 @@ class AudioTranscriptionTest {
     }
 
     @Test
-    void liveAudioAllowsNinetySecondsButFinalAudioKeepsTheSixtySecondLimit() {
+    void liveAndFinalAudioAllowNinetySecondsAndRejectLongerRecordings() {
         assertTrue(ChatServer.validTranscriptionAudio(new byte[] {1}, "audio/webm", 90_000,
             ChatServer.MAX_LIVE_TRANSCRIPTION_DURATION_MS));
         assertFalse(ChatServer.validTranscriptionAudio(new byte[] {1}, "audio/webm", 90_001,
