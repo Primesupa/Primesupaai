@@ -476,6 +476,8 @@ function finishThinkingOrb(message,mark){
   activeOrbLiveStatus=null;
   activeOrbPending=null;
   if(!activeOrbRenderer||!sharedOrbCanvas||!activeOrbStage||!orbMotionAllowed()){
+    activeOrbStatusNode?.remove();activeOrbStatusNode=null;
+    activeOrbFallback?.remove();activeOrbFallback=null;
     activeOrbExitRevealTimer=window.setTimeout(()=>{
       revealAssistantAnswer(message);
       activeOrbExitRevealTimer=window.setTimeout(()=>stopThinkingOrb({reason:"finish"}),700);
