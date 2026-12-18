@@ -2991,10 +2991,10 @@ body:has(.legal-shell) .legal-shell {
 .message.has-thinking-orb .thinking-label{display:none}
 
 
-/* Jarvis stage overlays the conversation without changing message layout. */
-.conversation{position:relative}
-.messages{position:relative;z-index:2}
-.composer-area{position:relative;z-index:4}
+/* The message-flow spacer owns the orb host; the fixed clip stays below the composer. */
+.conversation{position:relative;isolation:isolate}
+.messages{position:relative;z-index:1}
+.composer-area{position:relative;z-index:10}
 .message.has-thinking-orb .thinking-label{display:none}
 
 
@@ -3027,7 +3027,7 @@ body:has(.legal-shell) .legal-shell {
   100%{opacity:0;transform:translate(-50%,-50%) scale(1.8)}
 }
 
-/* Keep the orb in the conversation viewport, never in the scrolling message flow. */
+/* The fixed orb clip is clipped to the messages viewport and stays below the composer. */
 .conversation{position:relative;isolation:isolate}
 .messages{position:relative;z-index:1}
 .composer-area{position:relative;z-index:10}

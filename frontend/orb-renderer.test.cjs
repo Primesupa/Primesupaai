@@ -149,17 +149,19 @@ test("arrival cleanup cancels RAF, clears mock GL and releases all nodes/listene
   }
 });
 
-test("Jarvis stage is anchored to the non-scrolling conversation wrapper",()=>{
+test("orb host is an in-flow messages spacer while the shared canvas follows a fixed clipped overlay",()=>{
  const fs=require("node:fs"),path=require("node:path");
  const app=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
  const orbCss=fs.readFileSync(path.join(__dirname,"orb.css"),"utf8");
  const styles=fs.readFileSync(path.join(__dirname,"styles.css"),"utf8");
- assert.match(app,/stage\.setAttribute\("aria-hidden","true"\)/);
- assert.match(app,/conversation\.append\(stage\)/);
- assert.doesNotMatch(app,/messages\.append\(stage\)/);
- assert.match(orbCss,/\.orb-stage\{position:absolute;inset:0;z-index:2;pointer-events:none\}/);
- assert.match(orbCss,/width:var\(--orb-stage-size\);height:var\(--orb-stage-size\)/);
- assert.match(styles,/\.conversation\{position:relative;isolation:isolate\}/);
+ assert.match(app,/messages\.append\(spacer\)/);
+ assert.match(app,/document\.body\.append\(stage\)/);
+ assert.match(app,/spacer\.getBoundingClientRect\(\)/);
+ assert.doesNotMatch(app,/conversation\.append\(stage\)/);
+ assert.match(orbCss,/\.orb-clip\{[^}]*position:fixed/s);
+ assert.match(orbCss,/\.orb-clip\{[^}]*overflow:hidden/s);
+ assert.match(orbCss,/\.orb-clip\{[^}]*pointer-events:none/s);
+ assert.match(orbCss,/\.orb-spacer\{[^}]*flex:0 0 auto/s);
  assert.match(styles,/\.composer-area\{position:relative;z-index:10\}/);
 });
 

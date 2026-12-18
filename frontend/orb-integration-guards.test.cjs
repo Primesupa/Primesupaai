@@ -33,16 +33,17 @@ function jsForGuard(){
   return fs.readFileSync(path.join(__dirname,"orb.js"),"utf8");
 }
 
-test("Jarvis stage overlays the chat without participating in layout",()=>{
+test("orb layout asset is versioned and spacer/clip layering remains non-interactive",()=>{
+  assert.ok(html.includes(`src="/orb-layout.js?v=${version}"`),"orb-layout.js cache version must match VERSION");
   const css=fs.readFileSync(path.join(__dirname,"orb.css"),"utf8");
-  const stageRule=css.match(/\.orb-stage--large\s*\{([^}]*)\}/);
-  const baseRule=css.match(/\.orb-stage\s*\{([^}]*)\}/);
-  assert.ok(stageRule,"large stage rule exists");
-  assert.ok(baseRule,"base stage rule exists");
-  assert.match(stageRule[1],/position\s*:\s*absolute/);
-  assert.match(stageRule[1],/inset\s*:\s*0/);
-  assert.match(baseRule[1],/pointer-events\s*:\s*none/);
-  assert.doesNotMatch(stageRule[1],/margin\s*:|padding\s*:/);
+  const clip=css.match(/\.orb-clip\s*\{([^}]*)\}/);
+  const spacer=css.match(/\.orb-spacer\s*\{([^}]*)\}/);
+  assert.ok(clip,"fixed clip wrapper rule exists");
+  assert.ok(spacer,"in-flow spacer rule exists");
+  assert.match(clip[1],/position\s*:\s*fixed/);
+  assert.match(clip[1],/overflow\s*:\s*hidden/);
+  assert.match(clip[1],/pointer-events\s*:\s*none/);
+  assert.match(spacer[1],/flex\s*:\s*0 0 auto/);
 });
 
 test("shader arrival replaces canvas flight and resolves the rendered assistant logo",()=>{

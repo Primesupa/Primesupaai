@@ -60,7 +60,10 @@ let activeOrbRenderer=null;
 let activeOrbUsedForTurn=false;
 let sharedOrbCanvas=null;
 let activeOrbStage=null;
+let activeOrbSpacer=null;
+let activeOrbClip=null;
 let activeOrbVisual=null;
+let activeOrbFollowFrame=0;
 let activeOrbPending=null;
 let activeOrbStatusNode=null;
 let activeOrbLiveStatus=null;
@@ -114,10 +117,32 @@ function createOrbCoreGlow(){
   return glow;
 }
 function updateOrbStageSize(){
-  if(!activeOrbStage||!window.PrimesupaOrb?.computeOrbStageSize)return;
+  if(!activeOrbSpacer||!activeOrbClip||!sharedOrbCanvas)return;
+  const host=activeOrbSpacer.getBoundingClientRect();
+  const viewport=messages.getBoundingClientRect();
   const mobile=window.matchMedia("(max-width:760px)").matches;
-  const size=window.PrimesupaOrb.computeOrbStageSize(window.innerWidth,window.innerHeight,mobile);
-  activeOrbStage.style.setProperty("--orb-stage-size",size+"px");
+  const size=window.PrimesupaOrbLayout?.orbSizeForHost(host,window.innerWidth,mobile)||0;
+  activeOrbSpacer.style.setProperty("--orb-size",size+"px");
+  activeOrbClip.style.left=viewport.left+"px";
+  activeOrbClip.style.top=viewport.top+"px";
+  activeOrbClip.style.width=viewport.width+"px";
+  activeOrbClip.style.height=viewport.height+"px";
+  const left=host.left+host.width/2-viewport.left-size/2;
+  const top=host.top+host.height/2-viewport.top-size/2;
+  sharedOrbCanvas.style.left=left+"px";
+  sharedOrbCanvas.style.top=top+"px";
+  sharedOrbCanvas.style.width=size+"px";
+  sharedOrbCanvas.style.height=size+"px";
+  const glow=activeOrbClip.querySelector(".orb-core-glow");
+  if(glow){
+    glow.style.left=left+"px";glow.style.top=top+"px";
+    glow.style.width=size+"px";glow.style.height=size+"px";
+  }
+}
+function followOrbSpacer(){
+  if(!activeOrbStage)return;
+  updateOrbStageSize();
+  activeOrbFollowFrame=window.requestAnimationFrame(followOrbSpacer);
 }
 function updateOrbStatus(message){
   if(activeOrbStatusNode)activeOrbStatusNode.textContent=message;
@@ -127,27 +152,30 @@ function updateOrbStatus(message){
 }
 function mountStaticThinkingOrb(){
   if(!activeOrbPending||activeOrbFallback)return;
+  const spacer=document.createElement("div");spacer.className="orb-spacer orb-spacer--static";
+  spacer.setAttribute("aria-hidden","true");spacer.style.height="96px";
   const fallback=document.createElement("div");fallback.className="orb-fallback";
   const dot=document.createElement("span");dot.className="orb-fallback-dot";
   dot.setAttribute("aria-hidden","true");
   const status=document.createElement("span");status.className="orb-fallback-status";
-  status.setAttribute("role","status");status.setAttribute("aria-live","polite");
   status.textContent="Understanding your request…";
-  fallback.append(dot,status);activeOrbPending.append(fallback);
-  activeOrbFallback=fallback;activeOrbStatusNode=status;
+  fallback.append(dot,status);spacer.append(fallback);messages.append(spacer);
+  activeOrbSpacer=spacer;activeOrbFallback=fallback;activeOrbStatusNode=status;
+  const live=document.createElement("span");live.className="orb-live-status";
+  live.setAttribute("role","status");live.setAttribute("aria-live","polite");
+  live.textContent=status.textContent;activeOrbPending.append(live);activeOrbLiveStatus=live;
 }
 function mountThinkingOrbStage(){
   if(!activeOrbPending||activeOrbStage)return false;
-  const stage=document.createElement("div");stage.className="orb-stage orb-stage--large";
-  stage.setAttribute("aria-hidden","true");
-  const visual=document.createElement("div");visual.className="orb-visual";
+  const spacer=document.createElement("div");spacer.className="orb-spacer";
+  spacer.setAttribute("aria-hidden","true");
   const status=document.createElement("span");status.className="orb-status";
-  status.textContent="Understanding your request…";
-  const canvas=ensureOrbCanvas();
-  visual.append(status);
-  stage.append(createOrbCoreGlow(),canvas,visual);
-  conversation.append(stage);
-  activeOrbStage=stage;activeOrbVisual=visual;activeOrbStatusNode=status;
+  status.textContent="Understanding your request…";spacer.append(status);messages.append(spacer);
+  const stage=document.createElement("div");stage.className="orb-clip";
+  stage.setAttribute("aria-hidden","true");
+  const canvas=ensureOrbCanvas();stage.append(createOrbCoreGlow(),canvas);document.body.append(stage);
+  activeOrbSpacer=spacer;activeOrbStage=stage;activeOrbClip=stage;
+  activeOrbVisual=spacer;activeOrbStatusNode=status;
   const live=document.createElement("span");live.className="orb-live-status";
   live.setAttribute("role","status");live.setAttribute("aria-live","polite");
   live.textContent=status.textContent;activeOrbPending.append(live);activeOrbLiveStatus=live;
@@ -160,16 +188,17 @@ function mountThinkingOrbStage(){
     });
   }catch(_){activeOrbRenderer=null;}
   if(!activeOrbRenderer?.available){
-    activeOrbRenderer?.dispose?.();activeOrbRenderer=null;stage.remove();live.remove();
+    activeOrbRenderer?.dispose?.();activeOrbRenderer=null;stage.remove();spacer.remove();live.remove();
     window.removeEventListener("resize",activeOrbResizeHandler);activeOrbResizeHandler=null;
-    activeOrbStage=null;activeOrbVisual=null;activeOrbLiveStatus=null;
+    activeOrbStage=null;activeOrbClip=null;activeOrbSpacer=null;activeOrbVisual=null;activeOrbLiveStatus=null;
     sharedOrbCanvas?.remove();mountStaticThinkingOrb();return false;
   }
   activeOrbUsedForTurn=true;canvas.classList.add("is-active");activeOrbRenderer.start();
   canvas.animate([{opacity:0},{opacity:1}],
     {duration:350,easing:"cubic-bezier(.16,1,.3,1)",fill:"both"});
-  status.animate([{transform:"translateY(7px)",opacity:0},{transform:"translateY(0)",opacity:1}],
+  status.animate([{transform:"translate(-50%,7px)",opacity:0},{transform:"translate(-50%,0)",opacity:1}],
     {duration:350,easing:"ease-out",fill:"both"});
+  activeOrbFollowFrame=window.requestAnimationFrame(followOrbSpacer);
   return true;
 }
 function stopThinkingOrb(){
@@ -190,12 +219,16 @@ function stopThinkingOrb(){
     listeners
   });
   activeOrbExitFrame=0;
+  if(activeOrbFollowFrame)window.cancelAnimationFrame(activeOrbFollowFrame);
+  activeOrbFollowFrame=0;
   activeOrbResizeHandler=null;
   activeOrbRenderer=null;
   sharedOrbCanvas?.classList.remove("is-active");
   sharedOrbCanvas?.remove();
   activeOrbFallback?.remove();
   activeOrbLiveStatus?.remove();
+  activeOrbSpacer?.remove();activeOrbClip?.remove();
+  activeOrbSpacer=null;activeOrbClip=null;
   activeOrbStage=null;activeOrbVisual=null;activeOrbPending=null;
   activeOrbStatusNode=null;activeOrbLiveStatus=null;activeOrbFallback=null;
   activeOrbExitMessage=null;activeOrbExitMeta=null;activeOrbExitFallback=false;
@@ -330,13 +363,15 @@ function refreshThinkingOrbPreference(){
     if(activeOrbStage){
       activeOrbRenderer?.stop();activeOrbRenderer?.dispose();activeOrbRenderer=null;
       if(activeOrbResizeHandler){window.removeEventListener("resize",activeOrbResizeHandler);activeOrbResizeHandler=null;}
-      activeOrbStage.remove();activeOrbStage=null;activeOrbVisual=null;
+      if(activeOrbFollowFrame)window.cancelAnimationFrame(activeOrbFollowFrame);activeOrbFollowFrame=0;
+      activeOrbStage.remove();activeOrbStage=null;activeOrbClip=null;activeOrbVisual=null;
+      activeOrbSpacer?.remove();activeOrbSpacer=null;
       activeOrbLiveStatus?.remove();activeOrbLiveStatus=null;sharedOrbCanvas?.remove();
       activeOrbStatusNode=null;
     }
     mountStaticThinkingOrb();
   }else if(!activeOrbStage){
-    activeOrbFallback?.remove();activeOrbFallback=null;activeOrbStatusNode=null;
+    activeOrbFallback?.remove();activeOrbFallback=null;activeOrbSpacer?.remove();activeOrbSpacer=null;activeOrbStatusNode=null;
     mountThinkingOrbStage();
   }else if(activeOrbRenderer)activeOrbRenderer.setTheme(root.dataset.theme==="light");
 }
@@ -1432,13 +1467,13 @@ async function submit(text, attachmentOverride = null) {
   let imageGenerationPanel = isImageCreationRequest(messageText) && !hasPdf
     ? createImageGenerationPanel(messageText, retryImageGeneration) : null;
   pending.innerHTML = '<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark.svg" alt=""><span>Primesupa</span><span class="thinking-label">Thinking</span></div><div class="thinking"><i></i><i></i><i></i><span>Thinking through your question…</span></div>';
-  startThinkingOrb(pending);
   if (imageGenerationPanel) {
     pending.querySelector(".thinking")?.remove();
     pending.querySelector(".thinking-label").textContent = "Image Studio";
     pending.append(imageGenerationPanel.element);
   }
   messages.append(pending);
+  startThinkingOrb(pending);
   messages.classList.add("is-generating");
   refreshAssistantToolbarStates();
   scrollMessagesToBottom();
