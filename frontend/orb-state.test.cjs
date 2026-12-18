@@ -1,6 +1,8 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
 const {createState,transition,phaseText,tick,isActive}=require("./orb-state.js");
+const {cleanupOrbExit}=require("./orb.js");
+const fs=require("node:fs"),path=require("node:path");
 const ev=(s,type,extra={},t=100)=>transition(s,{type,...extra},t);
 test("complete thinking-to-image state machine sequence",()=>{
  let s=createState();s=ev(s,"START",{},0);assert.equal(s.status,"thinking");
@@ -36,4 +38,37 @@ test("failure and cancel terminate active work cleanly",()=>{
 test("invalid transitions are ignored and settings flags persist across starts",()=>{
  let s=createState({background:"off",reducedMotion:true});s=ev(s,"IMAGE_START");assert.equal(s.status,"idle");
  s=ev(s,"START");assert.equal(s.background,"off");assert.equal(s.reducedMotion,true);
+});
+
+test("done, failed, cancelled and chat switch always clear and detach the orb",()=>{
+ const terminalEvents=["COMPLETE","FAIL","CANCEL","CHAT_SWITCH"];
+ for(const event of terminalEvents){
+  let s=ev(createState(),"START",{},0);
+  if(event==="COMPLETE")s=ev(s,"COMPLETE");
+  else s=ev(s,event);
+  assert.equal(isActive(s),false,event+" must leave the active state");
+  let raf=41,removed=false,cleared=0;
+  const classes=new Set(["is-active"]);
+  const canvas={hidden:false,classList:{remove(name){classes.delete(name);}},
+   style:{visibility:"visible"},remove(){removed=true;}};
+  cleanupOrbExit({frameId:raf,cancelFrame:id=>{if(id===raf)raf=0;},
+   renderer:{stop(){},clear(){cleared++;},dispose(){}},canvas,
+   status:{remove(){}},stage:{remove(){}}});
+  assert.equal(raf,0,event+" must cancel rAF");
+  assert.equal(canvas.hidden,true,event+" must hide canvas");
+  assert.equal(canvas.style.visibility,"hidden");
+  assert.equal(classes.has("is-active"),false);
+  assert.equal(removed,true,event+" must detach canvas");
+  assert.equal(cleared,1,event+" must clear GL");
+ }
+});
+test("idle state cannot retain an active canvas class in any terminal cleanup path",()=>{
+ const source=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
+ const orbSource=fs.readFileSync(path.join(__dirname,"orb.js"),"utf8");
+ assert.match(orbSource,/classList\?\.remove\("is-active"\)/);
+ const stop=source.slice(source.indexOf("function stopThinkingOrb"),source.indexOf("function startThinkingOrb"));
+ assert.match(stop,/cleanupOrbExit/);
+ assert.match(stop,/remove\("is-active"\)/);
+ const open=source.slice(source.indexOf("async function openSavedChat"),source.indexOf("const commandPalette"));
+ assert.match(open,/stopThinkingOrb\(\)/,"switching chats must stop the previous orb before replacing messages");
 });

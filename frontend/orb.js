@@ -348,10 +348,13 @@ void main() {
     if (canvas) {
       canvas.getAnimations?.().forEach(animation => animation.cancel());
       canvas.hidden = true;
+      canvas.classList?.remove("is-active");
       if (canvas.style) {
+        canvas.style.visibility = "hidden";
         canvas.style.transform = "";
         canvas.style.opacity = "";
       }
+      canvas.remove?.();
     }
     options.status?.remove?.();
     options.stage?.remove?.();

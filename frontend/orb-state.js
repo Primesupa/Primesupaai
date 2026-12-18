@@ -57,7 +57,8 @@
       return Object.freeze({...state,pulse:state.pulse+1,updatedAt:time});
     }
     const target=({IMAGE_START:"imageStage",MORPH_COMPLETE:"hold",IMAGE_READY:"dissolve",
-      REVEAL_COMPLETE:"done",TEXT_START:"writing",COMPLETE:"done",FAIL:"failed",CANCEL:"cancelled"})[type];
+      REVEAL_COMPLETE:"done",TEXT_START:"writing",COMPLETE:"done",FAIL:"failed",
+      CANCEL:"cancelled",CHAT_SWITCH:"cancelled"})[type];
     if(!target)return state;
     if(!(ALLOWED[state.status]||[]).includes(target))return state;
     return Object.freeze({...state,status:target,phase:"",error:type==="FAIL"?(String(event.message||"").slice(0,240)||"Generation failed"):null,updatedAt:time});

@@ -2165,6 +2165,7 @@ async function openSavedChat(id) {
   document.title = activeChatTitle + " · Primesupa";
   setChatMode(chat.mode, false);
   stopAssistantSpeech();
+  stopThinkingOrb();
   conversationHistory = Array.isArray(chat.history) ? chat.history.slice(-100).map(item => ({
     ...item, messageId: item.messageId || crypto.randomUUID(), timestamp: item.timestamp || Date.now()
   })) : [];

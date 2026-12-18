@@ -114,6 +114,8 @@ test("arrival cleanup cancels RAF, clears mock GL and releases all nodes/listene
   const g=mock(),c=canvas(g);
   c.style={transform:"translate3d(20px,20px,0) scale(.08)",opacity:"0"};
   c.hidden=false;c.getAnimations=()=>[{cancel(){c.animationCancelled=true;}}];
+  const classes=new Set(["is-active"]);
+  c.classList={remove(name){classes.delete(name);},contains(name){return classes.has(name);}};
   c.remove=()=>{c.removed=true;};
   let statusRemoved=false,stageRemoved=false,externalRemoved=false;
   const target={removeEventListener:(name)=>{if(name==="resize")externalRemoved=true;}};
@@ -128,6 +130,9 @@ test("arrival cleanup cancels RAF, clears mock GL and releases all nodes/listene
     assert.ok(cancelled.includes(17));
     assert.ok(cancelled.includes(23));
     assert.equal(c.hidden,true);
+    assert.equal(c.style.visibility,"hidden");
+    assert.equal(c.classList.contains("is-active"),false);
+    assert.equal(c.removed,true);
     assert.equal(c.style.transform,"");
     assert.equal(c.style.opacity,"");
     assert.equal(c.animationCancelled,true);
