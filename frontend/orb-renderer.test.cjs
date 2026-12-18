@@ -219,3 +219,10 @@ test("finish waits for answer reveal, collapses spacer, pauses off-screen and at
  assert.match(css,/transition:height \.4s ease/);
  assert.match(css,/overflow-anchor:none/);
 });
+
+test("spacer scroll compensation never clamps a negative target and arrival keeps the pending header reference",()=>{
+ const fs=require("node:fs"),path=require("node:path");
+ const app=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
+ assert.match(app,/if\(nextScrollTop>=0\)messages\.scrollTop=nextScrollTop/);
+ assert.match(app,/activeOrbPendingHeader=pending/);
+});

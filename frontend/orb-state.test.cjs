@@ -94,3 +94,13 @@ test("spacer lifecycle is connected to active turns and terminal cleanup",()=>{
  assert.match(stop,/collapseOrbSpacer\(options\.collapseSpacer===false\)/);
  assert.match(collapse,/activeOrbSpacerCollapseTimer/);
 });
+
+test("arrival retains its header for overlap checks without keeping the turn pending",()=>{
+ const source=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
+ const finish=source.slice(source.indexOf("function finishThinkingOrb"),source.indexOf("function failThinkingOrb"));
+ const stop=source.slice(source.indexOf("function stopThinkingOrb"),source.indexOf("function startThinkingOrb"));
+ assert.match(source,/activeOrbPendingHeader/);
+ assert.match(finish,/activeOrbPending=null/);
+ assert.match(stop,/activeOrbPendingHeader=null/);
+ assert.match(source,/const candidates=\[activeOrbUserMessage,activeOrbPendingHeader/);
+});

@@ -70,6 +70,7 @@ let activeOrbDimmedMessages=[];
 let activeOrbPromptScrollFrame=0;
 let activeOrbPromptScrollCleanup=null;
 let activeOrbSpacerLifecycle=null;
+let activeOrbPendingHeader=null;
 let activeOrbSpacerCollapseTimer=0;
 let activeOrbCollapsingSpacer=null;
 let activeOrbExitRevealTimer=0;
@@ -347,7 +348,8 @@ function collapseOrbSpacer(immediate=false){
     spacer.remove();activeOrbCollapsingSpacer=null;activeOrbSpacerCollapseTimer=0;
     if(!activeOrbManualScroll&&anchor?.isConnected&&Number.isFinite(anchorTop)){
       const delta=anchor.getBoundingClientRect().top-anchorTop;
-      messages.scrollTop+=delta;
+      const nextScrollTop=messages.scrollTop+delta;
+      if(nextScrollTop>=0)messages.scrollTop=nextScrollTop;
     }
     messages.classList.remove("orb-layout-active");
     removeOrbManualScrollTracking();
@@ -365,6 +367,7 @@ function stopThinkingOrb(options={}){
   if(activeOrbExitRevealTimer)window.clearTimeout(activeOrbExitRevealTimer);
   activeOrbExitRevealTimer=0;
   activeOrbPending?.classList.remove("has-thinking-orb");
+  activeOrbPendingHeader?.classList.remove("has-thinking-orb");
   activeOrbExitMeta?.classList.remove("is-orb-arrival");
   const listeners=activeOrbResizeHandler
     ? [{target:window,type:"resize",handler:activeOrbResizeHandler}]
@@ -396,7 +399,7 @@ function stopThinkingOrb(options={}){
   collapseOrbSpacer(options.collapseSpacer===false);
   activeOrbClip?.remove();
   activeOrbClip=null;
-  activeOrbStage=null;activeOrbVisual=null;activeOrbPending=null;
+  activeOrbStage=null;activeOrbVisual=null;activeOrbPending=null;activeOrbPendingHeader=null;
   activeOrbStatusNode=null;activeOrbLiveStatus=null;activeOrbFallback=null;
   activeOrbExitMessage=null;activeOrbExitMeta=null;activeOrbExitFallback=false;
   activeOrbExitRevealStarted=false;activeOrbExitStart=0;
@@ -414,7 +417,7 @@ function startThinkingOrb(pending,userMessage){
   messages.addEventListener("touchstart",activeOrbManualScrollHandler,{passive:true});
   messages.addEventListener("pointerdown",activeOrbManualScrollHandler,{passive:true});
   messages.addEventListener("keydown",activeOrbManualScrollHandler);
-  activeOrbPending=pending;activeOrbUserMessage=userMessage||pending.previousElementSibling;
+  activeOrbPending=pending;activeOrbPendingHeader=pending;activeOrbUserMessage=userMessage||pending.previousElementSibling;
   scrollPromptToTop(activeOrbUserMessage);
   pending.classList.add("has-thinking-orb");
   pending.querySelector(".thinking")?.remove();activeOrbUsedForTurn=false;
@@ -451,6 +454,7 @@ function finishThinkingOrb(message,mark){
   activeOrbPending?.classList.remove("has-thinking-orb");
   activeOrbLiveStatus?.remove();
   activeOrbLiveStatus=null;
+  activeOrbPending=null;
   if(!activeOrbRenderer||!sharedOrbCanvas||!activeOrbStage||!orbMotionAllowed()){
     activeOrbExitRevealTimer=window.setTimeout(()=>{
       revealAssistantAnswer(message);
