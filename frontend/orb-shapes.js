@@ -129,7 +129,8 @@
     if(!text||text.length>12000)return false;
     const action=/\b(create|generate|make|build|shape|morph|turn|transform|render|design)\b|\b(cr[eé]e|g[eé]n[eè]re|fabrique|r[eé]alise)\b|(?:أنشئ|اصنع|ارسم|ولّد|حوّل|حول)/i;
     const orb=/\b(orbs?|particle\s+orbs?|living\s+orb|orb\s+particles?)\b|(?:الأجرام|الكرة\s+الجسيمية|الأجرام\s+الجسيمية)/i;
-    return action.test(text)&&orb.test(text);
+    const visual=/\b(image|pic(?:ture)?s?|photo|photograph|illustration|drawing|sketch|painting|artwork|wallpaper|poster|avatar|logo|temple|house|home|car|vehicle|whale|dolphin|fish|cat|dog|bird|dragon|castle|tree|flower|chair|table|robot|spaceship|airplane|plane|boat|ship|mountain|island|building|tower|bridge|statue|person|human|character)\b|(?:صورة|تصميم|رسم|معبد|بيت|منزل|سيارة|حوت|قطة|كلب|طائر|تنين|قلعة|شجرة|زهرة|جسر|تمثال)/i;
+    return action.test(text)&&(orb.test(text)||visual.test(text));
   }
   function imageAspectRatioForPrompt(prompt){
     const text=String(prompt||"").toLowerCase().replace(/\s+/g," ");

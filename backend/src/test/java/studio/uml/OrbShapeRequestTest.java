@@ -14,7 +14,10 @@ class OrbShapeRequestTest {
         assertTrue(OrbShapeRequest.matches("أنشئ شكلا باستخدام الكرة الجسيمية"));
     }
     @Test void doesNotCaptureOrdinaryImageRequestsOrOrbQuestions() {
-        assertFalse(OrbShapeRequest.matches("Generate me a picture of a temple"));
+        assertTrue(OrbShapeRequest.matches("Generate me a picture of a temple"));
+        assertTrue(OrbShapeRequest.matches("Generate me a whale"));
+        assertTrue(OrbShapeRequest.matches("Generate a temple"));
+        assertFalse(OrbShapeRequest.matches("Generate a UML class diagram"));
         assertFalse(OrbShapeRequest.matches("What are orbs?"));
         assertFalse(OrbShapeRequest.matches("Create a temple"));
         assertFalse(OrbShapeRequest.matches(null));
