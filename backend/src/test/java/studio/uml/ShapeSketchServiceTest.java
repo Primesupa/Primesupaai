@@ -77,6 +77,16 @@ class ShapeSketchServiceTest {
         assertNull(ShapeSketchService.validateSpec(""));
         assertNull(ShapeSketchService.validateSpec("   "));
     }
+    @Test void nullTransportResultIsNotMisclassifiedAsParseFailure() throws Exception {
+        var original = System.out;
+        var bytes = new java.io.ByteArrayOutputStream();
+        try (var capture = new java.io.PrintStream(bytes, true, java.nio.charset.StandardCharsets.UTF_8)) {
+            System.setOut(capture);
+            var service = new ShapeSketchService(prompt -> null, () -> false);
+            assertNull(service.sketch("private prompt"));
+        } finally { System.setOut(original); }
+        assertEquals("", bytes.toString(java.nio.charset.StandardCharsets.UTF_8));
+    }
     @Test void rejectsNonJsonModelOutput() {
         assertNull(ShapeSketchService.validateSpec("Here is your JSON: not JSON"));
     }

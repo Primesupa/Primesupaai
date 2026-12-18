@@ -7,6 +7,8 @@ import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -534,4 +536,22 @@ class GeminiClientTest {
             assertEquals(3, schema.path("properties").path("primitives").path("items").path("properties").path("pos").path("maxItems").asInt());
         } finally { server.stop(0); }
     }
+    @Test
+    void sketchRateLimitLogsOnlyTheSanitizedCategory() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1beta/models/gemini-test:generateContent", exchange -> { exchange.sendResponseHeaders(429, -1); exchange.close(); });
+        server.start();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        PrintStream original = System.out;
+        try {
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/models/";
+            GeminiClient client = new GeminiClient("test-key", "gemini-test", HttpClient.newHttpClient(), endpoint);
+            try (PrintStream capture = new PrintStream(bytes, true, StandardCharsets.UTF_8)) {
+                System.setOut(capture);
+                assertNull(client.generateShapeSketch("private image prompt"));
+            }
+            assertEquals("SKETCH_HTTP_429" + System.lineSeparator(), bytes.toString(StandardCharsets.UTF_8));
+        } finally { System.setOut(original); server.stop(0); }
+    }
+
 }

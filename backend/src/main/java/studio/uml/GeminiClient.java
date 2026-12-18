@@ -363,15 +363,19 @@ public final class GeminiClient {
             if (response.statusCode() >= 500 && response.statusCode() <= 599) {
                 System.out.println("SKETCH_HTTP_5XX"); return null;
             }
-            if (response.statusCode() < 200 || response.statusCode() >= 300) return null;
-            JsonNode parts = JSON.readTree(response.body()).path("candidates").path(0).path("content").path("parts");
-            if (!parts.isArray()) return null;
+            if (response.statusCode() < 200 || response.statusCode() >= 300) { System.out.println("SKETCH_INVALID"); return null; }
+            JsonNode responseJson;
+            try { responseJson = JSON.readTree(response.body()); }
+            catch (Exception malformed) { System.out.println("SKETCH_PARSE"); return null; }
+            JsonNode parts = responseJson.path("candidates").path(0).path("content").path("parts");
+            if (!parts.isArray()) { System.out.println("SKETCH_PARSE"); return null; }
             StringBuilder output = new StringBuilder();
             for (JsonNode part : parts) if (part.hasNonNull("text")) output.append(part.path("text").asText());
-            return output.isEmpty() ? null : output.toString();
+            if (output.isEmpty()) { System.out.println("SKETCH_PARSE"); return null; }
+            return output.toString();
         } catch (HttpTimeoutException timeout) {
             System.out.println("SKETCH_TIMEOUT"); return null;
-        } catch (Exception ignored) { return null; }
+        } catch (Exception ignored) { System.out.println("SKETCH_INVALID"); return null; }
     }
 
     public String transcribeAudio(byte[] audio, String mimeType) throws Exception {

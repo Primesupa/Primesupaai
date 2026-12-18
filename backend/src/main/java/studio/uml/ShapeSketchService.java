@@ -53,12 +53,13 @@ final class ShapeSketchService {
         try { key = sha256(prompt); } catch (Exception unavailable) { return null; }
         Entry hit = cache.get(key);
         if (hit != null) {
-            if (hit.expiresAt() > now) return hit.sketch().deepCopy();
+            if (hit.expiresAt() > now) { System.out.println("SKETCH_OK"); return hit.sketch().deepCopy(); }
             cache.remove(key);
         }
         try {
             String output = generator.generate(prompt);
-            if (output == null || output.isBlank()) { System.out.println("SKETCH_PARSE"); return null; }
+            if (output == null) return null;
+            if (output.isBlank()) { System.out.println("SKETCH_PARSE"); return null; }
             JsonNode parsed = parseFirstObject(output);
             if (parsed == null) { System.out.println("SKETCH_PARSE"); return null; }
             ObjectNode validated = validateSpec(parsed);
