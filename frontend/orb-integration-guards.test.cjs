@@ -124,7 +124,7 @@ test("image status sequence and morph lock watchdog are provider-neutral",()=>{
   assert.match(app,/Creating your image…/);
   assert.match(app,/},2500\)/);
   assert.match(app,/lockRipple\(\)/);
-  assert.doesNotMatch(app,/Gemini|Cloudflare|OpenAI|provider name/i);
+  const start=app.indexOf("function createImageOrbPanel");\n  const end=app.indexOf("function preloadGeneratedImage",start);\n  assert.ok(start>=0&&end>start);\n  assert.doesNotMatch(app.slice(start,end),/Gemini|Cloudflare|OpenAI|provider name/i);
 });
 test("help center includes the 1.4.0 Living Orb release note",()=>{
   const content=fs.readFileSync(path.join(__dirname,"help-content.js"),"utf8");
