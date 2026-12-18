@@ -42,6 +42,7 @@ class ShapeSketchServiceTest {
     @Test void rejectsNonFiniteAndMalformedNumbers() {
         assertNull(ShapeSketchService.validateSpec(VALID.replace("[0,0,0]", "[NaN,0,0]")));
         assertNull(ShapeSketchService.validateSpec(VALID.replace("[0,0,0]", "[1e9999,0,0]")));
+        assertNull(ShapeSketchService.validateSpec(VALID.replace("[0,0,0]", "[Infinity,0,0]")));
     }
 
     @Test void clampsFiniteNumbersToSafeRanges() throws Exception {
@@ -154,3 +155,22 @@ class ShapeSketchServiceTest {
         }
     }
 }
+
+    @Test void promptAndGeneratedContentAreNeverWrittenToLogs() throws Exception {
+        String prompt = "private-user-prompt-never-log-8f31";
+        java.io.ByteArrayOutputStream captured = new java.io.ByteArrayOutputStream();
+        java.io.PrintStream previousOut = System.out;
+        java.io.PrintStream previousErr = System.err;
+        try (java.io.PrintStream sink = new java.io.PrintStream(captured, true, java.nio.charset.StandardCharsets.UTF_8)) {
+            System.setOut(sink);
+            System.setErr(sink);
+            ShapeSketchService service = new ShapeSketchService(value -> VALID, () -> false);
+            assertNotNull(service.sketch(prompt));
+        } finally {
+            System.setOut(previousOut);
+            System.setErr(previousErr);
+        }
+        String logs = captured.toString(java.nio.charset.StandardCharsets.UTF_8);
+        assertFalse(logs.contains(prompt));
+        assertFalse(logs.contains("D45A2A"));
+    }
