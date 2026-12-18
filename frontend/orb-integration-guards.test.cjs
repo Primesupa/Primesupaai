@@ -108,3 +108,29 @@ test("image reveal and cleanup preserve the slot until the image is promoted",()
   assert.match(app,/sharedOrbCanvas\?\.remove\(\)/);
   assert.match(app,/activeImageOrbPanel=null;imagePanel\?\.dispose/);
 });
+
+test("Living Orb polish keeps emissive rim, six-percent dust and breathing active",()=>{
+  const shapes=fs.readFileSync(path.join(__dirname,"orb-shapes.js"),"utf8");
+  assert.match(js,/vec3 emissiveRim = gradient \* fresnelRim/);
+  assert.match(js,/1\.0 \+ 0\.02 \* sin\(uTime \* 1\.7\)/);
+  assert.match(shapes,/Math\.round\(count\*\.06\)/);
+  assert.match(js,/float shimmer = .*0\.012/);
+  assert.match(js,/float noiseFade = 1\.0 - uMorph \* 0\.985/);
+});
+test("image status sequence and morph lock watchdog are provider-neutral",()=>{
+  const app=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
+  assert.match(app,/Understanding your request…/);
+  assert.match(app,/Shaping a /);
+  assert.match(app,/Creating your image…/);
+  assert.match(app,/},2500\)/);
+  assert.match(app,/lockRipple\(\)/);
+  assert.doesNotMatch(app,/Gemini|Cloudflare|OpenAI|provider name/i);
+});
+test("help center includes the 1.4.0 Living Orb release note",()=>{
+  const content=fs.readFileSync(path.join(__dirname,"help-content.js"),"utf8");
+  const help=fs.readFileSync(path.join(__dirname,"help.html"),"utf8");
+  assert.match(content,/2026-12-18/);
+  assert.match(content,/Living Orb image creation/);
+  assert.match(content,/point-cloud silhouette/);
+  assert.match(help,/help-content\.js\?v=1\.4\.0/);
+});

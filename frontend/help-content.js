@@ -156,6 +156,11 @@ window.PRIMESUPA_HELP_CONTENT = {
     ]}
   ],
   releaseNotes: [
+    {date:"2026-12-18",title:"Living Orb image creation",items:[
+      "Image requests can now form a softly glowing point-cloud silhouette of the subject before it dissolves into the finished image.",
+      "The image is revealed in the same reserved space, with the usual image actions appearing after the transition.",
+      "When reduced motion is enabled or WebGL2 is unavailable, image creation keeps the familiar progress card. Shape previews are optional and do not affect image generation."
+    ]},
     {date:"2026-12-17",title:"Clearer sign-in fields",items:["Field labels stay visible and move smoothly as you focus or complete each field."]},
     {date:"2026-12-17",title:"A calmer sign-in experience",items:["The sign-in and sign-up screens now share a refined, responsive layout with clearer fields and provider actions."]},
     {date:"2026-12-17",title:"Clearer provider sign-in",items:[

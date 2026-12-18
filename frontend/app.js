@@ -261,7 +261,7 @@ function mountThinkingOrbStage(imagePanel=null){
   else spacer.className="orb-spacer";
   spacer.setAttribute("aria-hidden","true");
   const status=document.createElement("span");status.className="orb-status";
-  status.textContent=imagePanel?"Creating your image…":"Understanding your request…";
+  status.textContent=imagePanel?"Understanding your request…":"Understanding your request…";
   spacer.append(status);if(!imagePanel)messages.append(spacer);
   const stage=document.createElement("div");stage.className="orb-clip";
   stage.setAttribute("aria-hidden","true");
@@ -1645,13 +1645,18 @@ function createImageOrbPanel(prompt,onRetry,pending){
   const element=document.createElement("div");element.className="image-orb-slot";
   element.style.aspectRatio=window.PrimesupaOrbShapes.imageAspectRatioForPrompt(prompt);
   const aborter=new AbortController();
-  let morphController=null,failed=false,disposed=false,timedOut=false,stage="waiting";
+  let morphController=null,rendererRef=null,failed=false,disposed=false,timedOut=false,stage="waiting",lockGuard=0,pulseFrame=0;
   const timeout=window.setTimeout(()=>{timedOut=true;aborter.abort();},90000);
   const arrival=window.PrimesupaOrbShapes.createImageArrivalGate(sketch=>{
     if(!morphController||failed||disposed||stage!=="waiting")return;
     stage="morphing";
     const label=String(sketch.label||"image").slice(0,40);
     updateOrbStatus("Shaping a "+label+"…");
+    lockGuard=window.setTimeout(()=>{
+      if(stage==="morphing"&&!failed&&!disposed){
+        stage="holding";morphController.hold();updateOrbStatus("Creating your image…");lockRipple();
+      }
+    },2500);
     let safeSketch=sketch;
     if(root.dataset.theme==="light"){
       safeSketch={...sketch,primitives:sketch.primitives.map(primitive=>{
@@ -1661,21 +1666,36 @@ function createImageOrbPanel(prompt,onRetry,pending){
       })};
     }
     morphController.morphToSketch(safeSketch).then(complete=>{
-      if(complete&&!failed&&!disposed&&stage==="morphing"){stage="holding";morphController.hold();}
+      if(lockGuard)window.clearTimeout(lockGuard);lockGuard=0;
+      if(complete&&!failed&&!disposed&&stage==="morphing"){
+        stage="holding";morphController.hold();updateOrbStatus("Creating your image…");lockRipple();
+      }
     });
   });
+  function lockRipple(){
+    if(!rendererRef?.setPulse)return;
+    if(pulseFrame)window.cancelAnimationFrame(pulseFrame);
+    const started=performance.now();
+    const animate=()=>{
+      const progress=Math.min(1,(performance.now()-started)/420);
+      rendererRef.setPulse(.7*(1-progress));
+      if(progress<1)pulseFrame=window.requestAnimationFrame(animate);else pulseFrame=0;
+    };
+    rendererRef.setPulse(.7);pulseFrame=window.requestAnimationFrame(animate);
+  }
   const api={
     element,signal:aborter.signal,
     get timedOut(){return timedOut;},
     attachRenderer(renderer){
       if(disposed||!renderer?.available)return false;
-      morphController=window.PrimesupaOrb.createShapeMorphController(renderer,window.PrimesupaOrbShapes,{seed:37});
+      rendererRef=renderer;morphController=window.PrimesupaOrb.createShapeMorphController(renderer,window.PrimesupaOrbShapes,{seed:37});
       return Boolean(morphController?.available);
     },
     acceptSketch(sketch){return arrival.sketchReady(sketch);},
+    setSketchUnavailable(){if(stage==="waiting"){updateOrbStatus("Creating your image…");stage="creating";}},
     reveal(image,onComplete){
       if(disposed||failed||!arrival.imageReady(image))return;
-      stage="revealing";window.clearTimeout(timeout);
+      stage="revealing";window.clearTimeout(timeout);if(lockGuard)window.clearTimeout(lockGuard);lockGuard=0;updateOrbStatus("Creating your image…");
       image.className="generation-loader-result";
       image.style.opacity="0";image.style.filter="blur(18px)";image.style.transform="scale(.98)";
       image.style.transition="opacity 800ms ease, filter 800ms ease, transform 800ms ease";
@@ -1706,7 +1726,7 @@ function createImageOrbPanel(prompt,onRetry,pending){
       stopThinkingOrb({reason:"finish"});
     },
     dispose(){
-      if(disposed)return;disposed=true;window.clearTimeout(timeout);
+      if(disposed)return;disposed=true;window.clearTimeout(timeout);if(lockGuard)window.clearTimeout(lockGuard);if(pulseFrame)window.cancelAnimationFrame(pulseFrame);rendererRef?.setPulse?.(0);
       if(!aborter.signal.aborted)aborter.abort();
       arrival.cleanup();morphController?.dispose?.();
     }
@@ -1771,7 +1791,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
   if(imageOrbPanel){
     const sketchPanel=imageOrbPanel;
     window.PrimesupaOrbShapes.requestShapeSketch(messageText,sketchPanel.signal)
-      .then(sketch=>{if(sketch)sketchPanel.acceptSketch(sketch);}).catch(()=>{});
+      .then(sketch=>{if(sketch)sketchPanel.acceptSketch(sketch);else sketchPanel.setSketchUnavailable();}).catch(()=>sketchPanel.setSketchUnavailable());
   }
   messages.classList.add("is-generating");
   refreshAssistantToolbarStates();

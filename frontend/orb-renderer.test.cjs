@@ -276,3 +276,21 @@ test("shape morph controller cancellation stops an in-flight morph",async()=>{
  const first=queue.shift();time+=250;first.cb(time);controller.cancel();
  assert.equal(await pending,false);assert.equal(queue.length,0);
 });
+
+test("holding cancels any in-flight morph and locks the target without stopping animation",async()=>{
+ const {createShapeMorphController}=require("./orb.js");
+ const shapes=require("./orb-shapes.js");
+ const calls=[];const renderer={available:true,pointCount:8,setTargets(){},setMorph:v=>calls.push(["m",v]),
+  setDissolve(){},setRotationSpeed(){},setPulse(){}};
+ let time=0,queue=[],id=0;
+ const controller=createShapeMorphController(renderer,shapes,{now:()=>time,
+  requestAnimationFrame:cb=>{queue.push({id:++id,cb});return id;},cancelAnimationFrame:n=>{queue=queue.filter(x=>x.id!==n);}});
+ const pending=controller.morphToSketch({label:"Temple",primitives:[{type:"box",pos:[0,0,0],size:[1,1,1],rot:[0,0,0],color:"#D45A2A"}]});
+ const first=queue.shift();time+=200;first.cb(time);
+ controller.hold();
+ assert.equal(await pending,false);
+ assert.equal(controller.morph,1);
+ assert.ok(calls.some(call=>call[0]==="m"&&call[1]===1));
+ assert.equal(queue.length,0);
+ controller.dispose();
+});

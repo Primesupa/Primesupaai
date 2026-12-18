@@ -127,7 +127,7 @@ void main() {
     sin(seed * 33.0 + uTime * 0.5)));
   position += dissolveDirection * uDissolve * (0.25 + seed * 0.65);
 
-  position = uRotation * position * (1.0 + 0.03 * sin(uTime * 3.77));
+  position = uRotation * position * (1.0 + 0.02 * sin(uTime * 1.7));
   float depth = 3.1 - position.z;
   vec2 screenPosition = vec2(
     position.x * uFocal / (uAspect * depth),
@@ -193,7 +193,8 @@ void main() {
     ? mix(yellow, magenta, diagonal * 2.0)
     : mix(magenta, blue, (diagonal - 0.5) * 2.0);
   float rimLight = 0.35 + fresnelRim * 1.25;
-  vec3 blobColor = gradient * rimLight;
+  vec3 emissiveRim = gradient * fresnelRim * 0.18;
+  vec3 blobColor = gradient * rimLight + emissiveRim;
 
   // Light mode uses saturated brand tones instead of pastel-tinted dark-mode hues.
   vec3 lightYellow = vec3(0.878, 0.659, 0.0);   // #E0A800
@@ -202,7 +203,7 @@ void main() {
   vec3 lightGradient = diagonal < 0.5
     ? mix(lightYellow, lightMagenta, diagonal * 2.0)
     : mix(lightMagenta, lightBlue, (diagonal - 0.5) * 2.0);
-  vec3 color = mix(blobColor, lightGradient * rimLight, uTheme);
+  vec3 color = mix(blobColor, lightGradient * rimLight + lightGradient * fresnelRim * 0.18, uTheme);
   float alpha = softEdge * vAlpha;
   outColor = vec4(color, alpha);
 }`;
@@ -437,7 +438,7 @@ void main() {
     }
     function hold(){
       if(disposed)return;
-      morph=1;renderer.setMorph(1);renderer.setRotationSpeed?.(.18);
+      cancelActive();morph=1;renderer.setMorph(1);renderer.setRotationSpeed?.(.18);
     }
     function relax(){
       if(disposed)return Promise.resolve(false);
