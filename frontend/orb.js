@@ -117,7 +117,7 @@ void main() {
     + slowNoise * uNoiseAmp * 1.65 * noiseFade);
 
   // Tiny deterministic time-bucketed shimmer; dissolve drifts particles outward.
-  float shimmer = (hashSeed(seed, floor(uTime * 8.0)) - 0.5) * 0.008;
+  float shimmer = (hashSeed(seed, floor(uTime * 8.0)) - 0.5) * 0.012;
   position += normalize(position) * shimmer;
   float ripple = sin(length(basePosition.xy) * 22.0 - uTime * 1.5);
   position += normal * ripple * uPulse * 0.018;
@@ -370,6 +370,85 @@ void main() {
     });
   }
 
+
+  function createShapeMorphController(renderer,shapes,options){
+    const config=options||{};
+    const available=!!(renderer&&renderer.available&&shapes&&typeof shapes.samplePrimitives==="function");
+    const noop=()=>Promise.resolve(false);
+    if(!available)return Object.freeze({available:false,morphToSketch:noop,hold(){},relax:noop,reveal:noop,cancel(){},dispose(){}});
+    const requestFrame=config.requestAnimationFrame||(typeof requestAnimationFrame==="function"?requestAnimationFrame.bind(globalThis):callback=>setTimeout(()=>callback(now()),16));
+    const cancelFrame=config.cancelAnimationFrame||(typeof cancelAnimationFrame==="function"?cancelAnimationFrame.bind(globalThis):clearTimeout);
+    const now=config.now||(typeof performance!=="undefined"&&performance.now?performance.now.bind(performance):Date.now);
+    const seed=Number(config.seed)||17;
+    let morph=0,dissolve=0,frame=null,run=0,resolveActive=null,disposed=false;
+    const ease=value=>value<.5?4*value*value*value:1-Math.pow(-2*value+2,3)/2;
+    function cancelActive(){
+      run++;
+      if(frame!==null){cancelFrame(frame);frame=null;}
+      if(resolveActive){const resolve=resolveActive;resolveActive=null;resolve(false);}
+    }
+    function animate(from,to,duration,setter){
+      cancelActive();
+      const token=run,start=now();
+      return new Promise(resolve=>{
+        resolveActive=resolve;
+        const tick=timestamp=>{
+          if(disposed||token!==run){if(resolveActive===resolve)resolveActive=null;resolve(false);return;}
+          const elapsed=Math.max(0,(Number.isFinite(timestamp)?timestamp:now())-start);
+          const progress=Math.max(0,Math.min(1,elapsed/duration));
+          const value=from+(to-from)*ease(progress);
+          setter(value);
+          if(progress>=1){frame=null;if(resolveActive===resolve)resolveActive=null;resolve(true);}
+          else frame=requestFrame(tick);
+        };
+        frame=requestFrame(tick);
+      });
+    }
+    function colorArray(colors){
+      const output=new Float32Array(colors.length*3);
+      for(let i=0;i<colors.length;i++){
+        const match=/^(#[0-9a-f]{6})(?::([0-9.]+))?$/i.exec(colors[i]);
+        if(!match)throw new TypeError("Invalid sampled orb colour");
+        const hex=match[1],gain=Math.max(.5,Math.min(1.5,Number(match[2]||1)));
+        for(let channel=0;channel<3;channel++){
+          output[i*3+channel]=Math.max(0,Math.min(1,
+            parseInt(hex.slice(1+channel*2,3+channel*2),16)/255*gain));
+        }
+      }
+      return output;
+    }
+    async function morphToSketch(sketch){
+      if(disposed)return false;
+      try{
+        shapes.validateSpec(sketch);
+        const sampled=shapes.samplePrimitives(sketch,renderer.pointCount,seed,{preserveOrder:true});
+        renderer.setTargets(sampled.positions.subarray(0,renderer.pointCount*3),colorArray(sampled.colors));
+      }catch(_){return false;}
+      cancelActive();
+      morph=0;dissolve=0;
+      renderer.setMorph(0);renderer.setDissolve(0);renderer.setRotationSpeed?.(.18);
+      return animate(0,1,1400,value=>{morph=value;renderer.setMorph(value);});
+    }
+    function hold(){
+      if(disposed)return;
+      morph=1;renderer.setMorph(1);renderer.setRotationSpeed?.(.18);
+    }
+    function relax(){
+      if(disposed)return Promise.resolve(false);
+      renderer.setDissolve(0);dissolve=0;
+      return animate(morph,0,600,value=>{morph=value;renderer.setMorph(value);});
+    }
+    function reveal(){
+      if(disposed)return Promise.resolve(false);
+      morph=1;renderer.setMorph(1);
+      return animate(dissolve,1,700,value=>{dissolve=value;renderer.setDissolve(value);});
+    }
+    function cancel(){cancelActive();}
+    function dispose(){cancelActive();disposed=true;}
+    return Object.freeze({available:true,morphToSketch,hold,relax,reveal,cancel,dispose,
+      get morph(){return morph;},get dissolve(){return dissolve;}});
+  }
+
   function createOrbRenderer(canvas, options) {
     const config = options || {};
     const fallback = {
@@ -383,6 +462,7 @@ void main() {
       setTheme() {},
       setPulse() {},
       setDissolve() {},
+      setRotationSpeed() {},
       setAttract() {},
       clear() {}
     };
@@ -456,6 +536,7 @@ void main() {
     let quality = 1;
     let goodQualitySince = 0;
     let morph = 0;
+    let rotationSpeed = 0.25;
     let theme = config.lightTheme ? 1 : 0;
     let pulse = 0;
     let dissolve = 0;
@@ -565,7 +646,7 @@ void main() {
       easedPointerY += (pointerY - easedPointerY) * 0.04;
       const time = timestamp / 1000;
       const rotateX = Math.sin(time * 0.4) * 0.12 + easedPointerY * 0.25;
-      const rotateY = time * 0.25 + easedPointerX * 0.25;
+      const rotateY = time * rotationSpeed + easedPointerX * 0.25;
       const cosX = Math.cos(rotateX);
       const sinX = Math.sin(rotateX);
       const cosY = Math.cos(rotateY);
@@ -680,6 +761,7 @@ void main() {
     return {
       available: true,
       canvas,
+      get pointCount() { return pointCount; },
       get quality() {
         return quality;
       },
@@ -718,6 +800,9 @@ void main() {
       setDissolve(value) {
         dissolve = Math.max(0, Math.min(1, Number(value) || 0));
       },
+      setRotationSpeed(value) {
+        rotationSpeed = Math.max(0, Math.min(1, Number(value) || 0));
+      },
       setAttract(value, target) {
         attract = Math.max(0, Math.min(1, Number(value) || 0));
         if (target) {
@@ -755,6 +840,7 @@ void main() {
 
   return Object.freeze({
     createOrbRenderer,
+    createShapeMorphController,
     computeOrbSizing,
     computeOrbStageSize,
     orbScreenRadiusFraction,
