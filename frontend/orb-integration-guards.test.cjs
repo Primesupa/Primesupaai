@@ -85,3 +85,26 @@ test("adaptive quality has warm-up and a desktop quality floor",()=>{
   assert.match(js,/Math\.pow\(1 \/ quality, 0\.35\)/);
   assert.match(js,/Math\.pow\(1 \/ quality, 0\.5\)/);
 });
+
+test("image creation uses a reserved orb slot with the old panel as the capability fallback",()=>{
+  const app=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
+  const shapes=fs.readFileSync(path.join(__dirname,"orb-shapes.js"),"utf8");
+  const css=fs.readFileSync(path.join(__dirname,"orb.css"),"utf8");
+  assert.match(app,/createImageOrbPanel/);
+  assert.match(app,/requestShapeSketch\(messageText,sketchPanel\.signal\)/);
+  assert.match(app,/startThinkingOrb\(pending,userMessage,imageOrbPanel\)/);
+  assert.match(app,/imageOrbPanel&&!orbStarted/);
+  assert.match(app,/createImageGenerationPanel\(messageText,retryImageGeneration\)/);
+  assert.match(app,/imageAspectRatioForPrompt\(prompt\)/);
+  assert.match(css,/\.image-orb-slot\s*\{[^}]*width:min\(520px,100%\)/s);
+  assert.match(shapes,/function imagePresentationMode/);
+});
+test("image reveal and cleanup preserve the slot until the image is promoted",()=>{
+  const app=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
+  assert.match(app,/image\.style\.filter="blur\(18px\)"/);
+  assert.match(app,/morphController\?\.reveal/);
+  assert.match(app,/stopThinkingOrb\(\{reason:"finish",keepSpacer:true\}\)/);
+  assert.match(app,/activeOrbDimmedMessages\.forEach\(message=>message\.classList\.remove\("orb-dimmed"\)\)/);
+  assert.match(app,/sharedOrbCanvas\?\.remove\(\)/);
+  assert.match(app,/activeImageOrbPanel=null;imagePanel\?\.dispose/);
+});

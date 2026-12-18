@@ -64,6 +64,7 @@ if(authScreen&&window.matchMedia("(hover:hover) and (pointer:fine)").matches&&!w
 const root = document.documentElement;
 const backgroundAnimationStorageKey="primesupa-background-animation";
 let activeOrbRenderer=null;
+let activeImageOrbPanel=null;
 let activeOrbUsedForTurn=false;
 let sharedOrbCanvas=null;
 let activeOrbStage=null;
@@ -148,7 +149,7 @@ function updateOrbStageSize(){
   const host=activeOrbSpacer.getBoundingClientRect();
   const viewport=messages.getBoundingClientRect();
   const mobile=window.matchMedia("(max-width:760px)").matches;
-  const size=window.PrimesupaOrbLayout?.orbSizeForHost(host,window.innerWidth,mobile)||0;
+  const size=activeImageOrbPanel?Math.max(1,Math.floor(Math.min(320,host.width*.7))):(window.PrimesupaOrbLayout?.orbSizeForHost(host,window.innerWidth,mobile)||0);
   activeOrbSpacer.style.setProperty("--orb-size",size+"px");
   activeOrbClip.style.left=viewport.left+"px";
   activeOrbClip.style.top=viewport.top+"px";
@@ -178,7 +179,7 @@ function updateOrbStageSize(){
   }
 }
 function updateOrbSpacerHeight(){
-  if(!activeOrbSpacer||activeOrbSpacer.classList.contains("orb-spacer--static"))return;
+  if(!activeOrbSpacer||activeOrbSpacer.classList.contains("orb-spacer--static")||activeImageOrbPanel)return;
   const composerHeight=composerArea.getBoundingClientRect().height||0;
   const viewportHeight=messages.clientHeight+composerHeight;
   const userHeight=activeOrbUserMessage?.getBoundingClientRect().height||0;
@@ -253,12 +254,15 @@ function mountStaticThinkingOrb(){
   live.setAttribute("role","status");live.setAttribute("aria-live","polite");
   live.textContent=status.textContent;activeOrbPending.append(live);activeOrbLiveStatus=live;
 }
-function mountThinkingOrbStage(){
+function mountThinkingOrbStage(imagePanel=null){
   if(!activeOrbPending||activeOrbStage)return false;
-  const spacer=document.createElement("div");spacer.className="orb-spacer";
+  const spacer=imagePanel?imagePanel.element:document.createElement("div");
+  if(imagePanel)spacer.classList.add("orb-spacer");
+  else spacer.className="orb-spacer";
   spacer.setAttribute("aria-hidden","true");
   const status=document.createElement("span");status.className="orb-status";
-  status.textContent="Understanding your request…";spacer.append(status);messages.append(spacer);
+  status.textContent=imagePanel?"Creating your image…":"Understanding your request…";
+  spacer.append(status);if(!imagePanel)messages.append(spacer);
   const stage=document.createElement("div");stage.className="orb-clip";
   stage.setAttribute("aria-hidden","true");
   const canvas=ensureOrbCanvas();stage.append(createOrbCoreGlow(),canvas);document.body.append(stage);
@@ -271,8 +275,7 @@ function mountThinkingOrbStage(){
   window.addEventListener("resize",activeOrbResizeHandler,{passive:true});
   if(typeof ResizeObserver==="function"){
     activeOrbLayoutObserver=new ResizeObserver(refreshOrbLayout);
-    activeOrbLayoutObserver.observe(messages);
-    activeOrbLayoutObserver.observe(composerArea);
+    activeOrbLayoutObserver.observe(messages);activeOrbLayoutObserver.observe(composerArea);
   }
   refreshOrbLayout();
   try{
@@ -281,12 +284,17 @@ function mountThinkingOrbStage(){
     });
   }catch(_){activeOrbRenderer=null;}
   if(!activeOrbRenderer?.available){
-    activeOrbRenderer?.dispose?.();activeOrbRenderer=null;stage.remove();spacer.remove();live.remove();
+    activeOrbRenderer?.dispose?.();activeOrbRenderer=null;stage.remove();
+    if(!imagePanel)spacer.remove();
+    live.remove();status.remove();
     window.removeEventListener("resize",activeOrbResizeHandler);activeOrbResizeHandler=null;
     activeOrbLayoutObserver?.disconnect();activeOrbLayoutObserver=null;
-    activeOrbStage=null;activeOrbClip=null;activeOrbSpacer=null;activeOrbVisual=null;activeOrbLiveStatus=null;
-    sharedOrbCanvas?.remove();mountStaticThinkingOrb();return false;
+    activeOrbStage=null;activeOrbClip=null;activeOrbSpacer=null;activeOrbVisual=null;
+    activeOrbStatusNode=null;activeOrbLiveStatus=null;sharedOrbCanvas?.remove();
+    if(!imagePanel)mountStaticThinkingOrb();
+    return false;
   }
+  imagePanel?.attachRenderer(activeOrbRenderer);
   activeOrbUsedForTurn=true;canvas.classList.add("is-active");activeOrbRenderer.start();
   canvas.animate([{opacity:0},{opacity:1}],
     {duration:350,easing:"cubic-bezier(.16,1,.3,1)",fill:"both"});
@@ -300,24 +308,18 @@ function mountThinkingOrbStage(){
       activeOrbVisible=visible;
       if(!visible){
         if(activeOrbFollowFrame)window.cancelAnimationFrame(activeOrbFollowFrame);
-        activeOrbFollowFrame=0;
-        activeOrbRenderer?.stop();
+        activeOrbFollowFrame=0;activeOrbRenderer?.stop();
         if(sharedOrbCanvas)sharedOrbCanvas.style.visibility="hidden";
         if(activeOrbExitFrame&&activeOrbArrivalCallback){
           window.cancelAnimationFrame(activeOrbExitFrame);activeOrbExitFrame=0;
           activeOrbPauseStarted=performance.now();
         }
       }else{
-        if(activeOrbPauseStarted){
-          activeOrbExitStart+=performance.now()-activeOrbPauseStarted;activeOrbPauseStarted=0;
-        }
+        if(activeOrbPauseStarted){activeOrbExitStart+=performance.now()-activeOrbPauseStarted;activeOrbPauseStarted=0;}
         updateOrbStageSize();
         if(sharedOrbCanvas)sharedOrbCanvas.style.visibility="visible";
-        activeOrbRenderer?.start();
-        activeOrbFollowFrame=window.requestAnimationFrame(followOrbSpacer);
-        if(activeOrbArrivalCallback&&!activeOrbExitFrame){
-          activeOrbExitFrame=window.requestAnimationFrame(activeOrbArrivalCallback);
-        }
+        activeOrbRenderer?.start();activeOrbFollowFrame=window.requestAnimationFrame(followOrbSpacer);
+        if(activeOrbArrivalCallback&&!activeOrbExitFrame)activeOrbExitFrame=window.requestAnimationFrame(activeOrbArrivalCallback);
       }
     },{root:messages,threshold:0});
     activeOrbIntersectionObserver.observe(spacer);
@@ -369,6 +371,7 @@ function stopThinkingOrb(options={}){
     activeOrbSpacerLifecycle[terminal]();
   }
   activeOrbSpacerLifecycle=null;
+  const imagePanel=activeImageOrbPanel;activeImageOrbPanel=null;imagePanel?.dispose?.();
   if(activeOrbStatusTimer)window.clearInterval(activeOrbStatusTimer);
   activeOrbStatusTimer=0;
   if(activeOrbExitRevealTimer)window.clearTimeout(activeOrbExitRevealTimer);
@@ -403,7 +406,9 @@ function stopThinkingOrb(options={}){
   sharedOrbCanvas?.remove();
   activeOrbFallback?.remove();
   activeOrbLiveStatus?.remove();
-  collapseOrbSpacer(options.collapseSpacer===false);
+  if(options.keepSpacer){
+    activeOrbSpacer=null;messages.classList.remove("orb-layout-active");removeOrbManualScrollTracking();
+  }else collapseOrbSpacer(options.collapseSpacer===false);
   activeOrbClip?.remove();
   activeOrbClip=null;
   activeOrbStage=null;activeOrbVisual=null;activeOrbPending=null;activeOrbPendingHeader=null;
@@ -413,8 +418,9 @@ function stopThinkingOrb(options={}){
   activeOrbVisible=true;activeOrbArrivalCallback=null;activeOrbPauseStarted=0;
   if(activeOrbExitResolve){const resolve=activeOrbExitResolve;activeOrbExitResolve=null;resolve();}
 }
-function startThinkingOrb(pending,userMessage){
+function startThinkingOrb(pending,userMessage,imagePanel=null){
   stopThinkingOrb({collapseSpacer:false,reason:"cancel"});
+  activeImageOrbPanel=imagePanel;
   activeOrbSpacerLifecycle=window.PrimesupaOrbLayout?.createOrbSpacerLifecycle?.()||null;
   activeOrbSpacerLifecycle?.begin();
   messages.classList.add("orb-layout-active");
@@ -428,14 +434,21 @@ function startThinkingOrb(pending,userMessage){
   scrollPromptToTop(activeOrbUserMessage);
   pending.classList.add("has-thinking-orb");
   pending.querySelector(".thinking")?.remove();activeOrbUsedForTurn=false;
-  if(orbMotionAllowed())mountThinkingOrbStage();else mountStaticThinkingOrb();
+  if(imagePanel){
+    if(!orbMotionAllowed()||!mountThinkingOrbStage(imagePanel)){
+      stopThinkingOrb({reason:"cancel",keepSpacer:true});return false;
+    }
+  }else if(orbMotionAllowed())mountThinkingOrbStage();else mountStaticThinkingOrb();
   activeOrbDimmedMessages=window.PrimesupaOrbLayout?.dimSet(messages)||[];
   activeOrbDimmedMessages.forEach(message=>message.classList.add("orb-dimmed"));
-  const phases=["Thinking…","Working it out…","Writing…"];let phase=0;
-  activeOrbStatusTimer=window.setInterval(()=>{
-    if(!activeOrbPending?.isConnected)return;
-    phase=(phase+1)%phases.length;updateOrbStatus(phases[phase]);
-  },1800);
+  if(!imagePanel){
+    const phases=["Thinking…","Working it out…","Writing…"];let phase=0;
+    activeOrbStatusTimer=window.setInterval(()=>{
+      if(!activeOrbPending?.isConnected)return;
+      phase=(phase+1)%phases.length;updateOrbStatus(phases[phase]);
+    },1800);
+  }
+  return !imagePanel||Boolean(activeOrbRenderer?.available);
 }
 function revealAssistantAnswer(message){
   if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
@@ -1475,11 +1488,15 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
       copyPrompt.addEventListener("click", () => copyMessageText(article, promptText));
       actions.append(copyPrompt);
       if (index === 0 && messageOptions.generationPanel) {
+        overlay.style.opacity="0";actions.style.opacity="0";
+        overlay.style.transition="opacity 240ms ease";actions.style.transition="opacity 240ms ease";
         card.append(messageOptions.generationPanel.element, shimmer, image, loadError, overlay, actions);
         messageOptions.generationPanel.reveal(image, result => {
           card.insertBefore(result, loadError);
           messageOptions.generationPanel.element.remove();
           result.className = "";
+          result.style.opacity="";result.style.filter="";result.style.transform="";result.style.transition="";
+          window.requestAnimationFrame(()=>{overlay.style.opacity="1";actions.style.opacity="1";});
         });
       } else card.append(shimmer, image, loadError, overlay, actions);
       gallery.append(card);
@@ -1623,6 +1640,79 @@ function isImageCreationRequest(value) {
 function createImageGenerationPanel(prompt, onRetry) {
   return window.PrimesupaGenerationLoader.create({ prompt, onRetry });
 }
+
+function createImageOrbPanel(prompt,onRetry,pending){
+  const element=document.createElement("div");element.className="image-orb-slot";
+  element.style.aspectRatio=window.PrimesupaOrbShapes.imageAspectRatioForPrompt(prompt);
+  const aborter=new AbortController();
+  let morphController=null,failed=false,disposed=false,timedOut=false,stage="waiting";
+  const timeout=window.setTimeout(()=>{timedOut=true;aborter.abort();},90000);
+  const arrival=window.PrimesupaOrbShapes.createImageArrivalGate(sketch=>{
+    if(!morphController||failed||disposed||stage!=="waiting")return;
+    stage="morphing";
+    const label=String(sketch.label||"image").slice(0,40);
+    updateOrbStatus("Shaping a "+label+"…");
+    let safeSketch=sketch;
+    if(root.dataset.theme==="light"){
+      safeSketch={...sketch,primitives:sketch.primitives.map(primitive=>{
+        const color=primitive.color;
+        const darkened="#"+[1,3,5].map(offset=>Math.round(parseInt(color.slice(offset,offset+2),16)*.75).toString(16).padStart(2,"0")).join("");
+        return{...primitive,color:darkened};
+      })};
+    }
+    morphController.morphToSketch(safeSketch).then(complete=>{
+      if(complete&&!failed&&!disposed&&stage==="morphing"){stage="holding";morphController.hold();}
+    });
+  });
+  const api={
+    element,signal:aborter.signal,
+    get timedOut(){return timedOut;},
+    attachRenderer(renderer){
+      if(disposed||!renderer?.available)return false;
+      morphController=window.PrimesupaOrb.createShapeMorphController(renderer,window.PrimesupaOrbShapes,{seed:37});
+      return Boolean(morphController?.available);
+    },
+    acceptSketch(sketch){return arrival.sketchReady(sketch);},
+    reveal(image,onComplete){
+      if(disposed||failed||!arrival.imageReady(image))return;
+      stage="revealing";window.clearTimeout(timeout);
+      image.className="generation-loader-result";
+      image.style.opacity="0";image.style.filter="blur(18px)";image.style.transform="scale(.98)";
+      image.style.transition="opacity 800ms ease, filter 800ms ease, transform 800ms ease";
+      element.append(image);
+      window.requestAnimationFrame(()=>{
+        image.style.opacity="1";image.style.filter="blur(0px)";image.style.transform="scale(1)";
+      });
+      const dissolve=morphController?.reveal?.()||Promise.resolve(true);
+      Promise.all([dissolve,new Promise(resolve=>window.setTimeout(resolve,800))]).then(()=>{
+        stopThinkingOrb({reason:"finish",keepSpacer:true});
+        onComplete?.(image);
+      });
+    },
+    async fail(message){
+      if(failed)return null;
+      failed=true;window.clearTimeout(timeout);aborter.abort();arrival.cleanup();
+      await morphController?.relax?.();
+      stopThinkingOrb({reason:"fail",keepSpacer:true});
+      const fallback=createImageGenerationPanel(prompt,onRetry);
+      if(element.parentNode)element.replaceWith(fallback.element);else pending?.append(fallback.element);
+      fallback.fail(message);
+      return fallback;
+    },
+    async dismiss(){
+      if(failed||disposed)return;
+      failed=true;window.clearTimeout(timeout);arrival.cleanup();
+      await morphController?.relax?.();
+      stopThinkingOrb({reason:"finish"});
+    },
+    dispose(){
+      if(disposed)return;disposed=true;window.clearTimeout(timeout);
+      if(!aborter.signal.aborted)aborter.abort();
+      arrival.cleanup();morphController?.dispose?.();
+    }
+  };
+  return api;
+}
 async function preloadGeneratedImage(id, altText) {
   if (!/^[a-f0-9-]{36}$/i.test(id || "")) throw new Error("The generated image could not be loaded.");
   const image = new Image(); image.alt = String(altText || "Generated image").slice(0, 600); image.decoding = "async";
@@ -1655,25 +1745,44 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
   pending.removeAttribute("aria-live");
   pending.replaceChildren();
   const hasPdf = attachments.some(item=>item.mimeType==="application/pdf"||item.file instanceof File);
-  const retryImageGeneration = () => {
+  const retryImageGeneration = window.PrimesupaOrbShapes.createRetryOnce(() => {
     const previous = pending.previousElementSibling;
     if (previous?.classList.contains("user")) previous.remove();
     pending.remove();
     submit(messageText, attachments);
-  };
-  let imageGenerationPanel = isImageCreationRequest(messageText) && !hasPdf
-    ? createImageGenerationPanel(messageText, retryImageGeneration) : null;
+  });
+  const imageRequested=isImageCreationRequest(messageText)&&!hasPdf;
+  let imageOrbPanel=imageRequested&&orbMotionAllowed()?createImageOrbPanel(messageText,retryImageGeneration,pending):null;
+  let imageGenerationPanel=imageOrbPanel||(imageRequested?createImageGenerationPanel(messageText,retryImageGeneration):null);
   pending.innerHTML = '<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark.svg" alt=""><span>Primesupa</span><span class="thinking-label">Thinking</span></div><div class="thinking"><i></i><i></i><i></i><span>Thinking through your question…</span></div>';
   if (imageGenerationPanel) {
     pending.querySelector(".thinking")?.remove();
-    pending.querySelector(".thinking-label").textContent = "Image Studio";
+    pending.querySelector(".thinking-label").textContent = imageOrbPanel ? "Creating image" : "Image Studio";
     pending.append(imageGenerationPanel.element);
   }
   messages.append(pending);
-  startThinkingOrb(pending,userMessage);
+  const orbStarted=startThinkingOrb(pending,userMessage,imageOrbPanel);
+  if(imageOrbPanel&&!orbStarted){
+    imageOrbPanel.dispose();imageOrbPanel=null;
+    imageGenerationPanel=createImageGenerationPanel(messageText,retryImageGeneration);
+    pending.querySelector(".image-orb-slot")?.replaceWith(imageGenerationPanel.element);
+    startThinkingOrb(pending,userMessage);
+  }
+  if(imageOrbPanel){
+    const sketchPanel=imageOrbPanel;
+    window.PrimesupaOrbShapes.requestShapeSketch(messageText,sketchPanel.signal)
+      .then(sketch=>{if(sketch)sketchPanel.acceptSketch(sketch);}).catch(()=>{});
+  }
   messages.classList.add("is-generating");
   refreshAssistantToolbarStates();
   setBusy(true);
+  const failImageGeneration=async message=>{
+    if(imageOrbPanel){
+      imageGenerationPanel=await imageOrbPanel.fail(message);imageOrbPanel=null;
+    }else{
+      await failThinkingOrb();imageGenerationPanel?.fail(message);
+    }
+  };
   try {
     if (activeUser && !activeChatId && hasPdf) {
       const created = await chatApi("/api/chats", "POST", { title: messageText, mode: activeChatMode });
@@ -1739,17 +1848,18 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
       pending.querySelector(".thinking-label").textContent="Creating PDF";
       pending.insertAdjacentHTML("beforeend",'<div class="pdf-creating-skeleton" role="status" aria-live="polite"><div class="pdf-creating-skeleton-art"></div><span>Creating your PDF…</span></div>');
     }
+    if(imageOrbPanel&&!data.imageToolCalled){
+      await imageOrbPanel.dismiss();imageOrbPanel=null;imageGenerationPanel=null;
+    }
     if (data.imageError && imageGenerationPanel) {
-      await failThinkingOrb();
-      imageGenerationPanel.fail("We couldn't create that image just now. Please try again.");
+      await failImageGeneration("We couldn't create that image just now. Please try again.");
       return;
     }
     const validImageIds = Array.isArray(data.imageIds) ? data.imageIds.filter(id => /^[a-f0-9-]{36}$/i.test(id || "")) : [];
     let preloadedImage = null;
     if (imageGenerationPanel && data.imageToolCalled) {
       if (!validImageIds.length) {
-        await failThinkingOrb();
-        imageGenerationPanel.fail("Primesupa couldn't return the finished image. Please try again.");
+        await failImageGeneration("Primesupa couldn't return the finished image. Please try again.");
         return;
       }
       preloadedImage = await preloadGeneratedImage(validImageIds[0], messageText);
@@ -1762,7 +1872,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
       { messageId: assistantMessageId, suppressToolbar: Boolean(data.imageError), pdf: data.pdf || null, imageToolCalled: Boolean(data.imageToolCalled),
         generationPanel: imageGenerationPanel, preloadedImages: preloadedImage ? [preloadedImage] : [] });
     const assistantMark=assistantMessage.querySelector(".assistant-message-mark");
-    finishThinkingOrb(assistantMessage,assistantMark);
+    if(!(imageOrbPanel&&data.imageToolCalled))finishThinkingOrb(assistantMessage,assistantMark);
     pending.remove();
     if (!activeOrbUsedForTurn && !imageGenerationPanel && !data.imageToolCalled && !data.pdfToolCalled) {
       const arrival=window.PrimesupaSpace?.arriveAt(assistantMark);
@@ -1783,8 +1893,8 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
     if(activeChatId&&activeChatTitleSource!=="user"&&activeChatTitleSource!=="ai") pollChatTitle(activeChatId);
   } catch (error) {
     if (imageGenerationPanel && !window.primesupaSessionExpired) {
-      await failThinkingOrb();
-      imageGenerationPanel.fail(error?.name === "TimeoutError" || error?.name === "AbortError"
+      if(imageOrbPanel?.signal.aborted&&!imageOrbPanel.timedOut){pending.remove();return;}
+      await failImageGeneration(error?.name === "TimeoutError" || error?.name === "AbortError"
         ? "The image request took too long. Please try again."
         : "We couldn't finish creating that image. Please try again.");
       return;
