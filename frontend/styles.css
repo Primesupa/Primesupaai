@@ -3031,3 +3031,7 @@ body:has(.legal-shell) .legal-shell {
 .conversation{position:relative;isolation:isolate}
 .messages{position:relative;z-index:1}
 .composer-area{position:relative;z-index:10}
+
+/* Older conversation turns soften during the message-anchored orb without changing layout. */
+.message{transition:opacity .25s ease}
+.message.orb-dimmed{opacity:.35}

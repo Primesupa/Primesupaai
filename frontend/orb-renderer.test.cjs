@@ -185,3 +185,17 @@ test("light orb core sprite and status text use accessible dark-violet contrast"
  assert.match(css,/:root\[data-theme="light"\] \.orb-status/);
  assert.match(css,/#342545/);
 });
+
+test("send scrolls the newest prompt into place, dims only older messages and observes the composer",()=>{
+ const fs=require("node:fs"),path=require("node:path");
+ const app=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
+ const css=fs.readFileSync(path.join(__dirname,"styles.css"),"utf8");
+ assert.match(app,/scrollToPromptTarget/);
+ assert.match(app,/messages\.scrollHeight<=messages\.clientHeight/);
+ assert.match(app,/new ResizeObserver\(refreshOrbLayout\)/);
+ assert.match(app,/activeOrbLayoutObserver\.observe\(messages\)/);
+ assert.match(app,/activeOrbLayoutObserver\.observe\(composerArea\)/);
+ assert.match(app,/dimSet\(messages\)/);
+ assert.match(css,/\.message\.orb-dimmed\{opacity:\.35\}/);
+ assert.match(css,/transition:opacity \.25s ease/);
+});
