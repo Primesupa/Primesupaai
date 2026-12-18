@@ -2770,3 +2770,12 @@
 @keyframes authLiquidWordmark{0%,100%{background-position:0 50%}50%{background-position:100% 50%}}
 @keyframes authChromaticEdge{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.auth-screen .auth-panel-brand span,.auth-screen .auth-actions .auth-submit:before,.auth-screen .auth-submit:before{animation:none;transition:none;background-position:50% 50%}}
+
+
+/* Preserve the SVG's liquid-glass artwork in every auth logo placement. */
+.auth-screen .auth-panel:before{display:none;content:none}
+.auth-screen .auth-brand img,.auth-screen .auth-panel-brand img{filter:drop-shadow(0 2px 9px rgba(175,224,255,.28));-webkit-filter:drop-shadow(0 2px 9px rgba(175,224,255,.28))}
+.auth-screen .auth-brand span,.auth-screen .auth-panel-brand span{position:relative;background:linear-gradient(105deg,#fff 0%,#c9f4ff 20%,#b8caff 39%,#e8d8ff 56%,#a8f2df 78%,#fff 100%);background-size:220% 100%;background-position:0 50%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;text-shadow:0 1px 18px rgba(174,220,255,.14);animation:authLiquidWordmark 8s ease-in-out infinite}
+.auth-screen .auth-brand span:after{content:attr(data-text);position:absolute;top:calc(100% + 2px);left:0;right:0;transform:scaleY(-1);transform-origin:top;background:linear-gradient(180deg,rgba(220,245,255,.34),rgba(205,218,255,.08) 65%,transparent);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;opacity:.2;pointer-events:none;mask-image:linear-gradient(to bottom,rgba(0,0,0,.5),transparent 78%);-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,.5),transparent 78%)}
+.auth-screen:is(:root[data-theme="light"] *) .auth-brand span,.auth-screen:is(:root[data-theme="light"] *) .auth-panel-brand span{background-image:linear-gradient(105deg,#202b42 0%,#3c9fbd 22%,#7160bd 47%,#263449 63%,#329d8d 82%,#202b42 100%);text-shadow:0 1px 14px rgba(85,130,165,.12)}
+@media(prefers-reduced-motion:reduce){.auth-screen .auth-brand span,.auth-screen .auth-panel-brand span{animation:none;transition:none;background-position:50% 50%}}
