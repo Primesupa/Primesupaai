@@ -433,8 +433,6 @@ class GeminiClientTest {
         assertEquals("GEMINI_BUSY_5XX", GeminiClient.providerError(504, "{}").diagnosticCode());
         assertEquals("GEMINI_REQUEST_REJECTED", GeminiClient.providerError(408, "{}").diagnosticCode());
     }
-}
-
 
     @Test
     void chatTurnUsesAtMostOneTransientRetryAcrossMultipleToolRounds() throws Exception {
@@ -446,10 +444,10 @@ class GeminiClientTest {
             byte[] body;
             int status;
             if (call == 1 || call == 3) {
-                body = "{\\"error\\":{\\"message\\":\\"temporary upstream issue\\"}}".getBytes(StandardCharsets.UTF_8);
+                body = "{\"error\":{\"message\":\"temporary upstream issue\"}}".getBytes(StandardCharsets.UTF_8);
                 status = 503;
             } else {
-                body = "{\\"candidates\\":[{\\"content\\":{\\"role\\":\\"model\\",\\"parts\\":[{\\"functionCall\\":{\\"name\\":\\"calculate\\",\\"args\\":{\\"expression\\":\\"2+2\\"}}}]}}]}".getBytes(StandardCharsets.UTF_8);
+                body = "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"calculate\",\"args\":{\"expression\":\"2+2\"}}}]}}]}".getBytes(StandardCharsets.UTF_8);
                 status = 200;
             }
             exchange.sendResponseHeaders(status, body.length);
@@ -473,3 +471,4 @@ class GeminiClientTest {
         assertTrue(budget.consume());
         assertFalse(budget.consume());
     }
+}
