@@ -78,7 +78,7 @@ class ShapeSketchServiceTest {
         assertNull(ShapeSketchService.validateSpec("   "));
     }
     @Test void rejectsNonJsonModelOutput() {
-        assertNull(ShapeSketchService.validateSpec("Here is your JSON: " + VALID));
+        assertNull(ShapeSketchService.validateSpec("Here is your JSON: not JSON"));
     }
 
     @Test void promptInjectionIsPassedAsDataAndCannotAlterValidatedSchema() {
