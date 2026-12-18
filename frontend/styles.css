@@ -2996,3 +2996,33 @@ body:has(.legal-shell) .legal-shell {
 .messages{position:relative;z-index:2}
 .composer-area{position:relative;z-index:4}
 .message.has-thinking-orb .thinking-label{display:none}
+
+
+/* The logo glow is isolated to pseudo-elements; the message mark stays crisp. */
+.message-meta{position:relative}
+.message-meta.is-orb-arrival::before,
+.message-meta.is-orb-arrival::after{
+  content:"";position:absolute;left:8px;top:50%;border-radius:50%;
+  pointer-events:none;z-index:0;
+}
+.message-meta.is-orb-arrival::before{
+  width:34px;height:34px;transform:translate(-50%,-50%);
+  background:radial-gradient(circle,rgba(130,115,255,.55),rgba(130,115,255,0) 72%);
+  filter:blur(7px);opacity:0;
+  animation:orb-logo-arrival-glow 550ms ease-out 350ms both;
+}
+.message-meta.is-orb-arrival::after{
+  width:24px;height:24px;border:1px solid rgba(164,150,255,.7);
+  transform:translate(-50%,-50%) scale(.3);opacity:0;
+  animation:orb-logo-arrival-ring 140ms ease-out 760ms both;
+}
+@keyframes orb-logo-arrival-glow{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.45)}
+  55%{opacity:.95;transform:translate(-50%,-50%) scale(1.25)}
+  100%{opacity:.18;transform:translate(-50%,-50%) scale(1.7)}
+}
+@keyframes orb-logo-arrival-ring{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}
+  25%{opacity:.85}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.8)}
+}

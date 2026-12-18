@@ -1,4 +1,4 @@
-"use strict";const test=require("node:test"),assert=require("node:assert/strict"),{createOrbRenderer}=require("./orb.js");function mock(){let id=0;const calls=[],g={ARRAY_BUFFER:1,DYNAMIC_DRAW:2,FLOAT:3,VERTEX_SHADER:4,FRAGMENT_SHADER:5,COMPILE_STATUS:6,LINK_STATUS:7,BLEND:8,DEPTH_TEST:9,SRC_ALPHA:10,ONE:11,ONE_MINUS_SRC_ALPHA:12,COLOR_BUFFER_BIT:13,POINTS:14,createShader:()=>({id:++id}),shaderSource(){},compileShader(){},getShaderParameter:()=>true,getShaderInfoLog:()=>"",deleteShader(){},createProgram:()=>({id:++id}),attachShader(){},linkProgram(){},getProgramParameter:()=>true,getProgramInfoLog:()=>"",deleteProgram(){},useProgram(){},createBuffer:()=>({id:++id}),bindBuffer(){},bufferData(){},getAttribLocation:(_,n)=>({aPosSeed:0,aTarget:1,aColor:2}[n]),enableVertexAttribArray(){},vertexAttribPointer(){},getUniformLocation:(_,n)=>n,enable(){},disable(){},blendFunc(){},viewport(){},clearColor(){},clear(){},uniform1f(){},uniformMatrix3fv(){},drawArrays(...a){calls.push(a);},deleteBuffer(){}};g.calls=calls;return g;}function canvas(g){const events={};return{getContext:()=>g,getBoundingClientRect:()=>({width:200,height:200,left:0,top:0}),addEventListener:(n,f)=>events[n]=f,removeEventListener:n=>delete events[n],events};}test("mock GL renderer draws and disposes",()=>{const ow=global.window,od=global.document,g=mock(),c=canvas(g);global.window={addEventListener(){},removeEventListener(){}};global.document={addEventListener(){},removeEventListener(){},hidden:false,hasFocus:()=>true};const o=createOrbRenderer(c,{manualRender:true});assert.equal(o.available,true);o.render(16);assert.equal(g.calls.length,1);o.setMorph(.5);o.setTheme(true);o.setPulse(.4);o.setDissolve(.2);o.dispose();global.window=ow;global.document=od;assert.equal(Object.keys(c.events).length,0);});test("reduced motion creates no context",()=>{const c=canvas(mock());let n=0;c.getContext=()=>{n++;};assert.equal(createOrbRenderer(c,{reducedMotion:true}).available,false);assert.equal(n,0);});test("missing WebGL2 returns fallback",()=>{const c=canvas(mock());c.getContext=()=>null;assert.equal(createOrbRenderer(c,{}).reason,"webgl2-unavailable");});
+"use strict";const test=require("node:test"),assert=require("node:assert/strict"),{createOrbRenderer}=require("./orb.js");function mock(){let id=0;const calls=[],g={ARRAY_BUFFER:1,DYNAMIC_DRAW:2,FLOAT:3,VERTEX_SHADER:4,FRAGMENT_SHADER:5,COMPILE_STATUS:6,LINK_STATUS:7,BLEND:8,DEPTH_TEST:9,SRC_ALPHA:10,ONE:11,ONE_MINUS_SRC_ALPHA:12,COLOR_BUFFER_BIT:13,POINTS:14,createShader:()=>({id:++id}),shaderSource(){},compileShader(){},getShaderParameter:()=>true,getShaderInfoLog:()=>"",deleteShader(){},createProgram:()=>({id:++id}),attachShader(){},linkProgram(){},getProgramParameter:()=>true,getProgramInfoLog:()=>"",deleteProgram(){},useProgram(){},createBuffer:()=>({id:++id}),bindBuffer(){},bufferData(){},getAttribLocation:(_,n)=>({aPosSeed:0,aTarget:1,aColor:2}[n]),enableVertexAttribArray(){},vertexAttribPointer(){},getUniformLocation:(_,n)=>n,enable(){},disable(){},blendFunc(){},viewport(){},clearColor(){},clear(){},uniform1f(){},uniform2f(){},uniformMatrix3fv(){},drawArrays(...a){calls.push(a);},deleteBuffer(){}};g.calls=calls;return g;}function canvas(g){const events={};return{getContext:()=>g,getBoundingClientRect:()=>({width:200,height:200,left:0,top:0}),addEventListener:(n,f)=>events[n]=f,removeEventListener:n=>delete events[n],events};}test("mock GL renderer draws and disposes",()=>{const ow=global.window,od=global.document,g=mock(),c=canvas(g);global.window={addEventListener(){},removeEventListener(){}};global.document={addEventListener(){},removeEventListener(){},hidden:false,hasFocus:()=>true};const o=createOrbRenderer(c,{manualRender:true});assert.equal(o.available,true);o.render(16);assert.equal(g.calls.length,1);o.setMorph(.5);o.setTheme(true);o.setPulse(.4);o.setDissolve(.2);o.dispose();global.window=ow;global.document=od;assert.equal(Object.keys(c.events).length,0);});test("reduced motion creates no context",()=>{const c=canvas(mock());let n=0;c.getContext=()=>{n++;};assert.equal(createOrbRenderer(c,{reducedMotion:true}).available,false);assert.equal(n,0);});test("missing WebGL2 returns fallback",()=>{const c=canvas(mock());c.getContext=()=>null;assert.equal(createOrbRenderer(c,{}).reason,"webgl2-unavailable");});
 test("stage-area sizing controls density, CSS point size and additive alpha",()=>{
   const {computeOrbSizing}=require("./orb.js");
   function sizedCanvas(width,height,dpr,mobile){
@@ -65,5 +65,79 @@ test("adaptive quality ignores warm-up and isolated long frames, with desktop fl
     renderer.dispose();
   }finally{
     global.window=originalWindow;global.document=originalDocument;
+  }
+});
+
+test("arrival helpers cover the timeline, target mapping and seeded stagger",()=>{
+  const {bezierPoint,arrivalTimeline,logoTargetToNdc,pointDelay}=require("./orb.js");
+  const p0=[-0.7,0.2],control=[0.1,0.9],target=[0.8,-0.4];
+  assert.deepEqual(bezierPoint(0,p0,control,target),p0);
+  assert.deepEqual(bezierPoint(1,p0,control,target),target);
+  const start=1000;
+  assert.equal(arrivalTimeline(start,start).statusOpacity,1);
+  assert.equal(arrivalTimeline(start+150,start).statusOpacity,0);
+  assert.equal(arrivalTimeline(start+450,start).reveal,true);
+  assert.equal(arrivalTimeline(start+800,start).attract,1);
+  assert.ok(arrivalTimeline(start+850,start).pulse>0.9);
+  assert.equal(arrivalTimeline(start+900,start).cleanup,true);
+  const ndc=logoTargetToNdc(
+    {left:60,top:40,width:20,height:20},
+    {left:0,top:0,width:200,height:100,right:200,bottom:100}
+  );
+  assert.ok(Math.abs(ndc.x+0.3)<1e-9);
+  assert.equal(ndc.y,0);
+  assert.equal(logoTargetToNdc(
+    {left:220,top:40,width:20,height:20},
+    {left:0,top:0,width:200,height:100,right:200,bottom:100}
+  ),null);
+  assert.equal(pointDelay(0),0);
+  assert.equal(pointDelay(1),240);
+  assert.ok(pointDelay(0.5)>=119&&pointDelay(0.5)<=121);
+});
+test("arrival cleanup cancels RAF, clears mock GL and releases all nodes/listeners",t=>{
+  t.mock.timers.enable({apis:["setTimeout","clearTimeout"]});
+  const oldWindow=global.window,oldDocument=global.document;
+  const oldRequest=global.requestAnimationFrame,oldCancel=global.cancelAnimationFrame;
+  const cancelled=[],windowListeners=new Map(),documentListeners=new Map();
+  global.requestAnimationFrame=()=>17;
+  global.cancelAnimationFrame=id=>cancelled.push(id);
+  global.window={
+    addEventListener:(name,fn)=>windowListeners.set(name,fn),
+    removeEventListener:(name)=>windowListeners.delete(name)
+  };
+  global.document={
+    addEventListener:(name,fn)=>documentListeners.set(name,fn),
+    removeEventListener:(name)=>documentListeners.delete(name),
+    hidden:false,hasFocus:()=>true
+  };
+  const g=mock(),c=canvas(g);
+  c.style={transform:"translate3d(20px,20px,0) scale(.08)",opacity:"0"};
+  c.hidden=false;c.getAnimations=()=>[{cancel(){c.animationCancelled=true;}}];
+  c.remove=()=>{c.removed=true;};
+  let statusRemoved=false,stageRemoved=false,externalRemoved=false;
+  const target={removeEventListener:(name)=>{if(name==="resize")externalRemoved=true;}};
+  try{
+    const renderer=createOrbRenderer(c,{manualRender:true});
+    renderer.start();
+    cleanupOrbExit({
+      frameId:23,cancelFrame:global.cancelAnimationFrame,renderer,canvas:c,
+      status:{remove(){statusRemoved=true;}},stage:{remove(){stageRemoved=true;}},
+      listeners:[{target,type:"resize",handler:()=>{}}]
+    });
+    assert.ok(cancelled.includes(17));
+    assert.ok(cancelled.includes(23));
+    assert.equal(c.hidden,true);
+    assert.equal(c.style.transform,"");
+    assert.equal(c.style.opacity,"");
+    assert.equal(c.animationCancelled,true);
+    assert.equal(statusRemoved,true);
+    assert.equal(stageRemoved,true);
+    assert.equal(externalRemoved,true);
+    assert.equal(Object.keys(c.events).length,0);
+    assert.equal(windowListeners.size,0);
+    assert.equal(documentListeners.size,0);
+  }finally{
+    global.window=oldWindow;global.document=oldDocument;
+    global.requestAnimationFrame=oldRequest;global.cancelAnimationFrame=oldCancel;
   }
 });

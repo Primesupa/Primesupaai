@@ -23,6 +23,8 @@ uniform float uNoiseFreq;
 uniform float uPointSize;
 uniform float uAlphaScale;
 uniform float uFocal;
+uniform float uAttract;
+uniform vec2 uAttractTarget;
 uniform float uAspect;
 uniform float uPulse;
 uniform float uDissolve;
@@ -125,14 +127,37 @@ void main() {
 
   position = uRotation * position * (1.0 + 0.03 * sin(uTime * 3.77));
   float depth = 3.1 - position.z;
-  gl_Position = vec4(
+  vec2 screenPosition = vec2(
     position.x * uFocal / (uAspect * depth),
-    position.y * uFocal / depth,
-    0.0,
-    1.0);
+    position.y * uFocal / depth);
+
+  // Per-point stagger and a seeded quadratic arc create a comet-like arrival.
+  float travel = clamp((uAttract - seed * 0.3) / 0.7, 0.0, 1.0);
+  vec2 toTarget = uAttractTarget - screenPosition;
+  float travelDistance = length(toTarget);
+  vec2 direction = travelDistance > 0.0001
+    ? toTarget / travelDistance : vec2(1.0, 0.0);
+  vec2 perpendicular = vec2(-direction.y, direction.x);
+  float side = (hashSeed(seed, 17.0) - 0.5) * 0.7;
+  vec2 curl = vec2(
+    snoise(basePosition * 1.7 + vec3(uTime * 0.21 + seed)),
+    snoise(basePosition * 1.7 + vec3(seed + 3.1, uTime * 0.21, 0.0))
+  ) * 0.025;
+  vec2 control = (screenPosition + uAttractTarget) * 0.5
+    + perpendicular * travelDistance * side + curl;
+  float inverseTravel = 1.0 - travel;
+  vec2 bezier = inverseTravel * inverseTravel * screenPosition
+    + 2.0 * inverseTravel * travel * control
+    + travel * travel * uAttractTarget;
+  screenPosition = mix(screenPosition, bezier, step(0.00001, uAttract));
+
+  float arrivalTail = smoothstep(0.8, 1.0, travel);
+  gl_Position = vec4(screenPosition, 0.0, 1.0);
   gl_PointSize = uPointSize * (0.8 + seed * 0.8)
-    / max(0.8, depth) * (1.0 + uPulse * 0.06);
-  vAlpha = mix(0.55, 0.95, seed) * uAlphaScale * (1.0 - uDissolve);
+    / max(0.8, depth) * (1.0 + uPulse * 0.06)
+    * mix(1.0, 0.4, arrivalTail);
+  vAlpha = mix(0.55, 0.95, seed) * uAlphaScale
+    * (1.0 - uDissolve) * (1.0 - arrivalTail);
   vColor = aColor;
   vNormal = normalize(uRotation * normal);
 }`;
@@ -263,6 +288,78 @@ void main() {
     return focal * radius / Math.max(0.0001, 3.1 - radius);
   }
 
+  function bezierPoint(t, p0, control, target) {
+    const progress = Math.max(0, Math.min(1, Number(t) || 0));
+    const inverse = 1 - progress;
+    return [
+      inverse * inverse * p0[0] + 2 * inverse * progress * control[0] + progress * progress * target[0],
+      inverse * inverse * p0[1] + 2 * inverse * progress * control[1] + progress * progress * target[1]
+    ];
+  }
+
+  function arrivalTimeline(now, start) {
+    const elapsed = Math.max(0, Number(now) - Number(start));
+    const clamp01 = value => Math.max(0, Math.min(1, value));
+    const ease = value => {
+      const t = clamp01(value);
+      return t * t * (3 - 2 * t);
+    };
+    return {
+      elapsed,
+      statusOpacity: 1 - clamp01(elapsed / 150),
+      attract: ease(elapsed / 800),
+      reveal: elapsed >= 450,
+      logoGlow: ease((elapsed - 350) / 550),
+      pulse: elapsed < 730 || elapsed > 970 ? 0 : 1 - Math.abs(elapsed - 850) / 120,
+      dissolve: clamp01(elapsed / 600),
+      cleanup: elapsed >= 900
+    };
+  }
+
+  function logoTargetToNdc(rect, canvasRect) {
+    if (!rect || !canvasRect || !canvasRect.width || !canvasRect.height) return null;
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    if (
+      centerX < canvasRect.left || centerX > canvasRect.right
+      || centerY < canvasRect.top || centerY > canvasRect.bottom
+    ) return null;
+    return {
+      x: ((centerX - canvasRect.left) / canvasRect.width) * 2 - 1,
+      y: 1 - ((centerY - canvasRect.top) / canvasRect.height) * 2
+    };
+  }
+
+  function pointDelay(seed) {
+    return Math.max(0, Math.min(1, Number(seed) || 0)) * 240;
+  }
+
+  function cleanupOrbExit(resources) {
+    const options = resources || {};
+    if (options.frameId && options.cancelFrame) options.cancelFrame(options.frameId);
+    if (options.renderer) {
+      options.renderer.stop?.();
+      options.renderer.clear?.();
+      options.renderer.dispose?.();
+    }
+    const canvas = options.canvas;
+    if (canvas) {
+      canvas.getAnimations?.().forEach(animation => animation.cancel());
+      canvas.hidden = true;
+      if (canvas.style) {
+        canvas.style.transform = "";
+        canvas.style.opacity = "";
+      }
+    }
+    options.status?.remove?.();
+    options.stage?.remove?.();
+    (options.listeners || []).forEach(listener => {
+      listener.target?.removeEventListener?.(
+        listener.type, listener.handler, listener.options
+      );
+    });
+  }
+
   function createOrbRenderer(canvas, options) {
     const config = options || {};
     const fallback = {
@@ -275,7 +372,9 @@ void main() {
       setTargets() {},
       setTheme() {},
       setPulse() {},
-      setDissolve() {}
+      setDissolve() {},
+      setAttract() {},
+      clear() {}
     };
 
     if (
@@ -301,6 +400,10 @@ void main() {
     let pointSizeCss = mobile ? 1.3 : 1.4;
     let pixelRatio = 1;
     let alphaScale = 0.9;
+    let focal = 0.44 * 3.1;
+    let attract = 0;
+    let attractTargetX = 0;
+    let attractTargetY = 0;
     let positions = new Float32Array(maxPointCount * 4);
     let targets = new Float32Array(maxPointCount * 3);
     let colors = new Float32Array(maxPointCount * 3);
@@ -383,7 +486,8 @@ void main() {
 
       [
         "uTime", "uMorph", "uNoiseAmp", "uNoiseFreq", "uPointSize",
-        "uAlphaScale", "uFocal", "uAspect", "uPulse", "uDissolve", "uTheme", "uRotation"
+        "uAlphaScale", "uFocal", "uAttract", "uAttractTarget",
+        "uAspect", "uPulse", "uDissolve", "uTheme", "uRotation"
       ].forEach((name) => {
         uniforms[name] = gl.getUniformLocation(program, name);
       });
@@ -396,6 +500,13 @@ void main() {
     function resize() {
       const bounds = canvas.getBoundingClientRect();
       const area = Math.max(1, bounds.width * bounds.height);
+      const stageSizeValue = typeof getComputedStyle === "function"
+        ? Number.parseFloat(getComputedStyle(canvas).getPropertyValue("--orb-stage-size"))
+        : 0;
+      const desiredDiameter = Math.max(
+        1, Math.min(bounds.width, bounds.height, stageSizeValue || Math.min(bounds.width, bounds.height))
+      );
+      focal = 0.44 * 3.1 * desiredDiameter / Math.max(1, bounds.height);
       const sizing = computeOrbSizing(
         area,
         typeof devicePixelRatio === "number" ? devicePixelRatio : 1,
@@ -465,7 +576,9 @@ void main() {
       const qualityAlphaScale = Math.min(1.5, alphaScale * Math.pow(1 / quality, 0.5));
       gl.uniform1f(uniforms.uPointSize, qualityPointScale * pixelRatio);
       gl.uniform1f(uniforms.uAlphaScale, qualityAlphaScale);
-      gl.uniform1f(uniforms.uFocal, 0.44 * 3.1);
+      gl.uniform1f(uniforms.uFocal, focal);
+      gl.uniform1f(uniforms.uAttract, attract);
+      gl.uniform2f(uniforms.uAttractTarget, attractTargetX, attractTargetY);
       gl.uniform1f(
         uniforms.uAspect,
         canvas.width / Math.max(1, canvas.height)
@@ -591,6 +704,20 @@ void main() {
       setDissolve(value) {
         dissolve = Math.max(0, Math.min(1, Number(value) || 0));
       },
+      setAttract(value, target) {
+        attract = Math.max(0, Math.min(1, Number(value) || 0));
+        if (target) {
+          attractTargetX = Number(target.x) || 0;
+          attractTargetY = Number(target.y) || 0;
+        }
+      },
+      clear() {
+        stop();
+        if (!contextLost) {
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+        }
+      },
       start,
       stop,
       render: draw,
@@ -617,6 +744,11 @@ void main() {
     computeOrbSizing,
     computeOrbStageSize,
     orbScreenRadiusFraction,
+    bezierPoint,
+    arrivalTimeline,
+    logoTargetToNdc,
+    pointDelay,
+    cleanupOrbExit,
     seededPermutation,
     permutePointAttributes,
     maxDisplacedRadius,

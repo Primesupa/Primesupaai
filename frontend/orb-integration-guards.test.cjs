@@ -45,21 +45,27 @@ test("Jarvis stage overlays the chat without participating in layout",()=>{
   assert.doesNotMatch(stageRule[1],/margin\s*:|padding\s*:/);
 });
 
-test("Jarvis arrival is transform-only and core glow keeps its intended alpha",()=>{
+test("shader arrival replaces canvas flight and resolves the rendered assistant logo",()=>{
   const app=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
   const start=app.indexOf("function finishThinkingOrb");
   const end=app.indexOf("function refreshThinkingOrbPreference",start);
   assert.ok(start>=0&&end>start,"arrival lifecycle exists");
   const finish=app.slice(start,end);
-  const canvasArrival=finish.match(/canvas\.animate\(\[([\s\S]*?)\],\{duration:450/);
-  assert.ok(canvasArrival,"450ms canvas arrival exists");
-  assert.doesNotMatch(canvasArrival[1],/opacity/);
-  assert.match(app,/rgba\(154,145,255,\.10\)/);
-  assert.match(app,/rgba\(126,116,255,\.065\)/);
+  assert.match(finish,/arrivalTimeline/);
+  assert.match(finish,/logoTargetToNdc/);
+  assert.match(finish,/querySelector\("\.assistant-message-mark"\)/);
+  assert.match(finish,/revealAssistantAnswer/);
+  assert.doesNotMatch(finish,/canvas\.animate\(/);
+  assert.match(js,/uniform float uAttract/);
+  assert.match(js,/uniform vec2 uAttractTarget/);
+  assert.match(js,/vec2 bezier =/);
+  assert.match(js,/mix\(1\.0, 0\.4, arrivalTail\)/);
   const css=fs.readFileSync(path.join(__dirname,"orb.css"),"utf8");
-  const glowRule=css.match(/\.orb-core-glow\s*\{([^}]*)\}/);
-  assert.ok(glowRule,"core glow rule exists");
-  assert.doesNotMatch(glowRule[1],/opacity\s*:\s*\.08/);
+  assert.match(css,/\.orb-canvas\s*\{[^}]*position:absolute/s);
+  assert.match(css,/\.orb-canvas\s*\{[^}]*width:100%;height:100%/s);
+  const styles=fs.readFileSync(path.join(__dirname,"styles.css"),"utf8");
+  assert.match(styles,/message-meta\.is-orb-arrival::before/);
+  assert.match(styles,/message-meta\.is-orb-arrival::after/);
 });
 
 test("renderer shuffles every per-point attribute and removes canvas filters",()=>{

@@ -67,6 +67,13 @@ let activeOrbLiveStatus=null;
 let activeOrbFallback=null;
 let activeOrbResizeHandler=null;
 let activeOrbStatusTimer=0;
+let activeOrbExitFrame=0;
+let activeOrbExitStart=0;
+let activeOrbExitMessage=null;
+let activeOrbExitMeta=null;
+let activeOrbExitFallback=false;
+let activeOrbExitRevealStarted=false;
+let activeOrbExitResolve=null;
 function orbMotionAllowed(){
   return effectiveBackgroundAnimation()==="full"
     && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -78,6 +85,9 @@ function ensureOrbCanvas(){
     sharedOrbCanvas.className="orb-canvas";
     sharedOrbCanvas.setAttribute("aria-hidden","true");
   }
+  sharedOrbCanvas.hidden=false;
+  sharedOrbCanvas.style.transform="";
+  sharedOrbCanvas.style.opacity="";
   return sharedOrbCanvas;
 }
 function createOrbCoreGlow(){
@@ -126,7 +136,9 @@ function mountThinkingOrbStage(){
   const status=document.createElement("span");status.className="orb-status";
   status.textContent="Understanding your request…";
   const canvas=ensureOrbCanvas();
-  visual.append(createOrbCoreGlow(),canvas,status);stage.append(visual);conversation.append(stage);
+  visual.append(status);
+  stage.append(createOrbCoreGlow(),canvas,visual);
+  conversation.append(stage);
   activeOrbStage=stage;activeOrbVisual=visual;activeOrbStatusNode=status;
   const live=document.createElement("span");live.className="orb-live-status";
   live.setAttribute("role","status");live.setAttribute("aria-live","polite");
@@ -146,21 +158,41 @@ function mountThinkingOrbStage(){
     sharedOrbCanvas?.remove();mountStaticThinkingOrb();return false;
   }
   activeOrbUsedForTurn=true;canvas.classList.add("is-active");activeOrbRenderer.start();
-  canvas.animate([{transform:"scale(.6)",opacity:0},{transform:"scale(1)",opacity:1}],
+  canvas.animate([{opacity:0},{opacity:1}],
     {duration:350,easing:"cubic-bezier(.16,1,.3,1)",fill:"both"});
   status.animate([{transform:"translateY(7px)",opacity:0},{transform:"translateY(0)",opacity:1}],
     {duration:350,easing:"ease-out",fill:"both"});
   return true;
 }
 function stopThinkingOrb(){
-  if(activeOrbStatusTimer)window.clearInterval(activeOrbStatusTimer);activeOrbStatusTimer=0;
+  if(activeOrbStatusTimer)window.clearInterval(activeOrbStatusTimer);
+  activeOrbStatusTimer=0;
   activeOrbPending?.classList.remove("has-thinking-orb");
-  if(activeOrbResizeHandler){window.removeEventListener("resize",activeOrbResizeHandler);activeOrbResizeHandler=null;}
-  activeOrbRenderer?.stop();activeOrbRenderer?.dispose();activeOrbRenderer=null;
-  sharedOrbCanvas?.classList.remove("is-active");sharedOrbCanvas?.remove();
-  activeOrbStage?.remove();activeOrbFallback?.remove();activeOrbLiveStatus?.remove();
+  activeOrbExitMeta?.classList.remove("is-orb-arrival");
+  const listeners=activeOrbResizeHandler
+    ? [{target:window,type:"resize",handler:activeOrbResizeHandler}]
+    : [];
+  window.PrimesupaOrb?.cleanupOrbExit?.({
+    frameId:activeOrbExitFrame,
+    cancelFrame:window.cancelAnimationFrame.bind(window),
+    renderer:activeOrbRenderer,
+    canvas:sharedOrbCanvas,
+    status:activeOrbStatusNode,
+    stage:activeOrbStage,
+    listeners
+  });
+  activeOrbExitFrame=0;
+  activeOrbResizeHandler=null;
+  activeOrbRenderer=null;
+  sharedOrbCanvas?.classList.remove("is-active");
+  sharedOrbCanvas?.remove();
+  activeOrbFallback?.remove();
+  activeOrbLiveStatus?.remove();
   activeOrbStage=null;activeOrbVisual=null;activeOrbPending=null;
   activeOrbStatusNode=null;activeOrbLiveStatus=null;activeOrbFallback=null;
+  activeOrbExitMessage=null;activeOrbExitMeta=null;activeOrbExitFallback=false;
+  activeOrbExitRevealStarted=false;activeOrbExitStart=0;
+  if(activeOrbExitResolve){const resolve=activeOrbExitResolve;activeOrbExitResolve=null;resolve();}
 }
 function startThinkingOrb(pending){
   stopThinkingOrb();activeOrbPending=pending;pending.classList.add("has-thinking-orb");
@@ -172,22 +204,117 @@ function startThinkingOrb(pending){
     phase=(phase+1)%phases.length;updateOrbStatus(phases[phase]);
   },1800);
 }
-function finishThinkingOrb(mark){
-  if(activeOrbStatusTimer)window.clearInterval(activeOrbStatusTimer);activeOrbStatusTimer=0;
-  const canvas=sharedOrbCanvas;
-  if(activeOrbRenderer&&canvas&&mark&&activeOrbStage){
-    const from=canvas.getBoundingClientRect(),to=mark.getBoundingClientRect();
-    const dx=to.left+to.width/2-(from.left+from.width/2);
-    const dy=to.top+to.height/2-(from.top+from.height/2);
-    canvas.animate([
-      {transform:"translate3d(0,0,0) scale(1)"},
-      {transform:"translate3d("+dx+"px,"+dy+"px,0) scale(.08)"}
-    ],{duration:450,easing:"cubic-bezier(.2,.7,.2,1)",fill:"forwards"});
-    activeOrbStatusNode?.animate([{opacity:1},{opacity:0}],{duration:180,easing:"ease-out",fill:"forwards"});
-    mark.animate([{transform:"scale(1)"},{transform:"scale(1.18)"},{transform:"scale(1)"}],
-      {duration:260,easing:"ease-out"});
-    window.setTimeout(stopThinkingOrb,460);
-  }else stopThinkingOrb();
+function revealAssistantAnswer(message){
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const body=message?.querySelector(".message-body");
+  if(!body)return;
+  const blocks=[...body.children];
+  if(!blocks.length||blocks.length>6)return;
+  blocks.forEach((block,index)=>{
+    block.animate([
+      {opacity:0,transform:"translateY(12px)"},
+      {opacity:1,transform:"translateY(0)"}
+    ],{
+      duration:220,
+      delay:Math.min(index*90,980),
+      easing:"ease-out",
+      fill:"both"
+    });
+  });
+}
+function finishThinkingOrb(message,mark){
+  if(activeOrbStatusTimer)window.clearInterval(activeOrbStatusTimer);
+  activeOrbStatusTimer=0;
+  activeOrbPending?.classList.remove("has-thinking-orb");
+  activeOrbLiveStatus?.remove();
+  activeOrbLiveStatus=null;
+  activeOrbPending=null;
+  if(!activeOrbRenderer||!sharedOrbCanvas||!activeOrbStage){
+    stopThinkingOrb();
+    return;
+  }
+  if(!orbMotionAllowed()){
+    activeOrbStatusNode?.animate([{opacity:1},{opacity:0}],{
+      duration:150,easing:"ease-out",fill:"forwards"
+    });
+    activeOrbStage.animate([{opacity:1},{opacity:0}],{
+      duration:150,easing:"ease-out",fill:"forwards"
+    });
+    activeOrbExitFrame=window.requestAnimationFrame(()=>{
+      window.setTimeout(stopThinkingOrb,150);
+    });
+    return;
+  }
+
+  activeOrbExitMessage=message;
+  activeOrbExitMeta=mark?.closest(".message-meta")||null;
+  activeOrbExitMeta?.classList.add("is-orb-arrival");
+  activeOrbExitStart=performance.now();
+  activeOrbExitFallback=false;
+  activeOrbExitRevealStarted=false;
+
+  const animateArrival=(timestamp)=>{
+    if(!activeOrbStage||!activeOrbRenderer)return;
+    const timeline=window.PrimesupaOrb.arrivalTimeline(timestamp,activeOrbExitStart);
+    if(activeOrbStatusNode)activeOrbStatusNode.style.opacity=String(timeline.statusOpacity);
+
+    // Re-query the new assistant logo every frame as the conversation scrolls.
+    const currentMark=activeOrbExitMessage?.querySelector(".assistant-message-mark");
+    const canvasRect=sharedOrbCanvas.getBoundingClientRect();
+    const logoRect=currentMark?.getBoundingClientRect();
+    const target=window.PrimesupaOrb.logoTargetToNdc(logoRect,canvasRect);
+    if(!target)activeOrbExitFallback=true;
+
+    if(activeOrbExitFallback){
+      activeOrbRenderer.setAttract(0,{x:0,y:0});
+      activeOrbRenderer.setDissolve(timeline.dissolve);
+    }else{
+      activeOrbRenderer.setDissolve(0);
+      activeOrbRenderer.setAttract(timeline.attract,target);
+    }
+    activeOrbRenderer.setPulse(timeline.pulse);
+
+    if(timeline.reveal&&!activeOrbExitRevealStarted){
+      activeOrbExitRevealStarted=true;
+      revealAssistantAnswer(activeOrbExitMessage);
+    }
+    if(timeline.cleanup){
+      activeOrbExitMeta?.classList.remove("is-orb-arrival");
+      stopThinkingOrb();
+      return;
+    }
+    activeOrbExitFrame=window.requestAnimationFrame(animateArrival);
+  };
+  activeOrbExitFrame=window.requestAnimationFrame(animateArrival);
+}
+function failThinkingOrb(){
+  if(!activeOrbRenderer||!activeOrbStage){
+    stopThinkingOrb();
+    return Promise.resolve();
+  }
+  if(activeOrbStatusTimer)window.clearInterval(activeOrbStatusTimer);
+  activeOrbStatusTimer=0;
+  activeOrbPending?.classList.remove("has-thinking-orb");
+  activeOrbPending=null;
+  activeOrbStatusNode?.animate([{opacity:1},{opacity:0}],{
+    duration:400,easing:"ease-out",fill:"forwards"
+  });
+  const started=performance.now();
+  return new Promise(resolve=>{
+    activeOrbExitResolve=resolve;
+    const fade=(timestamp)=>{
+      if(!activeOrbStage||!activeOrbRenderer){stopThinkingOrb();return;}
+      const progress=Math.max(0,Math.min(1,(timestamp-started)/400));
+      activeOrbRenderer.setMorph(0);
+      activeOrbRenderer.setPulse(0);
+      activeOrbRenderer.setAttract(0,{x:0,y:0});
+      activeOrbRenderer.setDissolve(progress);
+      activeOrbStage.style.opacity=String(1-progress);
+      if(progress>=1){stopThinkingOrb();return;}
+      activeOrbExitFrame=window.requestAnimationFrame(fade);
+    };
+    activeOrbExitFrame=window.requestAnimationFrame(fade);
+  });
 }
 function refreshThinkingOrbPreference(){
   if(!activeOrbPending)return;
@@ -1383,7 +1510,7 @@ async function submit(text, attachmentOverride = null) {
       { messageId: assistantMessageId, suppressToolbar: Boolean(data.imageError), pdf: data.pdf || null, imageToolCalled: Boolean(data.imageToolCalled),
         generationPanel: imageGenerationPanel, preloadedImages: preloadedImage ? [preloadedImage] : [] });
     const assistantMark=assistantMessage.querySelector(".assistant-message-mark");
-    finishThinkingOrb(assistantMark);
+    finishThinkingOrb(assistantMessage,assistantMark);
     pending.remove();
     if (!activeOrbUsedForTurn && !imageGenerationPanel && !data.imageToolCalled && !data.pdfToolCalled) {
       const arrival=window.PrimesupaSpace?.arriveAt(assistantMark);
@@ -1404,6 +1531,7 @@ async function submit(text, attachmentOverride = null) {
     if(activeChatId&&activeChatTitleSource!=="user"&&activeChatTitleSource!=="ai") pollChatTitle(activeChatId);
   } catch (error) {
     if (imageGenerationPanel && !window.primesupaSessionExpired) {
+      await failThinkingOrb();
       imageGenerationPanel.fail(error?.name === "TimeoutError" || error?.name === "AbortError"
         ? "The image request took too long. Please try again."
         : "We couldn't finish creating that image. Please try again.");
@@ -1420,7 +1548,7 @@ async function submit(text, attachmentOverride = null) {
     const failureMessage = timedOut ? "That took longer than expected. Please try again in a moment."
       : (error.message && !/GEMINI_|WEB_RESEARCH_|API[_ ]KEY|generativelanguage/i.test(error.message)
         ? error.message : "I'm having trouble responding right now. Please try again in a moment.");
-    stopThinkingOrb();
+    await failThinkingOrb();
     const failed = addMessage("assistant", failureMessage,
       null, false, null, false, true, null, [], "", { suppressToolbar: true });
     const retry = document.createElement("button");
