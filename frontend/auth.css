@@ -2769,4 +2769,4 @@
 .auth-screen:is(:root[data-theme="light"] *) .google-custom-button:hover:not(:disabled),.auth-screen:is(:root[data-theme="light"] *) .oauth-provider-button:hover{background:linear-gradient(125deg,#fff,rgba(203,236,248,.96) 28%,rgba(225,212,255,.96) 56%,rgba(195,246,227,.96) 82%,#fff) padding-box,conic-gradient(from 135deg,#419fbc,#7f67be,#7a99be,#309e85,#419fbc) border-box}
 @keyframes authLiquidWordmark{0%,100%{background-position:0 50%}50%{background-position:100% 50%}}
 @keyframes authChromaticEdge{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.auth-screen .auth-panel-brand span,.auth-screen .auth-actions .auth-submit:before,.auth-screen .auth-submit:before{animation:none;background-position:50% 50%}}
+@media(prefers-reduced-motion:reduce){.auth-screen .auth-panel-brand span,.auth-screen .auth-actions .auth-submit:before,.auth-screen .auth-submit:before{animation:none;transition:none;background-position:50% 50%}}
