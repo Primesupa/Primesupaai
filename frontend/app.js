@@ -1705,8 +1705,12 @@ function createImageOrbPanel(prompt,onRetry,pending,options={}){
       }
     });
   });
-  // Image-generation prompts must use generated geometry; never substitute a guessed generic object.
-  const sketchGate=window.PrimesupaOrbFallbackShapes.createSketchFallbackGate(null,sketch=>arrival.sketchReady(sketch),{remoteOnly:true});
+  // Explicit 3D-orb requests must remain usable when the remote sketch service is unavailable.
+  // Prefer Cloudflare's prompt-specific geometry; fall back to the curated subject library only for shape-only requests.
+  const localShapeFallback=shapeOnly?window.PrimesupaOrbFallbackShapes.getFallbackSketch(prompt):null;
+  const sketchGate=window.PrimesupaOrbFallbackShapes.createSketchFallbackGate(localShapeFallback,sketch=>arrival.sketchReady(sketch),{
+    remoteOnly:!shapeOnly,delayMs:6500
+  });
   function lockRipple(){
     if(!rendererRef?.setPulse)return;
     if(pulseFrame)window.cancelAnimationFrame(pulseFrame);
@@ -1945,7 +1949,9 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
       preloadedImage = await preloadGeneratedImage(validImageIds[0], messageText);
       if (imageGenerationPanel.signal.aborted) { stopThinkingOrb({reason:"cancel"}); pending.remove(); return; }
     }
-    const reply = normalizeAssistantText(data.imageError && !orbShapeOnly ? "Image creation failed: " + data.imageError : (data.pdf?.message || data.reply || "The assistant returned an empty response."));
+    const reply = normalizeAssistantText(orbShapeOnly
+      ? "Your interactive 3D particle model is ready. Drag it to rotate."
+      : (data.imageError ? "Image creation failed: " + data.imageError : (data.pdf?.message || data.reply || "The assistant returned an empty response.")));
     if (data.pdf) pending.querySelector(".pdf-creating-skeleton")?.remove();
     const assistantMessageId = crypto.randomUUID();
     let assistantMessage;

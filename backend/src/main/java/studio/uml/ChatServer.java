@@ -2569,7 +2569,11 @@ public final class ChatServer {
             AgentToolRegistry requestTools = new AgentToolRegistry(
                 new CalculatorTool(), new UnitConversionTool(), webResearch, database,
                 signedIn == null ? null : signedIn.id(), chatId, orbShapeOnly ? null : imageGeneration, message);
-            String answer = llm.completeWithAttachments(activeSystemPrompt, history, messageWithAttachments, imageData, requestTools);
+            // Orb-only requests are fulfilled by /api/shape-sketch and the browser's particle renderer.
+            // Do not send them through Gemini's image-generation instructions or Image Studio.
+            String answer = orbShapeOnly
+                ? "Your interactive 3D particle model is ready. Drag it to rotate."
+                : llm.completeWithAttachments(activeSystemPrompt, history, messageWithAttachments, imageData, requestTools);
             if (!orbShapeOnly) answer = ensureImageToolForExplicitRequest(message, answer, requestTools);
             String saved = null;
             Matcher matcher = Pattern.compile("```plantuml\\s*\\R([\\s\\S]*?)\\R```",
