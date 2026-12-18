@@ -192,7 +192,6 @@ class ShapeSketchServiceTest {
         assertFalse(logs.contains(prompt));
         assertFalse(logs.contains("D45A2A"));
     }
-}
 
     @Test void acceptsBoundedCustomMeshAndRejectsInvalidTriangleIndices() {
         String mesh = """
@@ -204,3 +203,4 @@ class ShapeSketchServiceTest {
         assertNull(ShapeSketchService.validateSpec(mesh.replace("[0,2,1]","[0,2,99]")));
         assertNull(ShapeSketchService.validateSpec(mesh.replace("[0,0.5,0]","[0,0.8,0]")));
     }
+}
