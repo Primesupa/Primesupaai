@@ -148,3 +148,17 @@ test("arrival cleanup cancels RAF, clears mock GL and releases all nodes/listene
     global.requestAnimationFrame=oldRequest;global.cancelAnimationFrame=oldCancel;
   }
 });
+
+test("Jarvis stage is anchored to the non-scrolling conversation wrapper",()=>{
+ const fs=require("node:fs"),path=require("node:path");
+ const app=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
+ const orbCss=fs.readFileSync(path.join(__dirname,"orb.css"),"utf8");
+ const styles=fs.readFileSync(path.join(__dirname,"styles.css"),"utf8");
+ assert.match(app,/stage\.setAttribute\("aria-hidden","true"\)/);
+ assert.match(app,/conversation\.append\(stage\)/);
+ assert.doesNotMatch(app,/messages\.append\(stage\)/);
+ assert.match(orbCss,/\.orb-stage\{position:absolute;inset:0;z-index:2;pointer-events:none\}/);
+ assert.match(orbCss,/width:var\(--orb-stage-size\);height:var\(--orb-stage-size\)/);
+ assert.match(styles,/\.conversation\{position:relative;isolation:isolate\}/);
+ assert.match(styles,/\.composer-area\{position:relative;z-index:10\}/);
+});

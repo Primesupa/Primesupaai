@@ -86,6 +86,7 @@ function ensureOrbCanvas(){
     sharedOrbCanvas.setAttribute("aria-hidden","true");
   }
   sharedOrbCanvas.hidden=false;
+  sharedOrbCanvas.style.visibility="";
   sharedOrbCanvas.style.transform="";
   sharedOrbCanvas.style.opacity="";
   return sharedOrbCanvas;

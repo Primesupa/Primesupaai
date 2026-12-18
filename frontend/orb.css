@@ -44,3 +44,12 @@
 @keyframes orb-status-shimmer{to{background-position:-220% 0}}
 @media(max-width:760px){.orb-status{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.orb-status{animation:none}.orb-canvas,.orb-core-glow{display:none}}
+
+/* The stage overlays the message scroller but is anchored to its non-scrolling wrapper. */
+.conversation{position:relative;isolation:isolate}
+.orb-stage{position:absolute;inset:0;z-index:2;pointer-events:none}
+.orb-canvas{
+  inset:auto;top:50%;left:50%;
+  width:var(--orb-stage-size);height:var(--orb-stage-size);
+  transform:translate(-50%,-50%);
+}

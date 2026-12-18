@@ -3026,3 +3026,8 @@ body:has(.legal-shell) .legal-shell {
   25%{opacity:.85}
   100%{opacity:0;transform:translate(-50%,-50%) scale(1.8)}
 }
+
+/* Keep the orb in the conversation viewport, never in the scrolling message flow. */
+.conversation{position:relative;isolation:isolate}
+.messages{position:relative;z-index:1}
+.composer-area{position:relative;z-index:10}
