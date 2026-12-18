@@ -1490,6 +1490,7 @@ async function submit(text, attachmentOverride = null) {
       pending.insertAdjacentHTML("beforeend",'<div class="pdf-creating-skeleton" role="status" aria-live="polite"><div class="pdf-creating-skeleton-art"></div><span>Creating your PDF…</span></div>');
     }
     if (data.imageError && imageGenerationPanel) {
+      await failThinkingOrb();
       imageGenerationPanel.fail("We couldn't create that image just now. Please try again.");
       return;
     }
@@ -1497,11 +1498,12 @@ async function submit(text, attachmentOverride = null) {
     let preloadedImage = null;
     if (imageGenerationPanel && data.imageToolCalled) {
       if (!validImageIds.length) {
+        await failThinkingOrb();
         imageGenerationPanel.fail("Primesupa couldn't return the finished image. Please try again.");
         return;
       }
       preloadedImage = await preloadGeneratedImage(validImageIds[0], messageText);
-      if (imageGenerationPanel.signal.aborted) return;
+      if (imageGenerationPanel.signal.aborted) { stopThinkingOrb(); return; }
     }
     const reply = normalizeAssistantText(data.imageError ? "Image creation failed: " + data.imageError : (data.pdf?.message || data.reply || "The assistant returned an empty response."));
     if (data.pdf) pending.querySelector(".pdf-creating-skeleton")?.remove();
@@ -1540,6 +1542,7 @@ async function submit(text, attachmentOverride = null) {
     pending.remove();
     persistDraft(messageText);
     if (window.primesupaSessionExpired) {
+      await failThinkingOrb();
       pendingAttachments = attachments;
       updatePendingAttachment();
       return;
