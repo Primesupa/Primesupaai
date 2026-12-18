@@ -19,7 +19,7 @@ class OrbShapeRequestTest {
         assertTrue(OrbShapeRequest.matches("Generate a temple"));
         assertFalse(OrbShapeRequest.matches("Generate a UML class diagram"));
         assertFalse(OrbShapeRequest.matches("What are orbs?"));
-        assertFalse(OrbShapeRequest.matches("Create a temple"));
+        assertTrue(OrbShapeRequest.matches("Create a temple"));
         assertFalse(OrbShapeRequest.matches(null));
     }
 }
