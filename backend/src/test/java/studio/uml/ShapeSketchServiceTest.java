@@ -154,8 +154,6 @@ class ShapeSketchServiceTest {
             } finally { server.stop(); }
         }
     }
-}
-
     @Test void promptAndGeneratedContentAreNeverWrittenToLogs() throws Exception {
         String prompt = "private-user-prompt-never-log-8f31";
         java.io.ByteArrayOutputStream captured = new java.io.ByteArrayOutputStream();
@@ -174,3 +172,4 @@ class ShapeSketchServiceTest {
         assertFalse(logs.contains(prompt));
         assertFalse(logs.contains("D45A2A"));
     }
+}
