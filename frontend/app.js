@@ -1705,7 +1705,7 @@ function createImageOrbPanel(prompt,onRetry,pending,options={}){
     finishShape(){
       if(!shapeOnly||failed||disposed)return false;
       if(stage==="holding")updateOrbStatus("3D model ready · Drag to rotate");
-      else if(stage==="waiting")updateOrbStatus("Waiting for Cloudflare 3D geometry…");
+      else if(stage==="waiting")updateOrbStatus("Waiting for 3D geometry…");
       return true;
     },
     failShape(message){
