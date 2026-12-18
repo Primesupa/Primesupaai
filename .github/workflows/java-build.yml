@@ -29,6 +29,8 @@ jobs:
       - name: Check frontend JavaScript syntax
         run: |
           node --check frontend/startup-core.js
+          node --check frontend/dictation-live.js
+          node --test frontend/dictation-live.test.cjs
           node --check frontend/app.js
           node --check frontend/chat-failure-state.js
           node --test frontend/chat-failure-state.test.cjs

@@ -11,9 +11,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="/theme-init.js?v=20261213-ui-audit-1"></script>
-  <link rel="stylesheet" href="/styles.css?v=20261218-chat-failure-6">
+  <link rel="stylesheet" href="/styles.css?v=1.4.10">
   <link rel="stylesheet" href="/auth.css?v=20261218-auth-followup-2">
-  <link rel="stylesheet" href="/orb.css?v=1.4.9">
+  <link rel="stylesheet" href="/orb.css?v=1.4.10">
   <link rel="stylesheet" href="/pdf-viewer.css?v=20261216-pdf-viewer-2">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
   <script src="/auth-motion.js?v=20261216-auth-art-1" defer></script>
@@ -157,7 +157,7 @@
                   <button class="dictation-button" id="dictationButton" type="button" aria-label="Start voice input" title="Dictate (Ctrl+Shift+Space)">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21m-3 0h6"/></svg>
                   </button>
-                  <span class="dictation-inline" id="dictationInline" hidden aria-live="polite"><span class="dictation-waveform" id="dictationWaveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><time class="dictation-timer" id="dictationTimer">00:00</time></span>
+                  <span class="dictation-inline" id="dictationInline" hidden><span class="dictation-waveform" id="dictationWaveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="dictation-live-preview" id="dictationLivePreview" dir="auto" aria-live="polite"></span><span class="dictation-live-note" id="dictationLiveNote" hidden aria-live="polite">Live preview paused</span><time class="dictation-timer" id="dictationTimer">00:00</time></span>
                   <button class="dictation-control dictation-cancel" id="dictationCancel" type="button" aria-label="Cancel recording" title="Discard recording" hidden>×</button>
                   <button class="dictation-control dictation-confirm" id="dictationConfirm" type="button" aria-label="Finish and insert transcript" title="Finish dictation" hidden>✓</button>
                   <button class="dictation-control dictation-retry" id="dictationRetry" type="button" aria-label="Retry transcription" title="Retry transcription" hidden>↻</button>
@@ -594,11 +594,12 @@
   <script defer src="/generation-loader-state.js?v=20261215-image-loader-1"></script>
   <script defer src="/generation-loader.js?v=20261215-image-loader-1"></script>
   <script defer src="/workspace-space.js?v=20261217-ui-fixes-1"></script>
-  <script defer src="/orb-layout.js?v=1.4.9"></script>
-  <script defer src="/orb-shapes.js?v=1.4.9"></script>
-  <script defer src="/orb.js?v=1.4.9"></script>
+  <script defer src="/orb-layout.js?v=1.4.10"></script>
+  <script defer src="/orb-shapes.js?v=1.4.10"></script>
+  <script defer src="/orb.js?v=1.4.10"></script>
   <script defer src="/chat-scroll-rail.js?v=20261217-logo-scroll-1"></script>
   <script defer src="/chat-failure-state.js?v=20261218-chat-failure-6"></script>
-<script defer src="/app.js?v=20261218-chat-failure-1"></script>
+<script defer src="/dictation-live.js?v=1.4.10"></script>
+<script defer src="/app.js?v=1.4.10"></script>
 </body>
 </html>
