@@ -78,16 +78,47 @@
     }
     const rotated=rotate(q,p.rot);return[rotated[0]+p.pos[0],rotated[1]+p.pos[1],rotated[2]+p.pos[2]];
   }
-  function samplePrimitives(spec,count,seed){
+  function samplePrimitives(spec,count,seed,options){
     validateSpec(spec);if(!Number.isInteger(count)||count<0||count>200000)throw new RangeError("count must be an integer from 0 to 200000");
     const out=new Float32Array(count*4),colors=new Array(count),primitives=spec.primitives,rand=seededRandom(seed),areas=primitives.map(surfaceArea),total=areas.reduce((a,b)=>a+b,0);
     if(!primitives.length||!total)return{positions:out,colors,labels:spec.label||""};
     const dust=Math.round(count*.06),solid=count-dust,cumulative=[];let acc=0;for(const area of areas){acc+=area/total;cumulative.push(acc);}
     for(let i=0;i<solid;i++){const pick=rand();let index=cumulative.findIndex(n=>pick<=n);if(index<0)index=primitives.length-1;const p=primitives[index],q=sampleSurface(p,rand),jitter=1+(rand()-.5)*.16,k=i*4;out[k]=q[0];out[k+1]=q[1];out[k+2]=q[2];out[k+3]=rand();colors[i]=p.color.toUpperCase()+":"+jitter.toFixed(4);}
     for(let i=solid;i<count;i++){const k=i*4,theta=rand()*Math.PI*2,z=rand()*2-1,r=Math.sqrt(1-z*z),radius=1.05+rand()*.28;out[k]=Math.cos(theta)*r*radius;out[k+1]=z*radius;out[k+2]=Math.sin(theta)*r*radius;out[k+3]=rand();colors[i]="#AABBDD:1.0000";}
-    const order=seededPermutation(count,seed);
+    const preserveOrder=!!(options&&options.preserveOrder);
+    const order=preserveOrder?Uint32Array.from({length:count},(_,index)=>index):seededPermutation(count,seed);
     const orderedColors=Array.from(order,index=>colors[index]);
-    return{positions:permutePointAttributes(out,4,order),colors:orderedColors,labels:typeof spec.label==="string"?spec.label.replace(/[<>]/g,"").slice(0,40):""};
+    return{positions:preserveOrder?out:permutePointAttributes(out,4,order),colors:orderedColors,labels:typeof spec.label==="string"?spec.label.replace(/[<>]/g,"").slice(0,40):""};
   }
-  return Object.freeze({seededRandom,seededPermutation,permutePointAttributes,fibonacciSphere,surfaceArea,validateSpec,samplePrimitives});
+
+  async function requestShapeSketch(prompt,signal){
+    const normalized=typeof prompt==="string"?prompt.trim().replace(/\s+/g," "):"";
+    if(!normalized||normalized.length>500||typeof fetch!=="function"||typeof AbortController!=="function")return null;
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),6000);
+    const onAbort=()=>controller.abort(signal&&signal.reason);
+    if(signal){
+      if(signal.aborted)controller.abort(signal.reason);
+      else signal.addEventListener("abort",onAbort,{once:true});
+    }
+    try{
+      const csrf=typeof window!=="undefined"&&window.primesupaCsrfToken?window.primesupaCsrfToken:"";
+      const response=await fetch("/api/shape-sketch",{
+        method:"POST",credentials:"same-origin",
+        headers:{"Content-Type":"application/json","X-CSRF-Token":csrf,"X-Requested-With":"XMLHttpRequest"},
+        body:JSON.stringify({prompt:normalized}),signal:controller.signal
+      });
+      if(!response.ok)return null;
+      const payload=await response.json();
+      const sketch=payload&&payload.sketch;
+      if(!sketch||typeof sketch.label!=="string"||sketch.label.length>40)return null;
+      try{validateSpec(sketch);}catch(_){return null;}
+      return sketch;
+    }catch(_){return null;}
+    finally{
+      clearTimeout(timeout);
+      if(signal)signal.removeEventListener("abort",onAbort);
+    }
+  }
+  return Object.freeze({seededRandom,seededPermutation,permutePointAttributes,fibonacciSphere,surfaceArea,validateSpec,samplePrimitives,requestShapeSketch});
 });
