@@ -102,5 +102,5 @@ test("arrival retains its header for overlap checks without keeping the turn pen
  assert.match(source,/activeOrbPendingHeader/);
  assert.match(finish,/activeOrbPending=null/);
  assert.match(stop,/activeOrbPendingHeader=null/);
- assert.match(source,/const candidates=\[activeOrbUserMessage,activeOrbPendingHeader/);
+ assert.match(source,/orbElementIntersects\(activeOrbPendingHeader,orbRect\)/);
 });

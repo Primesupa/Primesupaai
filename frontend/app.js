@@ -162,7 +162,7 @@ function updateOrbStageSize(){
     const orbRect={left:viewport.left+left,top:viewport.top+top,
       right:viewport.left+left+size,bottom:viewport.top+top+size};
     let overlaps=orbElementIntersects(activeOrbUserMessage,orbRect)
-      ||orbElementIntersects(activeOrbPending,orbRect)
+      ||orbElementIntersects(activeOrbPendingHeader,orbRect)
       ||orbElementIntersects(composerArea,orbRect);
     for(let i=0;!overlaps&&i<activeOrbDimmedMessages.length;i++){
       overlaps=orbElementIntersects(activeOrbDimmedMessages[i],orbRect);
@@ -175,7 +175,7 @@ function updateOrbSpacerHeight(){
   const composerHeight=composerArea.getBoundingClientRect().height||0;
   const viewportHeight=messages.clientHeight+composerHeight;
   const userHeight=activeOrbUserMessage?.getBoundingClientRect().height||0;
-  const headerHeight=activeOrbPending?.querySelector(".message-meta")?.getBoundingClientRect().height||0;
+  const headerHeight=activeOrbPendingHeader?.querySelector(".message-meta")?.getBoundingClientRect().height||0;
   const height=window.PrimesupaOrbLayout?.computeSpacerHeight(viewportHeight,userHeight,headerHeight,composerHeight)||0;
   activeOrbSpacer.style.height=height+"px";
 }
