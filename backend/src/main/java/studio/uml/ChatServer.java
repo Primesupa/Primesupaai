@@ -228,6 +228,8 @@ public final class ChatServer {
     private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Long>> FEEDBACK_WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final ThreadLocal<Boolean> HTTP_OVERLOADED = new ThreadLocal<>();
     private final ChatRequestLimiter chatRequestLimiter = new ChatRequestLimiter();
+    private final ShapeSketchRateLimiter shapeSketchRateLimiter = new ShapeSketchRateLimiter();
+    private final ShapeSketchService shapeSketchService;
     interface FeedbackRepository {
         boolean isReady();
         AuthService.User authenticate(String rawToken);
@@ -336,6 +338,7 @@ public final class ChatServer {
                ImageGenerationService imageGenerationOverride, DataExportRepository dataExportRepository,
                SessionRepository sessionRepository, java.util.Map<String, String> oauthEnvironment) {
         this.llm = llm;
+        this.shapeSketchService = llm == null ? null : new ShapeSketchService(llm::generateShapeSketch, llm::isShapeSketchDegraded);
         this.database = database == null ? MongoDatabaseService.disabled() : database;
         this.titleExecutor = java.util.concurrent.Executors.newFixedThreadPool(2, runnable -> {
             Thread thread = new Thread(runnable, "conversation-title");
@@ -570,6 +573,7 @@ public final class ChatServer {
         registerContext(server,"/api/auth/account", this::deleteAccount);
         registerContext(server,"/api/auth/sessions", this::authSessions);
         registerContext(server,"/api/chat", this::chat);
+        registerContext(server,"/api/shape-sketch", this::shapeSketch);
         registerContext(server,"/api/images", this::getImage);
         registerContext(server,"/api/files", this::files);
         registerContext(server,"/api/transcribe", this::transcribe);
@@ -1990,6 +1994,44 @@ public final class ChatServer {
         } catch (Exception error) {
             System.err.println("Memory operation failed (" + error.getClass().getSimpleName() + ").");
             send(x, 503, "{\"error\":\"Memory could not be updated. Please retry.\"}", "application/json");
+        }
+    }
+
+    /** Optional visual enhancement endpoint. Every failure degrades to a null sketch. */
+    private void shapeSketch(HttpExchange x) throws IOException {
+        if (!"POST".equalsIgnoreCase(x.getRequestMethod())) {
+            send(x, 405, "{\"sketch\":null}", "application/json"); return;
+        }
+        if (!sameOrigin(x) || !validCsrf(x)) {
+            send(x, 403, "{\"sketch\":null}", "application/json"); return;
+        }
+        try {
+            if (authService == null || !database.isSchemaReady()) {
+                send(x, 401, "{\"sketch\":null}", "application/json"); return;
+            }
+            AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
+            if (user == null) {
+                send(x, 401, "{\"sketch\":null}", "application/json"); return;
+            }
+            if (!shapeSketchRateLimiter.allow(user.id(), System.currentTimeMillis())) {
+                send(x, 429, "{\"sketch\":null}", "application/json"); return;
+            }
+            byte[] body = x.getRequestBody().readNBytes(4097);
+            if (body.length > 4096) {
+                send(x, 200, "{\"sketch\":null}", "application/json"); return;
+            }
+            JsonNode input = JSON.readTree(body);
+            String prompt = ShapeSketchService.normalizePrompt(input.path("prompt").asText(null));
+            if (prompt == null || shapeSketchService == null) {
+                send(x, 200, "{\"sketch\":null}", "application/json"); return;
+            }
+            ObjectNode sketch = shapeSketchService.sketch(prompt);
+            ObjectNode response = JSON.createObjectNode();
+            if (sketch == null) response.putNull("sketch");
+            else response.set("sketch", sketch);
+            send(x, 200, JSON.writeValueAsString(response), "application/json");
+        } catch (Exception ignored) {
+            send(x, 200, "{\"sketch\":null}", "application/json");
         }
     }
 
