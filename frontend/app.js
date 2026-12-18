@@ -2137,7 +2137,7 @@ async function transcribeDictation(sendImmediately=dictationPendingSend){
 }
 dictationButton.addEventListener("click",()=>{if(dictationMode==="error"&&!recordedAudio)showDictation("idle");startDictation();});dictationConfirm.addEventListener("click",()=>stopDictationRecording("insert"));dictationCancel.addEventListener("click",()=>resetDictation(true));dictationRetry.addEventListener("click",()=>transcribeDictation(dictationPendingSend));
 document.addEventListener("keydown",event=>{if(event.ctrlKey&&event.shiftKey&&event.code==="Space"){event.preventDefault();if(dictationMode==="idle")startDictation();else if(dictationMode==="recording")stopDictationRecording("insert");}});
-window.addEventListener("pagehide",()=>{stopDictationLive("cancel");stopDictationClock();releaseDictationStream();stopAssistantSpeech();});
+window.addEventListener("pagehide",()=>{resetDictation(false);stopAssistantSpeech();});
 
 form.addEventListener("submit", event => {
   event.preventDefault();

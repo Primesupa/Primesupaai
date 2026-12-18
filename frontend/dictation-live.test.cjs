@@ -68,4 +68,5 @@ test("app uses rolling MediaRecorder blobs, same-origin live endpoint and resour
   assert.match(app,/stopDictationLive\("confirm"\)/);assert.match(app,/stopDictationLive\("cancel"\)/);
   assert.match(html,/dictationLivePreview/);assert.match(html,/dir="auto" aria-live="polite"/);
   assert.doesNotMatch(app,/webkitSpeechRecognition|SpeechRecognition/);
+  assert.match(app,/window\.addEventListener\("pagehide",\(\)=>\{resetDictation\(false\);stopAssistantSpeech\(\);\}\)/);
 });
