@@ -1,0 +1,80 @@
+/* Pure deterministic geometry helpers for the Primesupa Living Orb. */
+(function(root,factory){
+  const api=factory();
+  if(typeof module!=="undefined"&&module.exports)module.exports=api;
+  if(root)root.PrimesupaOrbShapes=api;
+})(typeof globalThis!=="undefined"?globalThis:null,function(){
+  "use strict";
+  const TYPES=new Set(["box","sphere","cylinder","cone","pyramid","torus","capsule","plane"]);
+  function seededRandom(seed){
+    let state=(Number(seed)>>>0)||0x6d2b79f5;
+    return function(){state=(state+0x6d2b79f5)|0;let t=Math.imul(state^state>>>15,1|state);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296;};
+  }
+  function fibonacciSphere(count,seed){
+    if(!Number.isInteger(count)||count<0||count>200000)throw new RangeError("count must be an integer from 0 to 200000");
+    const rand=seededRandom(seed),out=new Float32Array(count*4),golden=Math.PI*(3-Math.sqrt(5));
+    for(let i=0;i<count;i++){const y=1-2*(i+.5)/Math.max(1,count),r=Math.sqrt(Math.max(0,1-y*y)),a=golden*i;out[i*4]=Math.cos(a)*r;out[i*4+1]=y;out[i*4+2]=Math.sin(a)*r;out[i*4+3]=rand();}
+    return out;
+  }
+  function validPrimitive(p){
+    return !!p&&TYPES.has(p.type)&&Array.isArray(p.pos)&&p.pos.length===3&&p.pos.every(Number.isFinite)&&Array.isArray(p.size)&&p.size.length===3&&p.size.every(n=>Number.isFinite(n)&&n>0)&&Array.isArray(p.rot)&&p.rot.length===3&&p.rot.every(Number.isFinite)&&typeof p.color==="string"&&/^#[0-9a-f]{6}$/i.test(p.color);
+  }
+  function validateSpec(spec){
+    if(!spec||typeof spec!=="object"||!Array.isArray(spec.primitives)||spec.primitives.length>18||!spec.primitives.every(validPrimitive))throw new TypeError("Invalid orb shape specification");
+    return spec;
+  }
+  function surfaceArea(p){
+    const [x,y,z]=p.size;
+    switch(p.type){
+      case"box":return 2*(x*y+y*z+x*z);
+      case"sphere":{const a=x/2,b=y/2,c=z/2;return 4*Math.PI*Math.pow((Math.pow(a*b,1.6)+Math.pow(a*c,1.6)+Math.pow(b*c,1.6))/3,1/1.6);}
+      case"cylinder":{const r=(x+z)/4,h=y;return 2*Math.PI*r*h+2*Math.PI*r*r;}
+      case"cone":{const r=(x+z)/4,h=y;return Math.PI*r*(r+Math.sqrt(r*r+h*h));}
+      case"pyramid":return x*z+ x*Math.sqrt((z/2)**2+y*y)+z*Math.sqrt((x/2)**2+y*y);
+      case"torus":{const R=(x+z)/4,r=y/4;return 4*Math.PI*Math.PI*R*r;}
+      case"capsule":{const r=Math.min(x,z)/2,h=Math.max(0,y-2*r);return 2*Math.PI*r*h+4*Math.PI*r*r;}
+      case"plane":return x*z;
+      default:return 0;
+    }
+  }
+  function rotate(point,rot){
+    let [x,y,z]=point;const [rx,ry,rz]=rot,cx=Math.cos(rx),sx=Math.sin(rx),cy=Math.cos(ry),sy=Math.sin(ry),cz=Math.cos(rz),sz=Math.sin(rz);
+    [y,z]=[y*cx-z*sx,y*sx+z*cx];[x,z]=[x*cy+z*sy,-x*sy+z*cy];[x,y]=[x*cz-y*sz,x*sz+y*cz];return[x,y,z];
+  }
+  function sampleSurface(p,rng){
+    const [sx,sy,sz]=p.size,u=rng(),v=rng(),w=rng();let q,n;
+    switch(p.type){
+      case"box":{
+        const face=Math.floor(u*6),a=(v-.5),b=(w-.5);
+        q=face===0?[sx/2,a*sy,b*sz]:face===1?[-sx/2,a*sy,b*sz]:face===2?[a*sx,sy/2,b*sz]:face===3?[a*sx,-sy/2,b*sz]:face===4?[a*sx,b*sy,sz/2]:[a*sx,b*sy,-sz/2];break;
+      }
+      case"sphere":case"capsule":{
+        const z=2*v-1,theta=2*Math.PI*w,r=Math.sqrt(1-z*z);q=[r*Math.cos(theta)*sx/2,z*sy/2,r*Math.sin(theta)*sz/2];if(p.type==="capsule")q[1]+=q[1]>=0?Math.max(0,sy/2-Math.min(sx,sz)/2):-Math.max(0,sy/2-Math.min(sx,sz)/2);break;
+      }
+      case"cylinder":{
+        const angle=2*Math.PI*v,r=Math.min(sx,sz)/2;if(u<.72)q=[r*Math.cos(angle),(w-.5)*sy,r*Math.sin(angle)];else{const rr=Math.sqrt(w)*r;q=[rr*Math.cos(angle),u<.86?sy/2:-sy/2,rr*Math.sin(angle)];}break;
+      }
+      case"cone":{
+        const angle=2*Math.PI*v,r=Math.sqrt(w)*Math.min(sx,sz)/2;if(u<.8)q=[r*Math.cos(angle),sy/2-u/.8*sy,r*Math.sin(angle)];else{const rr=Math.sqrt(w)*Math.min(sx,sz)/2;q=[rr*Math.cos(angle),-sy/2,rr*Math.sin(angle)];}break;
+      }
+      case"pyramid":{
+        const face=Math.floor(u*5);if(face===0){const r=Math.sqrt(v);q=[(w-.5)*sx*r,-sy/2+sy*r,(.5-w)*sz*r];}else{const side=face-1,t=v;q=side===0?[-sx/2+(sx/2)*t,sy/2*(1-t),-sz/2+(sz)*w]:side===1?[sx/2-(sx/2)*t,sy/2*(1-t),-sz/2+sz*w]:side===2?[-sx/2+sx*w,sy/2*(1-t),-sz/2+(sz/2)*t]:[-sx/2+sx*w,sy/2*(1-t),sz/2-(sz/2)*t];}break;
+      }
+      case"torus":{
+        const a=2*Math.PI*v,b=2*Math.PI*w,R=Math.min(sx,sz)*.38,r=sy*.25;q=[(R+r*Math.cos(b))*Math.cos(a),r*Math.sin(b),(R+r*Math.cos(b))*Math.sin(a)];break;
+      }
+      case"plane":q=[(v-.5)*sx,0,(w-.5)*sz];break;
+    }
+    const rotated=rotate(q,p.rot);return[rotated[0]+p.pos[0],rotated[1]+p.pos[1],rotated[2]+p.pos[2]];
+  }
+  function samplePrimitives(spec,count,seed){
+    validateSpec(spec);if(!Number.isInteger(count)||count<0||count>200000)throw new RangeError("count must be an integer from 0 to 200000");
+    const out=new Float32Array(count*4),colors=new Array(count),primitives=spec.primitives,rand=seededRandom(seed),areas=primitives.map(surfaceArea),total=areas.reduce((a,b)=>a+b,0);
+    if(!primitives.length||!total)return{positions:out,colors,labels:spec.label||""};
+    const dust=Math.round(count*.06),solid=count-dust,cumulative=[];let acc=0;for(const area of areas){acc+=area/total;cumulative.push(acc);}
+    for(let i=0;i<solid;i++){const pick=rand();let index=cumulative.findIndex(n=>pick<=n);if(index<0)index=primitives.length-1;const p=primitives[index],q=sampleSurface(p,rand),jitter=1+(rand()-.5)*.16,k=i*4;out[k]=q[0];out[k+1]=q[1];out[k+2]=q[2];out[k+3]=rand();colors[i]=p.color.toUpperCase()+":"+jitter.toFixed(4);}
+    for(let i=solid;i<count;i++){const k=i*4,theta=rand()*Math.PI*2,z=rand()*2-1,r=Math.sqrt(1-z*z),radius=1.05+rand()*.28;out[k]=Math.cos(theta)*r*radius;out[k+1]=z*radius;out[k+2]=Math.sin(theta)*r*radius;out[k+3]=rand();colors[i]="#AABBDD:1.0000";}
+    return{positions:out,colors,labels:typeof spec.label==="string"?spec.label.replace(/[<>]/g,"").slice(0,40):""};
+  }
+  return Object.freeze({seededRandom,fibonacciSphere,surfaceArea,validateSpec,samplePrimitives});
+});

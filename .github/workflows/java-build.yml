@@ -49,6 +49,8 @@ jobs:
           node --test frontend/generated-image-state.test.cjs
           node --check frontend/generation-loader-state.js
           node --check frontend/generation-loader.js
+          node --check frontend/orb-shapes.js
+          node --test frontend/orb-shapes.test.cjs
           node --check frontend/workspace-space.js
           node --check frontend/chat-scroll-rail.js
           node --test frontend/chat-scroll-rail.test.cjs
