@@ -1,15 +1,15 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
-const {createState,transition,phaseText,tick,isActive}=require("./orb-state.js");
+const {createState,transition,phaseText,tick,isActive,createSketchDeadline}=require("./orb-state.js");
 const {cleanupOrbExit}=require("./orb.js");
 const fs=require("node:fs"),path=require("node:path");
 const ev=(s,type,extra={},t=100)=>transition(s,{type,...extra},t);
 test("complete thinking-to-image state machine sequence",()=>{
  let s=createState();s=ev(s,"START",{},0);assert.equal(s.status,"thinking");
  s=ev(s,"IMAGE_START");assert.equal(s.status,"imageStage");
- s=ev(s,"SKETCH_READY",{sketch:{label:"Temple",primitives:[]}});assert.equal(s.status,"morph");
- s=ev(s,"MORPH_COMPLETE");assert.equal(s.status,"hold");
- s=ev(s,"IMAGE_READY");assert.equal(s.status,"dissolve");
+ s=ev(s,"SKETCH_READY",{sketch:{label:"Temple",primitives:[]}});assert.equal(s.status,"morphing");
+ s=ev(s,"MORPH_COMPLETE");assert.equal(s.status,"holding");
+ s=ev(s,"IMAGE_READY");assert.equal(s.status,"revealing");
  s=ev(s,"REVEAL_COMPLETE");assert.equal(s.status,"done");assert.equal(isActive(s),false);
 });
 test("text response, phase selection and streamed chunk pulse",()=>{
@@ -25,7 +25,7 @@ test("text response, phase selection and streamed chunk pulse",()=>{
 test("late or missing sketch leaves the blob stage intact",()=>{
  let s=ev(ev(createState(),"START"),"IMAGE_START");
  const timed=ev(s,"SKETCH_TIMEOUT");assert.equal(timed.status,"imageStage");assert.equal(timed.sketch,null);
- const late=ev(timed,"SKETCH_READY",{sketch:{label:"late",primitives:[]}});assert.equal(late.status,"morph");
+ const late=ev(timed,"SKETCH_READY",{sketch:{label:"late",primitives:[]}});assert.equal(late.status,"imageStage");assert.equal(late.sketch,null);
 });
 test("double start is a no-op; terminal states can start a new request",()=>{
  let s=ev(createState(),"START");assert.equal(ev(s,"START"),s);
@@ -103,4 +103,45 @@ test("arrival retains its header for overlap checks without keeping the turn pen
  assert.match(finish,/activeOrbPending=null/);
  assert.match(stop,/activeOrbPendingHeader=null/);
  assert.match(source,/orbElementIntersects\(activeOrbPendingHeader,orbRect\)/);
+});
+
+test("early sketch cancels its six-second deadline and enters morphing",async t=>{
+ t.mock.timers.enable({apis:["setTimeout"]});
+ let s=ev(ev(createState(),"START"),"IMAGE_START");
+ const cancel=createSketchDeadline(()=>{s=ev(s,"SKETCH_TIMEOUT");});
+ s=ev(s,"SKETCH_READY",{sketch:{label:"Temple",primitives:[]}});
+ cancel();await t.mock.timers.tickAsync(6000);
+ assert.equal(s.status,"morphing");assert.equal(s.sketchStatus,"ready");
+ t.mock.timers.reset();
+});
+test("late sketch after the deadline is ignored and the orb remains a blob",async t=>{
+ t.mock.timers.enable({apis:["setTimeout"]});
+ let s=ev(ev(createState(),"START"),"IMAGE_START");
+ createSketchDeadline(()=>{s=ev(s,"SKETCH_TIMEOUT");});
+ await t.mock.timers.tickAsync(6001);
+ s=ev(s,"SKETCH_READY",{sketch:{label:"late",primitives:[]}});
+ assert.equal(s.status,"imageStage");assert.equal(s.sketch,null);assert.equal(s.sketchStatus,"unavailable");
+ t.mock.timers.reset();
+});
+test("a sketch that never arrives leaves the image stage alive",async t=>{
+ t.mock.timers.enable({apis:["setTimeout"]});
+ let s=ev(ev(createState(),"START"),"IMAGE_START");
+ createSketchDeadline(()=>{s=ev(s,"SKETCH_TIMEOUT");});
+ await t.mock.timers.tickAsync(6001);
+ assert.equal(s.status,"imageStage");assert.equal(s.sketchStatus,"unavailable");
+ t.mock.timers.reset();
+});
+test("invalid sketch output is ignored without leaving the living blob",()=>{
+ let s=ev(ev(createState(),"START"),"IMAGE_START");
+ s=ev(s,"SKETCH_READY",{sketch:{label:"x",primitives:Array(19).fill({})}});
+ assert.equal(s.status,"imageStage");assert.equal(s.sketch,null);assert.equal(s.sketchStatus,"unavailable");
+});
+test("cancel during morph, failure and reveal all reach terminal states",()=>{
+ let s=ev(ev(ev(createState(),"START"),"IMAGE_START"),"SKETCH_READY",{sketch:{label:"Temple",primitives:[]}});
+ assert.equal(s.status,"morphing");
+ assert.equal(ev(s,"CANCEL").status,"cancelled");
+ assert.equal(ev(s,"FAIL",{message:"failed"}).status,"failed");
+ s=ev(s,"MORPH_COMPLETE");assert.equal(s.status,"holding");
+ s=ev(s,"IMAGE_READY");assert.equal(s.status,"revealing");
+ s=ev(s,"REVEAL_COMPLETE");assert.equal(s.status,"done");
 });
