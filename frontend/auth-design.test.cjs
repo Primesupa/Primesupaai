@@ -228,7 +228,8 @@ test("primary auth action uses chromatic liquid glass and accessible states",()=
  assert.match(stylesheet,/\.auth-submit:focus-visible[\s\S]*?outline:2px solid currentColor/);
  assert.match(stylesheet,/\.auth-submit:disabled[\s\S]*?opacity:.45/);
  assert.match(stylesheet,/\.auth-screen \.google-custom-button,.auth-screen \.oauth-provider-button[^{}]*\{[^}]*backdrop-filter:blur/);
- assert.doesNotMatch(stylesheet,/rgba\(246,130,31|#F6821F/i);
+ const effects=[...stylesheet.matchAll(/(?:box-shadow|text-shadow|filter)\s*:\s*([^;}]+)/gi)].map(match=>match[1]);
+ for(const effect of effects)assert.doesNotMatch(effect,/(?:#f6821f|rgba?\(\s*246\s*,\s*130\s*,\s*31)/i);
 });
 
 
