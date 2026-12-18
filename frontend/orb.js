@@ -158,7 +158,7 @@ void main() {
   gl_PointSize = uPointSize * (0.8 + seed * 0.8)
     / max(0.8, depth) * (1.0 + uPulse * 0.06)
     * mix(1.0, 0.4, arrivalTail);
-  vAlpha = mix(0.55, 0.95, seed) * uAlphaScale
+  vAlpha = min(0.95, mix(0.55, 0.95, seed) * 1.35) * uAlphaScale
     * (1.0 - uDissolve) * (1.0 - arrivalTail);
   vColor = aColor;
   vNormal = normalize(uRotation * normal);
@@ -195,9 +195,14 @@ void main() {
   float rimLight = 0.35 + fresnelRim * 1.25;
   vec3 blobColor = gradient * rimLight;
 
-  // Light backgrounds use deeper, more saturated tones for contrast.
-  vec3 lightThemeColor = blobColor * 0.65;
-  vec3 color = mix(blobColor, lightThemeColor, uTheme);
+  // Light mode uses saturated brand tones instead of pastel-tinted dark-mode hues.
+  vec3 lightYellow = vec3(0.878, 0.659, 0.0);   // #E0A800
+  vec3 lightMagenta = vec3(0.761, 0.094, 0.357); // #C2185B
+  vec3 lightBlue = vec3(0.176, 0.357, 1.0);      // #2D5BFF
+  vec3 lightGradient = diagonal < 0.5
+    ? mix(lightYellow, lightMagenta, diagonal * 2.0)
+    : mix(lightMagenta, lightBlue, (diagonal - 0.5) * 2.0);
+  vec3 color = mix(blobColor, lightGradient * rimLight, uTheme);
   float alpha = softEdge * vAlpha;
   outColor = vec4(color, alpha);
 }`;
@@ -234,7 +239,7 @@ void main() {
       pixelRatio,
       alphaScale,
       expectedOverdraw,
-      effectiveOverdraw: expectedOverdraw * alphaScale
+      effectiveOverdraw: expectedOverdraw * alphaScale * 1.35
     };
   }
 

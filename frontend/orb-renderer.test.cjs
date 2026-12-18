@@ -162,3 +162,24 @@ test("Jarvis stage is anchored to the non-scrolling conversation wrapper",()=>{
  assert.match(styles,/\.conversation\{position:relative;isolation:isolate\}/);
  assert.match(styles,/\.composer-area\{position:relative;z-index:10\}/);
 });
+
+test("light theme uses saturated palette and accounts for the 35% alpha lift",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"orb.js"),"utf8");
+ assert.match(source,/#E0A800/);
+ assert.match(source,/#C2185B/);
+ assert.match(source,/#2D5BFF/);
+ assert.match(source,/min\(0\.95, mix\(0\.55, 0\.95, seed\) \* 1\.35\)/);
+ const {computeOrbSizing}=require("./orb.js");
+ for(const [w,h,mobile] of [[56,56,true],[72,72,false],[280,280,false],[360,360,false]]){
+  const sizing=computeOrbSizing(w*h,2,mobile);
+  assert.ok(sizing.effectiveOverdraw<=4);
+  assert.ok(sizing.alphaScale>=0.12&&sizing.alphaScale<=0.9);
+ }
+});
+test("light orb core sprite and status text use accessible dark-violet contrast",()=>{
+ const app= require("node:fs").readFileSync(require("node:path").join(__dirname,"app.js"),"utf8");
+ const css= require("node:fs").readFileSync(require("node:path").join(__dirname,"orb.css"),"utf8");
+ assert.match(app,/rgba\(45,34,105,\.075\)/);
+ assert.match(css,/:root\[data-theme="light"\] \.orb-status/);
+ assert.match(css,/#342545/);
+});

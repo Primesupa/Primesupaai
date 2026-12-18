@@ -98,10 +98,17 @@ function createOrbCoreGlow(){
   glow.setAttribute("aria-hidden","true");
   const context=glow.getContext("2d");
   if(context){
+    const lightTheme=root.dataset.theme==="light";
     const gradient=context.createRadialGradient(64,64,2,64,64,64);
-    gradient.addColorStop(0,"rgba(154,145,255,.10)");
-    gradient.addColorStop(.38,"rgba(126,116,255,.065)");
-    gradient.addColorStop(1,"rgba(110,100,255,0)");
+    if(lightTheme){
+      gradient.addColorStop(0,"rgba(45,34,105,.075)");
+      gradient.addColorStop(.38,"rgba(50,38,112,.045)");
+      gradient.addColorStop(1,"rgba(45,34,105,0)");
+    }else{
+      gradient.addColorStop(0,"rgba(154,145,255,.10)");
+      gradient.addColorStop(.38,"rgba(126,116,255,.065)");
+      gradient.addColorStop(1,"rgba(110,100,255,0)");
+    }
     context.fillStyle=gradient;context.fillRect(0,0,128,128);
   }
   return glow;
