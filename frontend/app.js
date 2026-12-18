@@ -969,6 +969,7 @@ async function branchMessageInNewChat(article) {
     savedChats = [{ id: created.id, title: activeChatTitle, titleSource: activeChatTitleSource, mode: activeChatMode, history: copied,
       updatedAt: Date.now(), pinned: false, archived: false, serverCreated: true },
       ...savedChats.filter(chat => chat.id !== created.id)].slice(0, 13);
+    stopThinkingOrb();
     messages.replaceChildren();
     copied.forEach((item, indexInChat) => {
       const priorUser = [...copied.slice(0, indexInChat)].reverse().find(entry => entry.role === "user");
@@ -2102,7 +2103,7 @@ function createHistoryRow(chat) {
         try {
           if (serverChatReady) await chatApi("/api/chats/" + encodeURIComponent(chat.id), "DELETE");
           savedChats = savedChats.filter(item => item.id !== chat.id);
-          if (activeChatId === chat.id) { activeChatId = null; activeChatTitle = "New chat"; activeChatTitleSource = "auto-first-message"; document.title = "Primesupa — AI assistant"; conversationHistory = []; messages.replaceChildren(); showWelcome(); }
+          if (activeChatId === chat.id) { stopThinkingOrb(); activeChatId = null; activeChatTitle = "New chat"; activeChatTitleSource = "auto-first-message"; document.title = "Primesupa — AI assistant"; conversationHistory = []; messages.replaceChildren(); showWelcome(); }
           saveChatCollection(); renderChatHistory();
         } catch (error) { alert(error.message); }
       }
@@ -2446,6 +2447,7 @@ document.addEventListener("keydown", event => { if (event.key === "Escape") clos
 document.querySelector("#newChat").addEventListener("click", () => {
   if (sending) return;
   stopAssistantSpeech();
+  stopThinkingOrb();
   messages.classList.remove("is-generating");
   messages.replaceChildren(); conversationHistory = []; activeChatId = null; activeChatTitle = "New chat"; activeChatTitleSource = "auto-first-message"; document.title = "Primesupa — AI assistant"; setChatMode("general", false);
   showWelcome(); input.value = ""; clearDraft(); resizeInput(); updateSendButtonState(); renderChatHistory(); input.focus();

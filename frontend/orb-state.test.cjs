@@ -72,3 +72,13 @@ test("idle state cannot retain an active canvas class in any terminal cleanup pa
  const open=source.slice(source.indexOf("async function openSavedChat"),source.indexOf("const commandPalette"));
  assert.match(open,/stopThinkingOrb\(\)/,"switching chats must stop the previous orb before replacing messages");
 });
+
+test("branching, deleting the active chat and starting a new chat stop the orb first",()=>{
+ const source=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
+ const branch=source.slice(source.indexOf("async function branchConversation"),source.indexOf("async function exportChatAsPdf"));
+ assert.match(branch,/stopThinkingOrb\(\)/);
+ const history=source.slice(source.indexOf("function createHistoryRow"),source.indexOf("function renderChatHistory"));
+ assert.match(history,/if \(activeChatId === chat\.id\).*stopThinkingOrb/s);
+ const newChat=source.slice(source.indexOf('document.querySelector("#newChat").addEventListener'),source.indexOf("function returnToWorkspaceHome"));
+ assert.match(newChat,/stopThinkingOrb\(\)/);
+});
