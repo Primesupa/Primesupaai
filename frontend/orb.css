@@ -52,3 +52,5 @@
 @supports not (-webkit-background-clip:text){
   :root[data-theme="light"] .orb-status{background:none;-webkit-text-fill-color:currentColor;color:#342545}
 }
+
+:root[data-theme="light"] .orb-fallback-status{color:#342545}
