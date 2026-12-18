@@ -17,8 +17,8 @@ test("orb assets use the current VERSION and no inline handlers", () => {
 
 test("single WebGL2 creation site and no render-loop array allocations", () => {
   assert.equal((js.match(/getContext\("webgl2"/g) || []).length, 1);
-  const drawStart = js.indexOf("function draw(ms)");
-  const stopStart = js.indexOf("function stop()");
+  const drawStart = js.indexOf("function draw(");
+  const stopStart = js.indexOf("function stop()", drawStart);
   assert.ok(drawStart >= 0 && stopStart > drawStart, "renderer loop boundaries must exist");
   const draw = js.slice(drawStart, stopStart);
   assert.doesNotMatch(draw, /new (?:Float32Array|Array)\s*\(/);
