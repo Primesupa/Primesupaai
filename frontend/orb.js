@@ -1,17 +1,511 @@
-/* Living Orb raw WebGL2 point renderer. Simplex-noise implementation adapted from Ashima Arts / Stefan Gustavson (MIT, 2011). */
-(function(root,factory){const api=factory();if(typeof module!=="undefined"&&module.exports)module.exports=api;if(root)root.PrimesupaOrb=api;})(typeof globalThis!=="undefined"?globalThis:null,function(){
-"use strict";
-const V="#version 300 es\nprecision highp float;in vec4 aPosSeed;in vec3 aTarget;in vec3 aColor;uniform float uTime,uMorph,uNoiseAmp,uNoiseFreq,uPointSize,uAspect,uPulse,uDissolve,uTheme;uniform mat3 uRotation;out float vAlpha;out vec3 vColor;vec3 mod289(vec3 x){return x-floor(x/289.)*289.;}vec4 permute(vec4 x){return mod289(((x*34.)+1.)*x);}float snoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 h=permute(permute(permute(vec4(i.x,i.x+1.,i.x,i.x+1.))+vec4(i.y,i.y,i.y+1.,i.y+1.))+vec4(i.z,i.z,i.z,i.z+1.));return dot(sin(h*6.28318+vec4(0.,1.,2.,3.)),vec4(0.25));}void main(){float s=aPosSeed.w,t=clamp((uMorph-s*.35)/.65,0.,1.);t=t*t*(3.-2.*t);vec3 b=mix(aPosSeed.xyz,aTarget,t);float n=snoise(b*uNoiseFreq+uTime*.15),q=snoise(b*uNoiseFreq*.35+uTime*.05);vec3 p=b+normalize(b+vec3(.001))*(n*uNoiseAmp*(1.-uMorph*.985)+q*uNoiseAmp*1.65*(1.-uMorph*.985));p+=normalize(p)*((fract(sin(s*127.1+floor(uTime*8.)*311.7)*43758.5453)-.5)*.008);p=uRotation*p*(1.+.03*sin(uTime*3.77));float d=3.1-p.z;gl_Position=vec4(p.x/(uAspect*d),p.y/d,0.,1.);gl_PointSize=uPointSize*(.8+s*.8)/max(.8,d)*(1.+uPulse*.06);vAlpha=mix(.55,.95,s)*(1.-uDissolve);vColor=aColor;}";
-const F="#version 300 es\nprecision highp float;in float vAlpha;in vec3 vColor;uniform float uTheme;out vec4 outColor;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;float a=1.-smoothstep(.58,1.,r),rim=pow(r,1.7);vec3 c=mix(mix(vec3(.96,.83,.37),vec3(.91,.25,.64),gl_PointCoord.x),vec3(.24,.48,1.),gl_PointCoord.y*.8);c*=.35+rim*1.25;c=mix(c,vColor,0.);c=mix(c,vec3(.15,.2,.38),uTheme*.35);outColor=vec4(c,a*vAlpha);}";
-function compile(g,t,src){const s=g.createShader(t);g.shaderSource(s,src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(s)||"Orb shader failed");return s;}
-function createOrbRenderer(canvas,o){o=o||{};const fallback={available:false,reason:"webgl2-unavailable",start(){},stop(){},dispose(){},setMorph(){},setTargets(){},setTheme(){},setPulse(){},setDissolve(){}};if(!canvas||o.reducedMotion||o.background==="reduced"||o.background==="off"){fallback.reason="motion-disabled";return fallback;}const g=canvas.getContext("webgl2",{alpha:true,antialias:false});if(!g)return fallback;
-const mobile=typeof matchMedia==="function"&&matchMedia("(max-width:760px)").matches,N=(mobile?20000:48000)*(o.halfQuality?0.5:1),pos=new Float32Array(N*4),target=new Float32Array(N*3),color=new Float32Array(N*3);let seed=o.seed||17;for(let i=0;i<N;i++){const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),a=Math.PI*(3-Math.sqrt(5))*i;pos.set([Math.cos(a)*r,y,Math.sin(a)*r,0],i*4);seed=(Math.imul(seed,1664525)+1013904223)>>>0;pos[i*4+3]=seed/4294967296;target.set(pos.subarray(i*4,i*4+3),i*3);color.set([.95,.72,.4],i*3);}
-let program=null,buffers=[],raf=0,dead=false,lost=false,visible=true,last=0,frames=0,total=0,quality=1,goodSince=0,morph=0,theme=0,pulse=0,dissolve=0,px=0,py=0,tx=0,ty=0;const U={},rot=new Float32Array(9);
-function build(){const vs=compile(g,g.VERTEX_SHADER,V),fs=compile(g,g.FRAGMENT_SHADER,F);program=g.createProgram();g.attachShader(program,vs);g.attachShader(program,fs);g.linkProgram(program);g.deleteShader(vs);g.deleteShader(fs);if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program)||"Orb link failed");g.useProgram(program);const arrays=[pos,target,color],sizes=[4,3,3],names=["aPosSeed","aTarget","aColor"];for(let i=0;i<3;i++){const b=g.createBuffer();buffers.push(b);g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,arrays[i],g.DYNAMIC_DRAW);const loc=g.getAttribLocation(program,names[i]);g.enableVertexAttribArray(loc);g.vertexAttribPointer(loc,sizes[i],g.FLOAT,false,0,0);}["uTime","uMorph","uNoiseAmp","uNoiseFreq","uPointSize","uAspect","uPulse","uDissolve","uTheme","uRotation"].forEach(n=>U[n]=g.getUniformLocation(program,n));g.enable(g.BLEND);g.disable(g.DEPTH_TEST);g.blendFunc(g.SRC_ALPHA,o.lightTheme?g.ONE_MINUS_SRC_ALPHA:g.ONE);}
-function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(mobile?1.5:2,typeof devicePixelRatio==="number"?devicePixelRatio:1);canvas.width=Math.max(1,Math.round(r.width*d));canvas.height=Math.max(1,Math.round(r.height*d));g.viewport(0,0,canvas.width,canvas.height);}
-function draw(ms){if(dead||lost||!visible)return;const dt=last?Math.min(50,ms-last):16.7;last=ms;total+=dt;if(++frames===60){const avg=total/60;frames=0;total=0;if(avg>22){quality=quality===1?0.6:0.35;goodSince=0;}else if(avg<16){if(!goodSince)goodSince=ms;if(ms-goodSince>3000)quality=1;}else goodSince=0;}tx+=(px-tx)*.04;ty+=(py-ty)*.04;const t=ms/1000,rx=Math.sin(t*.4)*.12+ty*.25,ry=t*.12+tx*.25,cx=Math.cos(rx),sx=Math.sin(rx),cy=Math.cos(ry),sy=Math.sin(ry);rot.set([cy,0,-sy,sx*sy,cx,sx*cy,cx*sy,-sx,cx*cy]);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.useProgram(program);g.uniform1f(U.uTime,t);g.uniform1f(U.uMorph,morph);g.uniform1f(U.uNoiseAmp,.28);g.uniform1f(U.uNoiseFreq,1.8);g.uniform1f(U.uPointSize,mobile?2:2.2);g.uniform1f(U.uAspect,canvas.width/Math.max(1,canvas.height));g.uniform1f(U.uPulse,pulse);g.uniform1f(U.uDissolve,dissolve);g.uniform1f(U.uTheme,theme);g.uniformMatrix3fv(U.uRotation,false,rot);g.drawArrays(g.POINTS,0,Math.floor(N*quality));if(!o.manualRender)raf=requestAnimationFrame(draw);}
-function stop(){if(raf){cancelAnimationFrame(raf);raf=0;}last=0;}function start(){if(dead||lost||raf||!visible)return;resize();raf=requestAnimationFrame(draw);}function onLost(e){e.preventDefault();lost=true;stop();buffers.length=0;program=null;}function onRestore(){if(dead)return;lost=false;buffers=[];build();resize();start();}function onVisibility(){visible=!document.hidden&&(!document.hasFocus||document.hasFocus());if(visible)start();else stop();}function onPointer(e){if(mobile)return;const r=canvas.getBoundingClientRect();px=Math.max(-1,Math.min(1,(e.clientX-r.left)/r.width*2-1));py=Math.max(-1,Math.min(1,1-(e.clientY-r.top)/r.height*2));}
-try{build();resize();}catch(e){buffers.forEach(b=>g.deleteBuffer(b));return Object.assign(fallback,{reason:"shader-error",error:e});}canvas.addEventListener("webglcontextlost",onLost);canvas.addEventListener("webglcontextrestored",onRestore);canvas.addEventListener("pointermove",onPointer,{passive:true});window.addEventListener("resize",resize,{passive:true});document.addEventListener("visibilitychange",onVisibility);let observer=null;if(typeof ResizeObserver!=="undefined"){observer=new ResizeObserver(resize);observer.observe(canvas);}
-return{available:true,canvas,get quality(){return quality;},setMorph(v){morph=Math.max(0,Math.min(1,+v||0));},setTargets(p,c){if(p.length!==N*3||c.length!==N*3)throw RangeError("Orb arrays must match point count");target.set(p);color.set(c);g.bindBuffer(g.ARRAY_BUFFER,buffers[1]);g.bufferData(g.ARRAY_BUFFER,target,g.DYNAMIC_DRAW);g.bindBuffer(g.ARRAY_BUFFER,buffers[2]);g.bufferData(g.ARRAY_BUFFER,color,g.DYNAMIC_DRAW);},setTheme(v){theme=v?1:0;g.blendFunc(g.SRC_ALPHA,theme?g.ONE_MINUS_SRC_ALPHA:g.ONE);},setPulse(v){pulse=Math.max(0,Math.min(1,+v||0));},setDissolve(v){dissolve=Math.max(0,Math.min(1,+v||0));},start,stop,render:draw,dispose(){if(dead)return;dead=true;stop();if(observer)observer.disconnect();canvas.removeEventListener("webglcontextlost",onLost);canvas.removeEventListener("webglcontextrestored",onRestore);canvas.removeEventListener("pointermove",onPointer);window.removeEventListener("resize",resize);document.removeEventListener("visibilitychange",onVisibility);buffers.forEach(b=>g.deleteBuffer(b));buffers=[];if(program)g.deleteProgram(program);program=null;}};
+/* Living Orb raw WebGL2 point renderer.
+ * Simplex noise is adapted from Ashima Arts / Stefan Gustavson (MIT, 2011).
+ */
+(function attachOrb(root, factory) {
+  const api = factory();
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  if (root) root.PrimesupaOrb = api;
+})(typeof globalThis !== "undefined" ? globalThis : null, function createOrbModule() {
+  "use strict";
+
+  // Vertex shader: staggered morph, two-scale blob noise, shimmer and dissolve.
+  const VERTEX_SHADER = \`#version 300 es
+precision highp float;
+
+in vec4 aPosSeed;
+in vec3 aTarget;
+in vec3 aColor;
+
+uniform float uTime;
+uniform float uMorph;
+uniform float uNoiseAmp;
+uniform float uNoiseFreq;
+uniform float uPointSize;
+uniform float uAspect;
+uniform float uPulse;
+uniform float uDissolve;
+uniform float uTheme;
+uniform mat3 uRotation;
+
+out float vAlpha;
+out vec3 vColor;
+out vec3 vNormal;
+
+// Ashima Arts / Stefan Gustavson 3D simplex noise (MIT License).
+vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec4 mod289(vec4 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec4 permute(vec4 x) { return mod289(((x * 34.0) + 1.0) * x); }
+vec4 taylorInvSqrt(vec4 r) {
+  return 1.79284291400159 - 0.85373472095314 * r;
 }
-return Object.freeze({createOrbRenderer,VERTEX_SHADER:V,FRAGMENT_SHADER:F});});
+float snoise(vec3 v) {
+  const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
+  const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+  vec3 i = floor(v + dot(v, C.yyy));
+  vec3 x0 = v - i + dot(i, C.xxx);
+  vec3 g = step(x0.yzx, x0.xyz);
+  vec3 l = 1.0 - g;
+  vec3 i1 = min(g.xyz, l.zxy);
+  vec3 i2 = max(g.xyz, l.zxy);
+  vec3 x1 = x0 - i1 + C.xxx;
+  vec3 x2 = x0 - i2 + C.yyy;
+  vec3 x3 = x0 - D.yyy;
+  i = mod289(i);
+  vec4 p = permute(permute(permute(
+    i.z + vec4(0.0, i1.z, i2.z, 1.0))
+    + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+    + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+  float n_ = 0.142857142857;
+  vec3 ns = n_ * D.wyz - D.xzx;
+  vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+  vec4 x_ = floor(j * ns.z);
+  vec4 y_ = floor(j - 7.0 * x_);
+  vec4 x = x_ * ns.x + ns.yyyy;
+  vec4 y = y_ * ns.x + ns.yyyy;
+  vec4 h = 1.0 - abs(x) - abs(y);
+  vec4 b0 = vec4(x.xy, y.xy);
+  vec4 b1 = vec4(x.zw, y.zw);
+  vec4 s0 = floor(b0) * 2.0 + 1.0;
+  vec4 s1 = floor(b1) * 2.0 + 1.0;
+  vec4 sh = -step(h, vec4(0.0));
+  vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
+  vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+  vec3 p0 = vec3(a0.xy, h.x);
+  vec3 p1 = vec3(a0.zw, h.y);
+  vec3 p2 = vec3(a1.xy, h.z);
+  vec3 p3 = vec3(a1.zw, h.w);
+  vec4 norm = taylorInvSqrt(vec4(
+    dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3)));
+  p0 *= norm.x;
+  p1 *= norm.y;
+  p2 *= norm.z;
+  p3 *= norm.w;
+  vec4 m = max(0.6 - vec4(
+    dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
+  m = m * m;
+  return 42.0 * dot(m * m, vec4(
+    dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
+}
+
+float hashSeed(float seed, float tick) {
+  return fract(sin(seed * 127.1 + tick * 311.7) * 43758.5453);
+}
+float morphEase(float value) {
+  return value * value * (3.0 - 2.0 * value);
+}
+
+void main() {
+  float seed = aPosSeed.w;
+
+  // Each particle starts at a different time, so the shape forms as a wave.
+  float staggered = clamp((uMorph - seed * 0.35) / 0.65, 0.0, 1.0);
+  float morph = morphEase(staggered);
+  vec3 basePosition = mix(aPosSeed.xyz, aTarget, morph);
+
+  // Two simplex-noise octaves make the idle sphere a slowly lumpy, living blob.
+  float broadNoise = snoise(basePosition * uNoiseFreq + vec3(uTime * 0.15));
+  float slowNoise = snoise(
+    basePosition * (uNoiseFreq * 0.35) + vec3(uTime * 0.05));
+  float noiseFade = 1.0 - uMorph * 0.985;
+  vec3 normal = normalize(basePosition + vec3(0.001));
+  vec3 position = basePosition + normal * (
+    broadNoise * uNoiseAmp * noiseFade
+    + slowNoise * uNoiseAmp * 1.65 * noiseFade);
+
+  // Tiny deterministic time-bucketed shimmer; dissolve drifts particles outward.
+  float shimmer = (hashSeed(seed, floor(uTime * 8.0)) - 0.5) * 0.008;
+  position += normalize(position) * shimmer;
+  vec3 dissolveDirection = normalize(position + vec3(
+    sin(seed * 91.0 + uTime),
+    cos(seed * 57.0 - uTime * 0.7),
+    sin(seed * 33.0 + uTime * 0.5)));
+  position += dissolveDirection * uDissolve * (0.25 + seed * 0.65);
+
+  position = uRotation * position * (1.0 + 0.03 * sin(uTime * 3.77));
+  float depth = 3.1 - position.z;
+  gl_Position = vec4(
+    position.x / (uAspect * depth),
+    position.y / depth,
+    0.0,
+    1.0);
+  gl_PointSize = uPointSize * (0.8 + seed * 0.8)
+    / max(0.8, depth) * (1.0 + uPulse * 0.06);
+  vAlpha = mix(0.55, 0.95, seed) * (1.0 - uDissolve);
+  vColor = aColor;
+  vNormal = normalize(uRotation * normal);
+}\`;
+
+  // Fragment shader: yellow lower-left -> magenta -> blue upper-right,
+  // with a Fresnel-like rim that makes the particle cloud read as a shell.
+  const FRAGMENT_SHADER = \`#version 300 es
+precision highp float;
+
+in float vAlpha;
+in vec3 vColor;
+in vec3 vNormal;
+uniform float uTheme;
+out vec4 outColor;
+
+void main() {
+  vec2 point = gl_PointCoord * 2.0 - 1.0;
+  float radiusSquared = dot(point, point);
+  if (radiusSquared > 1.0) discard;
+
+  float softEdge = 1.0 - smoothstep(0.58, 1.0, radiusSquared);
+  float fresnelRim = pow(radiusSquared, 1.7);
+  vec3 yellow = vec3(0.96, 0.83, 0.37);
+  vec3 magenta = vec3(0.91, 0.25, 0.64);
+  vec3 blue = vec3(0.24, 0.48, 1.0);
+  float diagonal = clamp(
+    (gl_PointCoord.x * 0.55 + (1.0 - gl_PointCoord.y) * 0.45),
+    0.0, 1.0);
+  vec3 gradient = diagonal < 0.5
+    ? mix(yellow, magenta, diagonal * 2.0)
+    : mix(magenta, blue, (diagonal - 0.5) * 2.0);
+  float rimLight = 0.35 + fresnelRim * 1.25;
+  vec3 blobColor = gradient * rimLight;
+
+  // Light backgrounds use deeper, more saturated tones for contrast.
+  vec3 lightThemeColor = blobColor * 0.65;
+  vec3 color = mix(blobColor, lightThemeColor, uTheme);
+  color = mix(color, vColor, 0.0);
+  float alpha = softEdge * vAlpha;
+  outColor = vec4(color, alpha);
+}\`;
+
+  function compileShader(gl, type, source) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      throw Error(gl.getShaderInfoLog(shader) || "Orb shader failed");
+    }
+    return shader;
+  }
+
+  function createOrbRenderer(canvas, options) {
+    const config = options || {};
+    const fallback = {
+      available: false,
+      reason: "webgl2-unavailable",
+      start() {},
+      stop() {},
+      dispose() {},
+      setMorph() {},
+      setTargets() {},
+      setTheme() {},
+      setPulse() {},
+      setDissolve() {}
+    };
+
+    if (
+      !canvas ||
+      config.reducedMotion ||
+      config.background === "reduced" ||
+      config.background === "off"
+    ) {
+      fallback.reason = "motion-disabled";
+      return fallback;
+    }
+
+    const gl = canvas.getContext("webgl2", {
+      alpha: true,
+      antialias: false
+    });
+    if (!gl) return fallback;
+
+    const mobile = typeof matchMedia === "function"
+      && matchMedia("(max-width:760px)").matches;
+    const pointCount = (mobile ? 20000 : 48000)
+      * (config.halfQuality ? 0.5 : 1);
+    const positions = new Float32Array(pointCount * 4);
+    const targets = new Float32Array(pointCount * 3);
+    const colors = new Float32Array(pointCount * 3);
+
+    // Fibonacci sphere: evenly distribute deterministic points over a sphere.
+    let seed = config.seed || 17;
+    for (let index = 0; index < pointCount; index += 1) {
+      const y = 1 - 2 * (index + 0.5) / pointCount;
+      const radius = Math.sqrt(1 - y * y);
+      const angle = Math.PI * (3 - Math.sqrt(5)) * index;
+      positions.set([
+        Math.cos(angle) * radius,
+        y,
+        Math.sin(angle) * radius,
+        0
+      ], index * 4);
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      positions[index * 4 + 3] = seed / 4294967296;
+      targets.set(positions.subarray(index * 4, index * 4 + 3), index * 3);
+      colors.set([0.95, 0.72, 0.4], index * 3);
+    }
+
+    let program = null;
+    let buffers = [];
+    let animationFrame = 0;
+    let disposed = false;
+    let contextLost = false;
+    let visible = true;
+    let lastFrameTime = 0;
+    let sampledFrames = 0;
+    let frameTimeTotal = 0;
+    let quality = 1;
+    let goodQualitySince = 0;
+    let morph = 0;
+    let theme = config.lightTheme ? 1 : 0;
+    let pulse = 0;
+    let dissolve = 0;
+    let pointerX = 0;
+    let pointerY = 0;
+    let easedPointerX = 0;
+    let easedPointerY = 0;
+    const uniforms = {};
+    const rotation = new Float32Array(9);
+
+    function buildProgram() {
+      const vertexShader = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
+      const fragmentShader = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+      program = gl.createProgram();
+      gl.attachShader(program, vertexShader);
+      gl.attachShader(program, fragmentShader);
+      gl.linkProgram(program);
+      gl.deleteShader(vertexShader);
+      gl.deleteShader(fragmentShader);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        throw Error(gl.getProgramInfoLog(program) || "Orb program link failed");
+      }
+
+      gl.useProgram(program);
+      const attributes = [
+        { name: "aPosSeed", data: positions, size: 4 },
+        { name: "aTarget", data: targets, size: 3 },
+        { name: "aColor", data: colors, size: 3 }
+      ];
+      attributes.forEach((attribute) => {
+        const buffer = gl.createBuffer();
+        buffers.push(buffer);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, attribute.data, gl.DYNAMIC_DRAW);
+        const location = gl.getAttribLocation(program, attribute.name);
+        gl.enableVertexAttribArray(location);
+        gl.vertexAttribPointer(location, attribute.size, gl.FLOAT, false, 0, 0);
+      });
+
+      [
+        "uTime", "uMorph", "uNoiseAmp", "uNoiseFreq", "uPointSize",
+        "uAspect", "uPulse", "uDissolve", "uTheme", "uRotation"
+      ].forEach((name) => {
+        uniforms[name] = gl.getUniformLocation(program, name);
+      });
+      gl.enable(gl.BLEND);
+      gl.disable(gl.DEPTH_TEST);
+      // Additive glow in dark mode; conventional alpha compositing in light mode.
+      gl.blendFunc(gl.SRC_ALPHA, theme ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
+    }
+
+    function resize() {
+      const bounds = canvas.getBoundingClientRect();
+      const pixelRatio = Math.min(
+        mobile ? 1.5 : 2,
+        typeof devicePixelRatio === "number" ? devicePixelRatio : 1
+      );
+      canvas.width = Math.max(1, Math.round(bounds.width * pixelRatio));
+      canvas.height = Math.max(1, Math.round(bounds.height * pixelRatio));
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+
+    function draw(timestamp) {
+      if (disposed || contextLost || !visible) return;
+
+      const delta = lastFrameTime
+        ? Math.min(50, timestamp - lastFrameTime)
+        : 16.7;
+      lastFrameTime = timestamp;
+      frameTimeTotal += delta;
+
+      sampledFrames += 1;
+      if (sampledFrames === 60) {
+        const averageFrameTime = frameTimeTotal / 60;
+        sampledFrames = 0;
+        frameTimeTotal = 0;
+        if (averageFrameTime > 22) {
+          quality = quality === 1 ? 0.6 : 0.35;
+          goodQualitySince = 0;
+        } else if (averageFrameTime < 16) {
+          if (!goodQualitySince) goodQualitySince = timestamp;
+          if (timestamp - goodQualitySince > 3000) quality = 1;
+        } else {
+          goodQualitySince = 0;
+        }
+      }
+
+      easedPointerX += (pointerX - easedPointerX) * 0.04;
+      easedPointerY += (pointerY - easedPointerY) * 0.04;
+      const time = timestamp / 1000;
+      const rotateX = Math.sin(time * 0.4) * 0.12 + easedPointerY * 0.25;
+      const rotateY = time * 0.12 + easedPointerX * 0.25;
+      const cosX = Math.cos(rotateX);
+      const sinX = Math.sin(rotateX);
+      const cosY = Math.cos(rotateY);
+      const sinY = Math.sin(rotateY);
+      rotation.set([
+        cosY, 0, -sinY,
+        sinX * sinY, cosX, sinX * cosY,
+        cosX * sinY, -sinX, cosX * cosY
+      ]);
+
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(program);
+      gl.uniform1f(uniforms.uTime, time);
+      gl.uniform1f(uniforms.uMorph, morph);
+      gl.uniform1f(uniforms.uNoiseAmp, 0.28);
+      gl.uniform1f(uniforms.uNoiseFreq, 1.8);
+      gl.uniform1f(uniforms.uPointSize, mobile ? 2 : 2.2);
+      gl.uniform1f(
+        uniforms.uAspect,
+        canvas.width / Math.max(1, canvas.height)
+      );
+      gl.uniform1f(uniforms.uPulse, pulse);
+      gl.uniform1f(uniforms.uDissolve, dissolve);
+      gl.uniform1f(uniforms.uTheme, theme);
+      gl.uniformMatrix3fv(uniforms.uRotation, false, rotation);
+      gl.drawArrays(gl.POINTS, 0, Math.floor(pointCount * quality));
+
+      if (!config.manualRender) {
+        animationFrame = requestAnimationFrame(draw);
+      }
+    }
+
+    function stop() {
+      if (animationFrame) {
+        cancelAnimationFrame(animationFrame);
+        animationFrame = 0;
+      }
+      lastFrameTime = 0;
+    }
+
+    function start() {
+      if (disposed || contextLost || animationFrame || !visible) return;
+      resize();
+      animationFrame = requestAnimationFrame(draw);
+    }
+
+    function handleContextLost(event) {
+      event.preventDefault();
+      contextLost = true;
+      stop();
+      buffers.length = 0;
+      program = null;
+    }
+
+    function handleContextRestored() {
+      if (disposed) return;
+      contextLost = false;
+      buffers = [];
+      buildProgram();
+      resize();
+      start();
+    }
+
+    function handleVisibilityChange() {
+      visible = !document.hidden
+        && (!document.hasFocus || document.hasFocus());
+      if (visible) start();
+      else stop();
+    }
+
+    function handlePointerMove(event) {
+      if (mobile) return;
+      const bounds = canvas.getBoundingClientRect();
+      pointerX = Math.max(-1, Math.min(
+        1, (event.clientX - bounds.left) / bounds.width * 2 - 1
+      ));
+      pointerY = Math.max(-1, Math.min(
+        1, 1 - (event.clientY - bounds.top) / bounds.height * 2
+      ));
+    }
+
+    try {
+      buildProgram();
+      resize();
+    } catch (error) {
+      buffers.forEach((buffer) => gl.deleteBuffer(buffer));
+      return Object.assign(fallback, { reason: "shader-error", error });
+    }
+
+    canvas.addEventListener("webglcontextlost", handleContextLost);
+    canvas.addEventListener("webglcontextrestored", handleContextRestored);
+    canvas.addEventListener("pointermove", handlePointerMove, { passive: true });
+    window.addEventListener("resize", resize, { passive: true });
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    let resizeObserver = null;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(resize);
+      resizeObserver.observe(canvas);
+    }
+
+    return {
+      available: true,
+      canvas,
+      get quality() {
+        return quality;
+      },
+      setMorph(value) {
+        morph = Math.max(0, Math.min(1, Number(value) || 0));
+      },
+      setTargets(pointData, colorData) {
+        if (
+          pointData.length !== pointCount * 3
+          || colorData.length !== pointCount * 3
+        ) {
+          throw RangeError("Orb arrays must match point count");
+        }
+        targets.set(pointData);
+        colors.set(colorData);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers[1]);
+        gl.bufferData(gl.ARRAY_BUFFER, targets, gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers[2]);
+        gl.bufferData(gl.ARRAY_BUFFER, colors, gl.DYNAMIC_DRAW);
+      },
+      setTheme(isLight) {
+        theme = isLight ? 1 : 0;
+        gl.blendFunc(
+          gl.SRC_ALPHA,
+          theme ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE
+        );
+      },
+      setPulse(value) {
+        pulse = Math.max(0, Math.min(1, Number(value) || 0));
+      },
+      setDissolve(value) {
+        dissolve = Math.max(0, Math.min(1, Number(value) || 0));
+      },
+      start,
+      stop,
+      render: draw,
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        stop();
+        if (resizeObserver) resizeObserver.disconnect();
+        canvas.removeEventListener("webglcontextlost", handleContextLost);
+        canvas.removeEventListener("webglcontextrestored", handleContextRestored);
+        canvas.removeEventListener("pointermove", handlePointerMove);
+        window.removeEventListener("resize", resize);
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+        buffers.forEach((buffer) => gl.deleteBuffer(buffer));
+        buffers = [];
+        if (program) gl.deleteProgram(program);
+        program = null;
+      }
+    };
+  }
+
+  return Object.freeze({
+    createOrbRenderer,
+    VERTEX_SHADER,
+    FRAGMENT_SHADER
+  });
+});
