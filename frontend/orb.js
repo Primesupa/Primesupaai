@@ -22,6 +22,7 @@ uniform float uNoiseAmp;
 uniform float uNoiseFreq;
 uniform float uPointSize;
 uniform float uAlphaScale;
+uniform float uFocal;
 uniform float uAspect;
 uniform float uPulse;
 uniform float uDissolve;
@@ -104,7 +105,7 @@ void main() {
   vec3 basePosition = mix(aPosSeed.xyz, aTarget, morph);
 
   // Two simplex-noise octaves make the idle sphere a slowly lumpy, living blob.
-  float broadNoise = snoise(basePosition * uNoiseFreq + vec3(uTime * 0.15));
+  float broadNoise = snoise(basePosition * uNoiseFreq + vec3(uTime * 0.35));
   float slowNoise = snoise(
     basePosition * (uNoiseFreq * 0.35) + vec3(uTime * 0.05));
   float noiseFade = 1.0 - uMorph * 0.985;
@@ -125,8 +126,8 @@ void main() {
   position = uRotation * position * (1.0 + 0.03 * sin(uTime * 3.77));
   float depth = 3.1 - position.z;
   gl_Position = vec4(
-    position.x / (uAspect * depth),
-    position.y / depth,
+    position.x * uFocal / (uAspect * depth),
+    position.y * uFocal / depth,
     0.0,
     1.0);
   gl_PointSize = uPointSize * (0.8 + seed * 0.8)
@@ -208,6 +209,23 @@ void main() {
       expectedOverdraw,
       effectiveOverdraw: expectedOverdraw * alphaScale
     };
+  }
+
+  // Radius of a unit sphere after perspective projection, as a fraction of
+  // the canvas half-height. A 0.44 radius produces an approximately 88% blob.
+  function orbScreenRadiusFraction(focal, depth) {
+    const safeDepth = Math.max(0.0001, Number(depth) || 0.0001);
+    return Math.max(0, Number(focal) || 0) / safeDepth;
+  }
+
+  // Keep the stage within the visible chat viewport on desktop and phones.
+  function computeOrbStageSize(viewportWidth, viewportHeight, mobile) {
+    const width = Math.max(1, Number(viewportWidth) || 1);
+    const height = Math.max(1, Number(viewportHeight) || 1);
+    const size = mobile
+      ? Math.min(240, height * 0.34, width * 0.72)
+      : Math.min(320, height * 0.42, width * 0.70);
+    return Math.max(1, Math.floor(size));
   }
 
   function createOrbRenderer(canvas, options) {
@@ -323,7 +341,7 @@ void main() {
 
       [
         "uTime", "uMorph", "uNoiseAmp", "uNoiseFreq", "uPointSize",
-        "uAlphaScale", "uAspect", "uPulse", "uDissolve", "uTheme", "uRotation"
+        "uAlphaScale", "uFocal", "uAspect", "uPulse", "uDissolve", "uTheme", "uRotation"
       ].forEach((name) => {
         uniforms[name] = gl.getUniformLocation(program, name);
       });
@@ -379,7 +397,7 @@ void main() {
       easedPointerY += (pointerY - easedPointerY) * 0.04;
       const time = timestamp / 1000;
       const rotateX = Math.sin(time * 0.4) * 0.12 + easedPointerY * 0.25;
-      const rotateY = time * 0.12 + easedPointerX * 0.25;
+      const rotateY = time * 0.25 + easedPointerX * 0.25;
       const cosX = Math.cos(rotateX);
       const sinX = Math.sin(rotateX);
       const cosY = Math.cos(rotateY);
@@ -399,6 +417,7 @@ void main() {
       gl.uniform1f(uniforms.uNoiseFreq, 1.8);
       gl.uniform1f(uniforms.uPointSize, pointSizeCss * pixelRatio);
       gl.uniform1f(uniforms.uAlphaScale, alphaScale);
+      gl.uniform1f(uniforms.uFocal, 0.44 * 3.1);
       gl.uniform1f(
         uniforms.uAspect,
         canvas.width / Math.max(1, canvas.height)
@@ -543,6 +562,8 @@ void main() {
   return Object.freeze({
     createOrbRenderer,
     computeOrbSizing,
+    computeOrbStageSize,
+    orbScreenRadiusFraction,
     VERTEX_SHADER,
     FRAGMENT_SHADER
   });

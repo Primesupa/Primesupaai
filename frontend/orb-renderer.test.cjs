@@ -24,3 +24,19 @@ test("stage-area sizing controls density, CSS point size and additive alpha",()=
   assert.equal(phone.pointCount,1960);
   assert.equal(phone.pixelRatio,1.5);
 });
+
+test("Jarvis projection keeps the unit-sphere radius in the requested screen range",()=>{
+  const {orbScreenRadiusFraction}=require("./orb.js");
+  const focal=0.44*3.1;
+  const fraction=orbScreenRadiusFraction(focal,3.1);
+  assert.ok(fraction>=0.40&&fraction<=0.46);
+  assert.ok(Math.abs(fraction-0.44)<1e-9);
+});
+test("Jarvis stage size follows desktop and phone viewport constraints",()=>{
+  const {computeOrbStageSize}=require("./orb.js");
+  assert.equal(computeOrbStageSize(1440,900,false),320);
+  assert.equal(computeOrbStageSize(1024,600,false),252);
+  assert.equal(computeOrbStageSize(390,844,true),240);
+  assert.equal(computeOrbStageSize(360,640,true),217);
+  assert.equal(computeOrbStageSize(320,568,true),193);
+});

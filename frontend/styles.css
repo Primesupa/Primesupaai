@@ -2989,3 +2989,10 @@ body:has(.legal-shell) .legal-shell {
 
 /* The orb owns the pending status line; suppress the redundant header-side label. */
 .message.has-thinking-orb .thinking-label{display:none}
+
+
+/* Jarvis stage overlays the conversation without changing message layout. */
+.conversation{position:relative}
+.messages{position:relative;z-index:2}
+.composer-area{position:relative;z-index:4}
+.message.has-thinking-orb .thinking-label{display:none}

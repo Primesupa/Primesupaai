@@ -60,6 +60,12 @@ let activeOrbRenderer=null;
 let activeOrbUsedForTurn=false;
 let sharedOrbCanvas=null;
 let activeOrbStage=null;
+let activeOrbVisual=null;
+let activeOrbPending=null;
+let activeOrbStatusNode=null;
+let activeOrbLiveStatus=null;
+let activeOrbFallback=null;
+let activeOrbResizeHandler=null;
 let activeOrbStatusTimer=0;
 function orbMotionAllowed(){
   return effectiveBackgroundAnimation()==="full"
@@ -74,114 +80,130 @@ function ensureOrbCanvas(){
   }
   return sharedOrbCanvas;
 }
-function stopThinkingOrb(){
-  activeOrbStage?.closest(".message")?.classList.remove("has-thinking-orb");
-  if(activeOrbStatusTimer)window.clearInterval(activeOrbStatusTimer);
-  activeOrbStatusTimer=0;
-  activeOrbRenderer?.stop();
-  activeOrbRenderer?.dispose();
-  activeOrbRenderer=null;
-  sharedOrbCanvas?.classList.remove("is-active");
-  sharedOrbCanvas?.remove();
-  activeOrbStage?.remove();
-  activeOrbStage=null;
+function createOrbCoreGlow(){
+  const glow=document.createElement("canvas");
+  glow.className="orb-core-glow";
+  glow.width=128;glow.height=128;
+  glow.setAttribute("aria-hidden","true");
+  const context=glow.getContext("2d");
+  if(context){
+    const gradient=context.createRadialGradient(64,64,2,64,64,64);
+    gradient.addColorStop(0,"rgba(154,145,255,.10)");
+    gradient.addColorStop(.38,"rgba(126,116,255,.055)");
+    gradient.addColorStop(1,"rgba(110,100,255,0)");
+    context.fillStyle=gradient;context.fillRect(0,0,128,128);
+  }
+  return glow;
 }
-function startThinkingOrb(pending){
-  stopThinkingOrb();
-  pending.classList.add("has-thinking-orb");
-  activeOrbUsedForTurn=orbMotionAllowed();
-  const stage=document.createElement("div");
-  stage.className="orb-stage orb-stage--compact";
+function updateOrbStageSize(){
+  if(!activeOrbStage||!window.PrimesupaOrb?.computeOrbStageSize)return;
+  const mobile=window.matchMedia("(max-width:760px)").matches;
+  const size=window.PrimesupaOrb.computeOrbStageSize(window.innerWidth,window.innerHeight,mobile);
+  activeOrbStage.style.setProperty("--orb-stage-size",size+"px");
+}
+function updateOrbStatus(message){
+  if(activeOrbStatusNode)activeOrbStatusNode.textContent=message;
+  if(activeOrbLiveStatus)activeOrbLiveStatus.textContent=message;
+  const fallbackStatus=activeOrbFallback?.querySelector(".orb-fallback-status");
+  if(fallbackStatus)fallbackStatus.textContent=message;
+}
+function mountStaticThinkingOrb(){
+  if(!activeOrbPending||activeOrbFallback)return;
+  const fallback=document.createElement("div");fallback.className="orb-fallback";
+  const dot=document.createElement("span");dot.className="orb-fallback-dot";
+  dot.setAttribute("aria-hidden","true");
+  const status=document.createElement("span");status.className="orb-fallback-status";
+  status.setAttribute("role","status");status.setAttribute("aria-live","polite");
+  status.textContent="Understanding your request…";
+  fallback.append(dot,status);activeOrbPending.append(fallback);
+  activeOrbFallback=fallback;activeOrbStatusNode=status;
+}
+function mountThinkingOrbStage(){
+  if(!activeOrbPending||activeOrbStage)return false;
+  const stage=document.createElement("div");stage.className="orb-stage orb-stage--large";
   stage.setAttribute("aria-hidden","true");
-  const status=document.createElement("span");
-  status.className="orb-status";
-  status.setAttribute("role","status");
-  status.setAttribute("aria-live","polite");
+  const visual=document.createElement("div");visual.className="orb-visual";
+  const status=document.createElement("span");status.className="orb-status";
   status.textContent="Understanding your request…";
   const canvas=ensureOrbCanvas();
-  stage.append(canvas,status);
-  pending.querySelector(".thinking")?.replaceWith(stage);
-  activeOrbStage=stage;
-  if(orbMotionAllowed()){
-    try{
-      activeOrbRenderer=window.PrimesupaOrb.createOrbRenderer(canvas,{
-        background:effectiveBackgroundAnimation(),
-        lightTheme:root.dataset.theme==="light"
-      });
-      if(activeOrbRenderer.available){
-        canvas.classList.add("is-active");
-        activeOrbRenderer.start();
-      }else{
-        canvas.remove();
-        stage.classList.add("orb-stage--static");
-      }
-    }catch(_){
-      canvas.remove();
-      stage.classList.add("orb-stage--static");
-    }
-  }else{
-    canvas.remove();
-    stage.classList.add("orb-stage--static");
+  visual.append(createOrbCoreGlow(),canvas,status);stage.append(visual);conversation.append(stage);
+  activeOrbStage=stage;activeOrbVisual=visual;activeOrbStatusNode=status;
+  const live=document.createElement("span");live.className="orb-live-status";
+  live.setAttribute("role","status");live.setAttribute("aria-live","polite");
+  live.textContent=status.textContent;activeOrbPending.append(live);activeOrbLiveStatus=live;
+  updateOrbStageSize();
+  activeOrbResizeHandler=updateOrbStageSize;
+  window.addEventListener("resize",activeOrbResizeHandler,{passive:true});
+  try{
+    activeOrbRenderer=window.PrimesupaOrb.createOrbRenderer(canvas,{
+      background:effectiveBackgroundAnimation(),lightTheme:root.dataset.theme==="light"
+    });
+  }catch(_){activeOrbRenderer=null;}
+  if(!activeOrbRenderer?.available){
+    activeOrbRenderer?.dispose?.();activeOrbRenderer=null;stage.remove();live.remove();
+    window.removeEventListener("resize",activeOrbResizeHandler);activeOrbResizeHandler=null;
+    activeOrbStage=null;activeOrbVisual=null;activeOrbLiveStatus=null;
+    sharedOrbCanvas?.remove();mountStaticThinkingOrb();return false;
   }
-  const phases=["Thinking…","Working it out…","Writing…"];
-  let phase=0;
+  activeOrbUsedForTurn=true;canvas.classList.add("is-active");activeOrbRenderer.start();
+  canvas.animate([{transform:"scale(.6)",opacity:0},{transform:"scale(1)",opacity:1}],
+    {duration:350,easing:"cubic-bezier(.16,1,.3,1)",fill:"both"});
+  status.animate([{transform:"translateY(7px)",opacity:0},{transform:"translateY(0)",opacity:1}],
+    {duration:350,easing:"ease-out",fill:"both"});
+  return true;
+}
+function stopThinkingOrb(){
+  if(activeOrbStatusTimer)window.clearInterval(activeOrbStatusTimer);activeOrbStatusTimer=0;
+  activeOrbPending?.classList.remove("has-thinking-orb");
+  if(activeOrbResizeHandler){window.removeEventListener("resize",activeOrbResizeHandler);activeOrbResizeHandler=null;}
+  activeOrbRenderer?.stop();activeOrbRenderer?.dispose();activeOrbRenderer=null;
+  sharedOrbCanvas?.classList.remove("is-active");sharedOrbCanvas?.remove();
+  activeOrbStage?.remove();activeOrbFallback?.remove();activeOrbLiveStatus?.remove();
+  activeOrbStage=null;activeOrbVisual=null;activeOrbPending=null;
+  activeOrbStatusNode=null;activeOrbLiveStatus=null;activeOrbFallback=null;
+}
+function startThinkingOrb(pending){
+  stopThinkingOrb();activeOrbPending=pending;pending.classList.add("has-thinking-orb");
+  pending.querySelector(".thinking")?.remove();activeOrbUsedForTurn=false;
+  if(orbMotionAllowed())mountThinkingOrbStage();else mountStaticThinkingOrb();
+  const phases=["Thinking…","Working it out…","Writing…"];let phase=0;
   activeOrbStatusTimer=window.setInterval(()=>{
-    if(!status.isConnected)return;
-    phase=(phase+1)%phases.length;
-    status.textContent=phases[phase];
+    if(!activeOrbPending?.isConnected)return;
+    phase=(phase+1)%phases.length;updateOrbStatus(phases[phase]);
   },1800);
-  return stage;
 }
 function finishThinkingOrb(mark){
-  if(activeOrbStatusTimer)window.clearInterval(activeOrbStatusTimer);
-  activeOrbStatusTimer=0;
-  const stage=activeOrbStage;
-  if(!stage)return;
+  if(activeOrbStatusTimer)window.clearInterval(activeOrbStatusTimer);activeOrbStatusTimer=0;
   const canvas=sharedOrbCanvas;
-  if(activeOrbRenderer&&canvas&&mark){
-    const from=canvas.getBoundingClientRect();
-    const to=mark.getBoundingClientRect();
+  if(activeOrbRenderer&&canvas&&mark&&activeOrbStage){
+    const from=canvas.getBoundingClientRect(),to=mark.getBoundingClientRect();
     const dx=to.left+to.width/2-(from.left+from.width/2);
     const dy=to.top+to.height/2-(from.top+from.height/2);
-    canvas.style.transformOrigin="center";
     canvas.animate([
       {transform:"translate3d(0,0,0) scale(1)",opacity:1},
       {transform:"translate3d("+dx+"px,"+dy+"px,0) scale(.08)",opacity:0}
-    ],{duration:450,easing:"cubic-bezier(.2,.7,.2,1)"});
-    mark.animate([
-      {transform:"scale(1)"},{transform:"scale(1.18)"},{transform:"scale(1)"}
-    ],{duration:260,easing:"ease-out"});
+    ],{duration:450,easing:"cubic-bezier(.2,.7,.2,1)",fill:"forwards"});
+    activeOrbStatusNode?.animate([{opacity:1},{opacity:0}],{duration:180,easing:"ease-out",fill:"forwards"});
+    mark.animate([{transform:"scale(1)"},{transform:"scale(1.18)"},{transform:"scale(1)"}],
+      {duration:260,easing:"ease-out"});
     window.setTimeout(stopThinkingOrb,460);
-  }else{
-    stopThinkingOrb();
-  }
+  }else stopThinkingOrb();
 }
 function refreshThinkingOrbPreference(){
-  if(!activeOrbStage)return;
-  const status=activeOrbStage.querySelector(".orb-status");
+  if(!activeOrbPending)return;
   if(!orbMotionAllowed()){
-    activeOrbRenderer?.stop();
-    activeOrbRenderer?.dispose();
-    activeOrbRenderer=null;
-    sharedOrbCanvas?.remove();
-    activeOrbStage.classList.add("orb-stage--static");
-  }else if(!activeOrbRenderer&&sharedOrbCanvas){
-    try{
-      activeOrbRenderer=window.PrimesupaOrb.createOrbRenderer(sharedOrbCanvas,{
-        background:effectiveBackgroundAnimation(),
-        lightTheme:root.dataset.theme==="light"
-      });
-      if(activeOrbRenderer.available){
-        activeOrbStage.classList.remove("orb-stage--static");
-        activeOrbStage.prepend(sharedOrbCanvas);
-        sharedOrbCanvas.classList.add("is-active");
-        activeOrbRenderer.start();
-      }
-    }catch(_){}
-  }else if(activeOrbRenderer){
-    activeOrbRenderer.setTheme(root.dataset.theme==="light");
-  }
-  if(status)status.textContent="Thinking…";
+    if(activeOrbStage){
+      activeOrbRenderer?.stop();activeOrbRenderer?.dispose();activeOrbRenderer=null;
+      if(activeOrbResizeHandler){window.removeEventListener("resize",activeOrbResizeHandler);activeOrbResizeHandler=null;}
+      activeOrbStage.remove();activeOrbStage=null;activeOrbVisual=null;
+      activeOrbLiveStatus?.remove();activeOrbLiveStatus=null;sharedOrbCanvas?.remove();
+      activeOrbStatusNode=null;
+    }
+    mountStaticThinkingOrb();
+  }else if(!activeOrbStage){
+    activeOrbFallback?.remove();activeOrbFallback=null;activeOrbStatusNode=null;
+    mountThinkingOrbStage();
+  }else if(activeOrbRenderer)activeOrbRenderer.setTheme(root.dataset.theme==="light");
 }
 
 const backgroundAnimationQuery=window.matchMedia("(prefers-reduced-motion: reduce)");

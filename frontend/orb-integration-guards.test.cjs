@@ -32,3 +32,15 @@ test("orb density and alpha are sized from stage area",()=>{
 function jsForGuard(){
   return fs.readFileSync(path.join(__dirname,"orb.js"),"utf8");
 }
+
+test("Jarvis stage overlays the chat without participating in layout",()=>{
+  const css=fs.readFileSync(path.join(__dirname,"orb.css"),"utf8");
+  const stageRule=css.match(/\.orb-stage--large\s*\{([^}]*)\}/);
+  const baseRule=css.match(/\.orb-stage\s*\{([^}]*)\}/);
+  assert.ok(stageRule,"large stage rule exists");
+  assert.ok(baseRule,"base stage rule exists");
+  assert.match(stageRule[1],/position\s*:\s*absolute/);
+  assert.match(stageRule[1],/inset\s*:\s*0/);
+  assert.match(baseRule[1],/pointer-events\s*:\s*none/);
+  assert.doesNotMatch(stageRule[1],/margin\s*:|padding\s*:/);
+});
