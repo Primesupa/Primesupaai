@@ -128,7 +128,7 @@
     const text=String(value||"").trim();
     if(!text||text.length>12000)return false;
     const action=/\b(create|generate|make|build|shape|morph|turn|transform|render|design)\b|\b(cr[eé]e|g[eé]n[eè]re|fabrique|r[eé]alise)\b|(?:أنشئ|اصنع|ارسم|ولّد)/i;
-    const orb=/\b(orbs?|particle\s+orbs?|living\s+orb|orb\s+particles?)\b/i;
+    const orb=/\b(orbs?|particle\s+orbs?|living\s+orb|orb\s+particles?)\b|(?:الأجرام|الكرة\s+الجسيمية|الأجرام\s+الجسيمية)/i;
     return action.test(text)&&orb.test(text);
   }
   function imageAspectRatioForPrompt(prompt){
