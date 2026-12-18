@@ -504,4 +504,34 @@ class GeminiClientTest {
         }
     }
 
+    @Test
+    void shapeSketchRequestUsesStructuredJsonResponseAndSchema() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        ObjectMapper json = new ObjectMapper();
+        List<String> requests = new CopyOnWriteArrayList<>();
+        server.createContext("/v1beta/models/gemini-test:generateContent", exchange -> {
+            requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            ObjectNode response = json.createObjectNode();
+            response.putArray("candidates").addObject().putObject("content").putArray("parts")
+                .addObject().put("text", "{\"label\":\"Temple\",\"primitives\":[]}");
+            byte[] body = json.writeValueAsBytes(response);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body); exchange.close();
+        });
+        server.start();
+        try {
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/models/";
+            GeminiClient client = new GeminiClient("test-key", "gemini-test", HttpClient.newHttpClient(), endpoint);
+            assertNotNull(client.generateShapeSketch("temple"));
+            var config = json.readTree(requests.get(0)).path("generationConfig");
+            assertEquals("application/json", config.path("responseMimeType").asText());
+            assertEquals(0.4, config.path("temperature").asDouble(), 0.0001);
+            assertEquals(1200, config.path("maxOutputTokens").asInt());
+            var schema = config.path("responseSchema");
+            assertEquals("OBJECT", schema.path("type").asText());
+            assertEquals(18, schema.path("properties").path("primitives").path("maxItems").asInt());
+            assertEquals(3, schema.path("properties").path("primitives").path("items").path("properties").path("pos").path("maxItems").asInt());
+        } finally { server.stop(0); }
+    }
 }

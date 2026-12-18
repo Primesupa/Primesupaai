@@ -68,12 +68,12 @@ class ShapeSketchServiceTest {
     }
 
     @Test void parsesFencedJsonAndFencedJsonWithTrailingText() {
-        assertNotNull(ShapeSketchService.validateSpec("```json\\n" + VALID.strip() + "\\n```"));
-        assertNotNull(ShapeSketchService.validateSpec("```json\\n" + VALID.strip() + "\\n```\\nSketch complete."));
+        assertNotNull(ShapeSketchService.validateSpec("```json\n" + VALID.strip() + "\n```"));
+        assertNotNull(ShapeSketchService.validateSpec("```json\n" + VALID.strip() + "\n```\nSketch complete."));
     }
 
     @Test void rejectsWrongPrimitiveFieldTypesAndEmptyOutput() {
-        assertNull(ShapeSketchService.validateSpec(VALID.replace("\\\"pos\\\":[0,0,0]", "\\\"pos\\\":\\"zero\\\"")));
+        assertNull(ShapeSketchService.validateSpec(VALID.replace("\"pos\":[0,0,0]", "\"pos\":\"zero\"")));
         assertNull(ShapeSketchService.validateSpec(""));
         assertNull(ShapeSketchService.validateSpec("   "));
     }
