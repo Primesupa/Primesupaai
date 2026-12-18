@@ -1,0 +1,73 @@
+/* Pure state transitions and status copy for the Living Orb. No DOM, timers or WebGL. */
+(function(root,factory){
+  const api=factory();
+  if(typeof module!=="undefined"&&module.exports)module.exports=api;
+  if(root)root.PrimesupaOrbState=api;
+})(typeof globalThis!=="undefined"?globalThis:null,function(){
+  "use strict";
+  const PHASES=Object.freeze({
+    idle:"",thinking:"Thinking…",imageStage:"Creating your image…",morph:"Shaping your image…",
+    hold:"Finishing the image…",dissolve:"Revealing your image…",writing:"Writing…",
+    done:"",failed:"",cancelled:""
+  });
+  const ALLOWED=Object.freeze({
+    idle:["thinking"],thinking:["imageStage","writing","done","failed","cancelled"],
+    imageStage:["morph","hold","dissolve","done","failed","cancelled"],
+    morph:["hold","dissolve","failed","cancelled"],hold:["dissolve","failed","cancelled"],
+    dissolve:["done","failed","cancelled"],writing:["done","failed","cancelled"],
+    done:["thinking"],failed:["thinking"],cancelled:["thinking"]
+  });
+  function createState(options){
+    const opts=options||{};
+    return Object.freeze({status:"idle",phase:"",startedAt:null,updatedAt:null,sketch:null,
+      sketchStatus:"waiting",error:null,requestId:0,background:opts.background||"full",
+      reducedMotion:!!opts.reducedMotion,tool:null,pulse:0});
+  }
+  function phaseText(state){
+    if(!state)return"";
+    if(state.phase==="search")return"Searching the web…";
+    if(state.phase==="work")return"Working it out…";
+    if(state.phase==="image")return"Creating your image…";
+    return PHASES[state.status]||"";
+  }
+  function transition(state,event,now){
+    if(!state||!event||typeof event.type!=="string")throw new TypeError("state and event are required");
+    const time=Number.isFinite(now)?now:Date.now(),type=event.type;
+    if(type==="START"){
+      if(["thinking","imageStage","morph","hold","dissolve"].includes(state.status))return state;
+      return Object.freeze({...createState({background:state.background,reducedMotion:state.reducedMotion}),
+        status:"thinking",phase:"",startedAt:time,updatedAt:time,requestId:state.requestId+1});
+    }
+    if(type==="SKETCH_TIMEOUT"||type==="SKETCH_UNAVAILABLE"){
+      if(!["imageStage","morph","hold"].includes(state.status))return state;
+      return Object.freeze({...state,sketch:null,sketchStatus:"unavailable",updatedAt:time});
+    }
+    if(type==="SKETCH_READY"){
+      if(!["imageStage","morph","hold"].includes(state.status)||!event.sketch)return state;
+      return Object.freeze({...state,sketch:event.sketch,sketchStatus:"ready",
+        status:state.status==="imageStage"?"morph":state.status,updatedAt:time});
+    }
+    if(type==="TOOL_PHASE"){
+      if(!["thinking","writing"].includes(state.status))return state;
+      const phase=["search","work","image"].includes(event.phase)?event.phase:"";
+      return Object.freeze({...state,phase:phase,tool:event.tool||null,updatedAt:time});
+    }
+    if(type==="CHUNK"){
+      if(!["thinking","writing"].includes(state.status))return state;
+      return Object.freeze({...state,pulse:state.pulse+1,updatedAt:time});
+    }
+    const target=({IMAGE_START:"imageStage",MORPH_COMPLETE:"hold",IMAGE_READY:"dissolve",
+      REVEAL_COMPLETE:"done",TEXT_START:"writing",COMPLETE:"done",FAIL:"failed",CANCEL:"cancelled"})[type];
+    if(!target)return state;
+    if(!(ALLOWED[state.status]||[]).includes(target))return state;
+    return Object.freeze({...state,status:target,phase:"",error:type==="FAIL"?(String(event.message||"").slice(0,240)||"Generation failed"):null,updatedAt:time});
+  }
+  function tick(state,now){
+    if(!state||state.status!=="thinking"||!Number.isFinite(state.startedAt))return state;
+    const elapsed=Math.max(0,now-state.startedAt);
+    const phase=elapsed<1500?"understanding":"";
+    return phase===state.phase?state:Object.freeze({...state,phase,updatedAt:now});
+  }
+  function isActive(state){return !!state&&["thinking","imageStage","morph","hold","dissolve","writing"].includes(state.status);}
+  return Object.freeze({createState,transition,phaseText,tick,isActive,allowedTransitions:ALLOWED});
+});
