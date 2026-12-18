@@ -1674,8 +1674,8 @@ function createImageOrbPanel(prompt,onRetry,pending){
       }
     });
   });
-  const fallbackMatch=window.PrimesupaOrbFallbackShapes.matchFallback(prompt);
-  const sketchGate=window.PrimesupaOrbFallbackShapes.createSketchFallbackGate(fallbackMatch.sketch,sketch=>arrival.sketchReady(sketch),{delayMs:2200});
+  // Image-generation prompts must be shaped by Cloudflare; never substitute a guessed generic object.
+  const sketchGate=window.PrimesupaOrbFallbackShapes.createSketchFallbackGate(null,sketch=>arrival.sketchReady(sketch),{remoteOnly:true});
   function lockRipple(){
     if(!rendererRef?.setPulse)return;
     if(pulseFrame)window.cancelAnimationFrame(pulseFrame);
