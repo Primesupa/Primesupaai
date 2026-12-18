@@ -49,7 +49,7 @@ The main workspace is designed to keep the conversation central while making com
 
 ![Primesupa workspace](docs/screenshots/workspace-current.webp)
 
-<sub>Current Primesupa workspace capture, supplied from the live application on 18 December 2026.</sub>
+<sub>Current Primesupa workspace capture, supplied from the live application on 18 December 2026. It shows the updated pure-black theme, starfield welcome surface, refreshed sidebar, and current composer layout.</sub>
 
 ### Voice dictation
 
