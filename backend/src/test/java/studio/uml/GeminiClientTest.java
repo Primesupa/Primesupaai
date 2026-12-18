@@ -371,3 +371,67 @@ class GeminiClientTest {
         }
     }
 }
+
+
+    @Test
+    void retriesOneTransientServerFailureWithSameGenerationRequest() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        AtomicInteger calls = new AtomicInteger();
+        List<String> requestBodies = new CopyOnWriteArrayList<>();
+        server.createContext("/v1beta/models/gemini-test:generateContent", exchange -> {
+            requestBodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] body;
+            if (calls.getAndIncrement() == 0) {
+                body = "{\\"error\\":{\\"message\\":\\"temporary upstream issue\\"}}".getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(503, body.length);
+            } else {
+                body = "{\\"candidates\\":[{\\"content\\":{\\"role\\":\\"model\\",\\"parts\\":[{\\"text\\":\\"Recovered answer\\"}]}}]}".getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, body.length);
+            }
+            exchange.getResponseBody().write(body); exchange.close();
+        });
+        server.start();
+        try {
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/models/";
+            GeminiClient client = new GeminiClient("test-key", "gemini-test", HttpClient.newHttpClient(), endpoint);
+            assertEquals("Recovered answer", client.complete("system", JsonNodeFactory.instance.arrayNode(),
+                "same user prompt", null, new AgentToolRegistry(new CalculatorTool(), new UnitConversionTool(), new WebResearchTool(""))));
+            assertEquals(2, calls.get());
+            assertEquals(requestBodies.get(0), requestBodies.get(1), "retry must reuse the identical payload");
+        } finally { server.stop(0); }
+    }
+
+    @Test
+    void retries429OnceThenReturnsSanitizedBusyCategory() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        AtomicInteger calls = new AtomicInteger();
+        server.createContext("/v1beta/models/gemini-test:generateContent", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            byte[] body = "{\\"error\\":{\\"message\\":\\"quota exhausted\\"}}".getBytes(StandardCharsets.UTF_8);
+            calls.incrementAndGet();
+            exchange.sendResponseHeaders(429, body.length);
+            exchange.getResponseBody().write(body); exchange.close();
+        });
+        server.start();
+        try {
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/models/";
+            GeminiClient client = new GeminiClient("test-key", "gemini-test", HttpClient.newHttpClient(), endpoint);
+            GeminiClient.ProviderException failure = assertThrows(GeminiClient.ProviderException.class,
+                () -> client.complete("system", JsonNodeFactory.instance.arrayNode(), "same prompt", null,
+                    new AgentToolRegistry(new CalculatorTool(), new UnitConversionTool(), new WebResearchTool(""))));
+            assertEquals(2, calls.get());
+            assertEquals(429, failure.statusCode());
+            assertEquals("GEMINI_BUSY_429", failure.diagnosticCode());
+            assertTrue(failure.getMessage().contains("quota exhausted"));
+            assertFalse(failure.getMessage().contains("test-key"));
+        } finally { server.stop(0); }
+    }
+
+    @Test
+    void retriesOnly429AndServerErrorsAndRecognizesTimeoutCategory() {
+        assertTrue(GeminiClient.providerError(429, "{}").retryable());
+        assertTrue(GeminiClient.providerError(503, "{}").retryable());
+        assertFalse(GeminiClient.providerError(400, "{}").retryable());
+        assertEquals("GEMINI_BUSY_5XX", GeminiClient.providerError(504, "{}").diagnosticCode());
+        assertEquals("GEMINI_REQUEST_REJECTED", GeminiClient.providerError(408, "{}").diagnosticCode());
+    }

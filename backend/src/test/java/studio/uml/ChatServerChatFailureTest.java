@@ -20,3 +20,12 @@ class ChatServerChatFailureTest {
         assertTrue(payload.path("retryable").asBoolean());
     }
 }
+
+
+    @Test
+    void providerBusyFailureHasClearBrandSafeRetryMessage() {
+        var payload = ChatServer.chatFailurePayload("Primesupa is busy, please retry in a moment.");
+        assertEquals("Primesupa is busy, please retry in a moment.", payload.path("error").asText());
+        assertFalse(payload.path("error").asText().toLowerCase().contains("gemini"));
+        assertTrue(payload.path("retryable").asBoolean());
+    }

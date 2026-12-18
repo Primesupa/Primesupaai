@@ -8,6 +8,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.io.IOException;
 import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
@@ -268,9 +269,24 @@ public final class GeminiClient {
             .timeout(Duration.ofSeconds(55))
             .header("x-goog-api-key", key)
             .header("Content-Type", "application/json");
-        HttpResponse<String> response = sendJsonStreaming(request, body);
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw providerError(response.statusCode(), response.body());
+        HttpResponse<String> response = null;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                response = sendJsonStreaming(request, body);
+            } catch (HttpTimeoutException timeout) {
+                if (attempt == 0) {
+                    retryBackoff();
+                    continue;
+                }
+                throw new IllegalStateException("GEMINI_TIMEOUT", timeout);
+            }
+            if (response.statusCode() >= 200 && response.statusCode() < 300) break;
+            ProviderException failure = providerError(response.statusCode(), response.body());
+            if (attempt == 0 && failure.retryable()) {
+                retryBackoff();
+                continue;
+            }
+            throw failure;
         }
         JsonNode root = JSON.readTree(response.body());
         JsonNode candidate = root.path("candidates").path(0).path("content");
@@ -397,13 +413,34 @@ public final class GeminiClient {
         return answer.toString();
     }
 
-    private static IllegalStateException providerError(int status, String responseBody) {
+    static final class ProviderException extends IllegalStateException {
+        private final int statusCode;
+        private final String diagnosticCode;
+        ProviderException(int statusCode, String diagnosticCode, String message) {
+            super(diagnosticCode + (message == null || message.isBlank() ? "" : ": " + message));
+            this.statusCode = statusCode;
+            this.diagnosticCode = diagnosticCode;
+        }
+        int statusCode() { return statusCode; }
+        String diagnosticCode() { return diagnosticCode; }
+        boolean retryable() { return statusCode == 429 || statusCode >= 500 && statusCode <= 599; }
+    }
+
+    private static void retryBackoff() throws InterruptedException {
+        try { Thread.sleep(250L); }
+        catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw interrupted;
+        }
+    }
+
+    static ProviderException providerError(int status, String responseBody) {
         String detail = switch (status) {
             case 400 -> "GEMINI_400";
             case 401, 403 -> "GEMINI_AUTH";
             case 404 -> "GEMINI_404";
-            case 429 -> "GEMINI_FREE_LIMIT";
-            default -> status >= 500 ? "GEMINI_UNAVAILABLE" : "GEMINI_REQUEST_REJECTED";
+            case 429 -> "GEMINI_BUSY_429";
+            default -> status >= 500 ? "GEMINI_BUSY_5XX" : "GEMINI_REQUEST_REJECTED";
         };
         // Keep only Google's short diagnostic message; never log the raw response or request body.
         String message = "";
@@ -414,6 +451,6 @@ public final class GeminiClient {
             .replaceAll("AIza[0-9A-Za-z_-]{20,}", "[redacted-key]")
             .replaceAll("(?i)(api[_ -]?key|authorization|bearer)\\s*[:=]\\s*[^ ,;]+", "$1=[redacted]");
         if (message.length() > 400) message = message.substring(0, 400);
-        return new IllegalStateException(detail + (message.isBlank() ? "" : ": " + message));
+        return new ProviderException(status, detail, message);
     }
 }

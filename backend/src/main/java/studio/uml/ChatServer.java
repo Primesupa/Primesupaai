@@ -2327,6 +2327,7 @@ public final class ChatServer {
         AuthService.User signedIn = null;
         ChatRequestLimiter.Permit chatPermit = null;
         String stage = "authentication";
+        String chatId = null;
         try {
             if (authService != null) {
                 if (!chatRepository.isReady()) {
@@ -2366,7 +2367,6 @@ public final class ChatServer {
 
             JsonNode history = input.path("history");
             String requestedChatId = input.path("chatId").asText("").strip();
-            String chatId = null;
             if (!requestedChatId.isBlank()) {
                 if (signedIn == null || !requestedChatId.matches("[a-fA-F0-9-]{36}")
                     || chatRepository.find(signedIn.id(), requestedChatId) == null) {
@@ -2561,8 +2561,10 @@ public final class ChatServer {
         } catch (Exception e) {
             String diagnostic = e.getMessage() == null ? "" : e.getMessage();
             String userMessage;
-            if (diagnostic.startsWith("GEMINI_FREE_LIMIT")) {
-                userMessage = "I'm receiving too many requests right now. Please wait a little and try again.";
+            boolean providerBusy = diagnostic.startsWith("GEMINI_BUSY_429")
+                || diagnostic.startsWith("GEMINI_BUSY_5XX") || diagnostic.startsWith("GEMINI_TIMEOUT");
+            if (providerBusy) {
+                userMessage = "Primesupa is busy, please retry in a moment.";
             } else if (diagnostic.startsWith("GEMINI_NOT_CONFIGURED") || diagnostic.startsWith("GEMINI_AUTH")
                 || diagnostic.startsWith("GEMINI_404")) {
                 userMessage = "I'm temporarily unable to respond. Please try again later.";
@@ -2572,13 +2574,18 @@ public final class ChatServer {
                 userMessage = "I'm having trouble responding right now. Please try again in a moment.";
             }
             // Log only a bounded diagnostic code and the failing source frame; never log prompts, keys or bodies.
-            String safeCode = diagnostic.matches("[A-Z0-9_:-]{1,100}") ? diagnostic : e.getClass().getSimpleName();
+            String safeCode = e instanceof GeminiClient.ProviderException providerFailure
+                ? providerFailure.diagnosticCode()
+                : diagnostic.startsWith("GEMINI_TIMEOUT") ? "GEMINI_TIMEOUT"
+                : diagnostic.matches("[A-Z0-9_:-]{1,100}") ? diagnostic : e.getClass().getSimpleName();
             StackTraceElement frame = e.getStackTrace().length == 0 ? null : e.getStackTrace()[0];
             String location = frame == null ? "unknown" : frame.getClassName() + "." + frame.getMethodName()
                 + ":" + frame.getLineNumber();
             System.err.println("Chat request failed: stage=" + stage + " type="
                 + e.getClass().getSimpleName() + " code=" + safeCode + " at=" + location + ".");
-            send(x, 502, JSON.writeValueAsString(chatFailurePayload(userMessage)), "application/json");
+            ObjectNode failure = chatFailurePayload(userMessage);
+            if (chatId != null) failure.put("chatId", chatId);
+            send(x, providerBusy ? 503 : 502, JSON.writeValueAsString(failure), "application/json");
         } finally {
             if (chatPermit != null) chatPermit.close();
         }
