@@ -5,7 +5,8 @@
   if(root)root.PrimesupaOrbShapes=api;
 })(typeof globalThis!=="undefined"?globalThis:null,function(){
   "use strict";
-  const TYPES=new Set(["box","sphere","cylinder","cone","pyramid","torus","capsule","plane"]);
+  const TYPES=new Set(["box","sphere","cylinder","cone","pyramid","torus","capsule","plane","mesh"]);
+  const meshCache=new WeakMap();
   function seededRandom(seed){
     let state=(Number(seed)>>>0)||0x6d2b79f5;
     return function(){state=(state+0x6d2b79f5)|0;let t=Math.imul(state^state>>>15,1|state);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296;};
@@ -28,13 +29,24 @@
     return permutePointAttributes(out,4,seededPermutation(count,seed));
   }
   function validPrimitive(p){
-    return !!p&&TYPES.has(p.type)&&Array.isArray(p.pos)&&p.pos.length===3&&p.pos.every(Number.isFinite)&&Array.isArray(p.size)&&p.size.length===3&&p.size.every(n=>Number.isFinite(n)&&n>0)&&Array.isArray(p.rot)&&p.rot.length===3&&p.rot.every(Number.isFinite)&&typeof p.color==="string"&&/^#[0-9a-f]{6}$/i.test(p.color);
+    if(!p||!TYPES.has(p.type)||!Array.isArray(p.pos)||p.pos.length!==3||!p.pos.every(Number.isFinite)||!Array.isArray(p.size)||p.size.length!==3||!p.size.every(n=>Number.isFinite(n)&&n>0)||!Array.isArray(p.rot)||p.rot.length!==3||!p.rot.every(Number.isFinite)||typeof p.color!=="string"||!/^#[0-9a-f]{6}$/i.test(p.color))return false;
+    if(p.type!=="mesh")return true;
+    if(!Array.isArray(p.vertices)||p.vertices.length<4||p.vertices.length>64||!Array.isArray(p.triangles)||p.triangles.length<4||p.triangles.length>96)return false;
+    if(!p.vertices.every(v=>Array.isArray(v)&&v.length===3&&v.every(n=>Number.isFinite(n)&&n>=-.5&&n<=.5)))return false;
+    return p.triangles.every(t=>Array.isArray(t)&&t.length===3&&t.every(i=>Number.isInteger(i)&&i>=0&&i<p.vertices.length)&&new Set(t).size===3);
   }
   function validateSpec(spec){
     if(!spec||typeof spec!=="object"||!Array.isArray(spec.primitives)||spec.primitives.length>18||!spec.primitives.every(validPrimitive))throw new TypeError("Invalid orb shape specification");
     return spec;
   }
+  function meshGeometry(p){
+    let cached=meshCache.get(p);if(cached)return cached;
+    const [sx,sy,sz]=p.size,vertices=p.vertices.map(v=>[v[0]*sx,v[1]*sy,v[2]*sz]),triangles=[];let totalArea=0;
+    for(const indices of p.triangles){const a=vertices[indices[0]],b=vertices[indices[1]],c=vertices[indices[2]],ab=b.map((v,i)=>v-a[i]),ac=c.map((v,i)=>v-a[i]),cross=[ab[1]*ac[2]-ab[2]*ac[1],ab[2]*ac[0]-ab[0]*ac[2],ab[0]*ac[1]-ab[1]*ac[0]],area=Math.hypot(...cross)*.5;if(area>1e-9){totalArea+=area;triangles.push({a,b,c,area,cumulative:totalArea});}}
+    cached={vertices,triangles,totalArea};meshCache.set(p,cached);return cached;
+  }
   function surfaceArea(p){
+    if(p.type==="mesh")return meshGeometry(p).totalArea;
     const [x,y,z]=p.size;
     switch(p.type){
       case"box":return 2*(x*y+y*z+x*z);
@@ -85,6 +97,7 @@
         const a=2*Math.PI*v,b=2*Math.PI*w,R=Math.min(sx,sz)*.38,r=sy*.25;q=[(R+r*Math.cos(b))*Math.cos(a),r*Math.sin(b),(R+r*Math.cos(b))*Math.sin(a)];break;
       }
       case"plane":q=[(v-.5)*sx,0,(w-.5)*sz];break;
+      case"mesh":{const g=meshGeometry(p);if(!g.triangles.length)return[0,0,0];const choice=u*g.totalArea,t=g.triangles.find(x=>choice<=x.cumulative)||g.triangles[g.triangles.length-1],root=Math.sqrt(v),wa=1-root,wb=root*(1-w),wc=root*w;q=[0,1,2].map(axis=>t.a[axis]*wa+t.b[axis]*wb+t.c[axis]*wc);break;}
     }
     const rotated=rotate(q,p.rot);return[rotated[0]+p.pos[0],rotated[1]+p.pos[1],rotated[2]+p.pos[2]];
   }
@@ -106,6 +119,10 @@
     return{positions:preserve?out:permutePointAttributes(out,4,order),colors:Array.from(order,i=>colors[i]),kinds:Array.from(order,i=>kinds[i]),labels:typeof spec.label==="string"?spec.label.replace(/[<>]/g,"").slice(0,40):""};
   }
 
+
+  function mortonPart(value){let x=value&1023;x=(x|(x<<16))&0x030000FF;x=(x|(x<<8))&0x0300F00F;x=(x|(x<<4))&0x030C30C3;x=(x|(x<<2))&0x09249249;return x>>>0;}
+  function mortonKey(points,index){const o=index*3,q=a=>Math.max(0,Math.min(1023,Math.round((points[o+a]+1)*511.5)));return(mortonPart(q(0))|(mortonPart(q(1))<<1)|(mortonPart(q(2))<<2))>>>0;}
+  function matchPointClouds(source,target){if(!(source instanceof Float32Array)||!(target instanceof Float32Array)||source.length!==target.length||source.length%3)throw new TypeError("Point clouds must be equally sized Float32Array values");const n=source.length/3;if(n>200000)throw new RangeError("Point cloud is too large");const a=Array.from({length:n},(_,i)=>i),b=a.slice();a.sort((x,y)=>mortonKey(source,x)-mortonKey(source,y)||x-y);b.sort((x,y)=>mortonKey(target,x)-mortonKey(target,y)||x-y);const order=new Uint32Array(n);for(let i=0;i<n;i++)order[a[i]]=b[i];return order;}
 
   function imageAspectRatioForPrompt(prompt){
     const text=String(prompt||"").toLowerCase().replace(/\s+/g," ");
@@ -179,5 +196,5 @@
       if(signal)signal.removeEventListener("abort",onAbort);
     }
   }
-  return Object.freeze({seededRandom,seededPermutation,permutePointAttributes,fibonacciSphere,surfaceArea,validateSpec,specBounds,normalizeSpec,samplePrimitives,requestShapeSketch,imageAspectRatioForPrompt,imagePresentationMode,createImageArrivalGate,createRetryOnce});
+  return Object.freeze({seededRandom,seededPermutation,permutePointAttributes,matchPointClouds,fibonacciSphere,surfaceArea,validateSpec,specBounds,normalizeSpec,samplePrimitives,requestShapeSketch,imageAspectRatioForPrompt,imagePresentationMode,createImageArrivalGate,createRetryOnce});
 });

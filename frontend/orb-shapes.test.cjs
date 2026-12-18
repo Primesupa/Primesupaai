@@ -142,3 +142,6 @@ test("shape sampling allocates 84% surface, 10% volume and 6% dust",()=>{
  assert.equal(sampled.kinds.filter(k=>k==="volume").length,100);
  assert.equal(sampled.kinds.filter(k=>k==="dust").length,60);
 });
+
+test("custom low-poly meshes validate and sample their triangle surfaces",()=>{const mesh={type:"mesh",pos:[0,0,0],size:[1,1,1],rot:[0,0,0],color:"#8C77FF",vertices:[[0,.5,0],[-.5,-.5,-.5],[.5,-.5,-.5],[0,-.5,.5]],triangles:[[0,2,1],[0,1,3],[0,3,2],[1,2,3]]};const spec={label:"Tetrahedron",primitives:[mesh]};assert.doesNotThrow(()=>validateSpec(spec));assert.ok(surfaceArea(mesh)>0);const sampled=samplePrimitives(spec,2048,77,{preserveOrder:true});assert.equal(sampled.positions.length,8192);assert.ok(sampled.positions.every(Number.isFinite));assert.throws(()=>validateSpec({primitives:[{...mesh,triangles:[[0,1,99],[0,1,2],[0,2,3],[1,2,3]]}]}),TypeError);});
+test("Morton matching returns deterministic source-index to target-index correspondence",()=>{const api=require("./orb-shapes.js"),a=new Float32Array([-.9,0,0,.9,0,0,0,.9,0,0,-.9,0]),b=new Float32Array([.9,0,0,-.9,0,0,0,-.9,0,0,.9,0]),order=api.matchPointClouds(a,b);assert.equal(order.length,4);assert.deepEqual(order,api.matchPointClouds(a,b));assert.equal(new Set(order).size,4);});
