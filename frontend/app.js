@@ -1706,7 +1706,7 @@ function createImageOrbPanel(prompt,onRetry,pending,options={}){
     });
   });
   // Explicit 3D-orb requests must remain usable when the remote sketch service is unavailable.
-  // Prefer Cloudflare's prompt-specific geometry; fall back to the curated subject library only for shape-only requests.
+  // Prefer remote prompt-specific geometry; fall back to the curated subject library only for shape-only requests.
   const localShapeFallback=shapeOnly?window.PrimesupaOrbFallbackShapes.getFallbackSketch(prompt):null;
   const sketchGate=window.PrimesupaOrbFallbackShapes.createSketchFallbackGate(localShapeFallback,sketch=>arrival.sketchReady(sketch),{
     remoteOnly:!shapeOnly,delayMs:6500
