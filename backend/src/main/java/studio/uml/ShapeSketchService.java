@@ -21,7 +21,7 @@ final class ShapeSketchService {
     static final int CACHE_CAPACITY = 500;
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final java.util.Set<String> TYPES = java.util.Set.of(
-        "box", "sphere", "cylinder", "cone", "pyramid", "torus", "capsule", "plane");
+        "box", "sphere", "cylinder", "cone", "pyramid", "torus", "capsule", "plane", "mesh");
     private static final java.util.regex.Pattern COLOR = java.util.regex.Pattern.compile("^#[0-9a-fA-F]{6}$");
     private static final java.util.regex.Pattern SCRIPT = java.util.regex.Pattern.compile(
         "(?is)<(script|style)[^>]*>.*?</\\1\\s*>");
@@ -111,6 +111,11 @@ final class ShapeSketchService {
                 putVector(safe.putArray("pos"), pos);
                 putVector(safe.putArray("size"), size);
                 putVector(safe.putArray("rot"), rot);
+                if ("mesh".equals(type)) {
+                    if (!validMesh(primitive)) return null;
+                    safe.set("vertices", primitive.path("vertices").deepCopy());
+                    safe.set("triangles", primitive.path("triangles").deepCopy());
+                }
             }
             return result;
         } catch (Exception invalid) { return null; }
@@ -138,6 +143,14 @@ final class ShapeSketchService {
         }
         return null;
     }
+    private static boolean validMesh(JsonNode primitive) {
+        JsonNode vertices = primitive.path("vertices"), triangles = primitive.path("triangles");
+        if (!vertices.isArray() || vertices.size() < 4 || vertices.size() > 64 || !triangles.isArray() || triangles.size() < 4 || triangles.size() > 96) return false;
+        for (JsonNode vertex : vertices) { if (!vertex.isArray() || vertex.size() != 3) return false; for (JsonNode n : vertex) if (!n.isNumber() || !Double.isFinite(n.doubleValue()) || n.doubleValue() < -0.5 || n.doubleValue() > 0.5) return false; }
+        for (JsonNode t : triangles) { if (!t.isArray() || t.size() != 3) return false; int a=t.path(0).asInt(-1),b=t.path(1).asInt(-1),c=t.path(2).asInt(-1); if (!t.path(0).isIntegralNumber()||!t.path(1).isIntegralNumber()||!t.path(2).isIntegralNumber()||a<0||b<0||c<0||a>=vertices.size()||b>=vertices.size()||c>=vertices.size()||a==b||b==c||a==c)return false; }
+        return true;
+    }
+
     private static String plainLabel(String raw) {
         String clean = SCRIPT.matcher(raw == null ? "" : raw).replaceAll("");
         clean = TAG.matcher(clean).replaceAll("");

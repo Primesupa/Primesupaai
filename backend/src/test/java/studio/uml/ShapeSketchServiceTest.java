@@ -193,3 +193,14 @@ class ShapeSketchServiceTest {
         assertFalse(logs.contains("D45A2A"));
     }
 }
+
+    @Test void acceptsBoundedCustomMeshAndRejectsInvalidTriangleIndices() {
+        String mesh = """
+            {"label":"Tetrahedron","primitives":[{"type":"mesh","pos":[0,0,0],"size":[1,1,1],"rot":[0,0,0],"color":"#8C77FF","vertices":[[0,0.5,0],[-0.5,-0.5,-0.5],[0.5,-0.5,-0.5],[0,-0.5,0.5]],"triangles":[[0,2,1],[0,1,3],[0,3,2],[1,2,3]]}]}
+            """;
+        var accepted=ShapeSketchService.validateSpec(mesh);assertNotNull(accepted);
+        assertEquals("mesh",accepted.path("primitives").get(0).path("type").asText());
+        assertEquals(4,accepted.path("primitives").get(0).path("triangles").size());
+        assertNull(ShapeSketchService.validateSpec(mesh.replace("[0,2,1]","[0,2,99]")));
+        assertNull(ShapeSketchService.validateSpec(mesh.replace("[0,0.5,0]","[0,0.8,0]")));
+    }
