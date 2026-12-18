@@ -121,10 +121,10 @@ test("Primesupa mark keeps its original SVG silhouette and gains glass reflectio
 test("all Primesupa SVG logo placements preserve the liquid-glass artwork",()=>{
  const workspace=fs.readFileSync(path.join(root,"styles.css"),"utf8");
  assert.doesNotMatch(workspace,/filter:\s*brightness\(0\)\s*invert\(1\)/);
- assert.match(workspace,/img\[src="\\/brand-mark\\.svg"\]\{filter:drop-shadow/);
+ assert.ok(workspace.includes('img[src="/brand-mark.svg"]{filter:drop-shadow'));
  assert.match(css,/\.auth-screen \.auth-panel:before\{display:none;content:none\}/);
  assert.match(css,/\.auth-screen \.auth-brand img,\.auth-screen \.auth-panel-brand img\{filter:drop-shadow/);
  assert.match(css,/\.auth-screen \.auth-brand span:after\{content:attr\(data-text\)/);
- assert.match(html,/class="auth-brand"[\\s\\S]*?data-text="Primesupa"/);
- assert.match(html,/class="auth-panel-brand"[\\s\\S]*?data-text="Primesupa"/);
+ assert.match(html,/class="auth-brand"[\s\S]*?data-text="Primesupa"/);
+ assert.match(html,/class="auth-panel-brand"[\s\S]*?data-text="Primesupa"/);
 });
