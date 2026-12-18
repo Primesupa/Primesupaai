@@ -456,6 +456,12 @@ void main() {
       get morph(){return morph;},get dissolve(){return dissolve;}});
   }
 
+  function clampDragRotation(x, y) {
+    const pitch = Number.isFinite(Number(x)) ? Number(x) : 0;
+    const yaw = Number.isFinite(Number(y)) ? Number(y) : 0;
+    return [Math.max(-1.45, Math.min(1.45, pitch)), Math.max(-Math.PI * 100, Math.min(Math.PI * 100, yaw))];
+  }
+
   function createOrbRenderer(canvas, options) {
     const config = options || {};
     const fallback = {
@@ -546,6 +552,8 @@ void main() {
     let goodQualitySince = 0;
     let morph = 0;
     let rotationSpeed = 0.25;
+    let dragRotationX = 0;
+    let dragRotationY = 0;
     let theme = config.lightTheme ? 1 : 0;
     let pulse = 0;
     let dissolve = 0;
@@ -654,8 +662,8 @@ void main() {
       easedPointerX += (pointerX - easedPointerX) * 0.04;
       easedPointerY += (pointerY - easedPointerY) * 0.04;
       const time = timestamp / 1000;
-      const rotateX = Math.sin(time * 0.4) * 0.12 + easedPointerY * 0.25;
-      const rotateY = time * rotationSpeed + easedPointerX * 0.25;
+      const rotateX = Math.sin(time * 0.4) * 0.12 + easedPointerY * 0.25 + dragRotationX;
+      const rotateY = time * rotationSpeed + easedPointerX * 0.25 + dragRotationY;
       const cosX = Math.cos(rotateX);
       const sinX = Math.sin(rotateX);
       const cosY = Math.cos(rotateY);
@@ -812,6 +820,11 @@ void main() {
       setRotationSpeed(value) {
         rotationSpeed = Math.max(0, Math.min(1, Number(value) || 0));
       },
+      setDragRotation(x, y) {
+        const next = clampDragRotation(x, y);
+        dragRotationX = next[0];
+        dragRotationY = next[1];
+      },
       setPointSizeMultiplier(value) {
         pointSizeMultiplier = Math.max(.5, Math.min(1.5, Number(value) || 1));
       },
@@ -853,6 +866,7 @@ void main() {
   return Object.freeze({
     createOrbRenderer,
     createShapeMorphController,
+    clampDragRotation,
     computeOrbSizing,
     computeOrbStageSize,
     orbScreenRadiusFraction,

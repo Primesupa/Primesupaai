@@ -1647,6 +1647,36 @@ function createImageOrbPanel(prompt,onRetry,pending,options={}){
   const shapeOnly=Boolean(options.shapeOnly);
   const element=document.createElement("div");element.className="image-orb-slot"+(shapeOnly?" image-orb-slot--shape-only":"");
   element.style.aspectRatio=window.PrimesupaOrbShapes.imageAspectRatioForPrompt(prompt);
+  let dragPointerId=null,lastDragX=0,lastDragY=0,dragRotationX=0,dragRotationY=0;
+  const onDragStart=event=>{
+    if(!shapeOnly||!rendererRef||event.button!==0&&event.pointerType==="mouse")return;
+    dragPointerId=event.pointerId;lastDragX=event.clientX;lastDragY=event.clientY;
+    element.classList.add("is-rotating");
+    try{element.setPointerCapture(event.pointerId);}catch(_){}
+    event.preventDefault();
+  };
+  const onDragMove=event=>{
+    if(!shapeOnly||dragPointerId!==event.pointerId||!rendererRef)return;
+    const bounds=element.getBoundingClientRect();
+    if(!bounds.width||!bounds.height)return;
+    dragRotationY+=(event.clientX-lastDragX)/bounds.width*Math.PI*2;
+    dragRotationX+=(event.clientY-lastDragY)/bounds.height*Math.PI*2;
+    lastDragX=event.clientX;lastDragY=event.clientY;
+    dragRotationX=Math.max(-1.45,Math.min(1.45,dragRotationX));
+    rendererRef.setDragRotation?.(dragRotationX,dragRotationY);
+  };
+  const onDragEnd=event=>{
+    if(dragPointerId!==event.pointerId)return;
+    dragPointerId=null;element.classList.remove("is-rotating");
+    try{if(element.hasPointerCapture(event.pointerId))element.releasePointerCapture(event.pointerId);}catch(_){}
+  };
+  if(shapeOnly){
+    element.addEventListener("pointerdown",onDragStart);
+    element.addEventListener("pointermove",onDragMove);
+    element.addEventListener("pointerup",onDragEnd);
+    element.addEventListener("pointercancel",onDragEnd);
+    element.addEventListener("lostpointercapture",onDragEnd);
+  }
   const aborter=new AbortController();
   let morphController=null,rendererRef=null,failed=false,disposed=false,timedOut=false,stage="waiting",lockGuard=0,pulseFrame=0;
   const timeout=window.setTimeout(()=>{timedOut=true;aborter.abort();},90000);
@@ -1657,7 +1687,7 @@ function createImageOrbPanel(prompt,onRetry,pending,options={}){
     updateOrbStatus("Shaping a "+label+"…");
     if(!shapeOnly)lockGuard=window.setTimeout(()=>{
       if(stage==="morphing"&&!failed&&!disposed){
-        stage="holding";morphController.hold();updateOrbStatus(shapeOnly?"3D model ready":"Creating your image…");lockRipple();
+        stage="holding";morphController.hold();updateOrbStatus(shapeOnly?"3D model ready · Drag to rotate":"Creating your image…");lockRipple();
       }
     },2500);
     let safeSketch=sketch;
@@ -1671,7 +1701,7 @@ function createImageOrbPanel(prompt,onRetry,pending,options={}){
     morphController.morphToSketch(safeSketch).then(complete=>{
       if(lockGuard)window.clearTimeout(lockGuard);lockGuard=0;
       if(complete&&!failed&&!disposed&&stage==="morphing"){
-        stage="holding";morphController.hold();updateOrbStatus(shapeOnly?"3D model ready":"Creating your image…");lockRipple();
+        stage="holding";morphController.hold();updateOrbStatus(shapeOnly?"3D model ready · Drag to rotate":"Creating your image…");lockRipple();
       }
     });
   });
@@ -1749,6 +1779,11 @@ function createImageOrbPanel(prompt,onRetry,pending,options={}){
     },
     dispose(){
       if(disposed)return;disposed=true;window.clearTimeout(timeout);sketchGate.dispose();if(lockGuard)window.clearTimeout(lockGuard);if(pulseFrame)window.cancelAnimationFrame(pulseFrame);rendererRef?.setPulse?.(0);
+      if(shapeOnly){
+        element.removeEventListener("pointerdown",onDragStart);element.removeEventListener("pointermove",onDragMove);
+        element.removeEventListener("pointerup",onDragEnd);element.removeEventListener("pointercancel",onDragEnd);
+        element.removeEventListener("lostpointercapture",onDragEnd);
+      }
       if(!aborter.signal.aborted)aborter.abort();
       arrival.cleanup();morphController?.dispose?.();
     }

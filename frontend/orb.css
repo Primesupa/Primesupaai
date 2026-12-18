@@ -59,6 +59,8 @@
   width:min(520px,100%);height:auto;min-height:0;aspect-ratio:1 / 1;
   margin:12px auto 18px;overflow:visible;flex:0 0 auto;
 }
+.image-orb-slot--shape-only{pointer-events:auto;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.image-orb-slot--shape-only.is-rotating{cursor:grabbing}
 .image-orb-slot .orb-status{
   top:calc(50% + var(--orb-size,0px) / 2 + 12px);
 }

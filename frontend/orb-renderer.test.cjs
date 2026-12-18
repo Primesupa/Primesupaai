@@ -307,3 +307,12 @@ test("shape hold increases point size by 1.2x and resets on reveal or relax",asy
  await run(controller.morphToSketch(sketch));controller.hold();await run(controller.relax());assert.equal(sizes.at(-1),1);
  controller.dispose();
 });
+
+test("manual 3D rotation clamps pitch and bounds accumulated yaw",()=>{
+ const {clampDragRotation}=require("./orb.js");
+ assert.deepEqual(clampDragRotation(0.7,Math.PI*3),[0.7,Math.PI*3]);
+ assert.equal(clampDragRotation(99,-999)[0],1.45);
+ assert.equal(clampDragRotation(-99,999)[0],-1.45);
+ assert.equal(clampDragRotation(0,999)[1],Math.PI*100);
+ assert.deepEqual(clampDragRotation(NaN,Infinity),[0,0]);
+});
