@@ -339,7 +339,9 @@ public final class ChatServer {
                ImageGenerationService imageGenerationOverride, DataExportRepository dataExportRepository,
                SessionRepository sessionRepository, java.util.Map<String, String> oauthEnvironment) {
         this.llm = llm;
-        this.shapeSketchService = llm == null ? null : new ShapeSketchService(llm::generateShapeSketch, llm::isShapeSketchDegraded);
+        CloudflareShapeSketchClient cloudflareShapes = new CloudflareShapeSketchClient(
+            System.getenv("CLOUDFLARE_ACCOUNT_ID"), System.getenv("CLOUDFLARE_AI_TOKEN"));
+        this.shapeSketchService = new ShapeSketchService(cloudflareShapes::generate, cloudflareShapes::isDegraded);
         this.database = database == null ? MongoDatabaseService.disabled() : database;
         this.titleExecutor = java.util.concurrent.Executors.newFixedThreadPool(2, runnable -> {
             Thread thread = new Thread(runnable, "conversation-title");

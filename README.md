@@ -36,7 +36,8 @@ Primesupa is an application built around an existing foundation model. It is **n
 | **Voice dictation** | Speak naturally and see a rolling transcript preview while recording; the final transcription is authoritative. |
 | **Living Orb** | Enable an optional animated, WebGL2-powered visual experience, with reduced-motion and static fallbacks. |
 | **Image Studio** | Open the integrated image editor, make changes, and bring the result back into a conversation. |
-| **Image generation** | Generate images when the optional server-side image provider is configured. |
+| **Image generation** | Generate images with Cloudflare Workers AI when configured. |
+| **Orb shape generation** | Cloudflare Workers AI interprets image prompts and generates bounded 3D geometry for the Living Orb; it does not use Gemini. |
 | **PDF workflows** | Attach supported PDFs for analysis and create downloadable PDF documents. |
 | **Web research** | Search the public web through the configured provider and work with source links and citations. |
 | **Personal workspace** | Manage conversations, appearance, account settings, sessions, usage, and data controls. |
@@ -182,7 +183,8 @@ The Dockerfile and Render configuration define the production container workflow
 | `MONGODB_URI` | Optional MongoDB connection string for persistent storage. |
 | `MONGODB_DATABASE` | MongoDB database name. |
 | `TAVILY_API_KEY` | Optional web research integration. |
-| `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` | Optional image-generation integration; both are required. |
+| `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` | Cloudflare Workers AI credentials for image and prompt-driven orb-shape generation; token needs Workers AI Read permission. |
+| `CLOUDFLARE_SHAPE_MODEL` | Optional Workers AI model override; defaults to `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (JSON Mode supported). |
 | `IMAGE_DAILY_CAP` | Application-level image-generation cap. |
 | `PORT` | HTTP port; defaults to the application configuration. |
 | `WORKSPACE_DIR` | Runtime workspace directory. |
