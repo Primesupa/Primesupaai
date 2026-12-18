@@ -19,6 +19,8 @@ class AccountDeletionInventoryTest {
             "pdf_generation_quota", "support_tickets", "pending_actions", "audit_events", "chat_locks",
             "pending_registrations", "email_challenges", "usage_counters", "usage_reservations"
         ), filters.keySet());
+        assertTrue(filters.containsKey("usage_counters"), "All live and final transcription quota counters are owner scoped and deleted.");
+        assertTrue(filters.containsKey("usage_reservations"), "All live and final transcription reservations are owner scoped and deleted.");
         assertTrue(filters.values().stream().allMatch(java.util.Objects::nonNull));
         assertTrue(MongoDatabaseService.accountDeletionFilters("", "person@example.test").isEmpty());
     }

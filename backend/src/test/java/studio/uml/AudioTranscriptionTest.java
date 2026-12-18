@@ -35,11 +35,15 @@ class AudioTranscriptionTest {
 
     @Test
     void enforcesAudioMimeSizeAndDurationLimits() {
-        assertTrue(ChatServer.validTranscriptionAudio(new byte[] {1}, "audio/webm", 60_000));
-        assertFalse(ChatServer.validTranscriptionAudio(new byte[] {1}, "audio/webm", 60_001));
+        assertTrue(ChatServer.validTranscriptionAudio(new byte[] {1}, "audio/webm", 90_000));
+        assertFalse(ChatServer.validTranscriptionAudio(new byte[] {1}, "audio/webm", 90_001));
         assertFalse(ChatServer.validTranscriptionAudio(new byte[0], "audio/webm", 1));
         assertFalse(ChatServer.validTranscriptionAudio(new byte[ChatServer.MAX_TRANSCRIPTION_BYTES + 1], "audio/webm", 1));
         assertFalse(ChatServer.validTranscriptionAudio(new byte[] {1}, "application/octet-stream", 1));
+        assertFalse(ChatServer.validTranscriptionAudio(new byte[ChatServer.MAX_TRANSCRIPTION_BYTES + 1], "audio/webm", 1,
+            ChatServer.MAX_LIVE_TRANSCRIPTION_DURATION_MS));
+        assertFalse(ChatServer.validTranscriptionAudio(new byte[] {1}, "audio/wav", 1,
+            ChatServer.MAX_LIVE_TRANSCRIPTION_DURATION_MS));
     }
 
     @Test
@@ -48,11 +52,15 @@ class AudioTranscriptionTest {
             ChatServer.MAX_LIVE_TRANSCRIPTION_DURATION_MS));
         assertFalse(ChatServer.validTranscriptionAudio(new byte[] {1}, "audio/webm", 90_001,
             ChatServer.MAX_LIVE_TRANSCRIPTION_DURATION_MS));
-        assertFalse(ChatServer.validTranscriptionAudio(new byte[] {1}, "audio/webm", 60_001));
+        assertFalse(ChatServer.validTranscriptionAudio(new byte[] {1}, "audio/webm", 90_001));
         assertTrue(ChatServer.isLiveTranscriptionRequest("live=1"));
         assertTrue(ChatServer.isLiveTranscriptionRequest("x=1&live=1"));
         assertFalse(ChatServer.isLiveTranscriptionRequest("live=true"));
         assertFalse(ChatServer.isLiveTranscriptionRequest("notlive=1"));
+        assertFalse(ChatServer.csrfTokenMatches(null, "token"));
+        assertFalse(ChatServer.csrfTokenMatches("cookie", "different"));
+        assertFalse(ChatServer.csrfTokenMatches("cookie", null));
+        assertTrue(ChatServer.csrfTokenMatches("same-token", "same-token"));
     }
 
     @Test

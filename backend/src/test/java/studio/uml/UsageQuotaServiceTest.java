@@ -191,6 +191,13 @@ class UsageQuotaServiceTest {
             ()->service.reserve(UsageQuotaService.Kind.IMAGE,"bob",5,15,1));
     }
 
+    @Test void liveTranscriptionQuotaFailsClosedWhenMongoIsUnavailable() {
+        UsageQuotaService quotas = new UsageQuotaService(MongoDatabaseService.disabled());
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+            () -> quotas.reserve(UsageQuotaService.Kind.TRANSCRIBE_LIVE, "live-mongo-down", 40, 0, 0));
+        assertTrue(error.getMessage().contains("temporarily unavailable"));
+    }
+
     @Test void databaseFailureDeniesTheActionWithTemporaryUnavailableMessage() {
         MemoryStore store=new MemoryStore();store.unavailable=true;
         IllegalStateException error=assertThrows(IllegalStateException.class,

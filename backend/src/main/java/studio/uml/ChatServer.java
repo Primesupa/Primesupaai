@@ -27,7 +27,7 @@ public final class ChatServer {
     static final long MAX_PDF_TOTAL_BYTES = 30L * 1024 * 1024;
     static final int MAX_PDF_PAGES = 20;
     static final int MAX_TRANSCRIPTION_BYTES = 2 * 1024 * 1024;
-    static final long MAX_TRANSCRIPTION_DURATION_MS = 60_000L;
+    static final long MAX_TRANSCRIPTION_DURATION_MS = 90_000L;
     static final long MAX_LIVE_TRANSCRIPTION_DURATION_MS = 90_000L;
     private static final java.util.Set<String> CHAT_IMAGE_MIMES = java.util.Set.of("image/png", "image/jpeg", "image/webp", "image/gif");
     private static final java.util.Set<String> CHAT_TEXT_EXTENSIONS = java.util.Set.of("txt","md","json","csv","xml","html","css","js","jsx","ts","tsx","java","py","sql","yml","yaml","toml","log","properties","sh","c","h","cpp","cs","go","rs","php","rb");
@@ -1277,9 +1277,11 @@ public final class ChatServer {
     }
 
     private static boolean validCsrf(HttpExchange x) {
-        String cookie = cookie(x, "primesupa_csrf");
-        String header = x.getRequestHeaders().getFirst("X-CSRF-Token");
-        return !cookie.isBlank() && header != null
+        return csrfTokenMatches(cookie(x, "primesupa_csrf"), x.getRequestHeaders().getFirst("X-CSRF-Token"));
+    }
+
+    static boolean csrfTokenMatches(String cookie, String header) {
+        return cookie != null && !cookie.isBlank() && header != null
             && java.security.MessageDigest.isEqual(cookie.getBytes(StandardCharsets.UTF_8),
                 header.getBytes(StandardCharsets.UTF_8));
     }
@@ -2140,15 +2142,14 @@ public final class ChatServer {
             long maximumDuration = live ? MAX_LIVE_TRANSCRIPTION_DURATION_MS : MAX_TRANSCRIPTION_DURATION_MS;
             if (duration <= 0 || duration > maximumDuration) {
                 sendError(x, 413, live ? "Live audio previews must be 90 seconds or shorter."
-                    : "Recordings must be 60 seconds or shorter."); return;
+                    : "Recordings must be 90 seconds or shorter."); return;
             }
             reservation = live
                 ? quotas.reserve(UsageQuotaService.Kind.TRANSCRIBE_LIVE,user.id(),40,0,0)
                 : quotas.reserve(UsageQuotaService.Kind.TRANSCRIBE,user.id(),20,0,0);
             byte[] audio = x.getRequestBody().readNBytes(MAX_TRANSCRIPTION_BYTES + 1);
             if (!validTranscriptionAudio(audio, mimeType, duration, maximumDuration)) {
-                sendError(x, 413, live ? "Audio must be non-empty, no larger than 2 MB, and at most 90 seconds."
-                    : "Audio must be non-empty, no larger than 2 MB, and at most 60 seconds."); return;
+                sendError(x, 413, "Audio must be non-empty, no larger than 2 MB, and at most 90 seconds."); return;
             }
             String transcript = llm.transcribeAudio(audio, mimeType);
             quotas.commit(reservation);
@@ -2157,15 +2158,9 @@ public final class ChatServer {
         } catch (UsageQuotaService.QuotaExceededException limited) {
             sendError(x,429,limited.getMessage());
         } catch (IllegalStateException unavailable) {
-            if(unavailable.getMessage()!=null&&unavailable.getMessage().contains("temporarily unavailable"))
-                sendError(x,503,"Voice transcription is temporarily unavailable. Please try again.");
-            else {
-                System.err.println("Audio transcription failed (" + unavailable.getClass().getSimpleName() + ").");
-                sendError(x,502,"Transcription failed. Your recording is still available to retry.");
-            }
+            sendError(x,503,"Voice transcription is temporarily unavailable. Please try again.");
         } catch (Exception error) {
-            System.err.println("Audio transcription failed (" + error.getClass().getSimpleName() + ").");
-            sendError(x, 502, "Transcription failed. Your recording is still available to retry.");
+            sendError(x,503,"Voice transcription is temporarily unavailable. Please try again.");
         } finally {
             if(reservation!=null&&!committed) {
                 try { quotas.release(reservation); }
