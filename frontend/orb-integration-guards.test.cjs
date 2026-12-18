@@ -1,1 +1,26 @@
-"use strict";const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),html=fs.readFileSync(__dirname+"/index.html","utf8"),js=fs.readFileSync(__dirname+"/orb.js","utf8");test("orb assets loaded and no inline handlers",()=>{assert.match(html,/href="\/orb\.css\?v=1\.3\.11"/);assert.match(html,/src="\/orb\.js\?v=1\.3\.11"/);assert.doesNotMatch(html,/<[^>]+\son[a-z]+\s*=/i);});test("single WebGL2 creation site and no render-loop array allocations",()=>{assert.equal((js.match(/getContext\("webgl2"/g)||[]).length,1);const d=js.slice(js.indexOf("function draw(ms)"),js.indexOf("function stop()"));assert.doesNotMatch(d,/new (?:Float32Array|Array)\s*\(/);assert.doesNotMatch(js,/\beval\s*\(|new Function\s*\(/);});
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+const js = fs.readFileSync(path.join(__dirname, "orb.js"), "utf8");
+const version = fs.readFileSync(path.join(__dirname, "..", "VERSION"), "utf8").trim();
+
+test("orb assets use the current VERSION and no inline handlers", () => {
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+  assert.ok(html.includes(`href="/orb.css?v=${version}"`), "orb.css cache version must match VERSION");
+  assert.ok(html.includes(`src="/orb.js?v=${version}"`), "orb.js cache version must match VERSION");
+  assert.doesNotMatch(html, /<[^>]+\son[a-z]+\s*=/i);
+});
+
+test("single WebGL2 creation site and no render-loop array allocations", () => {
+  assert.equal((js.match(/getContext\("webgl2"/g) || []).length, 1);
+  const drawStart = js.indexOf("function draw(ms)");
+  const stopStart = js.indexOf("function stop()");
+  assert.ok(drawStart >= 0 && stopStart > drawStart, "renderer loop boundaries must exist");
+  const draw = js.slice(drawStart, stopStart);
+  assert.doesNotMatch(draw, /new (?:Float32Array|Array)\s*\(/);
+  assert.doesNotMatch(js, /\beval\s*\(|new Function\s*\(/);
+});
