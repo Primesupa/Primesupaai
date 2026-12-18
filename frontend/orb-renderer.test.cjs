@@ -156,7 +156,7 @@ test("orb host is an in-flow messages spacer while the shared canvas follows a f
  const styles=fs.readFileSync(path.join(__dirname,"styles.css"),"utf8");
  assert.match(app,/messages\.append\(spacer\)/);
  assert.match(app,/document\.body\.append\(stage\)/);
- assert.match(app,/spacer\.getBoundingClientRect\(\)/);
+ assert.match(app,/activeOrbSpacer\.getBoundingClientRect\(\)/);
  assert.doesNotMatch(app,/conversation\.append\(stage\)/);
  assert.match(orbCss,/\.orb-clip\{[^}]*position:fixed/s);
  assert.match(orbCss,/\.orb-clip\{[^}]*overflow:hidden/s);
