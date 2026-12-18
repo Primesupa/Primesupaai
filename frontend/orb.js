@@ -119,6 +119,8 @@ void main() {
   // Tiny deterministic time-bucketed shimmer; dissolve drifts particles outward.
   float shimmer = (hashSeed(seed, floor(uTime * 8.0)) - 0.5) * 0.008;
   position += normalize(position) * shimmer;
+  float ripple = sin(length(basePosition.xy) * 22.0 - uTime * 1.5);
+  position += normal * ripple * uPulse * 0.018;
   vec3 dissolveDirection = normalize(position + vec3(
     sin(seed * 91.0 + uTime),
     cos(seed * 57.0 - uTime * 0.7),
@@ -310,7 +312,7 @@ void main() {
       attract: ease(elapsed / 800),
       reveal: elapsed >= 450,
       logoGlow: ease((elapsed - 350) / 550),
-      pulse: elapsed < 730 || elapsed > 970 ? 0 : 1 - Math.abs(elapsed - 850) / 120,
+      pulse: elapsed < 0 || elapsed > 220 ? 0 : Math.sin(Math.PI * elapsed / 220),
       dissolve: clamp01(elapsed / 600),
       cleanup: elapsed >= 900
     };

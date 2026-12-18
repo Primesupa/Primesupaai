@@ -78,7 +78,8 @@ test("arrival helpers cover the timeline, target mapping and seeded stagger",()=
   assert.equal(arrivalTimeline(start+150,start).statusOpacity,0);
   assert.equal(arrivalTimeline(start+450,start).reveal,true);
   assert.equal(arrivalTimeline(start+800,start).attract,1);
-  assert.ok(arrivalTimeline(start+850,start).pulse>0.9);
+  assert.ok(arrivalTimeline(start+110,start).pulse>0.9);
+  assert.equal(arrivalTimeline(start+850,start).pulse,0);
   assert.equal(arrivalTimeline(start+900,start).cleanup,true);
   const ndc=logoTargetToNdc(
     {left:60,top:40,width:20,height:20},
