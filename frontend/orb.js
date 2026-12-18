@@ -104,13 +104,7 @@ void main() {
   // Each particle starts at a different time, so the shape forms as a wave.
   float staggered = clamp((uMorph - seed * 0.35) / 0.65, 0.0, 1.0);
   float morph = morphEase(staggered);
-  vec3 delta = aTarget - aPosSeed.xyz;
-  vec3 axis = normalize(delta + vec3(0.00001));
-  vec3 reference = abs(axis.y) < 0.88 ? vec3(0.0,1.0,0.0) : vec3(1.0,0.0,0.0);
-  vec3 side = normalize(cross(axis,reference));
-  float arc = sin(morph*3.14159265)*min(length(delta)*0.16,0.13);
-  vec3 curl = vec3(snoise(aPosSeed.xyz*2.8+vec3(seed*3.0,0.0,uTime*0.12)),snoise(aPosSeed.xyz*2.8+vec3(0.0,seed*5.0,uTime*0.12)),snoise(aPosSeed.xyz*2.8+vec3(uTime*0.12,0.0,seed*7.0)))*0.018*sin(morph*3.14159265);
-  vec3 basePosition = mix(aPosSeed.xyz,aTarget,morph)+side*((hashSeed(seed,29.0)-0.5)*arc)+reference*((hashSeed(seed,31.0)-0.5)*arc*0.65)+curl;
+  vec3 basePosition = mix(aPosSeed.xyz, aTarget, morph);
 
   // Two simplex-noise octaves make the idle sphere a slowly lumpy, living blob.
   float broadNoise = snoise(basePosition * uNoiseFreq + vec3(uTime * 0.35));
@@ -426,22 +420,18 @@ void main() {
     }
     async function morphToSketch(sketch){
       if(disposed)return false;
-      let targetPoints,targetColors;
       try{
         shapes.validateSpec(sketch);
         const sampled=shapes.samplePrimitives(sketch,renderer.pointCount,seed,{preserveOrder:true});
-        targetPoints=new Float32Array(renderer.pointCount*3);
-        for(let i=0;i<renderer.pointCount;i++){targetPoints[i*3]=sampled.positions[i*4];targetPoints[i*3+1]=sampled.positions[i*4+1];targetPoints[i*3+2]=sampled.positions[i*4+2];}
-        targetColors=colorArray(sampled.colors);
+        const targetPoints=new Float32Array(renderer.pointCount*3);
+        for(let i=0;i<renderer.pointCount;i++){
+          targetPoints[i*3]=sampled.positions[i*4];
+          targetPoints[i*3+1]=sampled.positions[i*4+1];
+          targetPoints[i*3+2]=sampled.positions[i*4+2];
+        }
+        renderer.setTargets(targetPoints,colorArray(sampled.colors));
       }catch(_){return false;}
       cancelActive();
-      const sourcePoints=renderer.getCurrentPositions?.();
-      if(sourcePoints instanceof Float32Array&&sourcePoints.length===targetPoints.length&&typeof shapes.matchPointClouds==="function"){
-        const order=shapes.matchPointClouds(sourcePoints,targetPoints);
-        targetPoints=shapes.permutePointAttributes(targetPoints,3,order);
-        targetColors=shapes.permutePointAttributes(targetColors,3,order);
-        renderer.setTargets(targetPoints,targetColors,sourcePoints);
-      }else renderer.setTargets(targetPoints,targetColors);
       morph=0;dissolve=0;
       renderer.setMorph(0);renderer.setDissolve(0);renderer.setPointSizeMultiplier?.(1);renderer.setRotationSpeed?.(.18);
       return animate(0,1,1400,value=>{morph=value;renderer.setMorph(value);});
@@ -476,7 +466,6 @@ void main() {
       dispose() {},
       setMorph() {},
       setTargets() {},
-      getCurrentPositions() { return null; },
       setTheme() {},
       setPulse() {},
       setDissolve() {},
@@ -788,19 +777,15 @@ void main() {
       setMorph(value) {
         morph = Math.max(0, Math.min(1, Number(value) || 0));
       },
-      getCurrentPositions() {
-        const current = new Float32Array(pointCount * 3);
-        for (let index=0; index<pointCount; index+=1) {
-          const seedValue=positions[index*4+3],staggered=Math.max(0,Math.min(1,(morph-seedValue*.35)/.65)),progress=staggered*staggered*(3-2*staggered),external=permutation[index]*3;
-          for(let axis=0;axis<3;axis+=1)current[external+axis]=positions[index*4+axis]+(targets[index*3+axis]-positions[index*4+axis])*progress;
+      setTargets(pointData, colorData) {
+        if (
+          pointData.length !== pointCount * 3
+          || colorData.length !== pointCount * 3
+        ) {
+          throw RangeError("Orb arrays must match point count");
         }
-        return current;
-      },
-      setTargets(pointData, colorData, sourceData) {
-        if (pointData.length !== pointCount*3 || colorData.length !== pointCount*3 || (sourceData&&sourceData.length!==pointCount*3)) throw RangeError("Orb arrays must match point count");
         const orderedTargets = permutePointAttributes(pointData, 3, permutation, pointCount);
         const orderedColors = permutePointAttributes(colorData, 3, permutation, pointCount);
-        if(sourceData){const orderedSource=permutePointAttributes(sourceData,3,permutation,pointCount);for(let i=0;i<pointCount;i++){positions[i*4]=orderedSource[i*3];positions[i*4+1]=orderedSource[i*3+1];positions[i*4+2]=orderedSource[i*3+2];}gl.bindBuffer(gl.ARRAY_BUFFER,buffers[0]);gl.bufferData(gl.ARRAY_BUFFER,positions,gl.DYNAMIC_DRAW);morph=0;}
         targets.set(orderedTargets);
         colors.set(orderedColors);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffers[1]);

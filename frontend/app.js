@@ -1648,8 +1648,7 @@ function createImageOrbPanel(prompt,onRetry,pending){
   let morphController=null,rendererRef=null,failed=false,disposed=false,timedOut=false,stage="waiting",lockGuard=0,pulseFrame=0;
   const timeout=window.setTimeout(()=>{timedOut=true;aborter.abort();},90000);
   const arrival=window.PrimesupaOrbShapes.createImageArrivalGate(sketch=>{
-    if(!morphController||failed||disposed||stage==="revealing"||stage==="finished")return;
-    if(lockGuard)window.clearTimeout(lockGuard);lockGuard=0;
+    if(!morphController||failed||disposed||stage!=="waiting")return;
     stage="morphing";
     const label=String(sketch.label||"image").slice(0,40);
     updateOrbStatus("Shaping a "+label+"…");
