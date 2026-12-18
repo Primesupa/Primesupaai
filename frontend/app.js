@@ -56,6 +56,130 @@ if(authScreen&&window.matchMedia("(hover:hover) and (pointer:fine)").matches&&!w
 }
 const root = document.documentElement;
 const backgroundAnimationStorageKey="primesupa-background-animation";
+let activeOrbRenderer=null;
+let sharedOrbCanvas=null;
+let activeOrbStage=null;
+let activeOrbStatusTimer=0;
+function orbMotionAllowed(){
+  return effectiveBackgroundAnimation()==="full"
+    && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    && typeof window.PrimesupaOrb?.createOrbRenderer==="function";
+}
+function ensureOrbCanvas(){
+  if(!sharedOrbCanvas){
+    sharedOrbCanvas=document.createElement("canvas");
+    sharedOrbCanvas.className="orb-canvas";
+    sharedOrbCanvas.setAttribute("aria-hidden","true");
+  }
+  return sharedOrbCanvas;
+}
+function stopThinkingOrb(){
+  if(activeOrbStatusTimer)window.clearInterval(activeOrbStatusTimer);
+  activeOrbStatusTimer=0;
+  activeOrbRenderer?.stop();
+  activeOrbRenderer?.dispose();
+  activeOrbRenderer=null;
+  sharedOrbCanvas?.classList.remove("is-active");
+  sharedOrbCanvas?.remove();
+  activeOrbStage?.remove();
+  activeOrbStage=null;
+}
+function startThinkingOrb(pending){
+  stopThinkingOrb();
+  const stage=document.createElement("div");
+  stage.className="orb-stage orb-stage--compact";
+  stage.setAttribute("aria-hidden","true");
+  const status=document.createElement("span");
+  status.className="orb-status";
+  status.setAttribute("role","status");
+  status.setAttribute("aria-live","polite");
+  status.textContent="Understanding your request…";
+  const canvas=ensureOrbCanvas();
+  stage.append(canvas,status);
+  pending.querySelector(".thinking")?.replaceWith(stage);
+  activeOrbStage=stage;
+  if(orbMotionAllowed()){
+    try{
+      activeOrbRenderer=window.PrimesupaOrb.createOrbRenderer(canvas,{
+        background:effectiveBackgroundAnimation(),
+        lightTheme:root.dataset.theme==="light"
+      });
+      if(activeOrbRenderer.available){
+        canvas.classList.add("is-active");
+        activeOrbRenderer.start();
+      }else{
+        canvas.remove();
+        stage.classList.add("orb-stage--static");
+      }
+    }catch(_){
+      canvas.remove();
+      stage.classList.add("orb-stage--static");
+    }
+  }else{
+    canvas.remove();
+    stage.classList.add("orb-stage--static");
+  }
+  const phases=["Thinking…","Working it out…","Writing…"];
+  let phase=0;
+  activeOrbStatusTimer=window.setInterval(()=>{
+    if(!status.isConnected)return;
+    phase=(phase+1)%phases.length;
+    status.textContent=phases[phase];
+  },1800);
+  return stage;
+}
+function finishThinkingOrb(mark){
+  if(activeOrbStatusTimer)window.clearInterval(activeOrbStatusTimer);
+  activeOrbStatusTimer=0;
+  const stage=activeOrbStage;
+  if(!stage)return;
+  const canvas=sharedOrbCanvas;
+  if(activeOrbRenderer&&canvas&&mark){
+    const from=canvas.getBoundingClientRect();
+    const to=mark.getBoundingClientRect();
+    const dx=to.left+to.width/2-(from.left+from.width/2);
+    const dy=to.top+to.height/2-(from.top+from.height/2);
+    canvas.style.transformOrigin="center";
+    canvas.animate([
+      {transform:"translate3d(0,0,0) scale(1)",opacity:1},
+      {transform:"translate3d("+dx+"px,"+dy+"px,0) scale(.08)",opacity:0}
+    ],{duration:450,easing:"cubic-bezier(.2,.7,.2,1)"});
+    mark.animate([
+      {transform:"scale(1)"},{transform:"scale(1.18)"},{transform:"scale(1)"}
+    ],{duration:260,easing:"ease-out"});
+    window.setTimeout(stopThinkingOrb,460);
+  }else{
+    stopThinkingOrb();
+  }
+}
+function refreshThinkingOrbPreference(){
+  if(!activeOrbStage)return;
+  const status=activeOrbStage.querySelector(".orb-status");
+  if(!orbMotionAllowed()){
+    activeOrbRenderer?.stop();
+    activeOrbRenderer?.dispose();
+    activeOrbRenderer=null;
+    sharedOrbCanvas?.remove();
+    activeOrbStage.classList.add("orb-stage--static");
+  }else if(!activeOrbRenderer&&sharedOrbCanvas){
+    try{
+      activeOrbRenderer=window.PrimesupaOrb.createOrbRenderer(sharedOrbCanvas,{
+        background:effectiveBackgroundAnimation(),
+        lightTheme:root.dataset.theme==="light"
+      });
+      if(activeOrbRenderer.available){
+        activeOrbStage.classList.remove("orb-stage--static");
+        activeOrbStage.prepend(sharedOrbCanvas);
+        sharedOrbCanvas.classList.add("is-active");
+        activeOrbRenderer.start();
+      }
+    }catch(_){}
+  }else if(activeOrbRenderer){
+    activeOrbRenderer.setTheme(root.dataset.theme==="light");
+  }
+  if(status)status.textContent="Thinking…";
+}
+
 const backgroundAnimationQuery=window.matchMedia("(prefers-reduced-motion: reduce)");
 let backgroundAnimationSaved=false;
 function readBackgroundAnimation(){
@@ -71,6 +195,7 @@ function applyBackgroundAnimation(mode,persist=false){
   backgroundAnimationMode=mode;
   if(persist){backgroundAnimationSaved=true;try{window.localStorage.setItem(backgroundAnimationStorageKey,mode);}catch(_){}}
   window.PrimesupaSpace?.setMotionMode(effectiveBackgroundAnimation());
+  refreshThinkingOrbPreference();
   document.querySelectorAll('input[name="backgroundAnimation"]').forEach(radio=>{
     radio.checked=radio.value===effectiveBackgroundAnimation();
     radio.disabled=radio.value==="full"&&backgroundAnimationQuery.matches;
@@ -1145,6 +1270,7 @@ async function submit(text, attachmentOverride = null) {
   let imageGenerationPanel = isImageCreationRequest(messageText) && !hasPdf
     ? createImageGenerationPanel(messageText, retryImageGeneration) : null;
   pending.innerHTML = '<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark.svg" alt=""><span>Primesupa</span><span class="thinking-label">Thinking</span></div><div class="thinking"><i></i><i></i><i></i><span>Thinking through your question…</span></div>';
+  startThinkingOrb(pending);
   if (imageGenerationPanel) {
     pending.querySelector(".thinking")?.remove();
     pending.querySelector(".thinking-label").textContent = "Image Studio";
@@ -1230,9 +1356,11 @@ async function submit(text, attachmentOverride = null) {
     const assistantMessage = addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated), true, data.researchSources || null, data.imageIds || [], messageText,
       { messageId: assistantMessageId, suppressToolbar: Boolean(data.imageError), pdf: data.pdf || null, imageToolCalled: Boolean(data.imageToolCalled),
         generationPanel: imageGenerationPanel, preloadedImages: preloadedImage ? [preloadedImage] : [] });
+    const assistantMark=assistantMessage.querySelector(".assistant-message-mark");
+    finishThinkingOrb(assistantMark);
     pending.remove();
-    if (!imageGenerationPanel && !data.imageToolCalled && !data.pdfToolCalled) {
-      const arrival=window.PrimesupaSpace?.arriveAt(assistantMessage.querySelector(".assistant-message-mark"));
+    if (!activeOrbRenderer && !imageGenerationPanel && !data.imageToolCalled && !data.pdfToolCalled) {
+      const arrival=window.PrimesupaSpace?.arriveAt(assistantMark);
       arrival?.catch(()=>{});
     }
     if (data.imageError) {
@@ -1266,6 +1394,7 @@ async function submit(text, attachmentOverride = null) {
     const failureMessage = timedOut ? "That took longer than expected. Please try again in a moment."
       : (error.message && !/GEMINI_|WEB_RESEARCH_|API[_ ]KEY|generativelanguage/i.test(error.message)
         ? error.message : "I'm having trouble responding right now. Please try again in a moment.");
+    stopThinkingOrb();
     const failed = addMessage("assistant", failureMessage,
       null, false, null, false, true, null, [], "", { suppressToolbar: true });
     const retry = document.createElement("button");
