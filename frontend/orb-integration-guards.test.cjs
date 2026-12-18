@@ -24,3 +24,11 @@ test("single WebGL2 creation site and no render-loop array allocations", () => {
   assert.doesNotMatch(draw, /new (?:Float32Array|Array)\s*\(/);
   assert.doesNotMatch(js, /\beval\s*\(|new Function\s*\(/);
 });
+
+test("orb density and alpha are sized from stage area",()=>{
+  assert.match(fs.readFileSync(path.join(__dirname,"orb.js"),"utf8"),/uniform float uAlphaScale/);
+  assert.match(jsForGuard(),/computeOrbSizing/);
+});
+function jsForGuard(){
+  return fs.readFileSync(path.join(__dirname,"orb.js"),"utf8");
+}

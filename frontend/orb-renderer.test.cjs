@@ -1,1 +1,26 @@
 "use strict";const test=require("node:test"),assert=require("node:assert/strict"),{createOrbRenderer}=require("./orb.js");function mock(){let id=0;const calls=[],g={ARRAY_BUFFER:1,DYNAMIC_DRAW:2,FLOAT:3,VERTEX_SHADER:4,FRAGMENT_SHADER:5,COMPILE_STATUS:6,LINK_STATUS:7,BLEND:8,DEPTH_TEST:9,SRC_ALPHA:10,ONE:11,ONE_MINUS_SRC_ALPHA:12,COLOR_BUFFER_BIT:13,POINTS:14,createShader:()=>({id:++id}),shaderSource(){},compileShader(){},getShaderParameter:()=>true,getShaderInfoLog:()=>"",deleteShader(){},createProgram:()=>({id:++id}),attachShader(){},linkProgram(){},getProgramParameter:()=>true,getProgramInfoLog:()=>"",deleteProgram(){},useProgram(){},createBuffer:()=>({id:++id}),bindBuffer(){},bufferData(){},getAttribLocation:(_,n)=>({aPosSeed:0,aTarget:1,aColor:2}[n]),enableVertexAttribArray(){},vertexAttribPointer(){},getUniformLocation:(_,n)=>n,enable(){},disable(){},blendFunc(){},viewport(){},clearColor(){},clear(){},uniform1f(){},uniformMatrix3fv(){},drawArrays(...a){calls.push(a);},deleteBuffer(){}};g.calls=calls;return g;}function canvas(g){const events={};return{getContext:()=>g,getBoundingClientRect:()=>({width:200,height:200,left:0,top:0}),addEventListener:(n,f)=>events[n]=f,removeEventListener:n=>delete events[n],events};}test("mock GL renderer draws and disposes",()=>{const ow=global.window,od=global.document,g=mock(),c=canvas(g);global.window={addEventListener(){},removeEventListener(){}};global.document={addEventListener(){},removeEventListener(){},hidden:false,hasFocus:()=>true};const o=createOrbRenderer(c,{manualRender:true});assert.equal(o.available,true);o.render(16);assert.equal(g.calls.length,1);o.setMorph(.5);o.setTheme(true);o.setPulse(.4);o.setDissolve(.2);o.dispose();global.window=ow;global.document=od;assert.equal(Object.keys(c.events).length,0);});test("reduced motion creates no context",()=>{const c=canvas(mock());let n=0;c.getContext=()=>{n++;};assert.equal(createOrbRenderer(c,{reducedMotion:true}).available,false);assert.equal(n,0);});test("missing WebGL2 returns fallback",()=>{const c=canvas(mock());c.getContext=()=>null;assert.equal(createOrbRenderer(c,{}).reason,"webgl2-unavailable");});
+test("stage-area sizing controls density, CSS point size and additive alpha",()=>{
+  const {computeOrbSizing}=require("./orb.js");
+  function sizedCanvas(width,height,dpr,mobile){
+    const mockedCanvas={getBoundingClientRect:()=>({width,height})};
+    const bounds=mockedCanvas.getBoundingClientRect();
+    return computeOrbSizing(bounds.width*bounds.height,dpr,mobile);
+  }
+  const compact=sizedCanvas(56,56,2,false);
+  const desktop=sizedCanvas(72,72,2,false);
+  const large=sizedCanvas(280,280,2,false);
+  assert.equal(compact.pointCount,1960);
+  assert.equal(desktop.pointCount,3240);
+  assert.equal(large.pointCount,48000);
+  assert.ok(compact.pointSize>=1&&compact.pointSize<=1.6);
+  assert.ok(desktop.pointSize>=1&&desktop.pointSize<=1.6);
+  assert.ok(large.pointSize>=1.3&&large.pointSize<=2);
+  for(const sizing of [compact,desktop,large]){
+    assert.ok(sizing.alphaScale>=0.12&&sizing.alphaScale<=0.9);
+    assert.ok(sizing.expectedOverdraw<=4);
+    assert.ok(sizing.effectiveOverdraw<=4);
+  }
+  const phone=sizedCanvas(56,56,3,true);
+  assert.equal(phone.pointCount,1960);
+  assert.equal(phone.pixelRatio,1.5);
+});

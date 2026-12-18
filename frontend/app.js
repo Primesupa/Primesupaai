@@ -75,6 +75,7 @@ function ensureOrbCanvas(){
   return sharedOrbCanvas;
 }
 function stopThinkingOrb(){
+  activeOrbStage?.closest(".message")?.classList.remove("has-thinking-orb");
   if(activeOrbStatusTimer)window.clearInterval(activeOrbStatusTimer);
   activeOrbStatusTimer=0;
   activeOrbRenderer?.stop();
@@ -87,6 +88,7 @@ function stopThinkingOrb(){
 }
 function startThinkingOrb(pending){
   stopThinkingOrb();
+  pending.classList.add("has-thinking-orb");
   activeOrbUsedForTurn=orbMotionAllowed();
   const stage=document.createElement("div");
   stage.className="orb-stage orb-stage--compact";

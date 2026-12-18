@@ -21,6 +21,7 @@ uniform float uMorph;
 uniform float uNoiseAmp;
 uniform float uNoiseFreq;
 uniform float uPointSize;
+uniform float uAlphaScale;
 uniform float uAspect;
 uniform float uPulse;
 uniform float uDissolve;
@@ -130,7 +131,7 @@ void main() {
     1.0);
   gl_PointSize = uPointSize * (0.8 + seed * 0.8)
     / max(0.8, depth) * (1.0 + uPulse * 0.06);
-  vAlpha = mix(0.55, 0.95, seed) * (1.0 - uDissolve);
+  vAlpha = mix(0.55, 0.95, seed) * uAlphaScale * (1.0 - uDissolve);
   vColor = aColor;
   vNormal = normalize(uRotation * normal);
 }`;
@@ -156,8 +157,9 @@ void main() {
   vec3 yellow = vec3(0.96, 0.83, 0.37);
   vec3 magenta = vec3(0.91, 0.25, 0.64);
   vec3 blue = vec3(0.24, 0.48, 1.0);
+  // Projected surface normal maps lower-left yellow through magenta to upper-right blue.
   float diagonal = clamp(
-    (gl_PointCoord.x * 0.55 + (1.0 - gl_PointCoord.y) * 0.45),
+    0.5 + dot(normalize(vNormal), normalize(vec3(0.72, 0.68, 0.0))) * 0.5,
     0.0, 1.0);
   vec3 gradient = diagonal < 0.5
     ? mix(yellow, magenta, diagonal * 2.0)
@@ -168,7 +170,6 @@ void main() {
   // Light backgrounds use deeper, more saturated tones for contrast.
   vec3 lightThemeColor = blobColor * 0.65;
   vec3 color = mix(blobColor, lightThemeColor, uTheme);
-  color = mix(color, vColor, 0.0);
   float alpha = softEdge * vAlpha;
   outColor = vec4(color, alpha);
 }`;
@@ -181,6 +182,32 @@ void main() {
       throw Error(gl.getShaderInfoLog(shader) || "Orb shader failed");
     }
     return shader;
+  }
+
+  // Keep particle density proportional to the visible CSS stage area.
+  function computeOrbSizing(areaCss, dpr, mobile) {
+    const area = Math.max(1, Number(areaCss) || 1);
+    const pixelRatio = Math.max(1, Math.min(mobile ? 1.5 : 2, Number(dpr) || 1));
+    const requested = Math.max(1500, Math.min(48000, Math.round(area / 1.6)));
+    const pointCount = mobile ? Math.min(20000, requested) : requested;
+    const compact = area <= 10000;
+    const pointSize = compact
+      ? (mobile ? 1.3 : 1.4)
+      : (mobile ? 1.5 : 1.7);
+    const pointArea = Math.PI * pointSize * pointSize / 4;
+    const expectedOverdraw = pointCount * pointArea / area;
+    const alphaScale = Math.max(
+      0.12,
+      Math.min(0.9, 0.9 * 0.65 / Math.max(0.0001, expectedOverdraw))
+    );
+    return {
+      pointCount,
+      pointSize,
+      pixelRatio,
+      alphaScale,
+      expectedOverdraw,
+      effectiveOverdraw: expectedOverdraw * alphaScale
+    };
   }
 
   function createOrbRenderer(canvas, options) {
@@ -216,11 +243,14 @@ void main() {
 
     const mobile = typeof matchMedia === "function"
       && matchMedia("(max-width:760px)").matches;
-    const pointCount = (mobile ? 20000 : 48000)
-      * (config.halfQuality ? 0.5 : 1);
-    const positions = new Float32Array(pointCount * 4);
-    const targets = new Float32Array(pointCount * 3);
-    const colors = new Float32Array(pointCount * 3);
+    const maxPointCount = mobile ? 20000 : 48000;
+    let pointCount = maxPointCount;
+    let pointSizeCss = mobile ? 1.3 : 1.4;
+    let pixelRatio = 1;
+    let alphaScale = 0.9;
+    const positions = new Float32Array(maxPointCount * 4);
+    const targets = new Float32Array(maxPointCount * 3);
+    const colors = new Float32Array(maxPointCount * 3);
 
     // Fibonacci sphere: evenly distribute deterministic points over a sphere.
     let seed = config.seed || 17;
@@ -293,7 +323,7 @@ void main() {
 
       [
         "uTime", "uMorph", "uNoiseAmp", "uNoiseFreq", "uPointSize",
-        "uAspect", "uPulse", "uDissolve", "uTheme", "uRotation"
+        "uAlphaScale", "uAspect", "uPulse", "uDissolve", "uTheme", "uRotation"
       ].forEach((name) => {
         uniforms[name] = gl.getUniformLocation(program, name);
       });
@@ -305,10 +335,16 @@ void main() {
 
     function resize() {
       const bounds = canvas.getBoundingClientRect();
-      const pixelRatio = Math.min(
-        mobile ? 1.5 : 2,
-        typeof devicePixelRatio === "number" ? devicePixelRatio : 1
+      const area = Math.max(1, bounds.width * bounds.height);
+      const sizing = computeOrbSizing(
+        area,
+        typeof devicePixelRatio === "number" ? devicePixelRatio : 1,
+        mobile
       );
+      pointCount = Math.min(maxPointCount, sizing.pointCount);
+      pointSizeCss = sizing.pointSize;
+      pixelRatio = sizing.pixelRatio;
+      alphaScale = sizing.alphaScale;
       canvas.width = Math.max(1, Math.round(bounds.width * pixelRatio));
       canvas.height = Math.max(1, Math.round(bounds.height * pixelRatio));
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -361,7 +397,8 @@ void main() {
       gl.uniform1f(uniforms.uMorph, morph);
       gl.uniform1f(uniforms.uNoiseAmp, 0.28);
       gl.uniform1f(uniforms.uNoiseFreq, 1.8);
-      gl.uniform1f(uniforms.uPointSize, mobile ? 2 : 2.2);
+      gl.uniform1f(uniforms.uPointSize, pointSizeCss * pixelRatio);
+      gl.uniform1f(uniforms.uAlphaScale, alphaScale);
       gl.uniform1f(
         uniforms.uAspect,
         canvas.width / Math.max(1, canvas.height)
@@ -505,6 +542,7 @@ void main() {
 
   return Object.freeze({
     createOrbRenderer,
+    computeOrbSizing,
     VERTEX_SHADER,
     FRAGMENT_SHADER
   });

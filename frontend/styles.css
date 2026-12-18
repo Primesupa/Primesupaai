@@ -2986,3 +2986,6 @@ body:has(.legal-shell) .legal-shell {
   .messages{padding-right:34px}
   .cosmic-arrival-comet{width:128px}
 }
+
+/* The orb owns the pending status line; suppress the redundant header-side label. */
+.message.has-thinking-orb .thinking-label{display:none}
