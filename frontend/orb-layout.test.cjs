@@ -1,7 +1,7 @@
 "use strict";
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const {computeSpacerHeight,orbSizeForHost,scrollToPromptTarget,dimSet,createOrbSpacerLifecycle}=require("./orb-layout.js");
+const {computeSpacerHeight,orbSizeForHost,scrollToPromptTarget,dimSet,rectsIntersect,overlapAlphaScale,createOrbSpacerLifecycle}=require("./orb-layout.js");
 
 test("spacer height reserves the remaining conversation area after composer and header",()=>{
   assert.equal(computeSpacerHeight(900,180,48,220),428);
@@ -49,4 +49,13 @@ test("orb spacer lifecycle is idempotent across finish, failure, cancel and chat
     assert.equal(lifecycle[terminal](),false);
     assert.equal(lifecycle.begin(),2,"a later turn can create a fresh spacer");
   }
+});
+
+test("orb overlap safety reduces alpha only when content intersects the orb rectangle",()=>{
+ const orb={left:100,top:100,right:300,bottom:300};
+ assert.equal(rectsIntersect(orb,{left:280,top:150,right:340,bottom:220}),true);
+ assert.equal(rectsIntersect(orb,{left:301,top:150,right:340,bottom:220}),false);
+ assert.equal(rectsIntersect(orb,{left:100,top:300,right:200,bottom:360}),false);
+ assert.equal(overlapAlphaScale(true),0.85);
+ assert.equal(overlapAlphaScale(false),1);
 });

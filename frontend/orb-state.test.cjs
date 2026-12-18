@@ -70,15 +70,26 @@ test("idle state cannot retain an active canvas class in any terminal cleanup pa
  assert.match(stop,/cleanupOrbExit/);
  assert.match(stop,/remove\("is-active"\)/);
  const open=source.slice(source.indexOf("async function openSavedChat"),source.indexOf("const commandPalette"));
- assert.match(open,/stopThinkingOrb\(\)/,"switching chats must stop the previous orb before replacing messages");
+ assert.match(open,/stopThinkingOrb\(\{reason:"chatSwitch"\}\)/,"switching chats must stop the previous orb before replacing messages");
 });
 
 test("branching, deleting the active chat and starting a new chat stop the orb first",()=>{
  const source=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
  const branch=source.slice(source.indexOf("async function branchMessageInNewChat"),source.indexOf("async function exportChatAsPdf"));
- assert.match(branch,/stopThinkingOrb\(\)/);
+ assert.match(branch,/stopThinkingOrb\(\{reason:"chatSwitch"\}\)/);
  const history=source.slice(source.indexOf("function createHistoryRow"),source.indexOf("function renderChatHistory"));
- assert.match(history,/if \(activeChatId === chat\.id\).*stopThinkingOrb/s);
+ assert.match(history,/if \(activeChatId === chat\.id\).*stopThinkingOrb\(\{reason:"chatSwitch"\}\)/s);
  const newChat=source.slice(source.indexOf('document.querySelector("#newChat").addEventListener'),source.indexOf("function returnToWorkspaceHome"));
- assert.match(newChat,/stopThinkingOrb\(\)/);
+ assert.match(newChat,/stopThinkingOrb\(\{reason:"chatSwitch"\}\)/);
+});
+
+test("spacer lifecycle is connected to active turns and terminal cleanup",()=>{
+ const source=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
+ const start=source.slice(source.indexOf("function startThinkingOrb"),source.indexOf("function revealAssistantAnswer"));
+ const stop=source.slice(source.indexOf("function stopThinkingOrb"),source.indexOf("function startThinkingOrb"));
+ assert.match(start,/createOrbSpacerLifecycle/);
+ assert.match(start,/activeOrbSpacerLifecycle\?\.begin\(\)/);
+ assert.match(stop,/activeOrbSpacerLifecycle\[terminal\]\(\)/);
+ assert.match(stop,/collapseOrbSpacer\(options\.collapseSpacer===false\)/);
+ assert.match(stop,/activeOrbSpacerCollapseTimer/);
 });

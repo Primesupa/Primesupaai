@@ -410,6 +410,7 @@ void main() {
     let pointSizeCss = mobile ? 1.3 : 1.4;
     let pixelRatio = 1;
     let alphaScale = 0.9;
+    let alphaScaleMultiplier = 1;
     let focal = 0.44 * 3.1;
     let attract = 0;
     let attractTargetX = 0;
@@ -583,7 +584,7 @@ void main() {
       gl.uniform1f(uniforms.uNoiseAmp, 0.075);
       gl.uniform1f(uniforms.uNoiseFreq, 1.8);
       const qualityPointScale = Math.min(2, pointSizeCss * Math.pow(1 / quality, 0.35));
-      const qualityAlphaScale = Math.min(1.5, alphaScale * Math.pow(1 / quality, 0.5));
+      const qualityAlphaScale = Math.min(1.5, alphaScale * alphaScaleMultiplier * Math.pow(1 / quality, 0.5));
       gl.uniform1f(uniforms.uPointSize, qualityPointScale * pixelRatio);
       gl.uniform1f(uniforms.uAlphaScale, qualityAlphaScale);
       gl.uniform1f(uniforms.uFocal, focal);
@@ -707,6 +708,9 @@ void main() {
           gl.SRC_ALPHA,
           theme ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE
         );
+      },
+      setAlphaScaleMultiplier(value) {
+        alphaScaleMultiplier = Math.max(0, Math.min(1, Number(value) || 0));
       },
       setPulse(value) {
         pulse = Math.max(0, Math.min(1, Number(value) || 0));

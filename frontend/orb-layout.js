@@ -39,6 +39,12 @@
     return nodes.filter(node=>node!==newestUser&&node!==pendingReply);
   }
 
+  function rectsIntersect(a,b){
+    if(!a||!b)return false;
+    return Number(a.left)<Number(b.right)&&Number(a.right)>Number(b.left)
+      &&Number(a.top)<Number(b.bottom)&&Number(a.bottom)>Number(b.top);
+  }
+  function overlapAlphaScale(hasOverlap){return hasOverlap?0.85:1;}
   function createOrbSpacerLifecycle(){
     let active=false,revision=0;
     const end=()=>{if(!active)return false;active=false;return true;};
@@ -53,5 +59,5 @@
     });
   }
 
-  return Object.freeze({computeSpacerHeight,orbSizeForHost,scrollToPromptTarget,dimSet,createOrbSpacerLifecycle});
+  return Object.freeze({computeSpacerHeight,orbSizeForHost,scrollToPromptTarget,dimSet,rectsIntersect,overlapAlphaScale,createOrbSpacerLifecycle});
 });

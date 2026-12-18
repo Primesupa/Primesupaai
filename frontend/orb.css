@@ -12,8 +12,9 @@
 :root[data-theme="light"] .orb-core-glow{display:block}
 .orb-spacer{
   position:relative;display:block;flex:0 0 auto;width:100%;height:var(--orb-spacer-height,320px);
-  min-height:0;overflow:visible;pointer-events:none;
+  min-height:0;overflow:visible;pointer-events:none;overflow-anchor:none;transition:height .4s ease;
 }
+.orb-spacer--collapsing{overflow:hidden}
 .orb-status{
   position:absolute;z-index:2;top:calc(50% + var(--orb-size,0px) / 2 + 12px);left:50%;
   display:block;margin:0;padding:0;transform:translateX(-50%);
@@ -28,7 +29,7 @@
 @supports not (-webkit-background-clip:text){
   .orb-status{background:none;-webkit-text-fill-color:currentColor;color:var(--muted);animation:none}
 }
-.orb-spacer--static{height:96px!important;min-height:96px}
+.orb-spacer--static{height:96px;min-height:96px}
 .orb-fallback{
   position:absolute;top:50%;left:50%;display:flex;align-items:center;gap:10px;
   min-height:20px;margin:0;transform:translate(-50%,-50%);

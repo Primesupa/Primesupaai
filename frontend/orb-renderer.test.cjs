@@ -199,3 +199,23 @@ test("send scrolls the newest prompt into place, dims only older messages and ob
  assert.match(css,/\.message\.orb-dimmed\{opacity:\.35\}/);
  assert.match(css,/transition:opacity \.25s ease/);
 });
+
+test("finish waits for answer reveal, collapses spacer, pauses off-screen and attenuates overlap",()=>{
+ const fs=require("node:fs"),path=require("node:path");
+ const app=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
+ const orb=fs.readFileSync(path.join(__dirname,"orb.js"),"utf8");
+ const css=fs.readFileSync(path.join(__dirname,"orb.css"),"utf8");
+ assert.match(app,/timeline\.reveal/);
+ assert.match(app,/stopThinkingOrb\(\{reason:"finish"\}\)/);
+ assert.match(app,/activeOrbSpacerCollapseTimer=window\.setTimeout/);
+ assert.match(app,/spacer\.style\.height="0px"/);
+ assert.match(app,/new IntersectionObserver/);
+ assert.match(app,/activeOrbRenderer\?\.stop\(\)/);
+ assert.match(app,/activeOrbRenderer\?\.start\(\)/);
+ assert.match(app,/activeOrbExitStart\+=performance\.now\(\)-activeOrbPauseStarted/);
+ assert.match(app,/setAlphaScaleMultiplier/);
+ assert.match(orb,/setAlphaScaleMultiplier\(value\)/);
+ assert.match(orb,/alphaScale \* alphaScaleMultiplier/);
+ assert.match(css,/transition:height \.4s ease/);
+ assert.match(css,/overflow-anchor:none/);
+});

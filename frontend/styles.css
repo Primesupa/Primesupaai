@@ -3035,3 +3035,4 @@ body:has(.legal-shell) .legal-shell {
 /* Older conversation turns soften during the message-anchored orb without changing layout. */
 .message{transition:opacity .25s ease}
 .message.orb-dimmed{opacity:.35}
+.messages.orb-layout-active{overflow-anchor:none}

@@ -69,6 +69,16 @@ let activeOrbUserMessage=null;
 let activeOrbDimmedMessages=[];
 let activeOrbPromptScrollFrame=0;
 let activeOrbPromptScrollCleanup=null;
+let activeOrbSpacerLifecycle=null;
+let activeOrbSpacerCollapseTimer=0;
+let activeOrbCollapsingSpacer=null;
+let activeOrbExitRevealTimer=0;
+let activeOrbIntersectionObserver=null;
+let activeOrbVisible=true;
+let activeOrbArrivalCallback=null;
+let activeOrbPauseStarted=0;
+let activeOrbManualScroll=false;
+let activeOrbManualScrollHandler=null;
 let activeOrbPending=null;
 let activeOrbStatusNode=null;
 let activeOrbLiveStatus=null;
@@ -121,6 +131,10 @@ function createOrbCoreGlow(){
   }
   return glow;
 }
+function orbElementIntersects(element,orbRect){
+  if(!element?.isConnected)return false;
+  return window.PrimesupaOrbLayout.rectsIntersect(orbRect,element.getBoundingClientRect());
+}
 function updateOrbStageSize(){
   if(!activeOrbSpacer||!activeOrbClip||!sharedOrbCanvas)return;
   const host=activeOrbSpacer.getBoundingClientRect();
@@ -142,6 +156,17 @@ function updateOrbStageSize(){
   if(glow){
     glow.style.left=left+"px";glow.style.top=top+"px";
     glow.style.width=size+"px";glow.style.height=size+"px";
+  }
+  if(activeOrbRenderer&&window.PrimesupaOrbLayout){
+    const orbRect={left:viewport.left+left,top:viewport.top+top,
+      right:viewport.left+left+size,bottom:viewport.top+top+size};
+    let overlaps=orbElementIntersects(activeOrbUserMessage,orbRect)
+      ||orbElementIntersects(activeOrbPending,orbRect)
+      ||orbElementIntersects(composerArea,orbRect);
+    for(let i=0;!overlaps&&i<activeOrbDimmedMessages.length;i++){
+      overlaps=orbElementIntersects(activeOrbDimmedMessages[i],orbRect);
+    }
+    activeOrbRenderer.setAlphaScaleMultiplier(window.PrimesupaOrbLayout.overlapAlphaScale(overlaps));
   }
 }
 function updateOrbSpacerHeight(){
@@ -195,7 +220,7 @@ function scrollPromptToTop(userMessage){
   activeOrbPromptScrollFrame=window.requestAnimationFrame(step);
 }
 function followOrbSpacer(){
-  if(!activeOrbStage)return;
+  if(!activeOrbStage||!activeOrbVisible)return;
   updateOrbStageSize();
   activeOrbFollowFrame=window.requestAnimationFrame(followOrbSpacer);
 }
@@ -259,18 +284,93 @@ function mountThinkingOrbStage(){
     {duration:350,easing:"cubic-bezier(.16,1,.3,1)",fill:"both"});
   status.animate([{transform:"translate(-50%,7px)",opacity:0},{transform:"translate(-50%,0)",opacity:1}],
     {duration:350,easing:"ease-out",fill:"both"});
+  activeOrbVisible=true;
+  if(typeof IntersectionObserver==="function"){
+    activeOrbIntersectionObserver=new IntersectionObserver(entries=>{
+      const visible=entries.some(entry=>entry.isIntersecting);
+      if(visible===activeOrbVisible)return;
+      activeOrbVisible=visible;
+      if(!visible){
+        if(activeOrbFollowFrame)window.cancelAnimationFrame(activeOrbFollowFrame);
+        activeOrbFollowFrame=0;
+        activeOrbRenderer?.stop();
+        if(sharedOrbCanvas)sharedOrbCanvas.style.visibility="hidden";
+        if(activeOrbExitFrame&&activeOrbArrivalCallback){
+          window.cancelAnimationFrame(activeOrbExitFrame);activeOrbExitFrame=0;
+          activeOrbPauseStarted=performance.now();
+        }
+      }else{
+        if(activeOrbPauseStarted){
+          activeOrbExitStart+=performance.now()-activeOrbPauseStarted;activeOrbPauseStarted=0;
+        }
+        updateOrbStageSize();
+        if(sharedOrbCanvas)sharedOrbCanvas.style.visibility="visible";
+        activeOrbRenderer?.start();
+        activeOrbFollowFrame=window.requestAnimationFrame(followOrbSpacer);
+        if(activeOrbArrivalCallback&&!activeOrbExitFrame){
+          activeOrbExitFrame=window.requestAnimationFrame(activeOrbArrivalCallback);
+        }
+      }
+    },{root:messages,threshold:0});
+    activeOrbIntersectionObserver.observe(spacer);
+  }
   activeOrbFollowFrame=window.requestAnimationFrame(followOrbSpacer);
   return true;
 }
-function stopThinkingOrb(){
+function removeOrbManualScrollTracking(){
+  if(!activeOrbManualScrollHandler)return;
+  messages.removeEventListener("wheel",activeOrbManualScrollHandler);
+  messages.removeEventListener("touchstart",activeOrbManualScrollHandler);
+  messages.removeEventListener("pointerdown",activeOrbManualScrollHandler);
+  messages.removeEventListener("keydown",activeOrbManualScrollHandler);
+  activeOrbManualScrollHandler=null;
+}
+function collapseOrbSpacer(immediate=false){
+  if(activeOrbSpacerCollapseTimer){window.clearTimeout(activeOrbSpacerCollapseTimer);activeOrbSpacerCollapseTimer=0;}
+  if(activeOrbCollapsingSpacer){activeOrbCollapsingSpacer.remove();activeOrbCollapsingSpacer=null;}
+  const spacer=activeOrbSpacer;activeOrbSpacer=null;
+  if(!spacer){
+    messages.classList.remove("orb-layout-active");
+    removeOrbManualScrollTracking();
+    return;
+  }
+  if(immediate){
+    spacer.remove();messages.classList.remove("orb-layout-active");removeOrbManualScrollTracking();return;
+  }
+  const anchor=spacer.nextElementSibling||spacer.previousElementSibling;
+  const anchorTop=anchor?.getBoundingClientRect().top;
+  activeOrbCollapsingSpacer=spacer;
+  spacer.classList.add("orb-spacer--collapsing");
+  spacer.style.height="0px";
+  spacer.style.minHeight="0px";
+  activeOrbSpacerCollapseTimer=window.setTimeout(()=>{
+    spacer.remove();activeOrbCollapsingSpacer=null;activeOrbSpacerCollapseTimer=0;
+    if(!activeOrbManualScroll&&anchor?.isConnected&&Number.isFinite(anchorTop)){
+      const delta=anchor.getBoundingClientRect().top-anchorTop;
+      messages.scrollTop+=delta;
+    }
+    messages.classList.remove("orb-layout-active");
+    removeOrbManualScrollTracking();
+  },400);
+}
+function stopThinkingOrb(options={}){
+  const reason=options.reason||"cancel";
+  if(activeOrbSpacerLifecycle?.isActive()){
+    const terminal=reason==="finish"?"finish":reason==="fail"?"fail":reason==="chatSwitch"?"chatSwitch":"cancel";
+    activeOrbSpacerLifecycle[terminal]();
+  }
+  activeOrbSpacerLifecycle=null;
   if(activeOrbStatusTimer)window.clearInterval(activeOrbStatusTimer);
   activeOrbStatusTimer=0;
+  if(activeOrbExitRevealTimer)window.clearTimeout(activeOrbExitRevealTimer);
+  activeOrbExitRevealTimer=0;
   activeOrbPending?.classList.remove("has-thinking-orb");
   activeOrbExitMeta?.classList.remove("is-orb-arrival");
   const listeners=activeOrbResizeHandler
     ? [{target:window,type:"resize",handler:activeOrbResizeHandler}]
     : [];
   activeOrbLayoutObserver?.disconnect();activeOrbLayoutObserver=null;
+  activeOrbIntersectionObserver?.disconnect();activeOrbIntersectionObserver=null;
   cancelOrbPromptScroll();
   activeOrbDimmedMessages.forEach(message=>message.classList.remove("orb-dimmed"));
   activeOrbDimmedMessages=[];
@@ -293,16 +393,28 @@ function stopThinkingOrb(){
   sharedOrbCanvas?.remove();
   activeOrbFallback?.remove();
   activeOrbLiveStatus?.remove();
-  activeOrbSpacer?.remove();activeOrbClip?.remove();
-  activeOrbSpacer=null;activeOrbClip=null;
+  collapseOrbSpacer(options.collapseSpacer===false);
+  activeOrbClip?.remove();
+  activeOrbClip=null;
   activeOrbStage=null;activeOrbVisual=null;activeOrbPending=null;
   activeOrbStatusNode=null;activeOrbLiveStatus=null;activeOrbFallback=null;
   activeOrbExitMessage=null;activeOrbExitMeta=null;activeOrbExitFallback=false;
   activeOrbExitRevealStarted=false;activeOrbExitStart=0;
+  activeOrbVisible=true;activeOrbArrivalCallback=null;activeOrbPauseStarted=0;
   if(activeOrbExitResolve){const resolve=activeOrbExitResolve;activeOrbExitResolve=null;resolve();}
 }
 function startThinkingOrb(pending,userMessage){
-  stopThinkingOrb();activeOrbPending=pending;activeOrbUserMessage=userMessage||pending.previousElementSibling;
+  stopThinkingOrb({collapseSpacer:false,reason:"cancel"});
+  activeOrbSpacerLifecycle=window.PrimesupaOrbLayout?.createOrbSpacerLifecycle?.()||null;
+  activeOrbSpacerLifecycle?.begin();
+  messages.classList.add("orb-layout-active");
+  activeOrbManualScroll=false;
+  activeOrbManualScrollHandler=()=>{activeOrbManualScroll=true;};
+  messages.addEventListener("wheel",activeOrbManualScrollHandler,{passive:true});
+  messages.addEventListener("touchstart",activeOrbManualScrollHandler,{passive:true});
+  messages.addEventListener("pointerdown",activeOrbManualScrollHandler,{passive:true});
+  messages.addEventListener("keydown",activeOrbManualScrollHandler);
+  activeOrbPending=pending;activeOrbUserMessage=userMessage||pending.previousElementSibling;
   scrollPromptToTop(activeOrbUserMessage);
   pending.classList.add("has-thinking-orb");
   pending.querySelector(".thinking")?.remove();activeOrbUsedForTurn=false;
@@ -339,21 +451,11 @@ function finishThinkingOrb(message,mark){
   activeOrbPending?.classList.remove("has-thinking-orb");
   activeOrbLiveStatus?.remove();
   activeOrbLiveStatus=null;
-  activeOrbPending=null;
-  if(!activeOrbRenderer||!sharedOrbCanvas||!activeOrbStage){
-    stopThinkingOrb();
-    return;
-  }
-  if(!orbMotionAllowed()){
-    activeOrbStatusNode?.animate([{opacity:1},{opacity:0}],{
-      duration:150,easing:"ease-out",fill:"forwards"
-    });
-    activeOrbStage.animate([{opacity:1},{opacity:0}],{
-      duration:150,easing:"ease-out",fill:"forwards"
-    });
-    activeOrbExitFrame=window.requestAnimationFrame(()=>{
-      window.setTimeout(stopThinkingOrb,150);
-    });
+  if(!activeOrbRenderer||!sharedOrbCanvas||!activeOrbStage||!orbMotionAllowed()){
+    activeOrbExitRevealTimer=window.setTimeout(()=>{
+      revealAssistantAnswer(message);
+      activeOrbExitRevealTimer=window.setTimeout(()=>stopThinkingOrb({reason:"finish"}),700);
+    },450);
     return;
   }
 
@@ -366,6 +468,7 @@ function finishThinkingOrb(message,mark){
 
   const animateArrival=(timestamp)=>{
     if(!activeOrbStage||!activeOrbRenderer)return;
+    if(!activeOrbVisible){activeOrbExitFrame=0;return;}
     const timeline=window.PrimesupaOrb.arrivalTimeline(timestamp,activeOrbExitStart);
     if(activeOrbStatusNode)activeOrbStatusNode.style.opacity=String(timeline.statusOpacity);
 
@@ -391,16 +494,17 @@ function finishThinkingOrb(message,mark){
     }
     if(timeline.cleanup){
       activeOrbExitMeta?.classList.remove("is-orb-arrival");
-      stopThinkingOrb();
+      stopThinkingOrb({reason:"finish"});
       return;
     }
     activeOrbExitFrame=window.requestAnimationFrame(animateArrival);
   };
-  activeOrbExitFrame=window.requestAnimationFrame(animateArrival);
+  activeOrbArrivalCallback=animateArrival;
+  if(activeOrbVisible)activeOrbExitFrame=window.requestAnimationFrame(animateArrival);
 }
 function failThinkingOrb(){
   if(!activeOrbRenderer||!activeOrbStage){
-    stopThinkingOrb();
+    stopThinkingOrb({reason:"fail"});
     return Promise.resolve();
   }
   if(activeOrbStatusTimer)window.clearInterval(activeOrbStatusTimer);
@@ -414,14 +518,14 @@ function failThinkingOrb(){
   return new Promise(resolve=>{
     activeOrbExitResolve=resolve;
     const fade=(timestamp)=>{
-      if(!activeOrbStage||!activeOrbRenderer){stopThinkingOrb();return;}
+      if(!activeOrbStage||!activeOrbRenderer){stopThinkingOrb({reason:"fail"});return;}
       const progress=Math.max(0,Math.min(1,(timestamp-started)/400));
       activeOrbRenderer.setMorph(0);
       activeOrbRenderer.setPulse(0);
       activeOrbRenderer.setAttract(0,{x:0,y:0});
       activeOrbRenderer.setDissolve(progress);
       activeOrbStage.style.opacity=String(1-progress);
-      if(progress>=1){stopThinkingOrb();return;}
+      if(progress>=1){stopThinkingOrb({reason:"fail"});return;}
       activeOrbExitFrame=window.requestAnimationFrame(fade);
     };
     activeOrbExitFrame=window.requestAnimationFrame(fade);
@@ -435,6 +539,8 @@ function refreshThinkingOrbPreference(){
       if(activeOrbResizeHandler){window.removeEventListener("resize",activeOrbResizeHandler);activeOrbResizeHandler=null;}
       if(activeOrbFollowFrame)window.cancelAnimationFrame(activeOrbFollowFrame);activeOrbFollowFrame=0;
       activeOrbLayoutObserver?.disconnect();activeOrbLayoutObserver=null;
+      activeOrbIntersectionObserver?.disconnect();activeOrbIntersectionObserver=null;
+      activeOrbVisible=true;activeOrbArrivalCallback=null;activeOrbPauseStarted=0;
       activeOrbStage.remove();activeOrbStage=null;activeOrbClip=null;activeOrbVisual=null;
       activeOrbSpacer?.remove();activeOrbSpacer=null;
       activeOrbLiveStatus?.remove();activeOrbLiveStatus=null;sharedOrbCanvas?.remove();
@@ -1075,7 +1181,7 @@ async function branchMessageInNewChat(article) {
     savedChats = [{ id: created.id, title: activeChatTitle, titleSource: activeChatTitleSource, mode: activeChatMode, history: copied,
       updatedAt: Date.now(), pinned: false, archived: false, serverCreated: true },
       ...savedChats.filter(chat => chat.id !== created.id)].slice(0, 13);
-    stopThinkingOrb();
+    stopThinkingOrb({reason:"chatSwitch"});
     messages.replaceChildren();
     copied.forEach((item, indexInChat) => {
       const priorUser = [...copied.slice(0, indexInChat)].reverse().find(entry => entry.role === "user");
@@ -2208,7 +2314,7 @@ function createHistoryRow(chat) {
         try {
           if (serverChatReady) await chatApi("/api/chats/" + encodeURIComponent(chat.id), "DELETE");
           savedChats = savedChats.filter(item => item.id !== chat.id);
-          if (activeChatId === chat.id) { stopThinkingOrb(); activeChatId = null; activeChatTitle = "New chat"; activeChatTitleSource = "auto-first-message"; document.title = "Primesupa — AI assistant"; conversationHistory = []; messages.replaceChildren(); showWelcome(); }
+          if (activeChatId === chat.id) { stopThinkingOrb({reason:"chatSwitch"}); activeChatId = null; activeChatTitle = "New chat"; activeChatTitleSource = "auto-first-message"; document.title = "Primesupa — AI assistant"; conversationHistory = []; messages.replaceChildren(); showWelcome(); }
           saveChatCollection(); renderChatHistory();
         } catch (error) { alert(error.message); }
       }
@@ -2279,7 +2385,7 @@ async function openSavedChat(id) {
   document.title = activeChatTitle + " · Primesupa";
   setChatMode(chat.mode, false);
   stopAssistantSpeech();
-  stopThinkingOrb();
+  stopThinkingOrb({reason:"chatSwitch"});
   conversationHistory = Array.isArray(chat.history) ? chat.history.slice(-100).map(item => ({
     ...item, messageId: item.messageId || crypto.randomUUID(), timestamp: item.timestamp || Date.now()
   })) : [];
@@ -2552,7 +2658,7 @@ document.addEventListener("keydown", event => { if (event.key === "Escape") clos
 document.querySelector("#newChat").addEventListener("click", () => {
   if (sending) return;
   stopAssistantSpeech();
-  stopThinkingOrb();
+  stopThinkingOrb({reason:"chatSwitch"});
   messages.classList.remove("is-generating");
   messages.replaceChildren(); conversationHistory = []; activeChatId = null; activeChatTitle = "New chat"; activeChatTitleSource = "auto-first-message"; document.title = "Primesupa — AI assistant"; setChatMode("general", false);
   showWelcome(); input.value = ""; clearDraft(); resizeInput(); updateSendButtonState(); renderChatHistory(); input.focus();
