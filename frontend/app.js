@@ -1843,6 +1843,8 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
     pending.append(imageGenerationPanel.element);
   }
   messages.append(pending);
+  // Shape-only panels must be connected before the shared renderer measures their layout.
+  if(orbShapeOnly&&imageOrbPanel)pending.append(imageOrbPanel.element);
   const orbStarted=startThinkingOrb(pending,userMessage,imageOrbPanel);
   if(imageOrbPanel&&!orbStarted){
     imageOrbPanel.dispose();imageOrbPanel=null;

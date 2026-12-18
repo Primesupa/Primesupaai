@@ -137,3 +137,13 @@ test("help center includes the 1.4.0 Living Orb release note",()=>{
   assert.match(content,/point-cloud silhouette/);
   assert.ok(help.includes(`help-content.js?v=${version}`),"help-content cache version must match VERSION");
 });
+
+test("shape-only Living Orb slot is connected before renderer layout",()=>{
+  const app=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
+  const pendingMount=app.indexOf("messages.append(pending);");
+  const shapeSlot=app.indexOf("if(orbShapeOnly&&imageOrbPanel)pending.append(imageOrbPanel.element);",pendingMount);
+  const rendererStart=app.indexOf("const orbStarted=startThinkingOrb(pending,userMessage,imageOrbPanel);",pendingMount);
+  assert.ok(pendingMount>=0,"pending assistant message is mounted");
+  assert.ok(shapeSlot>pendingMount,"shape-only panel is attached to the live message");
+  assert.ok(rendererStart>shapeSlot,"renderer starts only after the shape panel is connected");
+});
