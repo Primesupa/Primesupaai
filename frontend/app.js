@@ -89,7 +89,7 @@ function createOrbCoreGlow(){
   if(context){
     const gradient=context.createRadialGradient(64,64,2,64,64,64);
     gradient.addColorStop(0,"rgba(154,145,255,.10)");
-    gradient.addColorStop(.38,"rgba(126,116,255,.055)");
+    gradient.addColorStop(.38,"rgba(126,116,255,.065)");
     gradient.addColorStop(1,"rgba(110,100,255,0)");
     context.fillStyle=gradient;context.fillRect(0,0,128,128);
   }
@@ -180,8 +180,8 @@ function finishThinkingOrb(mark){
     const dx=to.left+to.width/2-(from.left+from.width/2);
     const dy=to.top+to.height/2-(from.top+from.height/2);
     canvas.animate([
-      {transform:"translate3d(0,0,0) scale(1)",opacity:1},
-      {transform:"translate3d("+dx+"px,"+dy+"px,0) scale(.08)",opacity:0}
+      {transform:"translate3d(0,0,0) scale(1)"},
+      {transform:"translate3d("+dx+"px,"+dy+"px,0) scale(.08)"}
     ],{duration:450,easing:"cubic-bezier(.2,.7,.2,1)",fill:"forwards"});
     activeOrbStatusNode?.animate([{opacity:1},{opacity:0}],{duration:180,easing:"ease-out",fill:"forwards"});
     mark.animate([{transform:"scale(1)"},{transform:"scale(1.18)"},{transform:"scale(1)"}],

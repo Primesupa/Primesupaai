@@ -20,7 +20,7 @@
 .orb-core-glow{
   position:absolute;top:0;left:0;z-index:0;
   width:var(--orb-stage-size);height:var(--orb-stage-size);
-  pointer-events:none;opacity:.08;
+  pointer-events:none;
 }
 :root[data-theme="light"] .orb-core-glow{display:none}
 .orb-status{

@@ -44,3 +44,20 @@ test("Jarvis stage overlays the chat without participating in layout",()=>{
   assert.match(baseRule[1],/pointer-events\s*:\s*none/);
   assert.doesNotMatch(stageRule[1],/margin\s*:|padding\s*:/);
 });
+
+test("Jarvis arrival is transform-only and core glow keeps its intended alpha",()=>{
+  const app=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
+  const start=app.indexOf("function finishThinkingOrb");
+  const end=app.indexOf("function refreshThinkingOrbPreference",start);
+  assert.ok(start>=0&&end>start,"arrival lifecycle exists");
+  const finish=app.slice(start,end);
+  const canvasArrival=finish.match(/canvas\.animate\(\[([\s\S]*?)\],\{duration:450/);
+  assert.ok(canvasArrival,"450ms canvas arrival exists");
+  assert.doesNotMatch(canvasArrival[1],/opacity/);
+  assert.match(app,/rgba\(154,145,255,\.10\)/);
+  assert.match(app,/rgba\(126,116,255,\.065\)/);
+  const css=fs.readFileSync(path.join(__dirname,"orb.css"),"utf8");
+  const glowRule=css.match(/\.orb-core-glow\s*\{([^}]*)\}/);
+  assert.ok(glowRule,"core glow rule exists");
+  assert.doesNotMatch(glowRule[1],/opacity\s*:\s*\.08/);
+});
