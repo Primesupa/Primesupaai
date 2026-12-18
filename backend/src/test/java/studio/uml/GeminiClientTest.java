@@ -370,8 +370,6 @@ class GeminiClientTest {
             server.stop(0);
         }
     }
-}
-
 
     @Test
     void retriesOneTransientServerFailureWithSameGenerationRequest() throws Exception {
@@ -382,10 +380,10 @@ class GeminiClientTest {
             requestBodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             byte[] body;
             if (calls.getAndIncrement() == 0) {
-                body = "{\\"error\\":{\\"message\\":\\"temporary upstream issue\\"}}".getBytes(StandardCharsets.UTF_8);
+                body = "{\"error\":{\"message\":\"temporary upstream issue\"}}".getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(503, body.length);
             } else {
-                body = "{\\"candidates\\":[{\\"content\\":{\\"role\\":\\"model\\",\\"parts\\":[{\\"text\\":\\"Recovered answer\\"}]}}]}".getBytes(StandardCharsets.UTF_8);
+                body = "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Recovered answer\"}]}}]}".getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(200, body.length);
             }
             exchange.getResponseBody().write(body); exchange.close();
@@ -407,7 +405,7 @@ class GeminiClientTest {
         AtomicInteger calls = new AtomicInteger();
         server.createContext("/v1beta/models/gemini-test:generateContent", exchange -> {
             exchange.getRequestBody().readAllBytes();
-            byte[] body = "{\\"error\\":{\\"message\\":\\"quota exhausted\\"}}".getBytes(StandardCharsets.UTF_8);
+            byte[] body = "{\"error\":{\"message\":\"quota exhausted\"}}".getBytes(StandardCharsets.UTF_8);
             calls.incrementAndGet();
             exchange.sendResponseHeaders(429, body.length);
             exchange.getResponseBody().write(body); exchange.close();
