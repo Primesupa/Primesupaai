@@ -2565,11 +2565,12 @@ public final class ChatServer {
 
             String messageWithAttachments = message + attachmentContext;
             stage = "gemini";
+            boolean orbShapeOnly = OrbShapeRequest.matches(message);
             AgentToolRegistry requestTools = new AgentToolRegistry(
                 new CalculatorTool(), new UnitConversionTool(), webResearch, database,
-                signedIn == null ? null : signedIn.id(), chatId, imageGeneration, message);
+                signedIn == null ? null : signedIn.id(), chatId, orbShapeOnly ? null : imageGeneration, message);
             String answer = llm.completeWithAttachments(activeSystemPrompt, history, messageWithAttachments, imageData, requestTools);
-            answer = ensureImageToolForExplicitRequest(message, answer, requestTools);
+            if (!orbShapeOnly) answer = ensureImageToolForExplicitRequest(message, answer, requestTools);
             String saved = null;
             Matcher matcher = Pattern.compile("```plantuml\\s*\\R([\\s\\S]*?)\\R```",
                 Pattern.CASE_INSENSITIVE).matcher(answer);

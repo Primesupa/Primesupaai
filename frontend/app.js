@@ -1657,7 +1657,7 @@ function createImageOrbPanel(prompt,onRetry,pending,options={}){
     updateOrbStatus("Shaping a "+label+"…");
     if(!shapeOnly)lockGuard=window.setTimeout(()=>{
       if(stage==="morphing"&&!failed&&!disposed){
-        stage="holding";morphController.hold();updateOrbStatus(shapeOnly?"3D model ready · Drag to rotate":"Creating your image…");lockRipple();
+        stage="holding";morphController.hold();updateOrbStatus(shapeOnly?"3D model ready":"Creating your image…");lockRipple();
       }
     },2500);
     let safeSketch=sketch;
@@ -1671,7 +1671,7 @@ function createImageOrbPanel(prompt,onRetry,pending,options={}){
     morphController.morphToSketch(safeSketch).then(complete=>{
       if(lockGuard)window.clearTimeout(lockGuard);lockGuard=0;
       if(complete&&!failed&&!disposed&&stage==="morphing"){
-        stage="holding";morphController.hold();updateOrbStatus(shapeOnly?"3D model ready · Drag to rotate":"Creating your image…");lockRipple();
+        stage="holding";morphController.hold();updateOrbStatus(shapeOnly?"3D model ready":"Creating your image…");lockRipple();
       }
     });
   });
@@ -1704,7 +1704,7 @@ function createImageOrbPanel(prompt,onRetry,pending,options={}){
     },
     finishShape(){
       if(!shapeOnly||failed||disposed)return false;
-      if(stage==="holding")updateOrbStatus("3D model ready · Drag to rotate");
+      if(stage==="holding")updateOrbStatus("3D model ready");
       else if(stage==="waiting")updateOrbStatus("Waiting for 3D geometry…");
       return true;
     },
@@ -1910,7 +1910,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
       preloadedImage = await preloadGeneratedImage(validImageIds[0], messageText);
       if (imageGenerationPanel.signal.aborted) { stopThinkingOrb({reason:"cancel"}); pending.remove(); return; }
     }
-    const reply = normalizeAssistantText(data.imageError ? "Image creation failed: " + data.imageError : (data.pdf?.message || data.reply || "The assistant returned an empty response."));
+    const reply = normalizeAssistantText(data.imageError && !orbShapeOnly ? "Image creation failed: " + data.imageError : (data.pdf?.message || data.reply || "The assistant returned an empty response."));
     if (data.pdf) pending.querySelector(".pdf-creating-skeleton")?.remove();
     const assistantMessageId = crypto.randomUUID();
     let assistantMessage;
@@ -1935,7 +1935,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
       const arrival=window.PrimesupaSpace?.arriveAt(assistantMark);
       arrival?.catch(()=>{});
     }
-    if (data.imageError) {
+    if (data.imageError && !orbShapeOnly) {
       const retry = document.createElement("button"); retry.type = "button"; retry.className = "message-retry"; retry.textContent = "↻ Retry image";
       retry.addEventListener("click", () => { retry.disabled = true; const previous = assistantMessage.previousElementSibling; if (previous?.classList.contains("user")) previous.remove(); assistantMessage.remove(); submit(messageText, attachments); });
       assistantMessage.append(retry);
@@ -1943,7 +1943,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
     conversationHistory.push({ role: "user", content: messageText, messageId: userMessageId, timestamp: Date.now(), mode: activeChatMode, ...(attachments.length ? { attachments } : {}) },
       { role: "assistant", content: reply, messageId: assistantMessageId, timestamp: Date.now(), mode: activeChatMode, model: "Primesupa",
         ...(Array.isArray(data.researchSources) && data.researchSources.length ? { sources: data.researchSources } : {}),
-        ...(Array.isArray(data.imageIds) && data.imageIds.length ? { imageIds: data.imageIds } : {}),
+        ...(!orbShapeOnly && Array.isArray(data.imageIds) && data.imageIds.length ? { imageIds: data.imageIds } : {}),
         ...(data.pdf ? { pdf: data.pdf } : {}) });
     if (conversationHistory.length > 16) conversationHistory = conversationHistory.slice(-16);
     persistCurrentChat();
