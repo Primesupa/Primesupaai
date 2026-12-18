@@ -433,25 +433,25 @@ void main() {
       }catch(_){return false;}
       cancelActive();
       morph=0;dissolve=0;
-      renderer.setMorph(0);renderer.setDissolve(0);renderer.setRotationSpeed?.(.18);
+      renderer.setMorph(0);renderer.setDissolve(0);renderer.setPointSizeMultiplier?.(1);renderer.setRotationSpeed?.(.18);
       return animate(0,1,1400,value=>{morph=value;renderer.setMorph(value);});
     }
     function hold(){
       if(disposed)return;
-      cancelActive();morph=1;renderer.setMorph(1);renderer.setRotationSpeed?.(.18);
+      cancelActive();morph=1;renderer.setMorph(1);renderer.setPointSizeMultiplier?.(1.2);renderer.setRotationSpeed?.(.18);
     }
     function relax(){
       if(disposed)return Promise.resolve(false);
-      renderer.setDissolve(0);dissolve=0;
+      renderer.setDissolve(0);dissolve=0;renderer.setPointSizeMultiplier?.(1);
       return animate(morph,0,600,value=>{morph=value;renderer.setMorph(value);});
     }
     function reveal(){
       if(disposed)return Promise.resolve(false);
-      morph=1;renderer.setMorph(1);
+      morph=1;renderer.setMorph(1);renderer.setPointSizeMultiplier?.(1);
       return animate(dissolve,1,700,value=>{dissolve=value;renderer.setDissolve(value);});
     }
-    function cancel(){cancelActive();}
-    function dispose(){cancelActive();disposed=true;}
+    function cancel(){cancelActive();renderer.setPointSizeMultiplier?.(1);}
+    function dispose(){cancelActive();renderer.setPointSizeMultiplier?.(1);disposed=true;}
     return Object.freeze({available:true,morphToSketch,hold,relax,reveal,cancel,dispose,
       get morph(){return morph;},get dissolve(){return dissolve;}});
   }
@@ -470,6 +470,7 @@ void main() {
       setPulse() {},
       setDissolve() {},
       setRotationSpeed() {},
+      setPointSizeMultiplier() {},
       setAttract() {},
       clear() {}
     };
@@ -495,6 +496,7 @@ void main() {
     const maxPointCount = mobile ? 20000 : 48000;
     let pointCount = maxPointCount;
     let pointSizeCss = mobile ? 1.3 : 1.4;
+    let pointSizeMultiplier = 1;
     let pixelRatio = 1;
     let alphaScale = 0.9;
     let alphaScaleMultiplier = 1;
@@ -671,7 +673,7 @@ void main() {
       gl.uniform1f(uniforms.uMorph, morph);
       gl.uniform1f(uniforms.uNoiseAmp, 0.075);
       gl.uniform1f(uniforms.uNoiseFreq, 1.8);
-      const qualityPointScale = Math.min(2, pointSizeCss * Math.pow(1 / quality, 0.35));
+      const qualityPointScale = Math.min(2, pointSizeCss * pointSizeMultiplier * Math.pow(1 / quality, 0.35));
       const qualityAlphaScale = Math.min(1.5, alphaScale * alphaScaleMultiplier * Math.pow(1 / quality, 0.5));
       gl.uniform1f(uniforms.uPointSize, qualityPointScale * pixelRatio);
       gl.uniform1f(uniforms.uAlphaScale, qualityAlphaScale);
@@ -809,6 +811,9 @@ void main() {
       },
       setRotationSpeed(value) {
         rotationSpeed = Math.max(0, Math.min(1, Number(value) || 0));
+      },
+      setPointSizeMultiplier(value) {
+        pointSizeMultiplier = Math.max(.5, Math.min(1.5, Number(value) || 1));
       },
       setAttract(value, target) {
         attract = Math.max(0, Math.min(1, Number(value) || 0));

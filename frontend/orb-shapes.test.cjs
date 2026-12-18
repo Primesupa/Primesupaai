@@ -125,3 +125,20 @@ test("image arrival cleanup is idempotent and retry callback runs once",()=>{
  assert.equal(retry(),true);assert.equal(retry(),false);
  assert.equal(retried,1);assert.equal(cleaned,1);
 });
+
+test("fallback silhouettes are normalized and sampled inside the unit cube",()=>{
+ const fallback=require("./orb-fallback-shapes.js"),api=require("./orb-shapes.js");
+ for(const entry of [...fallback.library,{key:"generic",sketch:fallback.generic}]){
+  const normalized=api.normalizeSpec(entry.sketch),bounds=api.specBounds(normalized);
+  for(let axis=0;axis<3;axis++){assert.ok(bounds.min[axis]>=-1&&bounds.max[axis]<=1,entry.key);assert.ok(Math.abs((bounds.min[axis]+bounds.max[axis])/2)<1e-8,entry.key+" centered");}
+  const sampled=samplePrimitives(entry.sketch,5000,1234,{preserveOrder:true}),min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+  for(let i=0;i<sampled.kinds.length;i++){if(sampled.kinds[i]==="dust")continue;for(let axis=0;axis<3;axis++){min[axis]=Math.min(min[axis],sampled.positions[i*4+axis]);max[axis]=Math.max(max[axis],sampled.positions[i*4+axis]);}}
+  for(let axis=0;axis<3;axis++){assert.ok(min[axis]>=-1.001&&max[axis]<=1.001,entry.key+" sampled bounds");assert.ok(Math.abs((min[axis]+max[axis])/2)<.2,entry.key+" sampled center");}
+ }
+});
+test("shape sampling allocates 84% surface, 10% volume and 6% dust",()=>{
+ const sampled=samplePrimitives({label:"Box",primitives:[box]},1000,77,{preserveOrder:true});
+ assert.equal(sampled.kinds.filter(k=>k==="surface").length,840);
+ assert.equal(sampled.kinds.filter(k=>k==="volume").length,100);
+ assert.equal(sampled.kinds.filter(k=>k==="dust").length,60);
+});

@@ -294,3 +294,16 @@ test("holding cancels any in-flight morph and locks the target without stopping 
  assert.equal(queue.length,0);
  controller.dispose();
 });
+
+test("shape hold increases point size by 1.2x and resets on reveal or relax",async()=>{
+ const {createShapeMorphController}=require("./orb.js"),shapes=require("./orb-shapes.js"),sizes=[];
+ const renderer={available:true,pointCount:8,setTargets(){},setMorph(){},setDissolve(){},setRotationSpeed(){},setPointSizeMultiplier:v=>sizes.push(v)};
+ let time=0,queue=[],id=0;
+ const controller=createShapeMorphController(renderer,shapes,{now:()=>time,requestAnimationFrame:cb=>{queue.push({id:++id,cb});return id;},cancelAnimationFrame:n=>{queue=queue.filter(x=>x.id!==n);}});
+ const run=promise=>{while(queue.length){const item=queue.shift();time+=200;item.cb(time);}return promise;};
+ const sketch={label:"Temple",primitives:[{type:"box",pos:[0,0,0],size:[1,1,1],rot:[0,0,0],color:"#D45A2A"}]};
+ assert.equal(await run(controller.morphToSketch(sketch)),true);controller.hold();assert.equal(sizes.at(-1),1.2);
+ await run(controller.reveal());assert.equal(sizes.at(-1),1);
+ await run(controller.morphToSketch(sketch));controller.hold();await run(controller.relax());assert.equal(sizes.at(-1),1);
+ controller.dispose();
+});

@@ -52,6 +52,16 @@
     let [x,y,z]=point;const [rx,ry,rz]=rot,cx=Math.cos(rx),sx=Math.sin(rx),cy=Math.cos(ry),sy=Math.sin(ry),cz=Math.cos(rz),sz=Math.sin(rz);
     [y,z]=[y*cx-z*sx,y*sx+z*cx];[x,z]=[x*cy+z*sy,-x*sy+z*cy];[x,y]=[x*cz-y*sz,x*sz+y*cz];return[x,y,z];
   }
+  function specBounds(spec){
+    const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+    for(const p of spec.primitives){const [sx,sy,sz]=p.size,axes=[rotate([sx/2,0,0],p.rot),rotate([0,sy/2,0],p.rot),rotate([0,0,sz/2],p.rot)],extent=[0,1,2].map(a=>axes.reduce((sum,v)=>sum+Math.abs(v[a]),0));
+      for(let a=0;a<3;a++){min[a]=Math.min(min[a],p.pos[a]-extent[a]);max[a]=Math.max(max[a],p.pos[a]+extent[a]);}}
+    return spec.primitives.length?{min,max}:{min:[0,0,0],max:[0,0,0]};
+  }
+  function normalizeSpec(spec){
+    const b=specBounds(spec),center=b.min.map((v,i)=>(v+b.max[i])/2),half=Math.max(...b.min.map((v,i)=>(b.max[i]-v)/2)),scale=half>0?.92/half:1;
+    return{label:spec.label||"",primitives:spec.primitives.map(p=>({...p,pos:p.pos.map((v,i)=>(v-center[i])*scale),size:p.size.map(v=>v*scale),rot:p.rot.slice()}))};
+  }
   function sampleSurface(p,rng){
     const [sx,sy,sz]=p.size,u=rng(),v=rng(),w=rng();let q,n;
     switch(p.type){
@@ -80,15 +90,20 @@
   }
   function samplePrimitives(spec,count,seed,options){
     validateSpec(spec);if(!Number.isInteger(count)||count<0||count>200000)throw new RangeError("count must be an integer from 0 to 200000");
-    const out=new Float32Array(count*4),colors=new Array(count),primitives=spec.primitives,rand=seededRandom(seed),areas=primitives.map(surfaceArea),total=areas.reduce((a,b)=>a+b,0);
-    if(!primitives.length||!total)return{positions:out,colors,labels:spec.label||""};
-    const dust=Math.round(count*.06),solid=count-dust,cumulative=[];let acc=0;for(const area of areas){acc+=area/total;cumulative.push(acc);}
-    for(let i=0;i<solid;i++){const pick=rand();let index=cumulative.findIndex(n=>pick<=n);if(index<0)index=primitives.length-1;const p=primitives[index],q=sampleSurface(p,rand),jitter=1+(rand()-.5)*.16,k=i*4;out[k]=q[0];out[k+1]=q[1];out[k+2]=q[2];out[k+3]=rand();colors[i]=p.color.toUpperCase()+":"+jitter.toFixed(4);}
-    for(let i=solid;i<count;i++){const k=i*4,theta=rand()*Math.PI*2,z=rand()*2-1,r=Math.sqrt(1-z*z),radius=1.05+rand()*.28;out[k]=Math.cos(theta)*r*radius;out[k+1]=z*radius;out[k+2]=Math.sin(theta)*r*radius;out[k+3]=rand();colors[i]="#AABBDD:1.0000";}
-    const preserveOrder=!!(options&&options.preserveOrder);
-    const order=preserveOrder?Uint32Array.from({length:count},(_,index)=>index):seededPermutation(count,seed);
-    const orderedColors=Array.from(order,index=>colors[index]);
-    return{positions:preserveOrder?out:permutePointAttributes(out,4,order),colors:orderedColors,labels:typeof spec.label==="string"?spec.label.replace(/[<>]/g,"").slice(0,40):""};
+    const normalized=normalizeSpec(spec),primitives=normalized.primitives,rand=seededRandom(seed),out=new Float32Array(count*4),colors=new Array(count),kinds=new Array(count);
+    const areas=primitives.map(surfaceArea),total=areas.reduce((a,b)=>a+b,0);
+    if(!primitives.length||!total)return{positions:out,colors,kinds,labels:spec.label||""};
+    const dust=Math.round(count*.06),volume=Math.round(count*.10),surface=count-dust-volume;
+    const cumulative=[],volumeCumulative=[],volumes=primitives.map(p=>Math.max(.000001,p.size[0]*p.size[1]*p.size[2]));
+    let aTotal=0,vTotal=0,allVolumes=volumes.reduce((a,b)=>a+b,0);
+    for(let i=0;i<primitives.length;i++){aTotal+=areas[i]/total;cumulative.push(aTotal);vTotal+=volumes[i]/allVolumes;volumeCumulative.push(vTotal);}
+    const pick=weights=>{const r=rand(),i=weights.findIndex(v=>r<=v);return i<0?weights.length-1:i;};
+    const write=(i,p,q,kind,gain)=>{const k=i*4;out[k]=q[0];out[k+1]=q[1];out[k+2]=q[2];out[k+3]=rand();colors[i]=p.color.toUpperCase()+":"+gain.toFixed(4);kinds[i]=kind;};
+    for(let i=0;i<surface;i++){const p=primitives[pick(cumulative)];write(i,p,sampleSurface(p,rand),"surface",1+(rand()-.5)*.16);}
+    for(let i=surface;i<surface+volume;i++){const p=primitives[pick(volumeCumulative)],edge=sampleSurface(p,rand),fill=Math.cbrt(rand());write(i,p,edge.map((v,a)=>p.pos[a]+(v-p.pos[a])*fill),"volume",.96+rand()*.08);}
+    for(let i=surface+volume;i<count;i++){const k=i*4,theta=rand()*Math.PI*2,z=rand()*2-1,r=Math.sqrt(1-z*z),radius=1.05+rand()*.28;out[k]=Math.cos(theta)*r*radius;out[k+1]=z*radius;out[k+2]=Math.sin(theta)*r*radius;out[k+3]=rand();colors[i]="#AABBDD:1.0000";kinds[i]="dust";}
+    const preserve=!!(options&&options.preserveOrder),order=preserve?Uint32Array.from({length:count},(_,i)=>i):seededPermutation(count,seed);
+    return{positions:preserve?out:permutePointAttributes(out,4,order),colors:Array.from(order,i=>colors[i]),kinds:Array.from(order,i=>kinds[i]),labels:typeof spec.label==="string"?spec.label.replace(/[<>]/g,"").slice(0,40):""};
   }
 
 
@@ -164,5 +179,5 @@
       if(signal)signal.removeEventListener("abort",onAbort);
     }
   }
-  return Object.freeze({seededRandom,seededPermutation,permutePointAttributes,fibonacciSphere,surfaceArea,validateSpec,samplePrimitives,requestShapeSketch,imageAspectRatioForPrompt,imagePresentationMode,createImageArrivalGate,createRetryOnce});
+  return Object.freeze({seededRandom,seededPermutation,permutePointAttributes,fibonacciSphere,surfaceArea,validateSpec,specBounds,normalizeSpec,samplePrimitives,requestShapeSketch,imageAspectRatioForPrompt,imagePresentationMode,createImageArrivalGate,createRetryOnce});
 });
