@@ -27,3 +27,4 @@ class ChatServerChatFailureTest {
         assertFalse(payload.path("error").asText().toLowerCase().contains("gemini"));
         assertTrue(payload.path("retryable").asBoolean());
     }
+}
