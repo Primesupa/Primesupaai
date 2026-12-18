@@ -2,100 +2,162 @@
 
 # Primesupa
 
-**A thoughtful AI workspace with a UML speciality.**
+### A calmer, more capable space to think, build, and create.
 
-Chat · Learn · Research · Create diagrams · Work with images and PDFs
+**AI workspace · UML specialist · Voice dictation · Image & PDF tools**
 
-[Open Primesupa](https://uml-studio-6lko.onrender.com) · [Source repository](https://github.com/Primesupa/Ai-Agent)
+[Launch Primesupa](https://uml-studio-6lko.onrender.com) · [Explore the source](https://github.com/Primesupa/Ai-Agent) · [Report an issue](https://github.com/Primesupa/Ai-Agent/issues)
+
+<br>
+
+![Java 17](https://img.shields.io/badge/Java-17-111111?style=flat-square&logo=openjdk&logoColor=white)
+![Vanilla JavaScript](https://img.shields.io/badge/Frontend-Vanilla_JS-111111?style=flat-square&logo=javascript&logoColor=F7DF1E)
+![Maven](https://img.shields.io/badge/Build-Maven-111111?style=flat-square&logo=apachemaven&logoColor=white)
+![Render](https://img.shields.io/badge/Deploy-Render-111111?style=flat-square&logo=render&logoColor=white)
 
 </div>
 
 ---
 
-## Overview
+## The idea
 
-Primesupa is a general-purpose AI assistant backed by Google Gemini, with deeper curated guidance for UML, object-oriented programming, software engineering and PlantUML modelling. It combines a responsive chat workspace with image editing, generated images, PDF workflows, web research and account-backed conversation history.
+Primesupa is a general-purpose AI workspace built around a simple principle: useful intelligence should help people move from a question to a clear result.
 
-The product is designed to help people understand a problem, explore options and produce useful technical artifacts—not to replace verification or professional judgement.
+Powered by **Google Gemini**, Primesupa combines everyday assistance with a deeper speciality in **UML, object-oriented programming, software engineering, and PlantUML modelling**. It brings conversations, diagrams, research, voice input, images, and documents into one responsive workspace.
 
-## Product highlights
+Primesupa is an application built around an existing foundation model. It is **not** a separately trained or fine-tuned foundation model.
 
-| Workspace | What it does |
+## At a glance
+
+| Capability | What you can do |
 |---|---|
-| **AI chat** | General questions, study help, writing, programming and reasoning with persistent conversations. |
-| **UML Studio** | Create and review use-case, class, sequence, activity and state-machine diagrams; preview and export PlantUML. |
-| **Image Studio** | Edit images in the browser, then export and attach the result to a conversation. |
-| **Research** | Search the public web through the configured provider and present source previews and citations. |
-| **Files and PDFs** | Upload supported PDFs, request document generation and retrieve generated files from an authenticated session. |
-| **Personal workspace** | Account settings, chat history, theme preferences, data export and account controls. |
+| **AI conversations** | Ask questions, learn concepts, write, reason, and work through programming problems. |
+| **UML Studio** | Design and review use-case, class, sequence, activity, state-machine, component, deployment, and package diagrams. |
+| **Voice dictation** | Speak naturally and see a rolling transcript preview while recording; the final transcription is authoritative. |
+| **Living Orb** | Enable an optional animated, WebGL2-powered visual experience, with reduced-motion and static fallbacks. |
+| **Image Studio** | Open the integrated image editor, make changes, and bring the result back into a conversation. |
+| **Image generation** | Generate images when the optional server-side image provider is configured. |
+| **PDF workflows** | Attach supported PDFs for analysis and create downloadable PDF documents. |
+| **Web research** | Search the public web through the configured provider and work with source links and citations. |
+| **Personal workspace** | Manage conversations, appearance, account settings, sessions, usage, and data controls. |
 
-## Screenshots
+## Product tour
 
-The following capture shows the deployed Primesupa workspace. It is included as a real product screenshot (not a mockup); account contact details have been obscured.
+### The workspace
 
-![Primesupa workspace home](docs/screenshots/workspace-home.webp)
+The main workspace is designed to keep the conversation central while making common tools easy to reach. The sidebar provides quick access to new chats, Image Studio, UML starters, and recent conversations.
 
-The live application is available at [uml-studio-6lko.onrender.com](https://uml-studio-6lko.onrender.com).
+![Primesupa workspace](docs/screenshots/workspace-home.webp)
 
-## Architecture
+<sub>Existing product capture from the repository. The image is a real application capture, not a generated mockup.</sub>
+
+### Voice dictation
+
+Primesupa supports browser microphone recording with a rolling transcription preview:
+
+- Audio is recorded in short browser chunks.
+- While recording, the browser periodically submits a rolling preview for transcription.
+- The visible transcript can be revised as later previews improve recognition.
+- The final transcription remains authoritative when recording stops.
+- Recording is bounded to 90 seconds; rolling previews pause after 60 seconds.
+
+**Important:** this is periodic rolling-preview transcription, not a continuous WebSocket speech stream. Audio is processed by the configured online provider; this is not yet an offline/local transcription mode.
+
+### Living Orb
+
+The optional Living Orb is a real-time visual effect rendered with WebGL2. It can respond to application states and support transitions into the Primesupa identity. The feature respects reduced-motion preferences and provides a static fallback when animation is disabled or WebGL2 is unavailable.
+
+### UML and software design
+
+Primesupa's curated UML guidance covers structural and behavioural modelling, including:
+
+- Use-case diagrams and actor relationships, including `include` and `extend`.
+- Class diagrams, attributes, operations, inheritance, associations, and multiplicities.
+- Sequence and activity diagrams for workflows and interactions.
+- State-machine diagrams and state transitions.
+- Component, deployment, and package views.
+- PlantUML source generation, review, and export workflows.
+
+Treat generated models as drafts: verify requirements, notation, and domain assumptions before relying on them.
+
+### Images and documents
+
+- **Image Studio** provides an integrated editing surface.
+- Optional image generation is enabled only when the server-side provider credentials are configured.
+- Supported PDFs can be attached for analysis.
+- PDF generation and authenticated file retrieval are available through the application.
+
+### Account, appearance, and privacy controls
+
+The application includes email-based account access and supported identity-provider sign-in, account settings, dark/light appearance, conversation management, session controls, usage information, data export, and account deletion controls.
+
+The interface includes responsive glass-style surfaces and an optional dark presentation. Appearance and animation preferences should not interfere with reduced-motion accessibility settings.
+
+## How it works
 
 ```mermaid
 flowchart LR
-  U[Browser workspace] -->|HTTPS / JSON| S[Java ChatServer]
-  S --> A[Authentication and session services]
-  S --> G[Gemini client]
-  G --> T[Allow-listed tool registry]
-  T --> W[Web research]
-  T --> C[Calculator and unit conversion]
-  T --> I[Optional image generation]
-  S --> D[(MongoDB)]
-  S --> P[PlantUML workspace and renderer]
-  S --> F[PDF generation and file storage]
+    B[Browser workspace] -->|HTTPS / JSON| API[Java API]
+    API --> AUTH[Authentication and sessions]
+    API --> AI[Gemini client]
+    AI <--> TOOLS[Allow-listed tools]
+    TOOLS --> WEB[Web research]
+    TOOLS --> CALC[Calculator]
+    API --> UML[PlantUML workspace]
+    API --> FILES[Image and PDF workflows]
+    API --> DB[(MongoDB)]
 ```
 
 ### Request lifecycle
 
-1. The browser sends the current prompt, bounded recent history and supported attachments to the Java API.
-2. The server validates the request, checks the authenticated session and applies request/domain safeguards.
-3. The Gemini client receives the prompt, curated knowledge and allow-listed function declarations.
-4. When a tool is needed, the server validates and executes it, then returns bounded tool results to Gemini.
-5. The response and eligible metadata are persisted to the owner-scoped conversation store and returned to the browser.
-
-### Repository layout
-
-| Path | Responsibility |
-|---|---|
-| `backend/` | Java API, Gemini integration, authentication, tools, storage, PlantUML and PDF services. |
-| `frontend/` | Static browser application, workspace UI, styles and legal pages. |
-| `knowledge/` | Curated UML, OOP, software engineering, programming and learning context. |
-| `docs/` | Architecture, security, product decisions and implementation notes. |
-| `examples/` | Editable PlantUML learning examples. |
-| `workspace/` | Runtime UML artifacts; keep generated/private data out of source control. |
+1. The browser submits a prompt, bounded conversation context, and supported attachments.
+2. The Java server validates the request, checks the authenticated session, and applies request limits and safeguards.
+3. The Gemini client receives the prompt and relevant curated knowledge.
+4. If a tool is needed, the server validates the requested tool against its allow-list and executes it within the application's limits.
+5. The response and eligible conversation metadata are returned to the browser and persisted to the configured conversation store.
 
 ## Technology
 
-- **Backend:** Java 17, Maven, built-in HTTP server and MongoDB integration.
-- **AI:** Google Gemini API with bounded function calling.
-- **Frontend:** HTML, CSS and vanilla JavaScript; no frontend framework build step.
-- **Diagrams:** PlantUML source validation, rendering and export.
-- **Deployment:** Docker on Render, automatically deployed from `main`.
-- **Quality gate:** Java compile and tests, JavaScript syntax checks, and sign-in startup smoke tests.
+| Layer | Implementation |
+|---|---|
+| Backend | Java 17, Maven, built-in Java HTTP server |
+| AI | Google Gemini API with bounded function calling |
+| Frontend | HTML, CSS, and vanilla JavaScript |
+| Diagrams | PlantUML source workflows |
+| Data | MongoDB integration for persistent application data |
+| Voice | Browser MediaRecorder with authenticated server-side transcription |
+| Visual effects | WebGL2 with accessibility fallbacks |
+| Deployment | Docker on Render, deployed from `main` |
+| Quality checks | Maven verification, Java tests, JavaScript checks, and sign-in startup smoke test |
 
-## Local development
+## Run locally
 
 ### Requirements
 
 - Java 17
 - Maven
-- Node.js (for the frontend syntax/startup checks)
-- MongoDB connection and a Google Gemini API key
+- Node.js (for frontend checks)
+- A Google Gemini API key
+- MongoDB connection details when using persistent database features
 
 ### Setup
 
-1. Clone the repository.
-2. Copy `.env.example` to `.env`.
-3. Configure at least `GEMINI_API_KEY` and the required database settings.
-4. Build and test:
+1. Clone the repository:
+
+   ```bash
+   git clone https://github.com/Primesupa/Ai-Agent.git
+   cd Ai-Agent
+   ```
+
+2. Copy the example environment file:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+3. Add your own `GEMINI_API_KEY` and configure the database and any optional integrations you intend to use. Keep real credentials in your local environment only.
+
+4. Build and run the verification suite:
 
    ```bash
    mvn --batch-mode -f backend/pom.xml clean verify
@@ -109,39 +171,74 @@ flowchart LR
 
 6. Open [http://localhost:8080](http://localhost:8080).
 
-Optional integrations are disabled unless their server-side environment variables are configured. See `.env.example` and the feature notes below.
+The Dockerfile and Render configuration define the production container workflow. Optional integrations remain unavailable until their server-side settings are configured.
 
 ## Configuration
 
-- `GEMINI_API_KEY` — required for Gemini-backed assistant responses.
-- `TAVILY_API_KEY` — enables authenticated web research; availability also depends on the provider.
-- `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` — enable optional image generation.
-- `IMAGE_DAILY_CAP` — application-level image-generation safety cap.
+| Variable | Purpose |
+|---|---|
+| `GEMINI_API_KEY` | Required for Gemini-backed assistant responses. |
+| `GEMINI_MODEL` | Optional model override; defaults to the model configured by the application. |
+| `MONGODB_URI` | Optional MongoDB connection string for persistent storage. |
+| `MONGODB_DATABASE` | MongoDB database name. |
+| `TAVILY_API_KEY` | Optional web research integration. |
+| `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` | Optional image-generation integration; both are required. |
+| `IMAGE_DAILY_CAP` | Application-level image-generation cap. |
+| `PORT` | HTTP port; defaults to the application configuration. |
+| `WORKSPACE_DIR` | Runtime workspace directory. |
 
-Keep all credentials in server-side environment variables. Never add real secrets to the repository, browser bundle, README or CI logs.
+See [`.env.example`](.env.example) for the complete list. Never commit real API keys, OAuth secrets, database credentials, session tokens, or private user data.
 
-## Security and privacy
+## Security principles
 
-- Authenticated conversations and generated files are scoped to their owner.
-- Tool execution is allow-listed and bounded; arbitrary shell execution is not exposed.
-- Generated artifacts must remain inside the configured workspace or owner-scoped storage.
-- Provider credentials stay on the server.
-- Review the [Privacy Policy](https://uml-studio-6lko.onrender.com/privacy) and [Terms of Service](https://uml-studio-6lko.onrender.com/terms) for the current application disclosures.
+- Provider credentials remain on the server and are not exposed in the browser bundle.
+- Authenticated routes apply session and request-origin protections.
+- Tool execution is allow-listed and bounded; arbitrary shell execution is not exposed to the assistant.
+- Audio and transcript content are not intentionally written to application logs or retained as user files by the dictation flow.
+- Generated files and account data must remain scoped to the authenticated owner.
+- AI-generated answers, diagrams, citations, code, and documents require human review.
 
-## Important limitations
+Read the [Privacy Policy](https://uml-studio-6lko.onrender.com/privacy) and [Terms of Service](https://uml-studio-6lko.onrender.com/terms) for the application's current disclosures.
 
-Primesupa is an application powered by Gemini; it is not a separately trained or fine-tuned foundation model. Curated knowledge and system instructions improve consistency but cannot guarantee correctness. AI-generated diagrams, code, citations, calculations and documents must be reviewed before use.
+## Known boundaries
 
-Provider availability, free-tier quotas, model context limits and external service policies can change. Optional integrations remain unavailable when their server-side configuration is missing. The Image Studio editor and KaTeX stylesheet currently load from their documented upstream hosts and require an internet connection.
+- Voice transcription currently uses periodic rolling previews; it is not true continuous streaming.
+- Rolling previews pause after 60 seconds, while final recording is limited to 90 seconds.
+- Voice transcription is online and provider-dependent; offline desktop inference is not part of the current web application.
+- AI output can be incomplete or incorrect. Verify important technical, academic, and professional work.
+- Optional provider features depend on account configuration, quotas, availability, and provider terms.
+- The Image Studio editor and KaTeX stylesheet load from their documented upstream hosts and require an internet connection.
 
-## Contributing and release process
+## Repository map
 
-- Production changes are made directly on `main` using forward-only commits.
-- Do not amend commits, force-push or deploy an unverified partial change.
-- Before pushing, inspect the current workflow and latest CI logs.
-- The required GitHub Actions gate runs frontend syntax checks, the sign-in startup smoke test and the complete Maven verification suite.
-- Render deploys from `main` after the configured checks pass.
+| Path | Purpose |
+|---|---|
+| `backend/` | Java API, authentication, Gemini integration, tools, storage, transcription, PlantUML, and PDF services. |
+| `frontend/` | Browser application, UI, themes, dictation, orb, editor, and legal pages. |
+| `knowledge/` | Curated UML, OOP, software engineering, programming, and learning material. |
+| `docs/` | Architecture, security, product decisions, implementation notes, and screenshots. |
+| `examples/` | UML and PlantUML learning examples. |
+| `workspace/` | Runtime UML artifacts; keep private/generated data out of source control. |
+
+## Contributing and release workflow
+
+- Production work is made on `main` with forward-only commits.
+- Do not amend commits, force-push, or deploy an unverified partial change.
+- Run and inspect the required checks before pushing.
+- The required CI gate covers Maven verification, Java tests, JavaScript checks, and the existing sign-in startup smoke test.
+- Browser screenshot/visual tests are not part of the blocking CI gate.
+- Render automatically deploys from `main` after the configured checks pass.
 
 ## License
 
-No open-source license is currently declared. Unless a license is added by the repository owner, the source remains subject to applicable copyright law and is not automatically licensed for reuse.
+No open-source license is currently declared. Unless the repository owner adds a license, the source remains subject to applicable copyright law and is not automatically licensed for reuse.
+
+---
+
+<div align="center">
+
+**Primesupa** · A Fleurbyte project
+
+[Launch the workspace](https://uml-studio-6lko.onrender.com)
+
+</div>
