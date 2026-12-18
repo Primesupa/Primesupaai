@@ -45,8 +45,7 @@ final class ShapeSketchService {
 
     synchronized ObjectNode sketch(String rawPrompt) {
         String prompt = normalizePrompt(rawPrompt);
-        if (prompt == null || generator == null) return null;
-        if (Boolean.TRUE.equals(degraded.get())) { System.out.println("SKETCH_COOLDOWN"); return null; }
+        if (prompt == null || generator == null || Boolean.TRUE.equals(degraded.get())) return null;
         long now = clock.getAsLong();
         String key;
         try { key = sha256(prompt); } catch (Exception unavailable) { return null; }
@@ -57,19 +56,13 @@ final class ShapeSketchService {
         }
         try {
             String output = generator.generate(prompt);
-            if (output == null || output.isBlank()) { System.out.println("SKETCH_PARSE"); return null; }
-            JsonNode parsed = parseFirstObject(output);
-            if (parsed == null) { System.out.println("SKETCH_PARSE"); return null; }
-            ObjectNode validated = validateSpec(parsed);
-            if (validated == null) { System.out.println("SKETCH_INVALID"); return null; }
-            System.out.println("SKETCH_OK");
+            ObjectNode validated = validateSpec(output);
+            if (validated == null) return null;
             cache.put(key, new Entry(validated.deepCopy(), now + CACHE_TTL_MILLIS));
             while (cache.size() > CACHE_CAPACITY) cache.remove(cache.keySet().iterator().next());
             return validated;
-        } catch (HttpTimeoutException | java.util.concurrent.TimeoutException timeout) {
-            System.out.println("SKETCH_TIMEOUT"); return null;
         } catch (Exception ignored) {
-            System.out.println("SKETCH_INVALID"); return null;
+            return null;
         }
     }
 
@@ -83,13 +76,8 @@ final class ShapeSketchService {
     static ObjectNode validateSpec(String output) {
         if (output == null || output.isBlank()) return null;
         try {
-            return validateSpec(parseFirstObject(output));
-        } catch (Exception invalid) { return null; }
-    }
-
-    private static ObjectNode validateSpec(JsonNode root) {
-        try {
-            if (root == null || !root.isObject() || !root.path("label").isTextual() || !root.path("primitives").isArray()) return null;
+            JsonNode root = JSON.readTree(output);
+            if (root == null || !root.isObject() || !root.path("primitives").isArray()) return null;
             JsonNode input = root.path("primitives");
             if (input.size() > MAX_PRIMITIVES) return null;
             String label = plainLabel(root.path("label").asText(""));
@@ -102,7 +90,6 @@ final class ShapeSketchService {
                 double[] pos = vector(primitive.path("pos"), -1.2, 1.2);
                 double[] size = vector(primitive.path("size"), 0.02, 2.0);
                 double[] rot = vector(primitive.path("rot"), -6.3, 6.3);
-                if (!primitive.path("color").isTextual()) return null;
                 String color = primitive.path("color").asText("");
                 if (pos == null || size == null || rot == null || !COLOR.matcher(color).matches()) return null;
                 ObjectNode safe = primitives.addObject().put("type", type).put("color", color);
@@ -114,28 +101,6 @@ final class ShapeSketchService {
         } catch (Exception invalid) { return null; }
     }
 
-    private static JsonNode parseFirstObject(String output) {
-        if (output == null || output.isBlank()) return null;
-        String text = output.strip();
-        text = text.replaceFirst("^\\s*```(?:json)?\\s*", "").replaceFirst("\\s*```\\s*$", "").strip();
-        int start = text.indexOf(123); if (start < 0) return null;
-        boolean quoted = false, escaped = false; int depth = 0;
-        for (int i = start; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (quoted) {
-                if (escaped) escaped = false;
-                else if (c == 92) escaped = true;
-                else if (c == 34) quoted = false;
-                continue;
-            }
-            if (c == 34) quoted = true;
-            else if (c == 123) depth++;
-            else if (c == 125 && --depth == 0) {
-                try { return JSON.readTree(text.substring(start, i + 1)); } catch (Exception invalid) { return null; }
-            }
-        }
-        return null;
-    }
     private static String plainLabel(String raw) {
         String clean = SCRIPT.matcher(raw == null ? "" : raw).replaceAll("");
         clean = TAG.matcher(clean).replaceAll("");
