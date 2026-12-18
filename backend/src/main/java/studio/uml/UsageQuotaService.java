@@ -12,7 +12,7 @@ import java.util.UUID;
  * A reservation is charged only after commit. Uncommitted reservations are leased for five minutes.
  */
 public final class UsageQuotaService {
-    public enum Kind { IMAGE, PDF, PDF_UPLOAD, TRANSCRIBE, SUPPORT }
+    public enum Kind { IMAGE, PDF, PDF_UPLOAD, TRANSCRIBE, TRANSCRIBE_LIVE, SUPPORT }
 
     public record Reservation(String reservationId, Kind kind, String ownerId) {
         public Reservation {
@@ -47,7 +47,7 @@ public final class UsageQuotaService {
     /**
      * Reserves capacity in persistent storage. The store performs the conditional atomic update.
      * IMAGE uses a rolling hour and UTC calendar day; PDF uses rolling one-hour and 24-hour windows.
-     * PDF_UPLOAD and TRANSCRIBE use the existing rolling one-minute limits (10 and 20).
+     * PDF_UPLOAD, TRANSCRIBE and TRANSCRIBE_LIVE use separate rolling one-minute limits.
      */
     public Reservation reserve(Kind kind, String ownerId, int hourlyLimit, int dailyLimit,
                                int globalDailyCap) {
@@ -103,6 +103,7 @@ public final class UsageQuotaService {
             case PDF -> "PDF limit reached: up to 10 successful PDFs per hour and 30 per day.";
             case PDF_UPLOAD -> "PDF upload limit reached. Please wait a minute and try again.";
             case TRANSCRIBE -> "Voice transcription is limited to 20 requests per minute. Please wait and retry.";
+            case TRANSCRIBE_LIVE -> "Live voice preview is limited to 40 requests per minute. Please wait and retry.";
             case SUPPORT -> "You’ve reached the support request limit. Please wait before sending another request.";
         };
     }

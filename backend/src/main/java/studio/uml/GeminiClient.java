@@ -361,9 +361,20 @@ public final class GeminiClient {
             .header("x-goog-api-key", key)
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
-        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw providerError(response.statusCode(), response.body());
+        HttpResponse<String> response = null;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() >= 200 && response.statusCode() < 300) break;
+            ProviderException failure = providerError(response.statusCode(), response.body());
+            if (attempt == 0 && failure.retryable()) {
+                try { Thread.sleep(150L); }
+                catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw interrupted;
+                }
+                continue;
+            }
+            throw failure;
         }
         JsonNode candidate = JSON.readTree(response.body()).path("candidates").path(0).path("content");
         if (!candidate.isObject() || !candidate.path("parts").isArray()) {

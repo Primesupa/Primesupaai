@@ -28,6 +28,7 @@ public final class ChatServer {
     static final int MAX_PDF_PAGES = 20;
     static final int MAX_TRANSCRIPTION_BYTES = 2 * 1024 * 1024;
     static final long MAX_TRANSCRIPTION_DURATION_MS = 60_000L;
+    static final long MAX_LIVE_TRANSCRIPTION_DURATION_MS = 90_000L;
     private static final java.util.Set<String> CHAT_IMAGE_MIMES = java.util.Set.of("image/png", "image/jpeg", "image/webp", "image/gif");
     private static final java.util.Set<String> CHAT_TEXT_EXTENSIONS = java.util.Set.of("txt","md","json","csv","xml","html","css","js","jsx","ts","tsx","java","py","sql","yml","yaml","toml","log","properties","sh","c","h","cpp","cs","go","rs","php","rb");
     private static final String SYSTEM_PROMPT = """
@@ -650,7 +651,7 @@ public final class ChatServer {
                     .put("activeSessions", details.getLong("activeSessions"));
                 ObjectNode quotaOutput = out.putObject("quotas");
                 org.bson.Document quotaDocs = details.get("quotas", org.bson.Document.class);
-                for (String kind : java.util.List.of("image", "pdf", "pdf_upload", "transcribe")) {
+                for (String kind : java.util.List.of("image", "pdf", "pdf_upload", "transcribe", "transcribe_live")) {
                     org.bson.Document q = quotaDocs.get(kind, org.bson.Document.class);
                     quotaOutput.putObject(kind).put("windowLimit", q.getInteger("windowLimit"))
                         .put("dailyLimit", q.getInteger("dailyLimit")).put("windowMinutes", q.getInteger("windowMinutes"))
@@ -682,7 +683,7 @@ public final class ChatServer {
                     String kind = input.path("kind").asText("");
                     JsonNode windowNode = input.path("windowLimit");
                     JsonNode dailyNode = input.path("dailyLimit");
-                    if (!java.util.Set.of("image", "pdf", "pdf_upload", "transcribe").contains(kind)
+                    if (!java.util.Set.of("image", "pdf", "pdf_upload", "transcribe", "transcribe_live").contains(kind)
                         || !windowNode.isIntegralNumber() || !dailyNode.isIntegralNumber()
                         || windowNode.asInt() < 1 || windowNode.asInt() > 500
                         || dailyNode.asInt() < 0 || dailyNode.asInt() > 5000) {
@@ -2132,16 +2133,22 @@ public final class ChatServer {
             if (!java.util.Set.of("audio/webm", "audio/ogg", "audio/m4a").contains(mimeType)) {
                 sendError(x, 415, "Use a WebM, Ogg or M4A audio recording."); return;
             }
+            boolean live = isLiveTranscriptionRequest(x.getRequestURI().getRawQuery());
             long duration;
             try { duration = Long.parseLong(x.getRequestHeaders().getFirst("X-Audio-Duration-Ms")); }
             catch (Exception invalidDuration) { duration = -1; }
-            if (duration <= 0 || duration > MAX_TRANSCRIPTION_DURATION_MS) {
-                sendError(x, 413, "Recordings must be 60 seconds or shorter."); return;
+            long maximumDuration = live ? MAX_LIVE_TRANSCRIPTION_DURATION_MS : MAX_TRANSCRIPTION_DURATION_MS;
+            if (duration <= 0 || duration > maximumDuration) {
+                sendError(x, 413, live ? "Live audio previews must be 90 seconds or shorter."
+                    : "Recordings must be 60 seconds or shorter."); return;
             }
-            reservation = quotas.reserve(UsageQuotaService.Kind.TRANSCRIBE,user.id(),20,0,0);
+            reservation = live
+                ? quotas.reserve(UsageQuotaService.Kind.TRANSCRIBE_LIVE,user.id(),40,0,0)
+                : quotas.reserve(UsageQuotaService.Kind.TRANSCRIBE,user.id(),20,0,0);
             byte[] audio = x.getRequestBody().readNBytes(MAX_TRANSCRIPTION_BYTES + 1);
-            if (!validTranscriptionAudio(audio, mimeType, duration)) {
-                sendError(x, 413, "Audio must be non-empty, no larger than 2 MB, and at most 60 seconds."); return;
+            if (!validTranscriptionAudio(audio, mimeType, duration, maximumDuration)) {
+                sendError(x, 413, live ? "Audio must be non-empty, no larger than 2 MB, and at most 90 seconds."
+                    : "Audio must be non-empty, no larger than 2 MB, and at most 60 seconds."); return;
             }
             String transcript = llm.transcribeAudio(audio, mimeType);
             quotas.commit(reservation);
@@ -2172,9 +2179,19 @@ public final class ChatServer {
     }
 
     static boolean validTranscriptionAudio(byte[] audio, String mimeType, long durationMs) {
+        return validTranscriptionAudio(audio, mimeType, durationMs, MAX_TRANSCRIPTION_DURATION_MS);
+    }
+
+    static boolean validTranscriptionAudio(byte[] audio, String mimeType, long durationMs, long maximumDurationMs) {
         return audio != null && audio.length > 0 && audio.length <= MAX_TRANSCRIPTION_BYTES
             && java.util.Set.of("audio/webm", "audio/ogg", "audio/m4a").contains(mimeType)
-            && durationMs > 0 && durationMs <= MAX_TRANSCRIPTION_DURATION_MS;
+            && durationMs > 0 && durationMs <= maximumDurationMs;
+    }
+
+    static boolean isLiveTranscriptionRequest(String rawQuery) {
+        if (rawQuery == null || rawQuery.isBlank()) return false;
+        for (String part : rawQuery.split("&")) if ("live=1".equals(part)) return true;
+        return false;
     }
 
     private static String currentMessageIdForTitle(JsonNode input) {

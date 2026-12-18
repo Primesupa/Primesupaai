@@ -836,10 +836,10 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
         long dayStart = instant.atZone(java.time.ZoneOffset.UTC).toLocalDate()
             .atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
         Document quotas = new Document();
-        for (String kind : java.util.List.of("image", "pdf", "pdf_upload", "transcribe")) {
-            int windowDefault = "image".equals(kind) ? 5 : "pdf".equals(kind) ? 10 : "pdf_upload".equals(kind) ? 10 : 20;
+        for (String kind : java.util.List.of("image", "pdf", "pdf_upload", "transcribe", "transcribe_live")) {
+            int windowDefault = "image".equals(kind) ? 5 : "pdf".equals(kind) ? 10 : "pdf_upload".equals(kind) ? 10 : "transcribe_live".equals(kind) ? 40 : 20;
             int dailyDefault = "image".equals(kind) ? 15 : "pdf".equals(kind) ? 30 : 0;
-            int windowMinutes = ("pdf_upload".equals(kind) || "transcribe".equals(kind)) ? 1 : 60;
+            int windowMinutes = ("pdf_upload".equals(kind) || "transcribe".equals(kind) || "transcribe_live".equals(kind)) ? 1 : 60;
             Document overrides = user.get("quotaOverrides", Document.class);
             Document override = overrides == null ? null : overrides.get(kind, Document.class);
             int windowLimit = override != null && override.get("windowLimit") instanceof Number n
@@ -963,7 +963,7 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
         String globalId = kindName + ":global";
         java.util.Date now = new java.util.Date(nowMillis);
         java.util.Date leaseExpiry = new java.util.Date(nowMillis + 5L * 60L * 1000L);
-        long shortWindow = (kind == UsageQuotaService.Kind.PDF_UPLOAD || kind == UsageQuotaService.Kind.TRANSCRIBE)
+        long shortWindow = (kind == UsageQuotaService.Kind.PDF_UPLOAD || kind == UsageQuotaService.Kind.TRANSCRIBE || kind == UsageQuotaService.Kind.TRANSCRIBE_LIVE)
             ? 60_000L : 3_600_000L;
         long hourCutoff = nowMillis - shortWindow;
         long dayCutoff = kind == UsageQuotaService.Kind.IMAGE

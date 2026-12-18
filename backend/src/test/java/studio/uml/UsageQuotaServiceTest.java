@@ -26,7 +26,7 @@ class UsageQuotaServiceTest {
                 String owner, int hourly, int daily, int global, long now) {
             if (unavailable) throw new IllegalStateException("MongoDB unavailable");
             prune(now);
-            long shortWindow = kind == UsageQuotaService.Kind.PDF_UPLOAD || kind == UsageQuotaService.Kind.TRANSCRIBE
+            long shortWindow = kind == UsageQuotaService.Kind.PDF_UPLOAD || kind == UsageQuotaService.Kind.TRANSCRIBE || kind == UsageQuotaService.Kind.TRANSCRIBE_LIVE
                 ? 60_000L : 3_600_000L;
             long dayStart = kind == UsageQuotaService.Kind.IMAGE ? midnight(now) : now - 86_400_000L;
             long ownerShort = events.values().stream().filter(e -> e.kind()==kind && e.owner().equals(owner)

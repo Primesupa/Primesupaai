@@ -471,4 +471,37 @@ class GeminiClientTest {
         assertTrue(budget.consume());
         assertFalse(budget.consume());
     }
+    @Test
+    void retriesTranscriptionOnceOn429Or5xxWithoutLoggingAudioOrTranscript() throws Exception {
+        for (int failureStatus : List.of(429, 503)) {
+            HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            AtomicInteger calls = new AtomicInteger();
+            List<String> requests = new CopyOnWriteArrayList<>();
+            server.createContext("/v1beta/models/gemini-test:generateContent", exchange -> {
+                requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+                int call = calls.incrementAndGet();
+                byte[] body = call == 1
+                    ? "{\"error\":{\"message\":\"temporary upstream issue\"}}".getBytes(StandardCharsets.UTF_8)
+                    : "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Bonjour\"}]}}]}".getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(call == 1 ? failureStatus : 200, body.length);
+                exchange.getResponseBody().write(body); exchange.close();
+            });
+            server.start();
+            try {
+                String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/models/";
+                GeminiClient client = new GeminiClient("test-key", "gemini-test", HttpClient.newHttpClient(), endpoint);
+                java.io.ByteArrayOutputStream captured = new java.io.ByteArrayOutputStream();
+                java.io.PrintStream originalOut = System.out, originalErr = System.err;
+                try (java.io.PrintStream sink = new java.io.PrintStream(captured)) {
+                    System.setOut(sink); System.setErr(sink);
+                    assertEquals("Bonjour", client.transcribeAudio(new byte[] {1,2,3}, "audio/webm"));
+                } finally { System.setOut(originalOut); System.setErr(originalErr); }
+                assertEquals(2, calls.get());
+                assertEquals(requests.get(0), requests.get(1));
+                assertFalse(captured.toString(StandardCharsets.UTF_8).contains("Bonjour"));
+                assertFalse(captured.toString(StandardCharsets.UTF_8).contains("AQID"));
+            } finally { server.stop(0); }
+        }
+    }
+
 }

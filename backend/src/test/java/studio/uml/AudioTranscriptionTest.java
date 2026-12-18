@@ -43,6 +43,19 @@ class AudioTranscriptionTest {
     }
 
     @Test
+    void liveAudioAllowsNinetySecondsButFinalAudioKeepsTheSixtySecondLimit() {
+        assertTrue(ChatServer.validTranscriptionAudio(new byte[] {1}, "audio/webm", 90_000,
+            ChatServer.MAX_LIVE_TRANSCRIPTION_DURATION_MS));
+        assertFalse(ChatServer.validTranscriptionAudio(new byte[] {1}, "audio/webm", 90_001,
+            ChatServer.MAX_LIVE_TRANSCRIPTION_DURATION_MS));
+        assertFalse(ChatServer.validTranscriptionAudio(new byte[] {1}, "audio/webm", 60_001));
+        assertTrue(ChatServer.isLiveTranscriptionRequest("live=1"));
+        assertTrue(ChatServer.isLiveTranscriptionRequest("x=1&live=1"));
+        assertFalse(ChatServer.isLiveTranscriptionRequest("live=true"));
+        assertFalse(ChatServer.isLiveTranscriptionRequest("notlive=1"));
+    }
+
+    @Test
     void limitsEachUserToTwentyTranscriptionsPerMinute() {
         String user = "transcription-test-" + java.util.UUID.randomUUID();
         long now = 1_000_000L;
@@ -55,5 +68,21 @@ class AudioTranscriptionTest {
         UsageQuotaService nextMinute=new UsageQuotaService(store,java.time.Clock.fixed(
             java.time.Instant.ofEpochMilli(now+60_100),java.time.ZoneOffset.UTC));
         assertDoesNotThrow(()->nextMinute.reserve(UsageQuotaService.Kind.TRANSCRIBE,user,20,0,0));
+    }
+
+    @Test
+    void liveQuotaIsIndependentAndAllowsFortyRequestsPerMinute() {
+        String user = "live-transcription-test-" + java.util.UUID.randomUUID();
+        long now = 1_000_000L;
+        TestUsageQuotaStore store = new TestUsageQuotaStore();
+        UsageQuotaService quota = new UsageQuotaService(store, java.time.Clock.fixed(
+            java.time.Instant.ofEpochMilli(now), java.time.ZoneOffset.UTC));
+        for (int i = 0; i < 20; i++) quota.reserve(UsageQuotaService.Kind.TRANSCRIBE,user,20,0,0);
+        for (int i = 0; i < 40; i++) quota.reserve(UsageQuotaService.Kind.TRANSCRIBE_LIVE,user,40,0,0);
+        assertThrows(UsageQuotaService.QuotaExceededException.class,
+            () -> quota.reserve(UsageQuotaService.Kind.TRANSCRIBE_LIVE,user,40,0,0));
+        assertTrue(UsageQuotaService.quotaMessage(UsageQuotaService.Kind.TRANSCRIBE_LIVE).contains("40 requests per minute"));
+        assertThrows(UsageQuotaService.QuotaExceededException.class,
+            () -> quota.reserve(UsageQuotaService.Kind.TRANSCRIBE,user,20,0,0));
     }
 }

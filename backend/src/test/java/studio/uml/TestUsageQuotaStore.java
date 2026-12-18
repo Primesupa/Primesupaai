@@ -13,7 +13,7 @@ final class TestUsageQuotaStore implements UsageQuotaService.Store {
             int shortLimit,int dailyLimit,int globalLimit,long now) {
         events.entrySet().removeIf(e->(!e.getValue().committed()&&e.getValue().leaseUntil()<=now)
             ||(e.getValue().committed()&&now-e.getValue().createdAt()>172_800_000L));
-        long shortWindow=(kind==UsageQuotaService.Kind.PDF_UPLOAD||kind==UsageQuotaService.Kind.TRANSCRIBE)?60_000L:3_600_000L;
+        long shortWindow=(kind==UsageQuotaService.Kind.PDF_UPLOAD||kind==UsageQuotaService.Kind.TRANSCRIBE||kind==UsageQuotaService.Kind.TRANSCRIBE_LIVE)?60_000L:3_600_000L;
         long dayStart=kind==UsageQuotaService.Kind.IMAGE?midnight(now):now-86_400_000L;
         long shortCount=events.values().stream().filter(e->e.kind()==kind&&e.owner().equals(owner)
             &&e.createdAt()>=now-shortWindow&&active(e,now)).count();
