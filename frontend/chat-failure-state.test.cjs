@@ -17,21 +17,33 @@ test("failure state retries the same payload and reuses the existing user bubble
  assert.deepEqual(failure.beginRetry(),first,"a later retry after another failure keeps the same request payload");
 });
 
-test("orb failure and spacer cleanup complete before the error card is rendered",async()=>{
+test("orb fade completes and spacer collapse starts before the error card is rendered",async()=>{
  const order=[];
- let spacerPresent=true,cardPresent=false;
+ let orbFadeFinished=false,collapseStarted=false,cardPresent=false;
  await state.failThenRender(async()=>{
   order.push("orb-fade");
   await Promise.resolve();
-  spacerPresent=false;
-  order.push("spacer-removed");
+  orbFadeFinished=true;
+  collapseStarted=true;
+  order.push("spacer-collapse-start");
  },()=>{
-  assert.equal(spacerPresent,false);
+  assert.equal(orbFadeFinished,true);
+  assert.equal(collapseStarted,true);
   cardPresent=true;
   order.push("error-card");
  });
- assert.deepEqual(order,["orb-fade","spacer-removed","error-card"]);
+ assert.deepEqual(order,["orb-fade","spacer-collapse-start","error-card"]);
  assert.equal(cardPresent,true);
+ const app=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
+ const fail=app.slice(app.indexOf("function failThinkingOrb"),app.indexOf("function refreshThinkingOrbPreference"));
+ assert.match(fail,/setMorph\(0\)/);
+ assert.match(fail,/setPulse\(0\)/);
+ assert.match(fail,/\(timestamp-started\)\/400/);
+ const collapse=app.slice(app.indexOf("function collapseOrbSpacer"),app.indexOf("function stopThinkingOrb"));
+ assert.match(collapse,/spacer\.style\.height="0px"/);
+ assert.match(collapse,/window\.setTimeout/);
+ assert.match(collapse,/spacer\.nextElementSibling\|\|spacer\.previousElementSibling/);
+ assert.match(collapse,/if\(!activeOrbManualScroll/);
 });
 
 test("chat submit reuses the same user and pending message slots on retry",()=>{
@@ -67,4 +79,14 @@ test("cancelled image preloads and expired sessions cannot leave an empty pendin
  const app=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
  assert.match(app,/stopThinkingOrb\(\{reason:"cancel"\}\); pending\.remove\(\)/);
  assert.match(app,/await failThinkingOrb\(\);\s*pending\.remove\(\);\s*pendingAttachments/);
+});
+
+
+test("error-card and service-banner styles are served with a fresh stylesheet cache key",()=>{
+ const html=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
+ const css=fs.readFileSync(path.join(__dirname,"styles.css"),"utf8");
+ assert.match(html,/styles\.css\?v=20261218-chat-failure-6/);
+ assert.ok(css.includes(".message-error-card{"));
+ assert.ok(css.includes(".message-error-actions{"));
+ assert.ok(css.includes(".service-status-banner #serviceStatusRetry{"));
 });
