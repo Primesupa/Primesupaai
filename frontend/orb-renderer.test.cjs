@@ -227,3 +227,52 @@ test("spacer scroll compensation never clamps a negative target and arrival keep
  assert.match(app,/if\(nextScrollTop>=0\)messages\.scrollTop=nextScrollTop/);
  assert.match(app,/activeOrbPendingHeader=pending/);
 });
+
+test("shape morph controller samples raw targets and uses the sphere shared shuffle",async()=>{
+ const {createShapeMorphController}=require("./orb.js");
+ const shapes=require("./orb-shapes.js");
+ const calls=[];
+ const renderer={available:true,pointCount:32,setTargets:(p,c)=>calls.push(["targets",p.length,c.length]),
+  setMorph:v=>calls.push(["morph",v]),setDissolve:v=>calls.push(["dissolve",v]),
+  setRotationSpeed:v=>calls.push(["speed",v])};
+ let time=0,queue=[],next=0;
+ const controller=createShapeMorphController(renderer,shapes,{seed:7,now:()=>time,
+  requestAnimationFrame:cb=>{queue.push({id:++next,cb});return next;},
+  cancelAnimationFrame:id=>{queue=queue.filter(item=>item.id!==id);}});
+ const pending=controller.morphToSketch({label:"Temple",primitives:[{type:"box",pos:[0,0,0],size:[1,1,1],rot:[0,0,0],color:"#D45A2A"}]});
+ while(queue.length){const item=queue.shift();time+=200;item.cb(time);}
+ assert.equal(await pending,true);
+ assert.deepEqual(calls[0],["targets",96,96]);
+ assert.ok(calls.some(call=>call[0]==="morph"&&call[1]===1));
+ assert.ok(calls.some(call=>call[0]==="speed"&&call[1]===.18));
+});
+test("shape morph controller relaxes over 600ms and dissolves over 700ms",async()=>{
+ const {createShapeMorphController}=require("./orb.js");
+ const shapes=require("./orb-shapes.js");
+ const calls=[];const renderer={available:true,pointCount:16,setTargets(){},setMorph:v=>calls.push(["m",v]),
+  setDissolve:v=>calls.push(["d",v]),setRotationSpeed(){}};
+ let time=0,queue=[],id=0;
+ const controller=createShapeMorphController(renderer,shapes,{now:()=>time,
+  requestAnimationFrame:cb=>{queue.push({id:++id,cb});return id;},cancelAnimationFrame:n=>{queue=queue.filter(x=>x.id!==n);}});
+ const run=promise=>{while(queue.length){const item=queue.shift();time+=100;item.cb(time);}return promise;};
+ const sketch={label:"Temple",primitives:[{type:"box",pos:[0,0,0],size:[1,1,1],rot:[0,0,0],color:"#D45A2A"}]};
+ assert.equal(await run(controller.morphToSketch(sketch)),true);
+ assert.equal(await run(controller.relax()),true);
+ assert.ok(calls.some(call=>call[0]==="m"&&call[1]===0));
+ assert.equal(await run(controller.morphToSketch(sketch)),true);
+ assert.equal(await run(controller.reveal()),true);
+ assert.ok(calls.some(call=>call[0]==="d"&&call[1]===1));
+ controller.dispose();
+});
+test("shape morph controller cancellation stops an in-flight morph",async()=>{
+ const {createShapeMorphController}=require("./orb.js");
+ const shapes=require("./orb-shapes.js");
+ const calls=[];const renderer={available:true,pointCount:8,setTargets(){},setMorph:v=>calls.push(v),
+  setDissolve(){},setRotationSpeed(){}};
+ let time=0,queue=[],id=0;
+ const controller=createShapeMorphController(renderer,shapes,{now:()=>time,
+  requestAnimationFrame:cb=>{queue.push({id:++id,cb});return id;},cancelAnimationFrame:n=>{queue=queue.filter(x=>x.id!==n);}});
+ const pending=controller.morphToSketch({label:"Temple",primitives:[{type:"box",pos:[0,0,0],size:[1,1,1],rot:[0,0,0],color:"#D45A2A"}]});
+ const first=queue.shift();time+=250;first.cb(time);controller.cancel();
+ assert.equal(await pending,false);assert.equal(queue.length,0);
+});

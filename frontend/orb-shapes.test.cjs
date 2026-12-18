@@ -36,3 +36,49 @@ test("seeded shuffle keeps primitive-shape target prefixes spatially uniform",()
   assertBalancedPrefix(target,Math.floor(48000*0.60));
   assertBalancedPrefix(target,Math.floor(48000*0.35));
 });
+
+test("preserveOrder returns raw sampled targets for the renderer shared sphere permutation",()=>{
+ const spec={label:"Temple",primitives:[box]};
+ const raw=samplePrimitives(spec,64,123,{preserveOrder:true});
+ const shuffled=samplePrimitives(spec,64,123);
+ assert.notDeepEqual(raw.positions,shuffled.positions);
+ assert.equal(raw.positions.length,shuffled.positions.length);
+});
+test("requestShapeSketch posts same-origin CSRF and validates successful specs",async()=>{
+ const oldFetch=global.fetch,oldWindow=global.window;
+ global.window={primesupaCsrfToken:"test-csrf"};
+ let captured;
+ global.fetch=async(url,options)=>{captured={url,options};return{ok:true,json:async()=>({sketch:{label:"Temple",primitives:[box]}})};};
+ try{
+  const {requestShapeSketch}=require("./orb-shapes.js");
+  const result=await requestShapeSketch("  a   temple ");
+  assert.equal(captured.url,"/api/shape-sketch");
+  assert.equal(captured.options.credentials,"same-origin");
+  assert.equal(captured.options.headers["X-CSRF-Token"],"test-csrf");
+  assert.equal(JSON.parse(captured.options.body).prompt,"a temple");
+  assert.equal(result.label,"Temple");
+ }finally{global.fetch=oldFetch;global.window=oldWindow;}
+});
+test("requestShapeSketch returns null for invalid and overlong requests",async()=>{
+ const oldFetch=global.fetch;let calls=0;
+ global.fetch=async()=>{calls++;return{ok:true,json:async()=>({sketch:{label:"bad",primitives:[{type:"dragon"}]}})};};
+ try{
+  const {requestShapeSketch}=require("./orb-shapes.js");
+  assert.equal(await requestShapeSketch("temple"),null);
+  assert.equal(await requestShapeSketch("x".repeat(501)),null);
+  assert.equal(calls,1);
+ }finally{global.fetch=oldFetch;}
+});
+test("requestShapeSketch aborts after six seconds and returns null",async t=>{
+ t.mock.timers.enable({apis:["setTimeout"]});
+ const oldFetch=global.fetch;
+ global.fetch=(_,options)=>new Promise((resolve,reject)=>{
+  options.signal.addEventListener("abort",()=>reject(new Error("aborted")),{once:true});
+ });
+ try{
+  const {requestShapeSketch}=require("./orb-shapes.js");
+  const pending=requestShapeSketch("temple");
+  t.mock.timers.tick(6000);
+  assert.equal(await pending,null);
+ }finally{global.fetch=oldFetch;t.mock.timers.reset();}
+});

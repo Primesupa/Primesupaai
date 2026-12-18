@@ -110,7 +110,7 @@ test("early sketch cancels its six-second deadline and enters morphing",async t=
  let s=ev(ev(createState(),"START"),"IMAGE_START");
  const cancel=createSketchDeadline(()=>{s=ev(s,"SKETCH_TIMEOUT");});
  s=ev(s,"SKETCH_READY",{sketch:{label:"Temple",primitives:[]}});
- cancel();await t.mock.timers.tickAsync(6000);
+ cancel();await t.mock.timers.tick(6000);
  assert.equal(s.status,"morphing");assert.equal(s.sketchStatus,"ready");
  t.mock.timers.reset();
 });
@@ -118,7 +118,7 @@ test("late sketch after the deadline is ignored and the orb remains a blob",asyn
  t.mock.timers.enable({apis:["setTimeout"]});
  let s=ev(ev(createState(),"START"),"IMAGE_START");
  createSketchDeadline(()=>{s=ev(s,"SKETCH_TIMEOUT");});
- await t.mock.timers.tickAsync(6001);
+ await t.mock.timers.tick(6001);
  s=ev(s,"SKETCH_READY",{sketch:{label:"late",primitives:[]}});
  assert.equal(s.status,"imageStage");assert.equal(s.sketch,null);assert.equal(s.sketchStatus,"unavailable");
  t.mock.timers.reset();
@@ -127,7 +127,7 @@ test("a sketch that never arrives leaves the image stage alive",async t=>{
  t.mock.timers.enable({apis:["setTimeout"]});
  let s=ev(ev(createState(),"START"),"IMAGE_START");
  createSketchDeadline(()=>{s=ev(s,"SKETCH_TIMEOUT");});
- await t.mock.timers.tickAsync(6001);
+ await t.mock.timers.tick(6001);
  assert.equal(s.status,"imageStage");assert.equal(s.sketchStatus,"unavailable");
  t.mock.timers.reset();
 });

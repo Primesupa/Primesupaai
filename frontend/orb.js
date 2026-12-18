@@ -422,7 +422,13 @@ void main() {
       try{
         shapes.validateSpec(sketch);
         const sampled=shapes.samplePrimitives(sketch,renderer.pointCount,seed,{preserveOrder:true});
-        renderer.setTargets(sampled.positions.subarray(0,renderer.pointCount*3),colorArray(sampled.colors));
+        const targetPoints=new Float32Array(renderer.pointCount*3);
+        for(let i=0;i<renderer.pointCount;i++){
+          targetPoints[i*3]=sampled.positions[i*4];
+          targetPoints[i*3+1]=sampled.positions[i*4+1];
+          targetPoints[i*3+2]=sampled.positions[i*4+2];
+        }
+        renderer.setTargets(targetPoints,colorArray(sampled.colors));
       }catch(_){return false;}
       cancelActive();
       morph=0;dissolve=0;
