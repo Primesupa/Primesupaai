@@ -57,6 +57,7 @@ if(authScreen&&window.matchMedia("(hover:hover) and (pointer:fine)").matches&&!w
 const root = document.documentElement;
 const backgroundAnimationStorageKey="primesupa-background-animation";
 let activeOrbRenderer=null;
+let activeOrbUsedForTurn=false;
 let sharedOrbCanvas=null;
 let activeOrbStage=null;
 let activeOrbStatusTimer=0;
@@ -86,6 +87,7 @@ function stopThinkingOrb(){
 }
 function startThinkingOrb(pending){
   stopThinkingOrb();
+  activeOrbUsedForTurn=orbMotionAllowed();
   const stage=document.createElement("div");
   stage.className="orb-stage orb-stage--compact";
   stage.setAttribute("aria-hidden","true");
@@ -1359,7 +1361,7 @@ async function submit(text, attachmentOverride = null) {
     const assistantMark=assistantMessage.querySelector(".assistant-message-mark");
     finishThinkingOrb(assistantMark);
     pending.remove();
-    if (!activeOrbRenderer && !imageGenerationPanel && !data.imageToolCalled && !data.pdfToolCalled) {
+    if (!activeOrbUsedForTurn && !imageGenerationPanel && !data.imageToolCalled && !data.pdfToolCalled) {
       const arrival=window.PrimesupaSpace?.arriveAt(assistantMark);
       arrival?.catch(()=>{});
     }
