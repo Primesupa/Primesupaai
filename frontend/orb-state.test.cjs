@@ -86,10 +86,11 @@ test("branching, deleting the active chat and starting a new chat stop the orb f
 test("spacer lifecycle is connected to active turns and terminal cleanup",()=>{
  const source=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
  const start=source.slice(source.indexOf("function startThinkingOrb"),source.indexOf("function revealAssistantAnswer"));
+ const collapse=source.slice(source.indexOf("function collapseOrbSpacer"),source.indexOf("function stopThinkingOrb"));
  const stop=source.slice(source.indexOf("function stopThinkingOrb"),source.indexOf("function startThinkingOrb"));
  assert.match(start,/createOrbSpacerLifecycle/);
  assert.match(start,/activeOrbSpacerLifecycle\?\.begin\(\)/);
  assert.match(stop,/activeOrbSpacerLifecycle\[terminal\]\(\)/);
  assert.match(stop,/collapseOrbSpacer\(options\.collapseSpacer===false\)/);
- assert.match(stop,/activeOrbSpacerCollapseTimer/);
+ assert.match(collapse,/activeOrbSpacerCollapseTimer/);
 });
