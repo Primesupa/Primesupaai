@@ -534,7 +534,7 @@ class GeminiClientTest {
             assertEquals("OBJECT", schema.path("type").asText());
             assertEquals(18, schema.path("properties").path("primitives").path("maxItems").asInt());
             assertTrue(schema.path("properties").path("primitives").path("items").path("properties").path("type").path("enum").toString().contains("mesh"));
-            assertEquals(64, schema.path("properties").path("vertices").path("maxItems").asInt());
+            assertEquals(64, schema.path("properties").path("primitives").path("items").path("properties").path("vertices").path("maxItems").asInt());
             assertEquals(3, schema.path("properties").path("primitives").path("items").path("properties").path("pos").path("maxItems").asInt());
         } finally { server.stop(0); }
     }
