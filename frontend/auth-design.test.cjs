@@ -220,21 +220,20 @@ test("auth account switch and legal links share a centered footer axis",()=>{
 });
 
 
-test("primary auth action uses a solid neutral surface and accessible states",()=>{
+test("primary auth action uses chromatic liquid glass and accessible states",()=>{
  const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
- const followup=stylesheet.slice(stylesheet.lastIndexOf("Primesupa auth follow-up"));
- assert.match(followup,/background:#f5f5f4;color:#111;box-shadow:0 4px 14px rgba\(0,0,0,.35\)/);
- assert.match(followup,/hover:not\(:disabled\)[\s\S]*?box-shadow:0 6px 18px rgba\(0,0,0,.35\)/);
- assert.match(followup,/\.auth-submit:focus-visible[\s\S]*?outline:2px solid currentColor/);
- assert.match(followup,/\.auth-submit:disabled[\s\S]*?opacity:.45/);
- assert.doesNotMatch(followup,/rgba\(246,130,31|#F6821F/i);
+ assert.match(stylesheet,/Chromatic liquid-glass finish/);
+ assert.match(stylesheet,/\.auth-screen \.auth-actions \.auth-submit[^{}]*\{[^}]*linear-gradient\(112deg/);
+ assert.match(stylesheet,/\.auth-screen \.auth-actions \.auth-submit:before[^{}]*\{[^}]*conic-gradient/);
+ assert.match(stylesheet,/\.auth-submit:focus-visible[\s\S]*?outline:2px solid currentColor/);
+ assert.match(stylesheet,/\.auth-submit:disabled[\s\S]*?opacity:.45/);
+ assert.match(stylesheet,/\.auth-screen \.google-custom-button,.auth-screen \.oauth-provider-button[^{}]*\{[^}]*backdrop-filter:blur/);
+ assert.doesNotMatch(stylesheet,/rgba\(246,130,31|#F6821F/i);
 });
 
 
-test("dark theme primary auth action stays neutral with no orange glow",()=>{
+test("light theme auth controls retain readable text on chromatic surfaces",()=>{
  const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
- const followup=stylesheet.slice(stylesheet.lastIndexOf("Primesupa auth follow-up"));
- assert.match(followup,/data-theme="dark"[\s\S]*?background:#f5f5f4;color:#111/);
- assert.match(followup,/box-shadow:0 4px 14px rgba\(0,0,0,.35\)/);
- assert.doesNotMatch(stylesheet,/box-shadow\s*:[^;}]*rgba\(246,130,31|box-shadow\s*:[^;}]*#F6821F/i);
+ assert.match(stylesheet,/\.auth-screen:is\(:root\[data-theme="light"\] \*\) \.auth-actions \.auth-submit[^{}]*\{[^}]*color:#fff/);
+ assert.match(stylesheet,/\.auth-screen:is\(:root\[data-theme="light"\] \*\) \.google-custom-button[^{}]*\{[^}]*color:#17202d/);
 });

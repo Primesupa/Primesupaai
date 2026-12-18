@@ -18,13 +18,11 @@ test("auth stylesheet contains no important declarations and refresh selectors a
   for(const item of selector.split(","))assert.ok(item.trim().startsWith(".auth-screen"),"unscoped auth selector: "+item.trim());
  }
 });
-test("primary auth button has solid neutral fills and no gradient fill",()=>{
- const blocks=[...refresh.matchAll(/([^{}]*auth-submit[^{}]*)\{([^{}]*)\}/g)].map(m=>({selector:m[1],body:m[2]}));
- const fills=blocks.filter(x=>/background\s*:/.test(x.body));
- assert.ok(fills.length>0);
- for(const fill of fills)assert.doesNotMatch(fill.body,/background\s*:[^;]*linear-gradient/i);
- assert.match(refresh,/\.auth-screen \.auth-actions \.auth-submit[^{}]*\{[^}]*background:#f5f5f4/);
- assert.match(refresh,/\.auth-screen:is\(:root\[data-theme="light"\] \*\)[^{}]*\.auth-actions \.auth-submit[^{}]*\{[^}]*background:#111/);
+test("primary auth button uses a high-contrast chromatic glass finish",()=>{
+ assert.match(css,/Chromatic liquid-glass finish/);
+ assert.match(css,/\.auth-screen \.auth-actions \.auth-submit[^{}]*\{[^}]*linear-gradient\(112deg/);
+ assert.match(css,/\.auth-screen:is\(:root\[data-theme="light"\] \*\) \.auth-actions \.auth-submit[^{}]*\{[^}]*color:#fff/);
+ assert.match(css,/\.auth-screen \.auth-actions \.auth-submit:before[^{}]*\{[^}]*conic-gradient/);
 });
 test("provider links are inert and hidden until their provider is enabled",()=>{
  for(const provider of ["github","discord"]){
@@ -108,4 +106,14 @@ test("auth loading overlay retains neutral surfaces in both themes",()=>{
  const loading=css.slice(css.lastIndexOf("Keep the auth loading overlay neutral"));
  assert.match(loading,/\.auth-screen \.auth-loading\{background:rgba\(248,249,250,.97\)\}/);
  assert.match(css,/\.auth-screen:is\(:root\[data-theme="dark"\] \*\) \.auth-loading\s*\{\s*background:rgba\(10,10,9,.97\)/);
+});
+
+
+test("Primesupa mark keeps its original SVG silhouette and gains glass reflections",()=>{
+ const mark=fs.readFileSync(path.join(root,"brand-mark.svg"),"utf8");
+ assert.match(mark,/linearGradient id="liquidGlass"/);
+ assert.match(mark,/linearGradient id="glassReflection"/);
+ assert.match(mark,/filter id="glassDepth"/);
+ assert.match(html,/class="auth-panel-brand"[\s\S]*?data-text="Primesupa"/);
+ assert.match(css,/\.auth-screen \.auth-panel-brand span:after\{content:attr\(data-text\)/);
 });
