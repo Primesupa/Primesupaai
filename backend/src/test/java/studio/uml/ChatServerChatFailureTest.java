@@ -19,8 +19,6 @@ class ChatServerChatFailureTest {
         assertEquals("Primesupa is temporarily unavailable. Please try again.", payload.path("message").asText());
         assertTrue(payload.path("retryable").asBoolean());
     }
-}
-
 
     @Test
     void providerBusyFailureHasClearBrandSafeRetryMessage() {

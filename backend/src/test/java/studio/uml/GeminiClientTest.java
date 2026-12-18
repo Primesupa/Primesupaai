@@ -433,3 +433,4 @@ class GeminiClientTest {
         assertEquals("GEMINI_BUSY_5XX", GeminiClient.providerError(504, "{}").diagnosticCode());
         assertEquals("GEMINI_REQUEST_REJECTED", GeminiClient.providerError(408, "{}").diagnosticCode());
     }
+}
