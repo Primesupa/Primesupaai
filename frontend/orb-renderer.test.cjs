@@ -307,3 +307,5 @@ test("shape hold increases point size by 1.2x and resets on reveal or relax",asy
  await run(controller.morphToSketch(sketch));controller.hold();await run(controller.relax());assert.equal(sizes.at(-1),1);
  controller.dispose();
 });
+
+test("shape morph matches a new target cloud to current particle positions",async()=>{const {createShapeMorphController}=require("./orb.js"),shapes=require("./orb-shapes.js"),source=new Float32Array([-.8,0,0,.8,0,0,0,.8,0,0,-.8,0,.4,.4,0,-.4,-.4,0,.4,-.4,0,-.4,.4,0]);let captured=null;const renderer={available:true,pointCount:8,getCurrentPositions:()=>source.slice(),setTargets:(...args)=>captured=args,setMorph(){},setDissolve(){},setRotationSpeed(){},setPointSizeMultiplier(){}};const controller=createShapeMorphController(renderer,shapes,{requestAnimationFrame:()=>1,cancelAnimationFrame(){}});const pending=controller.morphToSketch({label:"Temple",primitives:[{type:"box",pos:[0,0,0],size:[1,1,1],rot:[0,0,0],color:"#D45A2A"}]});assert.equal(captured.length,3);assert.deepEqual(captured[2],source);assert.equal(captured[0].length,source.length);controller.cancel();assert.equal(await pending,false);controller.dispose();});
