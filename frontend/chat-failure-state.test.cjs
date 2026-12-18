@@ -39,7 +39,8 @@ test("chat submit reuses the same user and pending message slots on retry",()=>{
  assert.match(app,/retryOptions\?\.userMessage\s*\|\|\s*addMessage\("user"/);
  assert.match(app,/retryOptions\?\.pending\s*\|\|\s*document\.createElement\("article"\)/);
  assert.match(app,/userMessageId\s*=\s*retryOptions\?\.userMessageId\s*\|\|\s*crypto\.randomUUID\(\)/);
- assert.match(app,/reuseExistingUserMessage/);
+ const stateSource=fs.readFileSync(path.join(__dirname,"chat-failure-state.js"),"utf8");
+ assert.match(stateSource,/reuseExistingUserMessage:true/);
 });
 
 test("failure UI is announced politely and keeps the failed reply in its original slot",()=>{
