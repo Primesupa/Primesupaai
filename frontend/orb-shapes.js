@@ -93,14 +93,14 @@
 
 
   function imageAspectRatioForPrompt(prompt){
-    const text=String(prompt||"").toLowerCase().replace(/\\s+/g," ");
+    const text=String(prompt||"").toLowerCase().replace(/\s+/g," ");
     const ratios=["16:9","9:16","4:3","3:4","3:2","2:3","1:1"];
     for(const ratio of ratios){
-      const compact=ratio.replace(":","\\\\s*[:/]\\\\s*");
-      if(new RegExp("(?:aspect\\\\s*ratio\\\\s*[:=]?\\\\s*)?"+compact,"i").test(text))return ratio.replace(":"," / ");
+      const compact=ratio.replace(":","\\s*[:/]\\s*");
+      if(new RegExp("(?<!\\d)"+compact+"(?!\\d)","i").test(text))return ratio.replace(":"," / ");
     }
-    if(/\\b(portrait|vertical|story)\\b/.test(text))return"9 / 16";
-    if(/\\b(landscape|wide|cinematic)\\b/.test(text))return"16 / 9";
+    if(/\b(portrait|vertical|story)\b/.test(text))return"9 / 16";
+    if(/\b(landscape|wide|cinematic)\b/.test(text))return"16 / 9";
     return"1 / 1";
   }
   function imagePresentationMode(animation,webgl2Available){
