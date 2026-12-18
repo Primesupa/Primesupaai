@@ -124,6 +124,13 @@
   function mortonKey(points,index){const o=index*3,q=a=>Math.max(0,Math.min(1023,Math.round((points[o+a]+1)*511.5)));return(mortonPart(q(0))|(mortonPart(q(1))<<1)|(mortonPart(q(2))<<2))>>>0;}
   function matchPointClouds(source,target){if(!(source instanceof Float32Array)||!(target instanceof Float32Array)||source.length!==target.length||source.length%3)throw new TypeError("Point clouds must be equally sized Float32Array values");const n=source.length/3;if(n>200000)throw new RangeError("Point cloud is too large");const a=Array.from({length:n},(_,i)=>i),b=a.slice();a.sort((x,y)=>mortonKey(source,x)-mortonKey(source,y)||x-y);b.sort((x,y)=>mortonKey(target,x)-mortonKey(target,y)||x-y);const order=new Uint32Array(n);for(let i=0;i<n;i++)order[a[i]]=b[i];return order;}
 
+  function isOrbShapeRequest(value){
+    const text=String(value||"").trim();
+    if(!text||text.length>12000)return false;
+    const action=/\b(create|generate|make|build|shape|morph|turn|transform|render|design)\b|\b(cr[eé]e|g[eé]n[eè]re|fabrique|r[eé]alise)\b|(?:أنشئ|اصنع|ارسم|ولّد)/i;
+    const orb=/\b(orbs?|particle\s+orbs?|living\s+orb|orb\s+particles?)\b/i;
+    return action.test(text)&&orb.test(text);
+  }
   function imageAspectRatioForPrompt(prompt){
     const text=String(prompt||"").toLowerCase().replace(/\s+/g," ");
     const ratios=["16:9","9:16","4:3","3:4","3:2","2:3","1:1"];
@@ -196,5 +203,5 @@
       if(signal)signal.removeEventListener("abort",onAbort);
     }
   }
-  return Object.freeze({seededRandom,seededPermutation,permutePointAttributes,matchPointClouds,fibonacciSphere,surfaceArea,validateSpec,specBounds,normalizeSpec,samplePrimitives,requestShapeSketch,imageAspectRatioForPrompt,imagePresentationMode,createImageArrivalGate,createRetryOnce});
+  return Object.freeze({seededRandom,seededPermutation,permutePointAttributes,matchPointClouds,fibonacciSphere,surfaceArea,validateSpec,specBounds,normalizeSpec,samplePrimitives,requestShapeSketch,imageAspectRatioForPrompt,imagePresentationMode,createImageArrivalGate,createRetryOnce,isOrbShapeRequest});
 });

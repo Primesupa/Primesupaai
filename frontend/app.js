@@ -1643,8 +1643,9 @@ function createImageGenerationPanel(prompt, onRetry) {
   return window.PrimesupaGenerationLoader.create({ prompt, onRetry });
 }
 
-function createImageOrbPanel(prompt,onRetry,pending){
-  const element=document.createElement("div");element.className="image-orb-slot";
+function createImageOrbPanel(prompt,onRetry,pending,options={}){
+  const shapeOnly=Boolean(options.shapeOnly);
+  const element=document.createElement("div");element.className="image-orb-slot"+(shapeOnly?" image-orb-slot--shape-only":"");
   element.style.aspectRatio=window.PrimesupaOrbShapes.imageAspectRatioForPrompt(prompt);
   const aborter=new AbortController();
   let morphController=null,rendererRef=null,failed=false,disposed=false,timedOut=false,stage="waiting",lockGuard=0,pulseFrame=0;
@@ -1654,9 +1655,9 @@ function createImageOrbPanel(prompt,onRetry,pending){
     stage="morphing";
     const label=String(sketch.label||"image").slice(0,40);
     updateOrbStatus("Shaping a "+label+"…");
-    lockGuard=window.setTimeout(()=>{
+    if(!shapeOnly)lockGuard=window.setTimeout(()=>{
       if(stage==="morphing"&&!failed&&!disposed){
-        stage="holding";morphController.hold();updateOrbStatus("Creating your image…");lockRipple();
+        stage="holding";morphController.hold();updateOrbStatus(shapeOnly?"3D model ready · Drag to rotate":"Creating your image…");lockRipple();
       }
     },2500);
     let safeSketch=sketch;
@@ -1670,7 +1671,7 @@ function createImageOrbPanel(prompt,onRetry,pending){
     morphController.morphToSketch(safeSketch).then(complete=>{
       if(lockGuard)window.clearTimeout(lockGuard);lockGuard=0;
       if(complete&&!failed&&!disposed&&stage==="morphing"){
-        stage="holding";morphController.hold();updateOrbStatus("Creating your image…");lockRipple();
+        stage="holding";morphController.hold();updateOrbStatus(shapeOnly?"3D model ready · Drag to rotate":"Creating your image…");lockRipple();
       }
     });
   });
@@ -1696,7 +1697,24 @@ function createImageOrbPanel(prompt,onRetry,pending){
       return Boolean(morphController?.available);
     },
     acceptSketch(sketch){return sketchGate.resolve(sketch);},
-    setSketchUnavailable(){return sketchGate.unavailable();},
+    setSketchUnavailable(){
+      const result=sketchGate.unavailable();
+      if(shapeOnly)updateOrbStatus("Cloudflare couldn't build this 3D shape. Please try again.");
+      return result;
+    },
+    finishShape(){
+      if(!shapeOnly||failed||disposed)return false;
+      if(stage==="holding")updateOrbStatus("3D model ready · Drag to rotate");
+      else if(stage==="waiting")updateOrbStatus("Waiting for Cloudflare 3D geometry…");
+      return true;
+    },
+    failShape(message){
+      if(!shapeOnly||failed||disposed)return false;
+      failed=true;window.clearTimeout(timeout);aborter.abort();sketchGate.dispose();arrival.cleanup();
+      if(lockGuard)window.clearTimeout(lockGuard);lockGuard=0;
+      updateOrbStatus(message||"Couldn't create this 3D shape. Please try again.");
+      return true;
+    },
     reveal(image,onComplete){
       if(disposed||failed||!arrival.imageReady(image))return;
       stage="revealing";window.clearTimeout(timeout);if(lockGuard)window.clearTimeout(lockGuard);lockGuard=0;updateOrbStatus("Creating your image…");
@@ -1775,9 +1793,10 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
     pending.remove();
     submit(messageText, attachments);
   });
-  const imageRequested=isImageCreationRequest(messageText)&&!hasPdf;
-  let imageOrbPanel=imageRequested&&orbMotionAllowed()?createImageOrbPanel(messageText,retryImageGeneration,pending):null;
-  let imageGenerationPanel=imageOrbPanel||(imageRequested?createImageGenerationPanel(messageText,retryImageGeneration):null);
+  const orbShapeOnly=window.PrimesupaOrbShapes.isOrbShapeRequest(messageText)&&!hasPdf;
+  const imageRequested=isImageCreationRequest(messageText)&&!hasPdf&&!orbShapeOnly;
+  let imageOrbPanel=(orbShapeOnly||imageRequested)&&orbMotionAllowed()?createImageOrbPanel(messageText,retryImageGeneration,pending,{shapeOnly:orbShapeOnly}):null;
+  let imageGenerationPanel=orbShapeOnly?null:(imageOrbPanel||(imageRequested?createImageGenerationPanel(messageText,retryImageGeneration):null));
   pending.innerHTML = '<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark.svg" alt=""><span>Primesupa</span><span class="thinking-label">Thinking</span></div><div class="thinking"><i></i><i></i><i></i><span>Thinking through your question…</span></div>';
   if (imageGenerationPanel) {
     pending.querySelector(".thinking")?.remove();
@@ -1788,8 +1807,10 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
   const orbStarted=startThinkingOrb(pending,userMessage,imageOrbPanel);
   if(imageOrbPanel&&!orbStarted){
     imageOrbPanel.dispose();imageOrbPanel=null;
-    imageGenerationPanel=createImageGenerationPanel(messageText,retryImageGeneration);
-    pending.querySelector(".image-orb-slot")?.replaceWith(imageGenerationPanel.element);
+    if(!orbShapeOnly){
+      imageGenerationPanel=createImageGenerationPanel(messageText,retryImageGeneration);
+      pending.querySelector(".image-orb-slot")?.replaceWith(imageGenerationPanel.element);
+    }
     startThinkingOrb(pending,userMessage);
   }
   if(imageOrbPanel){
@@ -1836,7 +1857,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-CSRF-Token": window.primesupaCsrfToken || "", "X-Requested-With": "XMLHttpRequest" },
       body: JSON.stringify({ message: messageText, userMessageId, mode: requestMode, history: requestHistory, attachments, ...(requestChatId ? { chatId: requestChatId } : {}) }),
-      signal: imageGenerationPanel?.signal || AbortSignal.timeout(100000)
+      signal: imageOrbPanel?.signal || imageGenerationPanel?.signal || AbortSignal.timeout(100000)
     });
     const data = await response.json().catch(() => ({}));
     if(data.chatId&&activeUser){
@@ -1860,7 +1881,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
       else savedChats=[{id:data.chatId,title:activeChatTitle,titleSource:activeChatTitleSource,mode:activeChatMode,history:[],updatedAt:Date.now(),serverCreated:true},...savedChats].slice(0,13);
       document.title=activeChatTitle+" · Primesupa";
     }
-    if(data.imageToolCalled){
+    if(data.imageToolCalled&&!orbShapeOnly){
       pending.querySelector(".thinking")?.remove();
       pending.querySelector(".thinking-label").textContent="Image Studio";
       if (!imageGenerationPanel) {
@@ -1872,14 +1893,14 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
       pending.querySelector(".thinking-label").textContent="Creating PDF";
       pending.insertAdjacentHTML("beforeend",'<div class="pdf-creating-skeleton" role="status" aria-live="polite"><div class="pdf-creating-skeleton-art"></div><span>Creating your PDF…</span></div>');
     }
-    if(imageOrbPanel&&!data.imageToolCalled){
+    if(imageOrbPanel&&!data.imageToolCalled&&!orbShapeOnly){
       await imageOrbPanel.dismiss();imageOrbPanel=null;imageGenerationPanel=null;
     }
     if (data.imageError && imageGenerationPanel) {
       await failImageGeneration("We couldn't create that image just now. Please try again.");
       return;
     }
-    const validImageIds = Array.isArray(data.imageIds) ? data.imageIds.filter(id => /^[a-f0-9-]{36}$/i.test(id || "")) : [];
+    const validImageIds = orbShapeOnly ? [] : (Array.isArray(data.imageIds) ? data.imageIds.filter(id => /^[a-f0-9-]{36}$/i.test(id || "")) : []);
     let preloadedImage = null;
     if (imageGenerationPanel && data.imageToolCalled) {
       if (!validImageIds.length) {
@@ -1892,13 +1913,25 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
     const reply = normalizeAssistantText(data.imageError ? "Image creation failed: " + data.imageError : (data.pdf?.message || data.reply || "The assistant returned an empty response."));
     if (data.pdf) pending.querySelector(".pdf-creating-skeleton")?.remove();
     const assistantMessageId = crypto.randomUUID();
-    const assistantMessage = addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated), true, data.researchSources || null, data.imageIds || [], messageText,
-      { messageId: assistantMessageId, suppressToolbar: Boolean(data.imageError), pdf: data.pdf || null, imageToolCalled: Boolean(data.imageToolCalled),
-        generationPanel: imageGenerationPanel, preloadedImages: preloadedImage ? [preloadedImage] : [] });
-    const assistantMark=assistantMessage.querySelector(".assistant-message-mark");
-    if(!(imageOrbPanel&&data.imageToolCalled))finishThinkingOrb(assistantMessage,assistantMark);
-    pending.remove();
-    if (!activeOrbUsedForTurn && !imageGenerationPanel && !data.imageToolCalled && !data.pdfToolCalled) {
+    let assistantMessage;
+    if(orbShapeOnly&&imageOrbPanel){
+      imageOrbPanel.finishShape();
+      pending.classList.remove("pending");
+      pending.dataset.messageId=assistantMessageId;
+      const label=pending.querySelector(".thinking-label");if(label)label.textContent="3D model";
+      const time=document.createElement("time");time.textContent=new Intl.DateTimeFormat(undefined,{hour:"2-digit",minute:"2-digit"}).format(new Date());pending.querySelector(".message-meta")?.append(time);
+      const body=document.createElement("div");body.className="message-body";appendTextWithCode(body,reply);pending.append(body);
+      assistantMessage=pending;
+      imageOrbPanel=null;imageGenerationPanel=null;
+    }else{
+      assistantMessage = addMessage("assistant", reply, data.savedFile, saveRequested, null, Boolean(data.memoryUpdated), true, data.researchSources || null, data.imageIds || [], messageText,
+        { messageId: assistantMessageId, suppressToolbar: Boolean(data.imageError), pdf: data.pdf || null, imageToolCalled: Boolean(data.imageToolCalled),
+          generationPanel: imageGenerationPanel, preloadedImages: preloadedImage ? [preloadedImage] : [] });
+      const assistantMark=assistantMessage.querySelector(".assistant-message-mark");
+      if(!(imageOrbPanel&&data.imageToolCalled))finishThinkingOrb(assistantMessage,assistantMark);
+      pending.remove();
+    }
+    if (!orbShapeOnly && !activeOrbUsedForTurn && !imageGenerationPanel && !data.imageToolCalled && !data.pdfToolCalled) {
       const arrival=window.PrimesupaSpace?.arriveAt(assistantMark);
       arrival?.catch(()=>{});
     }
