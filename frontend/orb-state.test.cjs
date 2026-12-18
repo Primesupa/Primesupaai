@@ -75,7 +75,7 @@ test("idle state cannot retain an active canvas class in any terminal cleanup pa
 
 test("branching, deleting the active chat and starting a new chat stop the orb first",()=>{
  const source=fs.readFileSync(path.join(__dirname,"app.js"),"utf8");
- const branch=source.slice(source.indexOf("async function branchConversation"),source.indexOf("async function exportChatAsPdf"));
+ const branch=source.slice(source.indexOf("async function branchMessageInNewChat"),source.indexOf("async function exportChatAsPdf"));
  assert.match(branch,/stopThinkingOrb\(\)/);
  const history=source.slice(source.indexOf("function createHistoryRow"),source.indexOf("function renderChatHistory"));
  assert.match(history,/if \(activeChatId === chat\.id\).*stopThinkingOrb/s);
