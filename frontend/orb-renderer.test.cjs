@@ -40,3 +40,30 @@ test("Jarvis stage size follows desktop and phone viewport constraints",()=>{
   assert.equal(computeOrbStageSize(360,640,true),217);
   assert.equal(computeOrbStageSize(320,568,true),193);
 });
+
+test("displacement bound keeps the animated surface inside the canvas",()=>{
+  const {maxDisplacedRadius}=require("./orb.js");
+  assert.ok(maxDisplacedRadius(0.075)<=0.92);
+  assert.ok(maxDisplacedRadius(0.075)>0.85);
+  assert.ok(maxDisplacedRadius(0.28)>0.92);
+});
+test("adaptive quality ignores warm-up and isolated long frames, with desktop floor",()=>{
+  const originalWindow=global.window,originalDocument=global.document;
+  const g=mock(),c=canvas(g);
+  global.window={addEventListener(){},removeEventListener(){}};
+  global.document={addEventListener(){},removeEventListener(){},hidden:false,hasFocus:()=>true};
+  try{
+    const renderer=createOrbRenderer(c,{manualRender:true});
+    for(let frame=1;frame<=90;frame++)renderer.render(frame*30);
+    assert.equal(renderer.quality,1);
+    renderer.render(90*30+150);
+    assert.equal(renderer.quality,1);
+    for(let frame=1;frame<=60;frame++)renderer.render(90*30+150+frame*30);
+    assert.equal(renderer.quality,0.6);
+    for(let frame=1;frame<=60;frame++)renderer.render(90*30+150+60*30+frame*30);
+    assert.equal(renderer.quality,0.6);
+    renderer.dispose();
+  }finally{
+    global.window=originalWindow;global.document=originalDocument;
+  }
+});

@@ -7,3 +7,32 @@ test("Fibonacci sphere returns exactly N bounded points and per-point seeds",()=
 test("primitive sampler returns exactly N points with stable colours",()=>{const spec={label:"Temple",primitives:[box,{...box,type:"cone",size:[.5,1,.5],color:"#FF4FA3"}]};const a=samplePrimitives(spec,500,12),b=samplePrimitives(spec,500,12);assert.deepEqual(a.positions,b.positions);assert.deepEqual(a.colors,b.colors);assert.equal(a.positions.length,2000);assert.ok(a.colors.some(c=>c.startsWith("#F4D35E")));assert.ok(a.colors.some(c=>c.startsWith("#FF4FA3")));for(let i=0;i<a.positions.length;i++)assert.ok(Number.isFinite(a.positions[i]));});
 test("surface-area weights favour larger primitives",()=>{const large={...box,size:[4,4,4]},small={...box,size:[.2,.2,.2],color:"#000000"};const sampled=samplePrimitives({primitives:[large,small]},5000,3);const count=sampled.colors.filter(c=>c.startsWith("#F4D35E")).length;assert.ok(count>4600);assert.ok(surfaceArea(large)>surfaceArea(small));});
 test("invalid primitive schemas and excessive primitive counts are rejected",()=>{assert.throws(()=>validateSpec({primitives:[{...box,type:"dragon"}]}),TypeError);assert.throws(()=>validateSpec({primitives:Array(19).fill(box)}),TypeError);assert.throws(()=>samplePrimitives({primitives:[{...box,color:"red"}]},20,1),TypeError);assert.throws(()=>samplePrimitives({primitives:[{...box,pos:[NaN,0,0]}]},20,1),TypeError);assert.throws(()=>fibonacciSphere(-1,1),RangeError);});
+
+function assertBalancedPrefix(points,count){
+  let x=0,y=0,z=0;
+  let xp=0,xn=0,yp=0,yn=0,zp=0,zn=0;
+  for(let i=0;i<count;i++){
+    const px=points[i*4],py=points[i*4+1],pz=points[i*4+2];
+    x+=px;y+=py;z+=pz;
+    if(px>0)xp++;else if(px<0)xn++;
+    if(py>0)yp++;else if(py<0)yn++;
+    if(pz>0)zp++;else if(pz<0)zn++;
+  }
+  for(const mean of [x/count,y/count,z/count])assert.ok(Math.abs(mean)<=0.03,"prefix axis mean is balanced");
+  for(const side of [xp,xn,yp,yn,zp,zn]){
+    const share=side/count;
+    assert.ok(share>=0.47&&share<=0.53,"prefix hemisphere share is balanced");
+  }
+}
+test("seeded shuffle keeps 60% and 35% sphere prefixes spatially uniform",()=>{
+  const points=fibonacciSphere(48000,424242);
+  assert.deepEqual(points,fibonacciSphere(48000,424242));
+  assertBalancedPrefix(points,Math.floor(48000*0.60));
+  assertBalancedPrefix(points,Math.floor(48000*0.35));
+});
+test("seeded shuffle keeps primitive-shape target prefixes spatially uniform",()=>{
+  const sphere={type:"sphere",pos:[0,0,0],size:[2,2,2],rot:[0,0,0],color:"#8C77FF"};
+  const target=samplePrimitives({primitives:[sphere]},48000,24681357).positions;
+  assertBalancedPrefix(target,Math.floor(48000*0.60));
+  assertBalancedPrefix(target,Math.floor(48000*0.35));
+});

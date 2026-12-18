@@ -228,6 +228,41 @@ void main() {
     return Math.max(1, Math.floor(size));
   }
 
+  // A seeded Fisher-Yates permutation makes every draw prefix representative.
+  function seededPermutation(count, seed) {
+    const order = new Uint32Array(count);
+    for (let index = 0; index < count; index += 1) order[index] = index;
+    let state = (Number(seed) >>> 0) || 0x6d2b79f5;
+    for (let index = count - 1; index > 0; index -= 1) {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      const swapIndex = Math.floor((state / 4294967296) * (index + 1));
+      const value = order[index];
+      order[index] = order[swapIndex];
+      order[swapIndex] = value;
+    }
+    return order;
+  }
+
+  function permutePointAttributes(data, stride, order, count = order.length) {
+    const output = new data.constructor(count * stride);
+    for (let index = 0; index < count; index += 1) {
+      const sourceOffset = order[index] * stride;
+      const targetOffset = index * stride;
+      for (let component = 0; component < stride; component += 1) {
+        output[targetOffset + component] = data[sourceOffset + component];
+      }
+    }
+    return output;
+  }
+
+  // Conservative perspective bound, including both noise octaves, shimmer,
+  // and the small breathing rotation. The result is a fraction of half-height.
+  function maxDisplacedRadius(amplitude) {
+    const radius = (1 + Math.abs(Number(amplitude) || 0) * 2.65 + 0.004) * 1.03;
+    const focal = 0.44 * 3.1;
+    return focal * radius / Math.max(0.0001, 3.1 - radius);
+  }
+
   function createOrbRenderer(canvas, options) {
     const config = options || {};
     const fallback = {
@@ -266,9 +301,10 @@ void main() {
     let pointSizeCss = mobile ? 1.3 : 1.4;
     let pixelRatio = 1;
     let alphaScale = 0.9;
-    const positions = new Float32Array(maxPointCount * 4);
-    const targets = new Float32Array(maxPointCount * 3);
-    const colors = new Float32Array(maxPointCount * 3);
+    let positions = new Float32Array(maxPointCount * 4);
+    let targets = new Float32Array(maxPointCount * 3);
+    let colors = new Float32Array(maxPointCount * 3);
+    const permutation = seededPermutation(maxPointCount, config.seed || 17);
 
     // Fibonacci sphere: evenly distribute deterministic points over a sphere.
     let seed = config.seed || 17;
@@ -288,6 +324,11 @@ void main() {
       colors.set([0.95, 0.72, 0.4], index * 3);
     }
 
+    // Apply the identical index order to position+seed, target, and colour.
+    positions = permutePointAttributes(positions, 4, permutation);
+    targets = permutePointAttributes(targets, 3, permutation);
+    colors = permutePointAttributes(colors, 3, permutation);
+
     let program = null;
     let buffers = [];
     let animationFrame = 0;
@@ -297,6 +338,7 @@ void main() {
     let lastFrameTime = 0;
     let sampledFrames = 0;
     let frameTimeTotal = 0;
+    let warmupFrames = 0;
     let quality = 1;
     let goodQualitySince = 0;
     let morph = 0;
@@ -371,19 +413,23 @@ void main() {
     function draw(timestamp) {
       if (disposed || contextLost || !visible) return;
 
-      const delta = lastFrameTime
-        ? Math.min(50, timestamp - lastFrameTime)
-        : 16.7;
+      const rawDelta = lastFrameTime ? timestamp - lastFrameTime : 16.7;
       lastFrameTime = timestamp;
-      frameTimeTotal += delta;
 
-      sampledFrames += 1;
+      // Ignore startup compilation/warm-up and isolated stalls when sampling.
+      if (warmupFrames < 90) {
+        warmupFrames += 1;
+      } else if (rawDelta > 0 && rawDelta <= 100) {
+        frameTimeTotal += rawDelta;
+        sampledFrames += 1;
+      }
+
       if (sampledFrames === 60) {
-        const averageFrameTime = frameTimeTotal / 60;
+        const averageFrameTime = frameTimeTotal / sampledFrames;
         sampledFrames = 0;
         frameTimeTotal = 0;
         if (averageFrameTime > 22) {
-          quality = quality === 1 ? 0.6 : 0.35;
+          quality = Math.max(mobile ? 0.35 : 0.6, quality === 1 ? 0.6 : 0.35);
           goodQualitySince = 0;
         } else if (averageFrameTime < 16) {
           if (!goodQualitySince) goodQualitySince = timestamp;
@@ -413,10 +459,12 @@ void main() {
       gl.useProgram(program);
       gl.uniform1f(uniforms.uTime, time);
       gl.uniform1f(uniforms.uMorph, morph);
-      gl.uniform1f(uniforms.uNoiseAmp, 0.28);
+      gl.uniform1f(uniforms.uNoiseAmp, 0.075);
       gl.uniform1f(uniforms.uNoiseFreq, 1.8);
-      gl.uniform1f(uniforms.uPointSize, pointSizeCss * pixelRatio);
-      gl.uniform1f(uniforms.uAlphaScale, alphaScale);
+      const qualityPointScale = Math.min(2, pointSizeCss * Math.pow(1 / quality, 0.35));
+      const qualityAlphaScale = Math.min(1.5, alphaScale * Math.pow(1 / quality, 0.5));
+      gl.uniform1f(uniforms.uPointSize, qualityPointScale * pixelRatio);
+      gl.uniform1f(uniforms.uAlphaScale, qualityAlphaScale);
       gl.uniform1f(uniforms.uFocal, 0.44 * 3.1);
       gl.uniform1f(
         uniforms.uAspect,
@@ -444,6 +492,9 @@ void main() {
     function start() {
       if (disposed || contextLost || animationFrame || !visible) return;
       resize();
+      warmupFrames = 0;
+      sampledFrames = 0;
+      frameTimeTotal = 0;
       animationFrame = requestAnimationFrame(draw);
     }
 
@@ -518,8 +569,10 @@ void main() {
         ) {
           throw RangeError("Orb arrays must match point count");
         }
-        targets.set(pointData);
-        colors.set(colorData);
+        const orderedTargets = permutePointAttributes(pointData, 3, permutation, pointCount);
+        const orderedColors = permutePointAttributes(colorData, 3, permutation, pointCount);
+        targets.set(orderedTargets);
+        colors.set(orderedColors);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffers[1]);
         gl.bufferData(gl.ARRAY_BUFFER, targets, gl.DYNAMIC_DRAW);
         gl.bindBuffer(gl.ARRAY_BUFFER, buffers[2]);
@@ -564,6 +617,9 @@ void main() {
     computeOrbSizing,
     computeOrbStageSize,
     orbScreenRadiusFraction,
+    seededPermutation,
+    permutePointAttributes,
+    maxDisplacedRadius,
     VERTEX_SHADER,
     FRAGMENT_SHADER
   });

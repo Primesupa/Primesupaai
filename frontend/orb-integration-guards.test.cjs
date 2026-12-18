@@ -61,3 +61,20 @@ test("Jarvis arrival is transform-only and core glow keeps its intended alpha",(
   assert.ok(glowRule,"core glow rule exists");
   assert.doesNotMatch(glowRule[1],/opacity\s*:\s*\.08/);
 });
+
+test("renderer shuffles every per-point attribute and removes canvas filters",()=>{
+  assert.match(js,/seededPermutation\(maxPointCount/);
+  assert.match(js,/positions = permutePointAttributes\(positions, 4, permutation\)/);
+  assert.match(js,/targets = permutePointAttributes\(targets, 3, permutation\)/);
+  assert.match(js,/colors = permutePointAttributes\(colors, 3, permutation\)/);
+  assert.match(js,/permutePointAttributes\(pointData, 3, permutation, pointCount\)/);
+  const css=fs.readFileSync(path.join(__dirname,"orb.css"),"utf8");
+  assert.doesNotMatch(css,/drop-shadow\(/);
+});
+test("adaptive quality has warm-up and a desktop quality floor",()=>{
+  assert.match(js,/warmupFrames < 90/);
+  assert.match(js,/rawDelta <= 100/);
+  assert.match(js,/Math\.max\(mobile \? 0\.35 : 0\.6/);
+  assert.match(js,/Math\.pow\(1 \/ quality, 0\.35\)/);
+  assert.match(js,/Math\.pow\(1 \/ quality, 0\.5\)/);
+});

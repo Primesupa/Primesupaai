@@ -5,8 +5,6 @@
   opacity:0;visibility:hidden;transform:translate3d(0,0,0);contain:strict;
 }
 .orb-canvas.is-active{opacity:1;visibility:visible}
-:root[data-theme="dark"] .orb-stage--large .orb-canvas.is-active{filter:drop-shadow(0 0 28px rgba(110,100,255,.22))}
-:root[data-theme="light"] .orb-stage--large .orb-canvas.is-active{filter:none}
 .orb-stage{
   position:absolute;inset:0;z-index:1;display:block;
   min-width:0;min-height:0;overflow:visible;pointer-events:none;

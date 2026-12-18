@@ -10,11 +10,22 @@
     let state=(Number(seed)>>>0)||0x6d2b79f5;
     return function(){state=(state+0x6d2b79f5)|0;let t=Math.imul(state^state>>>15,1|state);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296;};
   }
+  function seededPermutation(count,seed){
+    const order=new Uint32Array(count),rand=seededRandom((Number(seed)>>>0)^0x9e3779b9);
+    for(let i=0;i<count;i++)order[i]=i;
+    for(let i=count-1;i>0;i--){const j=Math.floor(rand()*(i+1)),value=order[i];order[i]=order[j];order[j]=value;}
+    return order;
+  }
+  function permutePointAttributes(data,stride,order){
+    const out=new data.constructor(order.length*stride);
+    for(let i=0;i<order.length;i++)for(let c=0;c<stride;c++)out[i*stride+c]=data[order[i]*stride+c];
+    return out;
+  }
   function fibonacciSphere(count,seed){
     if(!Number.isInteger(count)||count<0||count>200000)throw new RangeError("count must be an integer from 0 to 200000");
     const rand=seededRandom(seed),out=new Float32Array(count*4),golden=Math.PI*(3-Math.sqrt(5));
     for(let i=0;i<count;i++){const y=1-2*(i+.5)/Math.max(1,count),r=Math.sqrt(Math.max(0,1-y*y)),a=golden*i;out[i*4]=Math.cos(a)*r;out[i*4+1]=y;out[i*4+2]=Math.sin(a)*r;out[i*4+3]=rand();}
-    return out;
+    return permutePointAttributes(out,4,seededPermutation(count,seed));
   }
   function validPrimitive(p){
     return !!p&&TYPES.has(p.type)&&Array.isArray(p.pos)&&p.pos.length===3&&p.pos.every(Number.isFinite)&&Array.isArray(p.size)&&p.size.length===3&&p.size.every(n=>Number.isFinite(n)&&n>0)&&Array.isArray(p.rot)&&p.rot.length===3&&p.rot.every(Number.isFinite)&&typeof p.color==="string"&&/^#[0-9a-f]{6}$/i.test(p.color);
@@ -74,7 +85,9 @@
     const dust=Math.round(count*.06),solid=count-dust,cumulative=[];let acc=0;for(const area of areas){acc+=area/total;cumulative.push(acc);}
     for(let i=0;i<solid;i++){const pick=rand();let index=cumulative.findIndex(n=>pick<=n);if(index<0)index=primitives.length-1;const p=primitives[index],q=sampleSurface(p,rand),jitter=1+(rand()-.5)*.16,k=i*4;out[k]=q[0];out[k+1]=q[1];out[k+2]=q[2];out[k+3]=rand();colors[i]=p.color.toUpperCase()+":"+jitter.toFixed(4);}
     for(let i=solid;i<count;i++){const k=i*4,theta=rand()*Math.PI*2,z=rand()*2-1,r=Math.sqrt(1-z*z),radius=1.05+rand()*.28;out[k]=Math.cos(theta)*r*radius;out[k+1]=z*radius;out[k+2]=Math.sin(theta)*r*radius;out[k+3]=rand();colors[i]="#AABBDD:1.0000";}
-    return{positions:out,colors,labels:typeof spec.label==="string"?spec.label.replace(/[<>]/g,"").slice(0,40):""};
+    const order=seededPermutation(count,seed);
+    const orderedColors=Array.from(order,index=>colors[index]);
+    return{positions:permutePointAttributes(out,4,order),colors:orderedColors,labels:typeof spec.label==="string"?spec.label.replace(/[<>]/g,"").slice(0,40):""};
   }
-  return Object.freeze({seededRandom,fibonacciSphere,surfaceArea,validateSpec,samplePrimitives});
+  return Object.freeze({seededRandom,seededPermutation,permutePointAttributes,fibonacciSphere,surfaceArea,validateSpec,samplePrimitives});
 });
