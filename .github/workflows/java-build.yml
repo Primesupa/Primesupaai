@@ -55,6 +55,8 @@ jobs:
           node --check frontend/generation-loader.js
           node --check frontend/orb-shapes.js
           node --test frontend/orb-shapes.test.cjs
+          node --check frontend/orb-fallback-shapes.js
+          node --test frontend/orb-fallback-shapes.test.cjs
           node --check frontend/orb-state.js
           node --test frontend/orb-state.test.cjs
           node --check frontend/orb-layout.js

@@ -1672,6 +1672,8 @@ function createImageOrbPanel(prompt,onRetry,pending){
       }
     });
   });
+  const fallbackMatch=window.PrimesupaOrbFallbackShapes.matchFallback(prompt);
+  const sketchGate=window.PrimesupaOrbFallbackShapes.createSketchFallbackGate(fallbackMatch.sketch,sketch=>arrival.sketchReady(sketch),{delayMs:2200});
   function lockRipple(){
     if(!rendererRef?.setPulse)return;
     if(pulseFrame)window.cancelAnimationFrame(pulseFrame);
@@ -1691,8 +1693,8 @@ function createImageOrbPanel(prompt,onRetry,pending){
       rendererRef=renderer;morphController=window.PrimesupaOrb.createShapeMorphController(renderer,window.PrimesupaOrbShapes,{seed:37});
       return Boolean(morphController?.available);
     },
-    acceptSketch(sketch){return arrival.sketchReady(sketch);},
-    setSketchUnavailable(){if(stage==="waiting"){updateOrbStatus("Creating your image…");stage="creating";}},
+    acceptSketch(sketch){return sketchGate.resolve(sketch);},
+    setSketchUnavailable(){return sketchGate.unavailable();},
     reveal(image,onComplete){
       if(disposed||failed||!arrival.imageReady(image))return;
       stage="revealing";window.clearTimeout(timeout);if(lockGuard)window.clearTimeout(lockGuard);lockGuard=0;updateOrbStatus("Creating your image…");
@@ -1711,7 +1713,7 @@ function createImageOrbPanel(prompt,onRetry,pending){
     },
     async fail(message){
       if(failed)return null;
-      failed=true;window.clearTimeout(timeout);aborter.abort();arrival.cleanup();
+      failed=true;window.clearTimeout(timeout);aborter.abort();sketchGate.dispose();arrival.cleanup();
       await morphController?.relax?.();
       stopThinkingOrb({reason:"fail",keepSpacer:true});
       const fallback=createImageGenerationPanel(prompt,onRetry);
@@ -1721,12 +1723,12 @@ function createImageOrbPanel(prompt,onRetry,pending){
     },
     async dismiss(){
       if(failed||disposed)return;
-      failed=true;window.clearTimeout(timeout);arrival.cleanup();
+      failed=true;window.clearTimeout(timeout);sketchGate.dispose();arrival.cleanup();
       await morphController?.relax?.();
       stopThinkingOrb({reason:"finish"});
     },
     dispose(){
-      if(disposed)return;disposed=true;window.clearTimeout(timeout);if(lockGuard)window.clearTimeout(lockGuard);if(pulseFrame)window.cancelAnimationFrame(pulseFrame);rendererRef?.setPulse?.(0);
+      if(disposed)return;disposed=true;window.clearTimeout(timeout);sketchGate.dispose();if(lockGuard)window.clearTimeout(lockGuard);if(pulseFrame)window.cancelAnimationFrame(pulseFrame);rendererRef?.setPulse?.(0);
       if(!aborter.signal.aborted)aborter.abort();
       arrival.cleanup();morphController?.dispose?.();
     }
