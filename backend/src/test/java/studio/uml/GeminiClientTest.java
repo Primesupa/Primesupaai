@@ -529,10 +529,12 @@ class GeminiClientTest {
             var config = json.readTree(requests.get(0)).path("generationConfig");
             assertEquals("application/json", config.path("responseMimeType").asText());
             assertEquals(0.4, config.path("temperature").asDouble(), 0.0001);
-            assertEquals(1200, config.path("maxOutputTokens").asInt());
+            assertEquals(4096, config.path("maxOutputTokens").asInt());
             var schema = config.path("responseSchema");
             assertEquals("OBJECT", schema.path("type").asText());
             assertEquals(18, schema.path("properties").path("primitives").path("maxItems").asInt());
+            assertTrue(schema.path("properties").path("primitives").path("items").path("properties").path("type").path("enum").toString().contains("mesh"));
+            assertEquals(64, schema.path("properties").path("vertices").path("maxItems").asInt());
             assertEquals(3, schema.path("properties").path("primitives").path("items").path("properties").path("pos").path("maxItems").asInt());
         } finally { server.stop(0); }
     }
