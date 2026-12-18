@@ -1699,7 +1699,7 @@ function createImageOrbPanel(prompt,onRetry,pending,options={}){
     acceptSketch(sketch){return sketchGate.resolve(sketch);},
     setSketchUnavailable(){
       const result=sketchGate.unavailable();
-      if(shapeOnly)updateOrbStatus("Cloudflare couldn't build this 3D shape. Please try again.");
+      if(shapeOnly)updateOrbStatus("The 3D shape couldn't be generated. Please try again.");
       return result;
     },
     finishShape(){
