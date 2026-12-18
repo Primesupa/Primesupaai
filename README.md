@@ -47,9 +47,9 @@ Primesupa is an application built around an existing foundation model. It is **n
 
 The main workspace is designed to keep the conversation central while making common tools easy to reach. The sidebar provides quick access to new chats, Image Studio, UML starters, and recent conversations.
 
-![Primesupa workspace](docs/screenshots/workspace-home.webp)
+![Primesupa workspace](docs/screenshots/workspace-current.webp)
 
-<sub>Existing product capture from the repository. The image is a real application capture, not a generated mockup.</sub>
+<sub>Current Primesupa workspace capture, supplied from the live application on 18 December 2026.</sub>
 
 ### Voice dictation
 
