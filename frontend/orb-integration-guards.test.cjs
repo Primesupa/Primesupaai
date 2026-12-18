@@ -135,5 +135,5 @@ test("help center includes the 1.4.0 Living Orb release note",()=>{
   assert.match(content,/2026-12-18/);
   assert.match(content,/Living Orb image creation/);
   assert.match(content,/point-cloud silhouette/);
-  assert.match(help,/help-content\.js\?v=1\.4\.2/);
+  assert.match(help,/help-content\.js\?v=1\.4\.5/);
 });
