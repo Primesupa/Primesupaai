@@ -9,7 +9,7 @@
   "use strict";
 
   // Vertex shader: staggered morph, two-scale blob noise, shimmer and dissolve.
-  const VERTEX_SHADER = \`#version 300 es
+  const VERTEX_SHADER = `#version 300 es
 precision highp float;
 
 in vec4 aPosSeed;
@@ -133,11 +133,11 @@ void main() {
   vAlpha = mix(0.55, 0.95, seed) * (1.0 - uDissolve);
   vColor = aColor;
   vNormal = normalize(uRotation * normal);
-}\`;
+}`;
 
   // Fragment shader: yellow lower-left -> magenta -> blue upper-right,
   // with a Fresnel-like rim that makes the particle cloud read as a shell.
-  const FRAGMENT_SHADER = \`#version 300 es
+  const FRAGMENT_SHADER = `#version 300 es
 precision highp float;
 
 in float vAlpha;
@@ -171,7 +171,7 @@ void main() {
   color = mix(color, vColor, 0.0);
   float alpha = softEdge * vAlpha;
   outColor = vec4(color, alpha);
-}\`;
+}`;
 
   function compileShader(gl, type, source) {
     const shader = gl.createShader(type);
