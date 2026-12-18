@@ -10,6 +10,7 @@ import java.text.Normalizer;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.net.http.HttpTimeoutException;
 import java.util.function.Supplier;
 
 /** Bounded, privacy-preserving abstract shape sketch generation and validation. */

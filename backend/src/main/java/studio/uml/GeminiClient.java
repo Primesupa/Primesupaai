@@ -369,7 +369,7 @@ public final class GeminiClient {
             StringBuilder output = new StringBuilder();
             for (JsonNode part : parts) if (part.hasNonNull("text")) output.append(part.path("text").asText());
             return output.isEmpty() ? null : output.toString();
-        } catch (HttpTimeoutException | TimeoutException timeout) {
+        } catch (HttpTimeoutException timeout) {
             System.out.println("SKETCH_TIMEOUT"); return null;
         } catch (Exception ignored) { return null; }
     }
