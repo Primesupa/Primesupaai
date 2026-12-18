@@ -82,3 +82,46 @@ test("requestShapeSketch aborts after six seconds and returns null",async t=>{
   assert.equal(await pending,null);
  }finally{global.fetch=oldFetch;t.mock.timers.reset();}
 });
+
+test("image presentation uses the orb only with full motion and WebGL2",()=>{
+ const {imagePresentationMode}=require("./orb-shapes.js");
+ assert.equal(imagePresentationMode("full",true),"orb");
+ assert.equal(imagePresentationMode("reduced",true),"panel");
+ assert.equal(imagePresentationMode("off",true),"panel");
+ assert.equal(imagePresentationMode("full",false),"panel");
+});
+test("image aspect ratio reserves the requested canvas shape",()=>{
+ const {imageAspectRatioForPrompt}=require("./orb-shapes.js");
+ assert.equal(imageAspectRatioForPrompt("create a 16:9 temple image"),"16 / 9");
+ assert.equal(imageAspectRatioForPrompt("portrait 9:16 poster"),"9 / 16");
+ assert.equal(imageAspectRatioForPrompt("wide landscape"),"16 / 9");
+ assert.equal(imageAspectRatioForPrompt("make an image"),"1 / 1");
+});
+test("image arrival gate supports sketch-first, image-first and no-sketch order",()=>{
+ const {createImageArrivalGate}=require("./orb-shapes.js");
+ const calls=[];
+ const first=createImageArrivalGate(sketch=>calls.push(["sketch",sketch.label]),(image,sketch)=>calls.push(["image",image,sketch?.label||null]));
+ assert.equal(first.sketchReady({label:"Temple"}),true);
+ assert.equal(first.imageReady("bytes"),true);
+ assert.deepEqual(calls,[["sketch","Temple"],["image","bytes","Temple"]]);
+ assert.equal(first.sketchReady({label:"late"}),false);
+ const secondCalls=[];
+ const second=createImageArrivalGate(sketch=>secondCalls.push(["sketch",sketch]),(image,sketch)=>secondCalls.push(["image",image,sketch]));
+ second.imageReady("bytes");
+ assert.equal(second.sketchReady({label:"late"}),false);
+ assert.deepEqual(secondCalls,[["image","bytes",null]]);
+ const neverCalls=[];
+ const never=createImageArrivalGate(null,(image,sketch)=>neverCalls.push([image,sketch]));
+ never.imageReady("bytes");
+ assert.deepEqual(neverCalls,[["bytes",null]]);
+});
+test("image arrival cleanup is idempotent and retry callback runs once",()=>{
+ const {createImageArrivalGate,createRetryOnce}=require("./orb-shapes.js");
+ let cleaned=0,retried=0;
+ const gate=createImageArrivalGate(null,null);
+ assert.equal(gate.cleanup(),true);assert.equal(gate.cleanup(),false);
+ assert.equal(gate.imageReady("late"),false);cleaned++;
+ const retry=createRetryOnce(()=>retried++);
+ assert.equal(retry(),true);assert.equal(retry(),false);
+ assert.equal(retried,1);assert.equal(cleaned,1);
+});

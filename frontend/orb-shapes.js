@@ -91,6 +91,50 @@
     return{positions:preserveOrder?out:permutePointAttributes(out,4,order),colors:orderedColors,labels:typeof spec.label==="string"?spec.label.replace(/[<>]/g,"").slice(0,40):""};
   }
 
+
+  function imageAspectRatioForPrompt(prompt){
+    const text=String(prompt||"").toLowerCase().replace(/\\s+/g," ");
+    const ratios=["16:9","9:16","4:3","3:4","3:2","2:3","1:1"];
+    for(const ratio of ratios){
+      const compact=ratio.replace(":","\\\\s*[:/]\\\\s*");
+      if(new RegExp("(?:aspect\\\\s*ratio\\\\s*[:=]?\\\\s*)?"+compact,"i").test(text))return ratio.replace(":"," / ");
+    }
+    if(/\\b(portrait|vertical|story)\\b/.test(text))return"9 / 16";
+    if(/\\b(landscape|wide|cinematic)\\b/.test(text))return"16 / 9";
+    return"1 / 1";
+  }
+  function imagePresentationMode(animation,webgl2Available){
+    return animation==="full"&&webgl2Available?"orb":"panel";
+  }
+  function createImageArrivalGate(onSketch,onReveal){
+    let state="waiting",sketch=null,cleaned=false;
+    return Object.freeze({
+      sketchReady(value){
+        if(cleaned||state!=="waiting"||!value)return false;
+        sketch=value;
+        if(typeof onSketch==="function")onSketch(value);
+        return true;
+      },
+      imageReady(image){
+        if(cleaned||state==="revealing"||!image)return false;
+        state="revealing";
+        if(typeof onReveal==="function")onReveal(image,sketch);
+        return true;
+      },
+      cleanup(){if(cleaned)return false;cleaned=true;state="cleaned";sketch=null;return true;},
+      get state(){return state;},
+      get sketch(){return sketch;}
+    });
+  }
+  function createRetryOnce(callback){
+    let used=false;
+    return function retryOnce(...args){
+      if(used)return false;
+      used=true;
+      if(typeof callback==="function")callback(...args);
+      return true;
+    };
+  }
   async function requestShapeSketch(prompt,signal){
     const normalized=typeof prompt==="string"?prompt.trim().replace(/\s+/g," "):"";
     if(!normalized||normalized.length>500||typeof fetch!=="function"||typeof AbortController!=="function")return null;
@@ -120,5 +164,5 @@
       if(signal)signal.removeEventListener("abort",onAbort);
     }
   }
-  return Object.freeze({seededRandom,seededPermutation,permutePointAttributes,fibonacciSphere,surfaceArea,validateSpec,samplePrimitives,requestShapeSketch});
+  return Object.freeze({seededRandom,seededPermutation,permutePointAttributes,fibonacciSphere,surfaceArea,validateSpec,samplePrimitives,requestShapeSketch,imageAspectRatioForPrompt,imagePresentationMode,createImageArrivalGate,createRetryOnce});
 });
