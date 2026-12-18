@@ -53,6 +53,8 @@ jobs:
           node --test frontend/orb-shapes.test.cjs
           node --check frontend/orb-state.js
           node --test frontend/orb-state.test.cjs
+          node --check frontend/orb-layout.js
+          node --test frontend/orb-layout.test.cjs
           node --check frontend/orb.js
           node --test frontend/orb-renderer.test.cjs
           node --test frontend/orb-integration-guards.test.cjs
