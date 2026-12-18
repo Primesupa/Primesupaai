@@ -1674,7 +1674,7 @@ function createImageOrbPanel(prompt,onRetry,pending){
       }
     });
   });
-  // Image-generation prompts must be shaped by Cloudflare; never substitute a guessed generic object.
+  // Image-generation prompts must use generated geometry; never substitute a guessed generic object.
   const sketchGate=window.PrimesupaOrbFallbackShapes.createSketchFallbackGate(null,sketch=>arrival.sketchReady(sketch),{remoteOnly:true});
   function lockRipple(){
     if(!rendererRef?.setPulse)return;
