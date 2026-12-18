@@ -149,7 +149,9 @@ test("Morton matching returns deterministic source-index to target-index corresp
 test("explicit Living Orb creation requests are routed to particle geometry",()=>{
  const {isOrbShapeRequest}=require("./orb-shapes.js");
  for(const prompt of ["Generate me a temple with orbs","Make a 3D house using particle orbs","Create a whale with the Living Orb","حوّلها إلى شكل باستخدام الأجرام"])assert.equal(isOrbShapeRequest(prompt),true,prompt);
- assert.equal(isOrbShapeRequest("Generate me a picture of a temple"),true);
+ assert.equal(isOrbShapeRequest("Generate me a picture of a temple"),false);
+ assert.equal(isOrbShapeRequest("Generate a photo of a whale"),false);
+ assert.equal(isOrbShapeRequest("Generate me a picture of a temple with orbs"),true);
  assert.equal(isOrbShapeRequest("Generate me a whale"),true);
  assert.equal(isOrbShapeRequest("Generate a temple"),true);
  assert.equal(isOrbShapeRequest("Generate a UML class diagram"),false);
