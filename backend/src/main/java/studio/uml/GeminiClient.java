@@ -204,18 +204,19 @@ public final class GeminiClient {
                                           List<String> imageData, AgentToolRegistry tools) throws Exception {
         if (key.isBlank()) throw new IllegalStateException("GEMINI_NOT_CONFIGURED");
         ArrayNode contents = buildContentsWithImages(history, userText, imageData == null ? List.of() : imageData);
+        RetryBudget retryBudget = new RetryBudget();
         int executedCalls = 0;
 
         for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
             JsonNode candidateContent;
             try {
-                candidateContent = request(systemPrompt, contents, tools, true);
+                candidateContent = request(systemPrompt, contents, tools, true, retryBudget);
             } catch (IllegalStateException toolRequestError) {
                 String code = toolRequestError.getMessage() == null ? "" : toolRequestError.getMessage();
                 if (!code.startsWith("GEMINI_400")) throw toolRequestError;
                 // Tool declarations are optional capabilities: a schema/API rejection must not take chat offline.
                 System.err.println("Gemini tool request rejected (GEMINI_400); retrying this turn without tools.");
-                candidateContent = request(systemPrompt, contents, tools, false);
+                candidateContent = request(systemPrompt, contents, tools, false, retryBudget);
             }
             ArrayNode responses = JSON.createArrayNode();
             int callsThisRound = 0;
@@ -246,15 +247,29 @@ public final class GeminiClient {
         // Give Gemini one final synthesis turn with tool use disabled after the bounded loop.
         JsonNode finalContent = request(systemPrompt
             + "\n\nThe tool-call budget has been reached. Do not request more tools; answer using the evidence already returned and clearly state any remaining limitation.",
-            contents, tools, false);
+            contents, tools, false, retryBudget);
         if (containsFunctionCall(finalContent)) {
             throw new IllegalStateException("GEMINI_TOOL_LIMIT");
         }
         return extractText(finalContent);
     }
 
+    static final class RetryBudget {
+        private boolean consumed;
+        boolean consume() {
+            if (consumed) return false;
+            consumed = true;
+            return true;
+        }
+    }
+
     private JsonNode request(String systemPrompt, ArrayNode contents,
                              AgentToolRegistry tools, boolean allowTools) throws Exception {
+        return request(systemPrompt, contents, tools, allowTools, new RetryBudget());
+    }
+
+    private JsonNode request(String systemPrompt, ArrayNode contents,
+                             AgentToolRegistry tools, boolean allowTools, RetryBudget retryBudget) throws Exception {
         ObjectNode body = JSON.createObjectNode();
         body.putObject("systemInstruction").putArray("parts").addObject().put("text", systemPrompt);
         // Keep model defaults: Gemini Flash-Lite ignores/rejects several custom sampling settings.
@@ -274,7 +289,7 @@ public final class GeminiClient {
             try {
                 response = sendJsonStreaming(request, body);
             } catch (HttpTimeoutException timeout) {
-                if (attempt == 0) {
+                if (attempt == 0 && retryBudget.consume()) {
                     retryBackoff();
                     continue;
                 }
@@ -282,7 +297,7 @@ public final class GeminiClient {
             }
             if (response.statusCode() >= 200 && response.statusCode() < 300) break;
             ProviderException failure = providerError(response.statusCode(), response.body());
-            if (attempt == 0 && failure.retryable()) {
+            if (attempt == 0 && failure.retryable() && retryBudget.consume()) {
                 retryBackoff();
                 continue;
             }

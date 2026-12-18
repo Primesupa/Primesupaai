@@ -434,3 +434,42 @@ class GeminiClientTest {
         assertEquals("GEMINI_REQUEST_REJECTED", GeminiClient.providerError(408, "{}").diagnosticCode());
     }
 }
+
+
+    @Test
+    void chatTurnUsesAtMostOneTransientRetryAcrossMultipleToolRounds() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        AtomicInteger calls = new AtomicInteger();
+        server.createContext("/v1beta/models/gemini-test:generateContent", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            int call = calls.incrementAndGet();
+            byte[] body;
+            int status;
+            if (call == 1 || call == 3) {
+                body = "{\\"error\\":{\\"message\\":\\"temporary upstream issue\\"}}".getBytes(StandardCharsets.UTF_8);
+                status = 503;
+            } else {
+                body = "{\\"candidates\\":[{\\"content\\":{\\"role\\":\\"model\\",\\"parts\\":[{\\"functionCall\\":{\\"name\\":\\"calculate\\",\\"args\\":{\\"expression\\":\\"2+2\\"}}}]}}]}".getBytes(StandardCharsets.UTF_8);
+                status = 200;
+            }
+            exchange.sendResponseHeaders(status, body.length);
+            exchange.getResponseBody().write(body); exchange.close();
+        });
+        server.start();
+        try {
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/models/";
+            GeminiClient client = new GeminiClient("test-key", "gemini-test", HttpClient.newHttpClient(), endpoint);
+            GeminiClient.ProviderException failure = assertThrows(GeminiClient.ProviderException.class,
+                () -> client.complete("system", JsonNodeFactory.instance.arrayNode(), "calculate 2+2", null,
+                    new AgentToolRegistry(new CalculatorTool(), new UnitConversionTool(), new WebResearchTool(""))));
+            assertEquals(503, failure.statusCode());
+            assertEquals(3, calls.get(), "one initial failure, one retry, then one later-round failure without another retry");
+        } finally { server.stop(0); }
+    }
+
+    @Test
+    void retryBudgetCanOnlyBeConsumedOncePerChatTurn() {
+        GeminiClient.RetryBudget budget = new GeminiClient.RetryBudget();
+        assertTrue(budget.consume());
+        assertFalse(budget.consume());
+    }
