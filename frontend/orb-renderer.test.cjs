@@ -95,7 +95,7 @@ test("arrival helpers cover the timeline, target mapping and seeded stagger",()=
   assert.ok(pointDelay(0.5)>=119&&pointDelay(0.5)<=121);
 });
 test("arrival cleanup cancels RAF, clears mock GL and releases all nodes/listeners",t=>{
-  t.mock.timers.enable({apis:["setTimeout","clearTimeout"]});
+  t.mock.timers.enable({apis:["setTimeout"]});
   const oldWindow=global.window,oldDocument=global.document;
   const oldRequest=global.requestAnimationFrame,oldCancel=global.cancelAnimationFrame;
   const cancelled=[],windowListeners=new Map(),documentListeners=new Map();
