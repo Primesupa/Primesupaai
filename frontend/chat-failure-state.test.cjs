@@ -85,7 +85,8 @@ test("cancelled image preloads and expired sessions cannot leave an empty pendin
 test("error-card and service-banner styles are served with a fresh stylesheet cache key",()=>{
  const html=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
  const css=fs.readFileSync(path.join(__dirname,"styles.css"),"utf8");
- assert.match(html,/styles\.css\?v=20261218-chat-failure-6/);
+ const version=fs.readFileSync(path.join(__dirname,"..","VERSION"),"utf8").trim();
+ assert.ok(html.includes(`styles.css?v=${version}`),"stylesheet cache key must follow VERSION");
  assert.ok(css.includes(".message-error-card{"));
  assert.ok(css.includes(".message-error-actions{"));
  assert.ok(css.includes(".service-status-banner #serviceStatusRetry{"));
