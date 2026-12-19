@@ -1,6 +1,6 @@
 {
   "name": "primesupa-desktop",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "private": true,
   "description": "Primesupa desktop app",
   "author": "Primesupa",
@@ -89,8 +89,19 @@
         }
       ],
       "category": "Office",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "mimeTypes": [
+        "x-scheme-handler/primesupa"
+      ]
     },
-    "artifactName": "Primesupa-${os}-${arch}.${ext}"
+    "artifactName": "Primesupa-${os}-${arch}.${ext}",
+    "protocols": [
+      {
+        "name": "Primesupa",
+        "schemes": [
+          "primesupa"
+        ]
+      }
+    ]
   }
 }

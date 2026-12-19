@@ -1,7 +1,8 @@
 "use strict";
 
-const { app, BrowserWindow, Menu, session, shell, screen, ipcMain } = require("electron");
+const { app, BrowserWindow, Menu, dialog, session, shell, screen, ipcMain } = require("electron");
 const { autoUpdater } = require("electron-updater");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { fileURLToPath } = require("node:url");
@@ -22,6 +23,8 @@ let mainWindow = null;
 let updateWindow = null;
 let updateCheckInProgress = false;
 let macInstallerPath = "";
+let pendingSignIn = null;
+let queuedDeepLink = process.argv.find(arg => typeof arg === "string" && arg.startsWith(policy.DEEP_LINK_SCHEME + "//")) || "";
 let updateState = { status: "idle", currentVersion: app.getVersion(), version: "", notes: "", progress: 0, message: "" };
 
 function stateFile() { return path.join(app.getPath("userData"), "window-state.json"); }
@@ -83,8 +86,8 @@ function createWindow() {
 
 function configureSession() {
   const ses = session.defaultSession;
-  const ua = ses.getUserAgent().replace(/\s*Electron\/\S+/i, "").replace(/\s*primesupa-desktop\/\S+/i, "");
-  ses.setUserAgent(ua + " PrimesupaDesktop/" + app.getVersion());
+  const ua = ses.getUserAgent().replace(/\s*Electron\/\S+/i, "").replace(/\s*primesupa-desktop\/\S+/i, "").replace(/\s*PrimesupaDesktop\/\S+/g, "").replace(/\s*PrimesupaBrowserSignIn\/\S+/g, "");
+  ses.setUserAgent(ua + " PrimesupaDesktop/" + app.getVersion() + " PrimesupaBrowserSignIn/1");
   ses.setPermissionRequestHandler((contents, permission, callback, details) => {
     callback(policy.isPermissionAllowed(permission, (details && details.requestingUrl) || contents.getURL(), APP_ORIGIN, details));
   });
@@ -95,6 +98,11 @@ function configureSession() {
 function guardContents(contents) {
   contents.on("will-attach-webview", event => event.preventDefault());
   const guard = (event, url) => {
+    if (policy.isStartSignInUrl(url)) {
+      event.preventDefault();
+      if (isAppPage(contents)) startBrowserSignIn();
+      return;
+    }
     const kind = policy.classifyUrl(url, APP_ORIGIN);
     if (kind === "app" || kind === "auth" || isTrustedLocalPage(url)) return;
     event.preventDefault();
@@ -110,6 +118,54 @@ function guardContents(contents) {
     if (kind === "external") openExternal(url);
     return { action: "deny" };
   });
+}
+
+function isAppPage(contents) {
+  try { return new URL(contents.getURL()).origin === APP_ORIGIN; } catch { return false; }
+}
+
+function base64Url(buffer) {
+  return buffer.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+// Opens the user's default browser to sign in; the result returns through a primesupa:// link.
+function startBrowserSignIn() {
+  const verifier = base64Url(crypto.randomBytes(32));
+  const challenge = base64Url(crypto.createHash("sha256").update(verifier).digest());
+  const state = base64Url(crypto.randomBytes(16));
+  pendingSignIn = { verifier, state, expiresAt: Date.now() + 15 * 60 * 1000 };
+  const url = new URL("/", APP_URL);
+  url.searchParams.set("desktop_signin", "1");
+  url.searchParams.set("challenge", challenge);
+  url.searchParams.set("state", state);
+  shell.openExternal(url.toString()).catch(() => {});
+}
+
+async function handleDeepLink(raw) {
+  const link = policy.parseSignInLink(raw);
+  const pending = pendingSignIn;
+  if (!link || !pending || pending.expiresAt < Date.now() || link.state !== pending.state) return;
+  pendingSignIn = null;
+  if (mainWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  }
+  try {
+    const response = await session.defaultSession.fetch(new URL("/api/auth/desktop/exchange", APP_URL).toString(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: link.code, verifier: pending.verifier }),
+      credentials: "include"
+    });
+    if (!response.ok) throw new Error("exchange failed");
+    if (mainWindow) loadApp(mainWindow);
+  } catch {
+    dialog.showMessageBox(mainWindow || undefined, {
+      type: "error", title: "Primesupa", message: "Sign-in could not be completed.",
+      detail: "The sign-in link expired or was already used. Choose Continue in browser to try again."
+    }).catch(() => {});
+  }
 }
 
 function buildMenu() {
@@ -370,17 +426,25 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.setAppUserModelId("com.primesupa.desktop");
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event, argv) => {
+    const link = (argv || []).find(arg => typeof arg === "string" && arg.startsWith(policy.DEEP_LINK_SCHEME + "//"));
+    if (link) handleDeepLink(link);
     if (!mainWindow) return;
     if (mainWindow.isMinimized()) mainWindow.restore();
     mainWindow.focus();
   });
   app.on("web-contents-created", (_event, contents) => guardContents(contents));
+  app.on("open-url", (event, url) => {
+    event.preventDefault();
+    if (app.isReady()) handleDeepLink(url); else queuedDeepLink = url;
+  });
   app.whenReady().then(() => {
     configureSession();
     buildMenu();
     createWindow();
     configureAutoUpdates();
+    if (app.isPackaged) app.setAsDefaultProtocolClient("primesupa");
+    if (queuedDeepLink) { const link = queuedDeepLink; queuedDeepLink = ""; setTimeout(() => handleDeepLink(link), 1500); }
     app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
   });
   app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });

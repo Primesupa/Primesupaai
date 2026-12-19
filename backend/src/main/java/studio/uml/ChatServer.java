@@ -218,6 +218,7 @@ public final class ChatServer {
     private final MongoDatabaseService database;
     private final AuthService authService;
     private final DesktopUpdateService desktopUpdateService;
+    private final DesktopSignInService desktopSignIn = new DesktopSignInService();
     private final OAuthProviderService oauthProviders;
     private final String publicBaseUrl;
     private final ImageGenerationService imageGeneration;
@@ -576,6 +577,8 @@ public final class ChatServer {
         registerContext(server,"/api/auth/discord/start", x -> oauthStart(x, "discord"));
         registerContext(server,"/api/auth/discord/callback", x -> oauthCallback(x, "discord"));
         registerContext(server,"/api/auth/logout", x -> authAction(x, "logout"));
+        registerContext(server,"/api/auth/desktop/authorize", this::desktopSignInAuthorize);
+        registerContext(server,"/api/auth/desktop/exchange", this::desktopSignInExchange);
         registerContext(server,"/api/auth/account", this::deleteAccount);
         registerContext(server,"/api/auth/sessions", this::authSessions);
         registerContext(server,"/api/desktop/updates/", desktopUpdateService::handle);
@@ -895,6 +898,52 @@ public final class ChatServer {
             .put("emailVerificationEnabled", authService != null && authService.emailVerificationConfigured());
         if (ready && csrf != null && !csrf.isBlank()) config.put("csrfToken", csrf);
         return config;
+    }
+
+    private void desktopSignInAuthorize(HttpExchange x) throws IOException {
+        x.getResponseHeaders().set("Cache-Control", "no-store");
+        if (!"POST".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"POST required\"}", "application/json"); return; }
+        if (authService == null || !database.isSchemaReady()) { send(x, 503, "{\"error\":\"Sign-in is temporarily unavailable.\"}", "application/json"); return; }
+        if (!sameOrigin(x) || !validCsrf(x)) { send(x, 403, "{\"error\":\"Request verification failed.\"}", "application/json"); return; }
+        try {
+            AuthService.User user = authService.authenticate(cookie(x, "primesupa_session"));
+            if (user == null) { send(x, 401, "{\"error\":\"Sign in first.\"}", "application/json"); return; }
+            if (!desktopSignIn.allow(clientIp(x))) { send(x, 429, "{\"error\":\"Please wait a moment and try again.\"}", "application/json"); return; }
+            byte[] body = x.getRequestBody().readNBytes(2_049);
+            if (body.length > 2_048) { send(x, 413, "{\"error\":\"Request too large.\"}", "application/json"); return; }
+            JsonNode input = JSON.readTree(body);
+            String code = input != null && input.isObject() ? desktopSignIn.issue(user, input.path("challenge").asText("")) : null;
+            if (code == null) { send(x, 400, "{\"error\":\"This desktop sign-in request is not valid. Start again from the app.\"}", "application/json"); return; }
+            send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().put("code", code)), "application/json");
+        } catch (Exception error) {
+            send(x, 500, "{\"error\":\"Desktop sign-in could not be completed.\"}", "application/json");
+        }
+    }
+
+    private void desktopSignInExchange(HttpExchange x) throws IOException {
+        x.getResponseHeaders().set("Cache-Control", "no-store");
+        if (!"POST".equalsIgnoreCase(x.getRequestMethod())) { send(x, 405, "{\"error\":\"POST required\"}", "application/json"); return; }
+        String contentType = x.getRequestHeaders().getFirst("Content-Type");
+        if (contentType == null || !contentType.toLowerCase(java.util.Locale.ROOT).startsWith("application/json")) {
+            send(x, 415, "{\"error\":\"JSON required.\"}", "application/json"); return;
+        }
+        if (authService == null || !database.isSchemaReady()) { send(x, 503, "{\"error\":\"Sign-in is temporarily unavailable.\"}", "application/json"); return; }
+        try {
+            if (!desktopSignIn.allow(clientIp(x))) { send(x, 429, "{\"error\":\"Please wait a moment and try again.\"}", "application/json"); return; }
+            byte[] body = x.getRequestBody().readNBytes(2_049);
+            if (body.length > 2_048) { send(x, 413, "{\"error\":\"Request too large.\"}", "application/json"); return; }
+            JsonNode input = JSON.readTree(body);
+            AuthService.User user = input != null && input.isObject()
+                ? desktopSignIn.redeem(input.path("code").asText(""), input.path("verifier").asText("")) : null;
+            if (user == null) { send(x, 400, "{\"error\":\"This sign-in link has expired. Start again from the app.\"}", "application/json"); return; }
+            AuthService.Login login = authService.createDesktopLogin(user);
+            authService.setSessionUserAgent(login.sessionToken(), x.getRequestHeaders().getFirst("User-Agent"));
+            x.getResponseHeaders().add("Set-Cookie", sessionCookie(login.sessionToken(), x, false));
+            x.getResponseHeaders().add("Set-Cookie", sessionHintCookie(x, false));
+            send(x, 200, JSON.writeValueAsString(JSON.createObjectNode().put("ok", true).set("user", userJson(login.user()))), "application/json");
+        } catch (Exception error) {
+            send(x, 500, "{\"error\":\"Desktop sign-in could not be completed.\"}", "application/json");
+        }
     }
 
     private void oauthStart(HttpExchange x, String provider) throws IOException {

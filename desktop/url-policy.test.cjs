@@ -43,3 +43,26 @@ test("app URL override accepts https or localhost http only", () => {
   assert.equal(policy.resolveAppUrl("http://example.org"), ORIGIN);
   assert.equal(policy.resolveAppUrl("file:///x"), ORIGIN);
 });
+
+test("browser sign-in start link is recognised only for its exact form", () => {
+  assert.equal(policy.isStartSignInUrl("primesupa://start-signin"), true);
+  assert.equal(policy.isStartSignInUrl("primesupa://start-signin?x=1"), true);
+  for (const bad of ["primesupa://signin", "https://start-signin", "primesupa:start-signin", "javascript:1", ""]) {
+    assert.equal(policy.isStartSignInUrl(bad), false, bad);
+  }
+});
+
+test("sign-in deep link must carry a well-formed code and state", () => {
+  const code = "A".repeat(43), state = "B".repeat(22);
+  assert.deepEqual(policy.parseSignInLink(`primesupa://signin?code=${code}&state=${state}`), { code, state });
+  for (const bad of [
+    `primesupa://signin?code=${code}`,
+    `primesupa://signin?state=${state}`,
+    `primesupa://signin?code=${code.slice(1)}&state=${state}`,
+    `primesupa://signin?code=${code}&state=${state}x`,
+    `primesupa://signin?code=${code}!&state=${state}`,
+    `primesupa://other?code=${code}&state=${state}`,
+    `https://signin/?code=${code}&state=${state}`,
+    "not a url"
+  ]) assert.equal(policy.parseSignInLink(bad), null, bad);
+});

@@ -1,0 +1,27 @@
+/* Browser hand-off confirmation for the desktop app. */
+.dsi-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:16px;background:rgba(5,6,10,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.dsi-card{box-sizing:border-box;width:min(420px,100%);padding:28px 24px 22px;border:1px solid rgba(255,255,255,.14);border-radius:20px;background:rgba(16,17,22,.94);color:#f5f5f4;box-shadow:0 24px 80px rgba(0,0,0,.5);font:15px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.dsi-title{margin:0 0 10px;font-size:20px;font-weight:650;letter-spacing:-.015em}
+.dsi-body{margin:0 0 10px;color:#d6d6d1;overflow-wrap:anywhere}
+.dsi-note{margin:0 0 6px;font-size:13px;color:#a3a39e}
+.dsi-status{min-height:20px;margin:6px 0 0;font-size:13px;color:#ffb36b}
+.dsi-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:14px}
+.dsi-primary,.dsi-secondary{height:44px;padding:0 18px;border-radius:12px;font:600 14px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .2s ease,transform .15s ease}
+.dsi-primary{border:0;background:#f5f5f4;color:#0b0b0d}
+.dsi-primary:hover:not(:disabled){background:#fff}
+.dsi-secondary{border:1px solid rgba(255,255,255,.18);background:transparent;color:#f5f5f4}
+.dsi-secondary:hover:not(:disabled){background:rgba(255,255,255,.08)}
+.dsi-primary:active:not(:disabled),.dsi-secondary:active:not(:disabled){transform:scale(.985)}
+.dsi-primary:disabled,.dsi-secondary:disabled{opacity:.55;cursor:default}
+.dsi-primary:focus-visible,.dsi-secondary:focus-visible{outline:2px solid #fff;outline-offset:3px}
+:root[data-theme="light"] .dsi-overlay{background:rgba(238,240,246,.7)}
+:root[data-theme="light"] .dsi-card{border-color:rgba(16,24,40,.12);background:rgba(255,255,255,.96);color:#101828;box-shadow:0 24px 70px rgba(40,56,100,.18)}
+:root[data-theme="light"] .dsi-body{color:#344054}
+:root[data-theme="light"] .dsi-note{color:#667085}
+:root[data-theme="light"] .dsi-status{color:#b54708}
+:root[data-theme="light"] .dsi-primary{background:#101828;color:#fff}
+:root[data-theme="light"] .dsi-primary:hover:not(:disabled){background:#1d2939}
+:root[data-theme="light"] .dsi-secondary{border-color:rgba(16,24,40,.2);color:#101828}
+:root[data-theme="light"] .dsi-secondary:hover:not(:disabled){background:rgba(16,24,40,.06)}
+:root[data-theme="light"] .dsi-primary:focus-visible,:root[data-theme="light"] .dsi-secondary:focus-visible{outline-color:#101828}
+@media (prefers-reduced-motion:reduce){.dsi-primary,.dsi-secondary{transition:none}}

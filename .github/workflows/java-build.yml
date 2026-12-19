@@ -72,6 +72,8 @@ jobs:
           node --check frontend/help.js
           node --check frontend/help-content.js
           node --check frontend/desktop-download.js
+          node --check frontend/desktop-signin.js
+          node --test frontend/desktop-signin.test.cjs
           node --test frontend/desktop-download.test.cjs
       - name: Desktop shell guard tests
         run: |

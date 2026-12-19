@@ -79,3 +79,19 @@ test("desktop release workflow uses valid GitHub Actions expressions", () => {
   assert.ok(workflow.includes('--title "Primesupa desktop ${GITHUB_REF_NAME#desktop-v}"'));
   assert.doesNotMatch(workflow, /\\\\?\\$\\{["']\\$["']\\}/);
 });
+
+test("browser sign-in is PKCE based and never puts a session in a URL", () => {
+  const main = read("main.js");
+  assert.match(main, /createHash\("sha256"\)/);
+  assert.match(main, /pending\.expiresAt < Date\.now\(\) \|\| link\.state !== pending\.state/);
+  assert.match(main, /\/api\/auth\/desktop\/exchange/);
+  assert.match(main, /credentials: "include"/);
+  assert.match(main, /isStartSignInUrl\(url\)/);
+  assert.match(main, /isAppPage\(contents\)/);
+  assert.match(main, /PrimesupaBrowserSignIn\/1/);
+  assert.match(main, /setAsDefaultProtocolClient\("primesupa"\)/);
+  assert.match(main, /app\.on\("open-url"/);
+  assert.doesNotMatch(main, /primesupa_session=.*openExternal/);
+  const pkg = JSON.parse(read("package.json"));
+  assert.deepEqual(pkg.build.protocols[0].schemes, ["primesupa"]);
+});

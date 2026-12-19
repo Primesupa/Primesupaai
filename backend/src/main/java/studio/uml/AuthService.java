@@ -537,6 +537,12 @@ public final class AuthService {
         return createLogin(user(bootstrapOwnerRole(account)));
     }
 
+    /** Creates a new session for a user who already authenticated in the browser (desktop hand-off). */
+    Login createDesktopLogin(User user) {
+        if (user == null || "SUSPENDED".equals(user.status())) throw new AuthException("Sign-in could not be completed. Please try again.");
+        return createLogin(user);
+    }
+
     private Login createLogin(User user) {
         byte[] token = new byte[32]; RANDOM.nextBytes(token);
         String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(token);

@@ -43,4 +43,25 @@ function isPermissionAllowed(permission, requestingUrl, appOrigin, details) {
   return false;
 }
 
-module.exports = { DEFAULT_APP_URL, AUTH_HOSTS, resolveAppUrl, classifyUrl, isPermissionAllowed };
+const DEEP_LINK_SCHEME = "primesupa:";
+const START_SIGN_IN_URL = "primesupa://start-signin";
+const TOKEN_43 = /^[A-Za-z0-9_-]{43}$/;
+const STATE_TOKEN = /^[A-Za-z0-9_-]{22}$/;
+
+// True when a page asks the shell to begin a browser sign-in.
+function isStartSignInUrl(value) {
+  const url = parse(value);
+  return Boolean(url) && url.protocol === DEEP_LINK_SCHEME && url.hostname === "start-signin";
+}
+
+// Parses primesupa://signin?code=...&state=... and returns { code, state }, or null when anything is off.
+function parseSignInLink(value) {
+  const url = parse(value);
+  if (!url || url.protocol !== DEEP_LINK_SCHEME || url.hostname !== "signin") return null;
+  const code = url.searchParams.get("code") || "";
+  const state = url.searchParams.get("state") || "";
+  if (!TOKEN_43.test(code) || !STATE_TOKEN.test(state)) return null;
+  return { code, state };
+}
+
+module.exports = { DEFAULT_APP_URL, AUTH_HOSTS, DEEP_LINK_SCHEME, START_SIGN_IN_URL, TOKEN_43, STATE_TOKEN, resolveAppUrl, classifyUrl, isPermissionAllowed, isStartSignInUrl, parseSignInLink };

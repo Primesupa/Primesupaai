@@ -156,6 +156,11 @@ window.PRIMESUPA_HELP_CONTENT = {
     ]}
   ],
   releaseNotes: [
+    {date:"2026-12-19",title:"Sign in to the desktop app with your browser",items:[
+      "In the Primesupa desktop app, sign-in now opens your default browser, so your saved accounts and passkeys work.",
+      "After you confirm in the browser, the app signs in automatically.",
+      "The app and browser icons are now the plain Primesupa logo on a transparent background."
+    ]},
     {date:"2026-12-19",title:"Chromatic sign-in buttons",items:[
       "Sign-in and sign-up buttons now use a clear glass surface with a softly moving spectrum border.",
       "The effect is reduced automatically when reduced motion is enabled."
