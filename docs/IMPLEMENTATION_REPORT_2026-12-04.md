@@ -12,7 +12,7 @@
 
 ## Required Google setup
 
-Create a **Web application** OAuth 2.0 client in Google Cloud Console, authorize `https://uml-studio-6lko.onrender.com` as a JavaScript origin, then set the public client ID as Render's `GOOGLE_CLIENT_ID`. No client secret is needed for GIS ID-token sign-in. I cannot create credentials in your Google Cloud account without access to it.
+Create a **Web application** OAuth 2.0 client in Google Cloud Console, authorize `https://primesupa.onrender.com` as a JavaScript origin, then set the public client ID as Render's `GOOGLE_CLIENT_ID`. No client secret is needed for GIS ID-token sign-in. I cannot create credentials in your Google Cloud account without access to it.
 
 ## Deployment safety
 
