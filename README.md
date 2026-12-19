@@ -219,6 +219,7 @@ The Dockerfile and Render configuration define the production container workflow
 | `MONGODB_URI` | Optional MongoDB connection string for persistent storage. |
 | `MONGODB_DATABASE` | MongoDB database name. |
 | `TAVILY_API_KEY` | Optional web research integration. |
+| `GITHUB_RELEASE_TOKEN` | Optional server-only fine-grained GitHub token with Contents: Read-only access to this private repository; used only by the authenticated desktop update proxy. Never put it in the desktop app or frontend. |
 | `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` | Cloudflare Workers AI credentials for image and prompt-driven orb-shape generation; token needs Workers AI Read permission. |
 | `CLOUDFLARE_SHAPE_MODEL` | Optional Workers AI model override; defaults to `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (JSON Mode supported). |
 | `IMAGE_DAILY_CAP` | Application-level image-generation cap. |

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.2 — Web service — 2026-12-19
+- Added an authenticated private desktop-update proxy that uses a server-side GitHub read token; update metadata and installer assets are never exposed anonymously.
+- Restricted update requests to signed-in Primesupa sessions and assets attached to stable desktop releases.
+
 ## 1.0.1 — Desktop — 2026-12-19
 - Added GitHub release metadata and in-app update notifications for the Electron desktop app.
 - Added user-controlled update downloads, progress feedback and restart-to-install.

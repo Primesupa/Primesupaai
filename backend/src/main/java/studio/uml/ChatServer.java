@@ -217,6 +217,7 @@ public final class ChatServer {
     }
     private final MongoDatabaseService database;
     private final AuthService authService;
+    private final DesktopUpdateService desktopUpdateService;
     private final OAuthProviderService oauthProviders;
     private final String publicBaseUrl;
     private final ImageGenerationService imageGeneration;
@@ -352,6 +353,8 @@ public final class ChatServer {
             prompt -> this.llm.generateConversationTitle(prompt), titleExecutor);
         this.authService = authService;
         java.util.Map<String, String> oauthEnv = oauthEnvironment == null ? java.util.Map.of() : oauthEnvironment;
+        this.desktopUpdateService = new DesktopUpdateService(this.authService, this.database::isSchemaReady,
+            oauthEnv.getOrDefault("GITHUB_RELEASE_TOKEN", ""));
         String configuredBase = oauthEnv.getOrDefault("PUBLIC_BASE_URL", "").strip();
         if (configuredBase.isBlank()) configuredBase = oauthEnv.getOrDefault("APP_BASE_URL", "").strip();
         if (configuredBase.isBlank()) configuredBase = oauthEnv.getOrDefault("RENDER_EXTERNAL_URL", "").strip();
@@ -575,6 +578,7 @@ public final class ChatServer {
         registerContext(server,"/api/auth/logout", x -> authAction(x, "logout"));
         registerContext(server,"/api/auth/account", this::deleteAccount);
         registerContext(server,"/api/auth/sessions", this::authSessions);
+        registerContext(server,"/api/desktop/updates/", desktopUpdateService::handle);
         registerContext(server,"/api/chat", this::chat);
         registerContext(server,"/api/shape-sketch", this::shapeSketch);
         registerContext(server,"/api/images", this::getImage);
