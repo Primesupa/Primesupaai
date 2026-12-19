@@ -156,6 +156,10 @@ window.PRIMESUPA_HELP_CONTENT = {
     ]}
   ],
   releaseNotes: [
+    {date:"2026-12-19",title:"Chromatic sign-in buttons",items:[
+      "Sign-in and sign-up buttons now use a clear glass surface with a softly moving spectrum border.",
+      "The effect is reduced automatically when reduced motion is enabled."
+    ]},
     {date:"2026-12-19",title:"New liquid-glass logo",items:[
       "The Primesupa mark now has a refined liquid-glass finish with matching dark and light versions.",
       "Compact versions keep the logo crisp in the sidebar, chat and browser tab."

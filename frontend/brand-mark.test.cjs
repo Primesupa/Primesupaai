@@ -53,3 +53,20 @@ test("asset versions follow VERSION", () => {
   const html = read("index.html");
   for (const m of html.matchAll(/\?v=(\d+\.\d+\.\d+)/g)) assert.equal(m[1], version);
 });
+
+test("chromatic auth buttons are scoped, animated safely and accessible", () => {
+  const css = read("auth.css");
+  const tail = css.slice(css.lastIndexOf("Chromatic controls"));
+  assert.doesNotMatch(css, /!important/);
+  assert.match(tail, /@property --chroma-angle\{syntax:"<angle>"/);
+  assert.match(tail, /conic-gradient\(from var\(--chroma-angle\),#5EE1FF,#8B7CFF,#FF6AD5,#FFB36B,#FFE27A,#5EE1FF\)/);
+  assert.match(tail, /mask-composite:exclude/);
+  assert.match(tail, /-webkit-mask-composite:xor/);
+  assert.match(tail, /@media \(prefers-reduced-motion:reduce\)/);
+  assert.match(tail, /:focus-visible\{outline:2px solid #fff/);
+  assert.match(tail, /@supports not/);
+  assert.match(tail, /:is\(:root\[data-theme="light"\] \*\)/);
+  for (const rule of tail.split("\n").filter(l => /^\.auth-screen/.test(l))) {
+    assert.ok(rule.startsWith(".auth-screen"), rule.slice(0, 60));
+  }
+});
