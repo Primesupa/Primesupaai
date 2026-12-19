@@ -3055,3 +3055,11 @@ body.orb-overlay-suppressed .orb-clip{visibility:hidden!important}
 :root[data-theme="light"] img[src="/brand-mark-sm.svg"]{content:url("/brand-mark-sm-light.svg")}
 img[src="/brand-mark-sm.svg"]{object-fit:contain}
 .profile-avatar img[src="/brand-mark-sm.svg"]{object-fit:contain;padding:4px}
+
+
+/* Let empty chat space receive vertical swipes beneath the floating mobile composer. */
+@media(max-width:680px){
+  .composer-area{pointer-events:none}
+  .composer-area>.composer{pointer-events:auto}
+  .messages{min-height:0;flex:1 1 auto;touch-action:pan-y;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+}

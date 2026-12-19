@@ -257,3 +257,13 @@ test("chat scroll rail reuses the Privacy logo scrollbar",()=>{
  assert.match(css,/\.messages::-webkit-scrollbar\s*\{\s*display:none/);
  for(const feature of ["pointerdown","pointermove","pointerup","ArrowDown","PageDown","Home","End","scrollHeight","scrollTo"])assert.ok(script.includes(feature),"missing chat scrollbar behavior "+feature);
 });
+
+
+test("mobile chat accepts vertical swipes on empty space beneath the composer dock",()=>{
+  const fs=require("node:fs");
+  const path=require("node:path");
+  const html=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
+  const css=fs.readFileSync(path.join(__dirname,"styles.css"),"utf8");
+  assert.match(html,/class="messages" id="messages"/);
+  assert.match(css,/@media\(max-width:680px\)\{[\s\S]*?\.composer-area\{pointer-events:none\}[\s\S]*?\.composer-area>\.composer\{pointer-events:auto\}[\s\S]*?\.messages\{[^}]*touch-action:pan-y/);
+});
