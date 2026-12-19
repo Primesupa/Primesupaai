@@ -158,7 +158,8 @@ test("primary auth action remains a labeled button and legal links stay visible"
  const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
  assert.match(stylesheet,/\.auth-screen \.auth-actions \.auth-submit:after\s*\{[^}]*content:"→"/);
  assert.match(stylesheet,/\.auth-screen \.auth-actions \.auth-submit\s*\{[^}]*width:100%/s);
- assert.match(stylesheet,/\.auth-screen \.auth-legal-links\s*\{[^}]*position:absolute/s);
+ assert.match(stylesheet,/\.auth-screen \.auth-legal-links\s*\{[^}]*position:static/s);
+ assert.match(stylesheet,/\.auth-screen \.auth-legal-links\s*\{[^}]*margin:auto 0 0/s);
  assert.match(stylesheet,/\.auth-screen \.auth-loading-brand[\s\S]*?\.auth-loading-mark/);
 });
 test("auth hero headline is deliberately positioned and softly revealed",()=>{
