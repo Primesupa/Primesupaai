@@ -183,7 +183,7 @@ test("account sheet actions synchronously clear overlays before opening the sett
   assert.ok(closePanel.includes("closeAccountOverlays()"));
   assert.ok(closePanel.includes('settingsDialog.classList.remove("mobile-section-view")'));
   assert.ok(styles.includes(".account-panel .settings-dialog.mobile-section-view .settings-content{display:block}"));
-  assert.ok(styles.includes(".app-shell.mobile-sidebar-open + .mobile-drawer-backdrop"));
+  assert.ok(styles.includes(".app-shell.mobile-sidebar-open .mobile-drawer-backdrop"));
 });
 
 test("Fey-style sign-in keeps recovery, submit, and create-account controls in a stable layout", () => {
