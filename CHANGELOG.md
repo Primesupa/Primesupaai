@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 — Desktop — 2026-12-19
+- Connected update checks and installer downloads to the authenticated private Primesupa update service.
+- Reused the desktop app's HttpOnly sign-in session; GitHub credentials remain server-side.
+- Added private macOS DMG downloads with a manual replacement step for unsigned builds.
+
 ## 1.5.3 — Web service — 2026-12-19
 - Synchronized the versioned frontend asset URLs with the backend release version so browsers load matching JavaScript and styles after deployment.
 

@@ -26,7 +26,7 @@ test("package files and build config are complete and secret-free", () => {
   assert.equal(pkg.dependencies["electron-updater"], "6.8.11");
   assert.equal(pkg.build.updateManifest, false);
   assert.equal(pkg.build.publish[0].provider, "generic");
-  assert.match(pkg.build.publish[0].url, /releases\/latest\/download\/$/);
+  assert.equal(pkg.build.publish[0].url, "https://uml-studio-6lko.onrender.com/api/desktop/updates/");
   assert.ok(pkg.build.mac.target.some(target => target.target === "zip"));
   for (const f of ["main.js", "url-policy.js", "offline.js", "offline.html", "package.json", "update-preload.js", "update-ui.js", "update-window.html"]) {
     assert.doesNotMatch(read(f), /(api[_-]?key|secret|token)\s*[:=]\s*["'][^"']{8,}/i, f);
@@ -40,6 +40,11 @@ test("updater is opt-in, packaged-only and uses a narrow IPC bridge", () => {
   assert.match(main, /autoUpdater\.autoDownload = false/);
   assert.match(main, /autoUpdater\.autoInstallOnAppQuit = false/);
   assert.match(main, /autoUpdater\.crossOriginHeaders = \(\) => \[\]/);
+  assert.match(main, /api\/desktop\/updates/);
+  assert.match(main, /primesupa_session/);
+  assert.match(main, /autoUpdater\.requestHeaders/);
+  assert.match(main, /cookies\.on\("changed"/);
+  assert.doesNotMatch(main, /api\.github\.com\/repos\/Primesupa\/Ai-Agent\/releases/);
   assert.match(main, /autoUpdater\.downloadUpdate\(\)/);
   assert.match(main, /autoUpdater\.quitAndInstall\(false, true\)/);
   assert.match(main, /6 \* 60 \* 60 \* 1000/);

@@ -5,11 +5,13 @@ const { autoUpdater } = require("electron-updater");
 const fs = require("node:fs");
 const path = require("node:path");
 const { fileURLToPath } = require("node:url");
+const { Readable, Transform } = require("node:stream");
+const { pipeline } = require("node:stream/promises");
 const policy = require("./url-policy");
 
 const APP_URL = policy.resolveAppUrl(process.env.PRIMESUPA_URL);
 const APP_ORIGIN = new URL(APP_URL).origin;
-const RELEASES_URL = "https://github.com/Primesupa/Ai-Agent/releases/latest";
+const UPDATE_FEED_URL = new URL("/api/desktop/updates/", APP_URL).toString();
 const SAFE_PREFS = Object.freeze({ contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: true });
 const TRUSTED_LOCAL_PAGES = new Set([
   path.resolve(path.join(__dirname, "offline.html")),
@@ -19,6 +21,7 @@ const TRUSTED_LOCAL_PAGES = new Set([
 let mainWindow = null;
 let updateWindow = null;
 let updateCheckInProgress = false;
+let macInstallerPath = "";
 let updateState = { status: "idle", currentVersion: app.getVersion(), version: "", notes: "", progress: 0, message: "" };
 
 function stateFile() { return path.join(app.getPath("userData"), "window-state.json"); }
@@ -168,43 +171,130 @@ function compareVersions(candidate, current) {
   return false;
 }
 
+async function getUpdateSessionCookie() {
+  try {
+    const cookies = await session.defaultSession.cookies.get({ url: APP_URL, name: "primesupa_session" });
+    const value = cookies.find(cookie => cookie.name === "primesupa_session")?.value || "";
+    return /^[A-Za-z0-9_-]{32,128}$/.test(value) ? value : "";
+  } catch {
+    return "";
+  }
+}
+
+async function setUpdaterAuthentication() {
+  const cookie = await getUpdateSessionCookie();
+  autoUpdater.requestHeaders = cookie ? { Cookie: "primesupa_session=" + cookie } : {};
+  return Boolean(cookie);
+}
+
+function watchForSessionSignIn(check) {
+  session.defaultSession.cookies.on("changed", (_event, cookie, _cause, removed) => {
+    if (!cookie || cookie.name !== "primesupa_session" || removed) return;
+    setTimeout(check, 1200);
+  });
+}
+
 async function checkMacRelease() {
   try {
-    const response = await fetch("https://api.github.com/repos/Primesupa/Ai-Agent/releases/latest", {
-      headers: { Accept: "application/vnd.github+json", "User-Agent": "PrimesupaDesktop" },
+    const cookie = await getUpdateSessionCookie();
+    if (!cookie) return;
+    const response = await fetch(new URL("release.json", UPDATE_FEED_URL), {
+      headers: { Cookie: "primesupa_session=" + cookie },
       signal: AbortSignal.timeout(12000)
     });
     if (!response.ok) return;
     const release = await response.json();
-    const version = String(release.tag_name || "").replace(/^desktop-v/, "");
-    if (!compareVersions(version, app.getVersion())) return;
+    const version = String(release.version || "");
+    const arch = process.arch === "arm64" ? "arm64" : "x64";
+    if (!compareVersions(version, app.getVersion())
+      || !Array.isArray(release.assets)
+      || !release.assets.includes("Primesupa-mac-" + arch + ".dmg")) return;
     updateState = {
       status: "manual", currentVersion: app.getVersion(), version,
       notes: String(release.body || ""), progress: 0,
-      message: "Automatic macOS installation is unavailable until this app is code-signed."
+      message: "Download the private installer, then open the disk image and replace Primesupa in Applications."
     };
     showUpdateWindow();
-  } catch { /* offline or GitHub temporarily unavailable */ }
+  } catch { /* offline, signed out, or update service temporarily unavailable */ }
+}
+
+async function downloadMacInstaller() {
+  const cookie = await getUpdateSessionCookie();
+  if (!cookie) throw new Error("Sign in to Primesupa again before downloading this update.");
+  const arch = process.arch === "arm64" ? "arm64" : "x64";
+  const fileName = "Primesupa-mac-" + arch + ".dmg";
+  const response = await fetch(new URL(encodeURIComponent(fileName), UPDATE_FEED_URL), {
+    headers: { Cookie: "primesupa_session=" + cookie },
+    signal: AbortSignal.timeout(10 * 60 * 1000)
+  });
+  if (!response.ok || !response.body) throw new Error("The private macOS installer could not be downloaded.");
+  const total = Number(response.headers.get("content-length")) || 0;
+  if (total > 1024 * 1024 * 1024) throw new Error("The installer is larger than the allowed download size.");
+  const safeVersion = /^\d+\.\d+\.\d+$/.test(updateState.version) ? updateState.version : "latest";
+  const destination = path.join(app.getPath("downloads"), "Primesupa-" + safeVersion + "-mac-" + arch + ".dmg");
+  let received = 0;
+  updateState = { ...updateState, status: "downloading", progress: 0, message: "Downloading the private macOS installer…" };
+  sendUpdateState();
+  const progress = new Transform({
+    transform(chunk, _encoding, callback) {
+      received += chunk.length;
+      if (received > 1024 * 1024 * 1024) return callback(new Error("Installer exceeds the allowed download size."));
+      updateState = {
+        ...updateState,
+        status: "downloading",
+        progress: total > 0 ? Math.min(99, received / total * 100) : 0,
+        message: "Saving the installer to your Downloads folder…"
+      };
+      sendUpdateState();
+      callback(null, chunk);
+    }
+  });
+  try {
+    await pipeline(Readable.fromWeb(response.body), progress, fs.createWriteStream(destination));
+  } catch (error) {
+    await fs.promises.rm(destination, { force: true }).catch(() => {});
+    throw error;
+  }
+  macInstallerPath = destination;
+  updateState = {
+    ...updateState, status: "manual-downloaded", progress: 100,
+    message: "The installer is saved in Downloads. Open it and drag Primesupa to Applications to replace this copy."
+  };
+  showUpdateWindow();
+  return true;
 }
 
 function configureAutoUpdates() {
   if (!app.isPackaged) return;
 
-  ipcMain.handle("updater:open-release", () => {
-    shell.openExternal(RELEASES_URL).catch(() => {});
-    return true;
-  });
   ipcMain.on("updater:close", () => {
     if (updateWindow && !updateWindow.isDestroyed()) updateWindow.close();
   });
 
   if (process.platform === "darwin") {
+    ipcMain.handle("updater:open-release", async () => {
+      try {
+        if (updateState.status === "manual") return await downloadMacInstaller();
+        if (updateState.status === "manual-downloaded" && macInstallerPath) {
+          const error = await shell.openPath(macInstallerPath);
+          if (error) throw new Error(error);
+          return true;
+        }
+        return false;
+      } catch {
+        updateState = { ...updateState, status: "error", message: "The installer could not be opened or downloaded. Sign in again and retry." };
+        sendUpdateState();
+        return false;
+      }
+    });
+    watchForSessionSignIn(checkMacRelease);
     setTimeout(checkMacRelease, 5000);
     setInterval(checkMacRelease, 6 * 60 * 60 * 1000);
     return;
   }
   if (process.platform === "linux" && !process.env.APPIMAGE) return;
 
+  autoUpdater.setFeedURL({ provider: "generic", url: UPDATE_FEED_URL });
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowPrerelease = false;
@@ -227,26 +317,31 @@ function configureAutoUpdates() {
   autoUpdater.on("update-downloaded", info => {
     updateState = {
       ...updateState, status: "downloaded", version: (info && info.version) || updateState.version,
-      progress: 100, message: "The update is ready. Restart Primesupa to install it."
+      progress: 100, message: "The update is ready. Restart Primesupa to finish installing it."
     };
     showUpdateWindow();
   });
 
   autoUpdater.on("error", () => {
     if (!updateWindow || updateWindow.isDestroyed()) return;
-    updateState = { ...updateState, status: "error", message: "The update could not be completed. Check your internet connection and try again." };
+    updateState = { ...updateState, status: "error", message: "The update could not be completed. Check your sign-in and internet connection, then try again." };
     sendUpdateState();
   });
 
   ipcMain.handle("updater:download", async () => {
     if (updateState.status !== "available") return false;
-    updateState = { ...updateState, status: "downloading", progress: 0, message: "Downloading securely from the Primesupa release feed…" };
+    if (!await setUpdaterAuthentication()) {
+      updateState = { ...updateState, status: "error", message: "Sign in to Primesupa before downloading updates." };
+      sendUpdateState();
+      return false;
+    }
+    updateState = { ...updateState, status: "downloading", progress: 0, message: "Downloading securely from the private Primesupa update service…" };
     sendUpdateState();
     try {
       await autoUpdater.downloadUpdate();
       return true;
     } catch {
-      updateState = { ...updateState, status: "error", message: "The download failed. Please try again when your connection is stable." };
+      updateState = { ...updateState, status: "error", message: "The download failed. Please sign in again or retry when your connection is stable." };
       sendUpdateState();
       return false;
     }
@@ -258,11 +353,15 @@ function configureAutoUpdates() {
     return true;
   });
 
-  const check = () => {
+  const check = async () => {
     if (updateCheckInProgress) return;
     updateCheckInProgress = true;
-    Promise.resolve(autoUpdater.checkForUpdates()).catch(() => {}).finally(() => { updateCheckInProgress = false; });
+    try {
+      if (await setUpdaterAuthentication()) await autoUpdater.checkForUpdates();
+    } catch { /* signed out, offline, or update service temporarily unavailable */ }
+    finally { updateCheckInProgress = false; }
   };
+  watchForSessionSignIn(check);
   setTimeout(check, 5000);
   setInterval(check, 6 * 60 * 60 * 1000);
 }

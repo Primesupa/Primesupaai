@@ -1,6 +1,6 @@
 {
   "name": "primesupa-desktop",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Primesupa desktop app",
   "author": "Primesupa",
@@ -21,17 +21,75 @@
     "appId": "com.primesupa.desktop",
     "productName": "Primesupa",
     "copyright": "Primesupa",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["main.js", "url-policy.js", "offline.html", "offline.js", "update-window.html", "update-ui.js", "update-preload.js", "package.json"],
-    "publish": [{
-      "provider": "generic",
-      "url": "https://github.com/Primesupa/Ai-Agent/releases/latest/download/"
-    }],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "url-policy.js",
+      "offline.html",
+      "offline.js",
+      "update-window.html",
+      "update-ui.js",
+      "update-preload.js",
+      "package.json"
+    ],
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://uml-studio-6lko.onrender.com/api/desktop/updates/"
+      }
+    ],
     "publishAutoUpdate": true,
     "updateManifest": false,
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "perMachine": false },
-    "mac": { "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }, { "target": "zip", "arch": ["arm64", "x64"] }], "category": "public.app-category.productivity", "icon": "build/icon.png" },
-    "linux": { "target": [{ "target": "AppImage", "arch": ["x64"] }], "category": "Office", "icon": "build/icon.png" }
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Office",
+      "icon": "build/icon.png"
+    }
   }
 }

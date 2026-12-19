@@ -42,8 +42,14 @@
       later.textContent = "Later";
     } else if (state.status === "manual") {
       heading.textContent = "A new version is available";
-      status.textContent = "This macOS build must be updated manually.";
-      primary.textContent = "View release";
+      status.textContent = "Download the private macOS installer, then replace the app in Applications.";
+      primary.textContent = "Download installer";
+      primary.disabled = false;
+      later.textContent = "Later";
+    } else if (state.status === "manual-downloaded") {
+      heading.textContent = "Your installer is ready";
+      status.textContent = "Open the disk image and drag Primesupa to Applications.";
+      primary.textContent = "Open installer";
       primary.disabled = false;
       later.textContent = "Later";
     } else if (state.status === "error") {
@@ -72,9 +78,8 @@
       await api.install();
       return;
     }
-    if (primary.textContent === "View release") {
+    if (primary.textContent === "Download installer" || primary.textContent === "Open installer") {
       await api.openRelease();
-      api.close();
       return;
     }
     await api.download();
