@@ -23,9 +23,39 @@ test("package files and build config are complete and secret-free", () => {
   assert.equal(pkg.main, "main.js");
   assert.ok(fs.existsSync(path.join(__dirname, pkg.build.win.icon)));
   assert.ok(fs.statSync(path.join(__dirname, "build", "icon.png")).size > 1000);
-  for (const f of ["main.js", "url-policy.js", "offline.js", "offline.html", "package.json"]) {
+  assert.equal(pkg.dependencies["electron-updater"], "6.8.11");
+  assert.equal(pkg.build.updateManifest, false);
+  assert.equal(pkg.build.publish[0].provider, "generic");
+  assert.match(pkg.build.publish[0].url, /releases\/latest\/download\/$/);
+  assert.ok(pkg.build.mac.target.some(target => target.target === "zip"));
+  for (const f of ["main.js", "url-policy.js", "offline.js", "offline.html", "package.json", "update-preload.js", "update-ui.js", "update-window.html"]) {
     assert.doesNotMatch(read(f), /(api[_-]?key|secret|token)\s*[:=]\s*["'][^"']{8,}/i, f);
   }
+});
+
+test("updater is opt-in, packaged-only and uses a narrow IPC bridge", () => {
+  const main = read("main.js");
+  const preload = read("update-preload.js");
+  assert.match(main, /if \(!app\.isPackaged\) return/);
+  assert.match(main, /autoUpdater\.autoDownload = false/);
+  assert.match(main, /autoUpdater\.autoInstallOnAppQuit = false/);
+  assert.match(main, /autoUpdater\.crossOriginHeaders = \(\) => \[\]/);
+  assert.match(main, /autoUpdater\.downloadUpdate\(\)/);
+  assert.match(main, /autoUpdater\.quitAndInstall\(false, true\)/);
+  assert.match(main, /6 \* 60 \* 60 \* 1000/);
+  assert.match(preload, /contextBridge\.exposeInMainWorld/);
+  assert.doesNotMatch(preload, /require\(["']electron["']\)\.ipcRenderer/);
+  assert.match(main, /isTrustedLocalPage/);
+});
+
+test("update window uses safe text rendering and a restrictive content policy", () => {
+  const html = read("update-window.html");
+  const ui = read("update-ui.js");
+  assert.match(html, /Content-Security-Policy/);
+  assert.match(html, /script-src 'self'/);
+  assert.match(ui, /textContent/);
+  assert.doesNotMatch(ui, /\.innerHTML\s*=/);
+  assert.doesNotMatch(ui, /eval\s*\(/);
 });
 
 test("offline page has a strict CSP and no inline script", () => {

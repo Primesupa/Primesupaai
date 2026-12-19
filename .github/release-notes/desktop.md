@@ -2,24 +2,21 @@
 
 A native window for the hosted Primesupa workspace on Windows, macOS and Linux.
 
-### Install
-- **Windows 10 / 11 (64-bit):** run `Primesupa-win-x64.exe`.
-- **macOS:** open `Primesupa-mac-arm64.dmg` (Apple Silicon) or `Primesupa-mac-x64.dmg` (Intel) and drag Primesupa to Applications.
-- **Linux (x64):** make `Primesupa-linux-x64.AppImage` executable and run it.
+### What's new in the updater-enabled desktop line
+- Checks published GitHub release metadata at startup and periodically while online.
+- Displays release notes in a dedicated Primesupa update window.
+- Downloads only after the user chooses **Update now**, with visible progress.
+- Installs after the user chooses **Restart and install**.
+- Supports automatic updates on Windows NSIS and Linux AppImage; macOS release detection is available, while installation awaits code signing.
 
-### First launch
-These builds are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper warn on first run. On Windows choose **More info, then Run anyway**. On macOS use **right-click, then Open**.
+### Install
+- **Windows 10 / 11 (64-bit):** run the Primesupa Windows installer.
+- **macOS:** open the matching Apple Silicon or Intel DMG and drag Primesupa to Applications.
+- **Linux (x64):** make the AppImage executable and run it.
 
 ### Verify your download
-Compare the SHA-256 of the file you downloaded with `SHA256SUMS.txt` attached to this release.
-
-### What is included
-- Sandboxed window with context isolation and no Node integration.
-- Only the Primesupa site and its sign-in providers load inside the window; every other link opens in your default browser.
-- Microphone access for dictation is limited to the Primesupa site.
-- Saved window size, single-instance behaviour and an automatic retry page when the service is starting up or you are offline.
+Compare the SHA-256 of the file you downloaded with SHA256SUMS.txt attached to the release.
 
 ### Known limits
-- Requires an internet connection; there is no offline mode.
-- Google may refuse sign-in inside embedded windows. GitHub, Discord and email sign-in are unaffected.
-- No automatic updates yet: download the newest release to update.
+- Internet is required for release checks and update downloads.
+- These builds are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper may warn on first run.

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self';">
+  <title>Primesupa update</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,Segoe UI,system-ui,sans-serif;background:#0b0b0d;color:#f5f5f7}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;padding:28px;background:radial-gradient(ellipse at 85% 0,rgba(118,93,255,.2),transparent 48%),#0b0b0d}
+    main{max-width:520px;margin:0 auto}
+    .brand{display:flex;align-items:center;gap:11px;color:#a8a4b7;font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+    .mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid rgba(255,255,255,.2);border-radius:11px;background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.025));font-size:17px;color:#fff}
+    h1{font-size:26px;line-height:1.15;letter-spacing:-.04em;margin:28px 0 8px}
+    #version{color:#aaa7b7;font-size:13px}
+    #status{margin:23px 0 10px;font-size:14px;font-weight:650}
+    #message{margin:0 0 14px;color:#aaa7b7;font-size:12px;line-height:1.5}
+    .notes{border:1px solid rgba(255,255,255,.11);border-radius:15px;background:rgba(255,255,255,.045);padding:16px;margin-top:18px}
+    .notes h2{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#aaa7b7;margin:0 0 10px}
+    #notes{font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;max-height:210px;overflow:auto;color:#e5e3eb}
+    .progress{height:6px;border-radius:20px;background:#282630;overflow:hidden;margin:16px 0 6px}
+    #progressFill{height:100%;width:0;background:linear-gradient(90deg,#8b7bff,#d6c9ff);transition:width .18s ease}
+    #progressLabel{font-size:11px;color:#aaa7b7;text-align:right}
+    footer{display:flex;justify-content:flex-end;gap:10px;margin-top:25px}
+    button{font:inherit;font-size:13px;font-weight:650;border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:11px 16px;color:#e9e7f0;background:rgba(255,255,255,.07);cursor:pointer}
+    button.primary{background:#eeeaff;color:#171321;border-color:#eeeaff}
+    button:disabled{opacity:.55;cursor:default}
+    button:focus-visible{outline:2px solid #a99cff;outline-offset:3px}
+    [hidden]{display:none!important}
+  </style>
+  <script src="update-ui.js" defer></script>
+</head>
+<body>
+  <main>
+    <div class="brand"><span class="mark" aria-hidden="true">P</span><span>Primesupa · Desktop</span></div>
+    <h1 id="heading">A new version is available</h1>
+    <div id="version">Preparing update details…</div>
+    <div id="status" role="status" aria-live="polite">Checking release information…</div>
+    <p id="message"></p>
+    <section class="notes" aria-labelledby="notesHeading">
+      <h2 id="notesHeading">What's new</h2>
+      <div id="notes">Release notes will appear here.</div>
+    </section>
+    <div id="progressArea" hidden>
+      <div class="progress"><div id="progressFill"></div></div>
+      <div id="progressLabel">0%</div>
+    </div>
+    <footer>
+      <button id="laterButton" type="button">Later</button>
+      <button id="primaryButton" class="primary" type="button">Update now</button>
+    </footer>
+  </main>
+</body>
+</html>

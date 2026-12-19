@@ -1,7 +1,12 @@
 # Changelog
 
+## 1.0.1 — Desktop — 2026-12-19
+- Added GitHub release metadata and in-app update notifications for the Electron desktop app.
+- Added user-controlled update downloads, progress feedback and restart-to-install.
+- Added periodic update checks for Windows NSIS and Linux AppImage; macOS currently provides release detection and a manual download path.
+
 ## 1.0.1 — 2026-12-17
-- Read the product version from the root `VERSION` file and expose it through the public configuration API.
+- Read the product version from the root \`VERSION\` file and expose it through the public configuration API.
 - Keep assistant identity, Settings, Help Center and support diagnostics aligned with the running version.
 - Enforce version bumps for frontend and backend changes and publish this release note in the Help Center.
 
