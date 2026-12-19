@@ -4,4 +4,5 @@
 /workspace/**
 !/workspace/.gitkeep
 **/*.log
-.DS_Storeartifacts/
+.DS_Store
+artifacts/
