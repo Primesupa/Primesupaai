@@ -49,6 +49,8 @@ class DesktopUpdateServiceTest {
             HttpResponse<String> asset = harness.get("Primesupa-win-x64.exe", "valid-session");
             assertEquals(200, asset.statusCode());
             assertEquals("installer-bytes", asset.body());
+            assertEquals("attachment; filename=\"Primesupa-win-x64.exe\"",
+                asset.headers().firstValue("Content-Disposition").orElse(""));
             assertEquals(2, releases.assetRequests.get());
         }
     }

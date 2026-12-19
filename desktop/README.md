@@ -12,7 +12,7 @@ It contains no secrets and no server code: all data and sign-in stay on the host
 ## Build installers
 Installers are built by the "Desktop build" GitHub Actions workflow:
 - Manual run (Actions tab, "Desktop build", Run workflow) uploads installers and update metadata as workflow artifacts.
-- Pushing a tag named `desktop-vX.Y.Z` publishes installers, platform update metadata and SHA256 checksums as a private GitHub Release. The tag must match this folder's package.json version.
+- Pushing a tag named `desktop-vX.Y.Z` publishes versionless installer filenames, platform update metadata and SHA256 checksums as a private GitHub Release. The tag must match this folder's package.json version.
 - Desktop versioning is independent of the hosted web app's root VERSION. Bump desktop/package.json for desktop releases.
 
 ## Private automatic updates
@@ -21,7 +21,7 @@ Installers are built by the "Desktop build" GitHub Actions workflow:
 - The backend verifies the session, then reads private GitHub Releases with the server-only `GITHUB_RELEASE_TOKEN`. That token is never shipped in the app, renderer, installer, or update metadata.
 - The update window shows release notes and offers **Update now**, progress, **Restart and install**, and **Later**. Downloads start only after the user chooses Update now.
 - macOS can download its private DMG through the authenticated service. Because these builds are not code-signed, the user must open the DMG and manually replace Primesupa in Applications; automatic replacement is not enabled.
-- Existing 1.0.0 and 1.0.1 desktop installs do not contain this authenticated feed integration. They must install 1.0.2 manually once; subsequent Windows/Linux releases can update in-app.
+- New users download their first installer from the signed-in [Primesupa desktop download page](https://uml-studio-6lko.onrender.com/desktop-download.html). Existing 1.0.0 and 1.0.1 desktop installs do not contain this authenticated feed integration and must be replaced once with 1.0.2; subsequent Windows/Linux releases can update in-app.
 
 ### One-time server setup
 Create a GitHub fine-grained personal access token limited to the private `Primesupa/Ai-Agent` repository with **Contents: Read-only** permission. Add it to the Render web service as `GITHUB_RELEASE_TOKEN`. Keep the token only in Render's environment settings; never paste it into source files, desktop configuration, or frontend code. The backend returns 503 for update requests until this variable is configured.

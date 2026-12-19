@@ -11,12 +11,11 @@
 
 **AI workspace · UML specialist · Voice dictation · Image & PDF tools · Desktop app**
 
-[Launch Primesupa](https://uml-studio-6lko.onrender.com) · [Download the desktop app](#download) · [Releases](https://github.com/Primesupa/Ai-Agent/releases) · [Report an issue](https://github.com/Primesupa/Ai-Agent/issues)
+[Launch Primesupa](https://uml-studio-6lko.onrender.com) · [Download the desktop app](https://uml-studio-6lko.onrender.com/desktop-download.html) · [Report an issue](https://github.com/Primesupa/Ai-Agent/issues)
 
 <br>
 
 [![CI](https://github.com/Primesupa/Ai-Agent/actions/workflows/java-build.yml/badge.svg?branch=main)](https://github.com/Primesupa/Ai-Agent/actions/workflows/java-build.yml)
-[![Latest release](https://img.shields.io/github/v/release/Primesupa/Ai-Agent?style=flat-square&label=desktop&color=111111)](https://github.com/Primesupa/Ai-Agent/releases/latest)
 ![Java 17](https://img.shields.io/badge/Java-17-111111?style=flat-square&logo=openjdk&logoColor=white)
 ![Vanilla JavaScript](https://img.shields.io/badge/Frontend-Vanilla_JS-111111?style=flat-square&logo=javascript&logoColor=F7DF1E)
 ![Electron](https://img.shields.io/badge/Desktop-Electron-111111?style=flat-square&logo=electron&logoColor=9FEAF9)
@@ -46,14 +45,13 @@ Primesupa is built by the **Fleurbyte** team and was founded by **Supacactus**.
 
 Primesupa runs in any modern browser at **[uml-studio-6lko.onrender.com](https://uml-studio-6lko.onrender.com)**. The desktop app opens the same workspace in its own window, with its own taskbar icon, saved window size, and links that open in your normal browser.
 
-| Platform | Installer |
+| Platform | Private installer |
 |---|---|
-| **Windows** 10 / 11 (64-bit) | [`Primesupa-win-x64.exe`](https://github.com/Primesupa/Ai-Agent/releases/latest/download/Primesupa-win-x64.exe) |
-| **macOS** Apple Silicon | [`Primesupa-mac-arm64.dmg`](https://github.com/Primesupa/Ai-Agent/releases/latest/download/Primesupa-mac-arm64.dmg) |
-| **macOS** Intel | [`Primesupa-mac-x64.dmg`](https://github.com/Primesupa/Ai-Agent/releases/latest/download/Primesupa-mac-x64.dmg) |
-| **Linux** x64 | [`Primesupa-linux-x64.AppImage`](https://github.com/Primesupa/Ai-Agent/releases/latest/download/Primesupa-linux-x64.AppImage) |
+| **Windows** 10 / 11 (64-bit) | [Download for Windows](https://uml-studio-6lko.onrender.com/desktop-download.html) |
+| **macOS** Apple Silicon or Intel | [Download for macOS](https://uml-studio-6lko.onrender.com/desktop-download.html) |
+| **Linux** x64 | [Download for Linux](https://uml-studio-6lko.onrender.com/desktop-download.html) |
 
-All installers, checksums and release notes are on the [Releases page](https://github.com/Primesupa/Ai-Agent/releases).
+Sign in to Primesupa to access the private installers, checksums and release notes. The download page serves files through the authenticated update service; GitHub release URLs are not public.
 
 **First launch.** The installers are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper show a warning the first time. On Windows choose **More info → Run anyway**. On macOS open the app with **right-click → Open**. Verify a download against the `SHA256SUMS.txt` file attached to each release if you want to be sure it is untouched.
 
@@ -241,7 +239,7 @@ Read the [Privacy Policy](https://uml-studio-6lko.onrender.com/privacy) and [Ter
 
 ## Known boundaries
 
-- The desktop installers are unsigned and online-only; signing and automatic updates are planned, not yet available.
+- Desktop installers remain unsigned and online-only. Authenticated private update checks are supported; Windows/Linux install after user approval and restart, while macOS requires manual replacement.
 - Google sign-in may be refused by Google inside embedded app windows; GitHub, Discord and email sign-in are unaffected.
 - Voice transcription currently uses periodic rolling previews; it is not true continuous streaming.
 - Rolling previews pause after 60 seconds, while final recording is limited to 90 seconds.
@@ -255,7 +253,7 @@ Read the [Privacy Policy](https://uml-studio-6lko.onrender.com/privacy) and [Ter
 - The web application version lives in the root [`VERSION`](VERSION) file and is shown in Settings and the Help Center. Every change to `frontend/` or `backend/` must bump it (patch for a fix, minor for a feature, major for a redesign); CI enforces this.
 - Notable changes are recorded in the [`CHANGELOG`](CHANGELOG.md) and in the in-app release notes.
 - **Web releases** are tagged `vX.Y.Z` and describe the hosted application, which is deployed continuously from `main`.
-- **Desktop releases** are tagged `desktop-vX.Y.Z`. Pushing such a tag runs the [Desktop build](.github/workflows/desktop.yml) workflow, which builds the Windows, macOS and Linux installers, writes `SHA256SUMS.txt` and publishes them on the Releases page.
+- **Desktop releases** are tagged `desktop-vX.Y.Z`. Pushing such a tag runs the [Desktop build](.github/workflows/desktop.yml) workflow, which builds the Windows, macOS and Linux installers, writes `SHA256SUMS.txt` and stores them in a private GitHub Release. Installers are served only through the authenticated desktop download page.
 
 ## Repository map
 

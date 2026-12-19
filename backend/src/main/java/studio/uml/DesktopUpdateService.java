@@ -117,6 +117,7 @@ final class DesktopUpdateService {
             }
             exchange.getResponseHeaders().set("Content-Type",
                 requestedName.endsWith(".yml") ? "text/yaml; charset=utf-8" : "application/octet-stream");
+            exchange.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"" + requestedName + "\"");
             if (response.contentLength() >= 0)
                 exchange.getResponseHeaders().set("Content-Length", Long.toString(response.contentLength()));
             if ("HEAD".equalsIgnoreCase(method)) {

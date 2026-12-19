@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.4 — Web service — 2026-12-19
+- Added a signed-in desktop download page for private installers, checksums and release notes.
+- Served installer files as attachments and restored stable versionless filenames across desktop platforms.
+
 ## 1.0.2 — Desktop — 2026-12-19
 - Connected update checks and installer downloads to the authenticated private Primesupa update service.
 - Reused the desktop app's HttpOnly sign-in session; GitHub credentials remain server-side.
