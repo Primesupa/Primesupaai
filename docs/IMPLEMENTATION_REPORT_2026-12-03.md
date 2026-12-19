@@ -19,9 +19,9 @@
 
 The code is deployed with provider integration support, but production Google and CAPTCHA buttons are only activated when the following environment variables are set in Render:
 
-- `GOOGLE_CLIENT_ID`: create a Google Cloud OAuth client of type Web application and allow the origin `https://uml-studio-6lko.onrender.com`.
-- `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`: create a Cloudflare Turnstile Managed widget and allow the hostname `uml-studio-6lko.onrender.com`.
-- `TURNSTILE_HOSTNAME=uml-studio-6lko.onrender.com`.
+- `GOOGLE_CLIENT_ID`: create a Google Cloud OAuth client of type Web application and allow the origin `https://primesupa.onrender.com`.
+- `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`: create a Cloudflare Turnstile Managed widget and allow the hostname `primesupa.onrender.com`.
+- `TURNSTILE_HOSTNAME=primesupa.onrender.com`.
 
 These are account-specific provider credentials. They cannot safely be fabricated or derived from the Gemini or MongoDB credentials. Until the real keys are installed, email/password sign-in remains available with rate limiting, but Google sign-in and CAPTCHA are not active. Do not use provider test keys in production.
 
