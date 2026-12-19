@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Queue;
 
 class OAuthProviderServiceTest {
-    private static final String CALLBACK = "https://uml-studio-6lko.onrender.com/api/auth/github/callback";
+    private static final String CALLBACK = "https://primesupa.onrender.com/api/auth/github/callback";
 
     @Test
     void githubAuthorizationUsesPkceAndOnlyAcceptsPrimaryVerifiedEmail() {
@@ -102,14 +102,14 @@ class OAuthProviderServiceTest {
     void discordRequiresVerifiedEmail() {
         Fixture fixture = new Fixture("discord");
         OAuthProviderService.StartResult start = fixture.service.start("discord",
-            "https://uml-studio-6lko.onrender.com/api/auth/discord/callback", "198.51.100.16");
+            "https://primesupa.onrender.com/api/auth/discord/callback", "198.51.100.16");
         assertTrue(start.authorizeUrl().contains("scope=identify+email"));
         fixture.transport.responses.add(new OAuthProviderService.HttpResult(200, "{\"access_token\":\"access\"}"));
         fixture.transport.responses.add(new OAuthProviderService.HttpResult(200,
             "{\"id\":\"discord-42\",\"username\":\"ayoub\",\"global_name\":\"Ayoub\",\"email\":\"not-verified@example.com\",\"verified\":false}"));
         assertEquals("no_verified_email", assertThrows(OAuthProviderService.OAuthException.class,
             () -> fixture.service.callback("discord", "code", start.stateValue(), start.stateValue(), null,
-                "https://uml-studio-6lko.onrender.com/api/auth/discord/callback")).code());
+                "https://primesupa.onrender.com/api/auth/discord/callback")).code());
         assertTrue(fixture.accounts.byEmail.isEmpty());
     }
 
@@ -117,7 +117,7 @@ class OAuthProviderServiceTest {
     @Test
     void discordVerifiedEmailCreatesVerifiedProviderAccount() {
         Fixture fixture = new Fixture("discord");
-        String callback = "https://uml-studio-6lko.onrender.com/api/auth/discord/callback";
+        String callback = "https://primesupa.onrender.com/api/auth/discord/callback";
         OAuthProviderService.StartResult start = fixture.service.start("discord", callback, "198.51.100.22");
         fixture.transport.responses.add(new OAuthProviderService.HttpResult(200, "{\"access_token\":\"discord-access\"}"));
         fixture.transport.responses.add(new OAuthProviderService.HttpResult(200,

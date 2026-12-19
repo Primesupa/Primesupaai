@@ -38,7 +38,7 @@
     "publish": [
       {
         "provider": "generic",
-        "url": "https://uml-studio-6lko.onrender.com/api/desktop/updates/"
+        "url": "https://primesupa.onrender.com/api/desktop/updates/"
       }
     ],
     "publishAutoUpdate": true,

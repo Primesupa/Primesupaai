@@ -152,7 +152,7 @@ public final class EmailService {
     }
 
     static String supportReplyEmailHtml(String displayName, String ticketId, String ticketSubject, String replyMessage) {
-        String logo = "https://uml-studio-6lko.onrender.com/brand-mark.svg";
+        String logo = "https://primesupa.onrender.com/brand-mark.svg";
         String formattedMessage = htmlEscape(replyMessage).replace("\r\n", "\n").replace("\n", "<br>");
         return "<!doctype html><html><body style='margin:0;padding:0;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;color:#171717'>"
             + "<table role='presentation' width='100%' cellspacing='0' cellpadding='0' style='background:#f3f4f6;padding:32px 12px'><tr><td align='center'>"
@@ -196,7 +196,7 @@ public final class EmailService {
 
     static String supportStatusEmailHtml(String displayName, String ticketId, String ticketSubject,
                                          String previousStatus, String newStatus, String description) {
-        String logo = "https://uml-studio-6lko.onrender.com/brand-mark.svg";
+        String logo = "https://primesupa.onrender.com/brand-mark.svg";
         return "<!doctype html><html><body style='margin:0;padding:0;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;color:#171717'>"
             + "<table role='presentation' width='100%' cellspacing='0' cellpadding='0' style='background:#f3f4f6;padding:32px 12px'><tr><td align='center'>"
             + "<table role='presentation' width='100%' cellspacing='0' cellpadding='0' style='max-width:620px;background:#fff;border:1px solid #e5e7eb;border-radius:16px;overflow:hidden'>"

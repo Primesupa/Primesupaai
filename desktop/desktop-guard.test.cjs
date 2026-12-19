@@ -27,7 +27,7 @@ test("package files and build config are complete and secret-free", () => {
   assert.equal(pkg.build.updateManifest, false);
   assert.equal(pkg.build.publish[0].provider, "generic");
   assert.equal(pkg.build.artifactName, "Primesupa-${os}-${arch}.${ext}");
-  assert.equal(pkg.build.publish[0].url, "https://uml-studio-6lko.onrender.com/api/desktop/updates/");
+  assert.equal(pkg.build.publish[0].url, "https://primesupa.onrender.com/api/desktop/updates/");
   assert.ok(pkg.build.mac.target.some(target => target.target === "zip"));
   for (const f of ["main.js", "url-policy.js", "offline.js", "offline.html", "package.json", "update-preload.js", "update-ui.js", "update-window.html"]) {
     assert.doesNotMatch(read(f), /(api[_-]?key|secret|token)\s*[:=]\s*["'][^"']{8,}/i, f);

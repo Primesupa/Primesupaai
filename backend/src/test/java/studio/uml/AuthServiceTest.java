@@ -122,7 +122,7 @@ class AuthServiceTest {
                 "otp-secret", "", "", "");
             assertFalse(withoutSecret.googleConfigured());
             AuthService.AuthException error = assertThrows(AuthService.AuthException.class,
-                () -> withoutSecret.googleCodeLogin("code", "https://uml-studio-6lko.onrender.com", "127.0.0.1"));
+                () -> withoutSecret.googleCodeLogin("code", "https://primesupa.onrender.com", "127.0.0.1"));
             assertTrue(error.getMessage().contains("GOOGLE_CLIENT_SECRET"));
         }
     }

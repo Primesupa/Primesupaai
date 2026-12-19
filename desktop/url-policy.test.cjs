@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const policy = require("./url-policy");
-const ORIGIN = "https://uml-studio-6lko.onrender.com";
+const ORIGIN = "https://primesupa.onrender.com";
 
 test("app origin stays in the window", () => {
   assert.equal(policy.classifyUrl(ORIGIN + "/", ORIGIN), "app");

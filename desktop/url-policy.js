@@ -1,7 +1,7 @@
 "use strict";
 
 // Pure navigation and permission policy for the desktop shell. No Electron imports, so it is unit-testable.
-const DEFAULT_APP_URL = "https://uml-studio-6lko.onrender.com";
+const DEFAULT_APP_URL = "https://primesupa.onrender.com";
 
 // Hosts allowed to load inside the app window for sign-in only.
 const AUTH_HOSTS = ["accounts.google.com", "github.com", "discord.com"];

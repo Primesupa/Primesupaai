@@ -11,7 +11,7 @@
 
 **AI workspace · UML specialist · Voice dictation · Image & PDF tools · Desktop app**
 
-[Launch Primesupa](https://uml-studio-6lko.onrender.com) · [Download the desktop app](https://uml-studio-6lko.onrender.com/desktop-download.html) · [Report an issue](https://github.com/Primesupa/Ai-Agent/issues)
+[Launch Primesupa](https://primesupa.onrender.com) · [Download the desktop app](https://primesupa.onrender.com/desktop-download.html) · [Report an issue](https://github.com/Primesupa/Ai-Agent/issues)
 
 <br>
 
@@ -35,7 +35,7 @@ Primesupa is a general-purpose AI workspace built around a simple principle: use
 
 Powered by the **Fleurbyte engine**, Primesupa combines everyday assistance with a deeper speciality in **UML, object-oriented programming, software engineering, and PlantUML modelling**. It brings conversations, diagrams, research, voice input, images, and documents into one responsive workspace.
 
-The Fleurbyte engine is the application layer that the Fleurbyte team designs and builds: curated UML and software-engineering knowledge, bounded tool use, safety and rate limits, account and data controls, and the workspace itself. It runs on third-party AI model providers; Primesupa does not train its own foundation model. The providers used are listed in the [Privacy Policy](https://uml-studio-6lko.onrender.com/privacy).
+The Fleurbyte engine is the application layer that the Fleurbyte team designs and builds: curated UML and software-engineering knowledge, bounded tool use, safety and rate limits, account and data controls, and the workspace itself. It runs on third-party AI model providers; Primesupa does not train its own foundation model. The providers used are listed in the [Privacy Policy](https://primesupa.onrender.com/privacy).
 
 ## Built by
 
@@ -43,13 +43,13 @@ Primesupa is built by the **Fleurbyte** team and was founded by **Supacactus**.
 
 ## Download
 
-Primesupa runs in any modern browser at **[uml-studio-6lko.onrender.com](https://uml-studio-6lko.onrender.com)**. The desktop app opens the same workspace in its own window, with its own taskbar icon, saved window size, and links that open in your normal browser.
+Primesupa runs in any modern browser at **[uml-studio-6lko.onrender.com](https://primesupa.onrender.com)**. The desktop app opens the same workspace in its own window, with its own taskbar icon, saved window size, and links that open in your normal browser.
 
 | Platform | Private installer |
 |---|---|
-| **Windows** 10 / 11 (64-bit) | [Download for Windows](https://uml-studio-6lko.onrender.com/desktop-download.html) |
-| **macOS** Apple Silicon or Intel | [Download for macOS](https://uml-studio-6lko.onrender.com/desktop-download.html) |
-| **Linux** x64 | [Download for Linux](https://uml-studio-6lko.onrender.com/desktop-download.html) |
+| **Windows** 10 / 11 (64-bit) | [Download for Windows](https://primesupa.onrender.com/desktop-download.html) |
+| **macOS** Apple Silicon or Intel | [Download for macOS](https://primesupa.onrender.com/desktop-download.html) |
+| **Linux** x64 | [Download for Linux](https://primesupa.onrender.com/desktop-download.html) |
 
 Sign in to Primesupa to access the private installers, checksums and release notes. The download page serves files through the authenticated update service; GitHub release URLs are not public.
 
@@ -235,7 +235,7 @@ See [`.env.example`](.env.example) for the complete list. Never commit real API 
 - Generated files and account data must remain scoped to the authenticated owner.
 - AI-generated answers, diagrams, citations, code, and documents require human review.
 
-Read the [Privacy Policy](https://uml-studio-6lko.onrender.com/privacy) and [Terms of Service](https://uml-studio-6lko.onrender.com/terms) for the application's current disclosures.
+Read the [Privacy Policy](https://primesupa.onrender.com/privacy) and [Terms of Service](https://primesupa.onrender.com/terms) for the application's current disclosures.
 
 ## Known boundaries
 
@@ -288,6 +288,6 @@ No open-source license is currently declared. Unless the repository owner adds a
 
 **Primesupa** · Founded by Supacactus · A Fleurbyte project
 
-[Launch the workspace](https://uml-studio-6lko.onrender.com)
+[Launch the workspace](https://primesupa.onrender.com)
 
 </div>
