@@ -12,7 +12,7 @@ It contains no secrets and no server code: all data and sign-in stay on the host
 ## Build installers
 Installers are built by the "Desktop build" GitHub Actions workflow:
 - Manual run (Actions tab, "Desktop build", Run workflow) uploads installers as workflow artifacts.
-- Pushing a tag named `desktop-vX.Y.Z` also publishes them on a GitHub Release.
+- Pushing a tag named `desktop-vX.Y.Z` also publishes them, with `SHA256SUMS.txt`, on a GitHub Release.
 
 Installers are unsigned, so Windows SmartScreen and macOS Gatekeeper show a warning on first run.
 Signing needs a paid certificate; add it later through repository secrets (never commit it).

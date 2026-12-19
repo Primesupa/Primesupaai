@@ -20,7 +20,7 @@
     "copyright": "Primesupa",
     "directories": { "output": "dist", "buildResources": "build" },
     "files": ["main.js", "url-policy.js", "offline.html", "offline.js", "package.json"],
-    "artifactName": "Primesupa-${version}-${os}-${arch}.${ext}",
+    "artifactName": "Primesupa-${os}-${arch}.${ext}",
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
     "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "perMachine": false },
     "mac": { "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }], "category": "public.app-category.productivity", "icon": "build/icon.png" },

@@ -41,3 +41,12 @@
 
 ## 1.3.1 — 2026-12-17
 - Keep floating field labels visible while retaining their screen-reader label associations.
+
+## 1.5.0 — 2026-12-19
+- Added a liquid-glass Primesupa mark with dark, light and compact variants and a refreshed favicon; the original outline is preserved and guarded by a test.
+
+## 1.5.1 — 2026-12-19
+- Added chromatic glass buttons with a spectral ring to the sign-in and sign-up screens, with light-theme, reduced-motion and backdrop-filter fallbacks.
+
+## Desktop 1.0.0 — 2026-12-19
+- First Electron desktop shell for Windows, macOS and Linux with a sandboxed window, navigation and permission policy, an offline retry page and a GitHub Actions installer build.

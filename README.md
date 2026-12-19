@@ -1,23 +1,34 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="frontend/brand-mark-sm.svg">
+  <img src="frontend/brand-mark-sm-light.svg" alt="Primesupa" width="84">
+</picture>
+
 # Primesupa
 
 ### A calmer, more capable space to think, build, and create.
 
-**AI workspace · UML specialist · Voice dictation · Image & PDF tools**
+**AI workspace · UML specialist · Voice dictation · Image & PDF tools · Desktop app**
 
-[Launch Primesupa](https://uml-studio-6lko.onrender.com) · [Explore the source](https://github.com/Primesupa/Ai-Agent) · [Report an issue](https://github.com/Primesupa/Ai-Agent/issues)
+[Launch Primesupa](https://uml-studio-6lko.onrender.com) · [Download the desktop app](#download) · [Releases](https://github.com/Primesupa/Ai-Agent/releases) · [Report an issue](https://github.com/Primesupa/Ai-Agent/issues)
 
 <br>
 
+[![CI](https://github.com/Primesupa/Ai-Agent/actions/workflows/java-build.yml/badge.svg?branch=main)](https://github.com/Primesupa/Ai-Agent/actions/workflows/java-build.yml)
+[![Latest release](https://img.shields.io/github/v/release/Primesupa/Ai-Agent?style=flat-square&label=desktop&color=111111)](https://github.com/Primesupa/Ai-Agent/releases/latest)
 ![Java 17](https://img.shields.io/badge/Java-17-111111?style=flat-square&logo=openjdk&logoColor=white)
 ![Vanilla JavaScript](https://img.shields.io/badge/Frontend-Vanilla_JS-111111?style=flat-square&logo=javascript&logoColor=F7DF1E)
-![Maven](https://img.shields.io/badge/Build-Maven-111111?style=flat-square&logo=apachemaven&logoColor=white)
+![Electron](https://img.shields.io/badge/Desktop-Electron-111111?style=flat-square&logo=electron&logoColor=9FEAF9)
 ![Render](https://img.shields.io/badge/Deploy-Render-111111?style=flat-square&logo=render&logoColor=white)
 
 </div>
 
 ---
+
+## Contents
+
+[The idea](#the-idea) · [Download](#download) · [At a glance](#at-a-glance) · [Product tour](#product-tour) · [How it works](#how-it-works) · [Technology](#technology) · [Run locally](#run-locally) · [Configuration](#configuration) · [Security](#security-principles) · [Releases and versioning](#releases-and-versioning) · [Repository map](#repository-map) · [Contributing](#contributing-and-release-workflow)
 
 ## The idea
 
@@ -26,6 +37,23 @@ Primesupa is a general-purpose AI workspace built around a simple principle: use
 Powered by **Google Gemini**, Primesupa combines everyday assistance with a deeper speciality in **UML, object-oriented programming, software engineering, and PlantUML modelling**. It brings conversations, diagrams, research, voice input, images, and documents into one responsive workspace.
 
 Primesupa is an application built around an existing foundation model. It is **not** a separately trained or fine-tuned foundation model.
+
+## Download
+
+Primesupa runs in any modern browser at **[uml-studio-6lko.onrender.com](https://uml-studio-6lko.onrender.com)**. The desktop app opens the same workspace in its own window, with its own taskbar icon, saved window size, and links that open in your normal browser.
+
+| Platform | Installer |
+|---|---|
+| **Windows** 10 / 11 (64-bit) | [`Primesupa-win-x64.exe`](https://github.com/Primesupa/Ai-Agent/releases/latest/download/Primesupa-win-x64.exe) |
+| **macOS** Apple Silicon | [`Primesupa-mac-arm64.dmg`](https://github.com/Primesupa/Ai-Agent/releases/latest/download/Primesupa-mac-arm64.dmg) |
+| **macOS** Intel | [`Primesupa-mac-x64.dmg`](https://github.com/Primesupa/Ai-Agent/releases/latest/download/Primesupa-mac-x64.dmg) |
+| **Linux** x64 | [`Primesupa-linux-x64.AppImage`](https://github.com/Primesupa/Ai-Agent/releases/latest/download/Primesupa-linux-x64.AppImage) |
+
+All installers, checksums and release notes are on the [Releases page](https://github.com/Primesupa/Ai-Agent/releases).
+
+**First launch.** The installers are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper show a warning the first time. On Windows choose **More info → Run anyway**. On macOS open the app with **right-click → Open**. Verify a download against the `SHA256SUMS.txt` file attached to each release if you want to be sure it is untouched.
+
+**What the desktop app is.** A thin, sandboxed shell around the hosted service. It contains no server code and no secrets, and it needs an internet connection. Sign-in and data stay on the hosted service. Source and build notes: [`desktop/`](desktop/README.md).
 
 ## At a glance
 
@@ -40,6 +68,8 @@ Primesupa is an application built around an existing foundation model. It is **n
 | **Orb shape generation** | Cloudflare Workers AI interprets image prompts and generates bounded 3D geometry for the Living Orb; it does not use Gemini. |
 | **PDF workflows** | Attach supported PDFs for analysis and create downloadable PDF documents. |
 | **Web research** | Search the public web through the configured provider and work with source links and citations. |
+| **Sign-in options** | Email and password, plus Google, GitHub and Discord when enabled by the deployment owner, with verified-email account linking. |
+| **Desktop app** | Install Primesupa as a native window on Windows, macOS and Linux. |
 | **Personal workspace** | Manage conversations, appearance, account settings, sessions, usage, and data controls. |
 
 ## Product tour
@@ -128,6 +158,8 @@ flowchart LR
 | Data | MongoDB integration for persistent application data |
 | Voice | Browser MediaRecorder with authenticated server-side transcription |
 | Visual effects | WebGL2 with accessibility fallbacks |
+| Sign-in | Server-side OAuth (authorization code with PKCE) for GitHub and Discord, Google identity sign-in, email and password |
+| Desktop | Electron shell, built with GitHub Actions, published through GitHub Releases |
 | Deployment | Docker on Render, deployed from `main` |
 | Quality checks | Maven verification, Java tests, JavaScript checks, and sign-in startup smoke test |
 
@@ -204,6 +236,8 @@ Read the [Privacy Policy](https://uml-studio-6lko.onrender.com/privacy) and [Ter
 
 ## Known boundaries
 
+- The desktop installers are unsigned and online-only; signing and automatic updates are planned, not yet available.
+- Google sign-in may be refused by Google inside embedded app windows; GitHub, Discord and email sign-in are unaffected.
 - Voice transcription currently uses periodic rolling previews; it is not true continuous streaming.
 - Rolling previews pause after 60 seconds, while final recording is limited to 90 seconds.
 - Voice transcription is online and provider-dependent; offline desktop inference is not part of the current web application.
@@ -211,12 +245,21 @@ Read the [Privacy Policy](https://uml-studio-6lko.onrender.com/privacy) and [Ter
 - Optional provider features depend on account configuration, quotas, availability, and provider terms.
 - The Image Studio editor and KaTeX stylesheet load from their documented upstream hosts and require an internet connection.
 
+## Releases and versioning
+
+- The web application version lives in the root [`VERSION`](VERSION) file and is shown in Settings and the Help Center. Every change to `frontend/` or `backend/` must bump it (patch for a fix, minor for a feature, major for a redesign); CI enforces this.
+- Notable changes are recorded in the [`CHANGELOG`](CHANGELOG.md) and in the in-app release notes.
+- **Web releases** are tagged `vX.Y.Z` and describe the hosted application, which is deployed continuously from `main`.
+- **Desktop releases** are tagged `desktop-vX.Y.Z`. Pushing such a tag runs the [Desktop build](.github/workflows/desktop.yml) workflow, which builds the Windows, macOS and Linux installers, writes `SHA256SUMS.txt` and publishes them on the Releases page.
+
 ## Repository map
 
 | Path | Purpose |
 |---|---|
 | `backend/` | Java API, authentication, Gemini integration, tools, storage, transcription, PlantUML, and PDF services. |
 | `frontend/` | Browser application, UI, themes, dictation, orb, editor, and legal pages. |
+| `desktop/` | Electron desktop shell, navigation policy, offline page and installer configuration. |
+| `scripts/` | Repository checks such as the VERSION bump guard. |
 | `knowledge/` | Curated UML, OOP, software engineering, programming, and learning material. |
 | `docs/` | Architecture, security, product decisions, implementation notes, and screenshots. |
 | `examples/` | UML and PlantUML learning examples. |
@@ -229,6 +272,7 @@ Read the [Privacy Policy](https://uml-studio-6lko.onrender.com/privacy) and [Ter
 - Run and inspect the required checks before pushing.
 - The required CI gate covers Maven verification, Java tests, JavaScript checks, and the existing sign-in startup smoke test.
 - Browser screenshot/visual tests are not part of the blocking CI gate.
+- Desktop shell guard tests (`desktop/`) run in the same gate; installers are built separately by the Desktop build workflow.
 - Render automatically deploys from `main` after the configured checks pass.
 
 ## License
