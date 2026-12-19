@@ -24,7 +24,7 @@ test("other links open outside and dangerous schemes are blocked", () => {
   for (const bad of ["javascript:alert(1)", "file:///etc/passwd", "data:text/html,hi", "ftp://x.test/", "not a url", ""]) {
     assert.equal(policy.classifyUrl(bad, ORIGIN), "block", bad);
   }
-  assert.equal(policy.classifyUrl("http://uml-studio-6lko.onrender.com/", ORIGIN), "block");
+  assert.equal(policy.classifyUrl("http://primesupa.onrender.com/", ORIGIN), "block");
 });
 
 test("permissions: app-origin microphone and clipboard only", () => {
