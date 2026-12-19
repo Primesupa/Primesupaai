@@ -34,9 +34,13 @@
 
 Primesupa is a general-purpose AI workspace built around a simple principle: useful intelligence should help people move from a question to a clear result.
 
-Powered by **Google Gemini**, Primesupa combines everyday assistance with a deeper speciality in **UML, object-oriented programming, software engineering, and PlantUML modelling**. It brings conversations, diagrams, research, voice input, images, and documents into one responsive workspace.
+Powered by the **Fleurbyte engine**, Primesupa combines everyday assistance with a deeper speciality in **UML, object-oriented programming, software engineering, and PlantUML modelling**. It brings conversations, diagrams, research, voice input, images, and documents into one responsive workspace.
 
-Primesupa is an application built around an existing foundation model. It is **not** a separately trained or fine-tuned foundation model.
+The Fleurbyte engine is the application layer that the Fleurbyte team designs and builds: curated UML and software-engineering knowledge, bounded tool use, safety and rate limits, account and data controls, and the workspace itself. It runs on third-party AI model providers; Primesupa does not train its own foundation model. The providers used are listed in the [Privacy Policy](https://uml-studio-6lko.onrender.com/privacy).
+
+## Built by
+
+Primesupa is built by the **Fleurbyte** team and was founded by **Supacactus**.
 
 ## Download
 
@@ -65,7 +69,7 @@ All installers, checksums and release notes are on the [Releases page](https://g
 | **Living Orb** | Enable an optional animated, WebGL2-powered visual experience, with reduced-motion and static fallbacks. |
 | **Image Studio** | Open the integrated image editor, make changes, and bring the result back into a conversation. |
 | **Image generation** | Generate images with Cloudflare Workers AI when configured. |
-| **Orb shape generation** | Cloudflare Workers AI interprets image prompts and generates bounded 3D geometry for the Living Orb; it does not use Gemini. |
+| **Orb shape generation** | Cloudflare Workers AI interprets image prompts and generates bounded 3D geometry for the Living Orb; it uses a separate provider from the main assistant. |
 | **PDF workflows** | Attach supported PDFs for analysis and create downloadable PDF documents. |
 | **Web research** | Search the public web through the configured provider and work with source links and citations. |
 | **Sign-in options** | Email and password, plus Google, GitHub and Discord when enabled by the deployment owner, with verified-email account linking. |
@@ -130,7 +134,7 @@ The interface includes responsive glass-style surfaces and an optional dark pres
 flowchart LR
     B[Browser workspace] -->|HTTPS / JSON| API[Java API]
     API --> AUTH[Authentication and sessions]
-    API --> AI[Gemini client]
+    API --> AI[Model client]
     AI <--> TOOLS[Allow-listed tools]
     TOOLS --> WEB[Web research]
     TOOLS --> CALC[Calculator]
@@ -143,7 +147,7 @@ flowchart LR
 
 1. The browser submits a prompt, bounded conversation context, and supported attachments.
 2. The Java server validates the request, checks the authenticated session, and applies request limits and safeguards.
-3. The Gemini client receives the prompt and relevant curated knowledge.
+3. The model client receives the prompt and relevant curated knowledge.
 4. If a tool is needed, the server validates the requested tool against its allow-list and executes it within the application's limits.
 5. The response and eligible conversation metadata are returned to the browser and persisted to the configured conversation store.
 
@@ -152,7 +156,7 @@ flowchart LR
 | Layer | Implementation |
 |---|---|
 | Backend | Java 17, Maven, built-in Java HTTP server |
-| AI | Google Gemini API with bounded function calling |
+| AI | Fleurbyte engine: curated knowledge and bounded tool calling over third-party model providers |
 | Frontend | HTML, CSS, and vanilla JavaScript |
 | Diagrams | PlantUML source workflows |
 | Data | MongoDB integration for persistent application data |
@@ -283,7 +287,7 @@ No open-source license is currently declared. Unless the repository owner adds a
 
 <div align="center">
 
-**Primesupa** · A Fleurbyte project
+**Primesupa** · Founded by Supacactus · A Fleurbyte project
 
 [Launch the workspace](https://uml-studio-6lko.onrender.com)
 
