@@ -71,6 +71,8 @@ jobs:
           node --test frontend/generation-loader-state.test.cjs
           node --check frontend/help.js
           node --check frontend/help-content.js
+      - name: Desktop shell guard tests
+        run: node --test desktop/url-policy.test.cjs desktop/desktop-guard.test.cjs frontend/brand-mark.test.cjs
       - name: Sign-in startup smoke test
         run: node --test frontend/startup.test.cjs
       - name: Compile and test

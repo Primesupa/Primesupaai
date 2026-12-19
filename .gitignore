@@ -6,3 +6,5 @@
 **/*.log
 .DS_Store
 artifacts/
+desktop/node_modules/
+desktop/dist/

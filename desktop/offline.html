@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Primesupa</title>
+<style>
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:#0a0a09;color:#f5f5f4;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:360px;padding:24px;text-align:center}
+.mark{width:44px;height:44px;margin:0 auto 18px;border-radius:50%;border:2px solid rgba(255,255,255,.14);border-top-color:#8B7CFF;animation:spin 1s linear infinite}
+h1{margin:0 0 8px;font-size:20px;font-weight:650;letter-spacing:-.01em}
+p{margin:0 0 20px;color:#a8a8a3}
+button{height:42px;padding:0 20px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(255,255,255,.08);color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer}
+button:hover{background:rgba(255,255,255,.14)}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.mark{animation:none}}
+</style>
+</head>
+<body>
+<main role="status">
+<div class="mark" aria-hidden="true"></div>
+<h1>Connecting to Primesupa</h1>
+<p>Primesupa may be starting up or you may be offline. We will keep trying automatically.</p>
+<button id="retry" type="button">Try again now</button>
+</main>
+<script src="offline.js"></script>
+</body>
+</html>
