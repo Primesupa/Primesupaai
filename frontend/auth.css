@@ -2864,7 +2864,8 @@
   pointer-events:none;
 }
 .auth-screen .auth-submit.is-busy::before,
-.auth-screen .auth-actions .auth-submit.is-busy::before {
+.auth-screen .auth-actions .auth-submit.is-busy::before,
+.auth-screen:is(:root *) .auth-submit.auth-submit.auth-submit.auth-submit.is-busy::before {
   content:"";
   position:relative;
   inset:auto;
@@ -2887,7 +2888,8 @@
   animation:authSubmitSpin .78s cubic-bezier(.4,0,.2,1) infinite;
 }
 .auth-screen .auth-submit.is-busy::after,
-.auth-screen .auth-actions .auth-submit.is-busy::after {
+.auth-screen .auth-actions .auth-submit.is-busy::after,
+.auth-screen:is(:root *) .auth-submit.auth-submit.auth-submit.auth-submit.is-busy::after {
   content:none;
   display:none;
 }
@@ -2900,5 +2902,10 @@
     animation:none;
     border-top-color:#9b8cff;
     border-right-color:#5ee1ff;
+    transition:none;
+  }
+  .auth-screen .auth-submit.is-busy,
+  .auth-screen .auth-actions .auth-submit.is-busy {
+    transition:none;
   }
 }

@@ -250,6 +250,7 @@ test("primary auth submit shows a visible animated progress label without hiding
  assert.match(app,/submitButton\.classList\.remove\("is-busy"\)/);
  assert.match(stylesheet,/\.auth-screen \.auth-submit\.is-busy[^{}]*\{[^}]*gap:10px/);
  assert.match(stylesheet,/\.auth-screen \.auth-submit\.is-busy::before[^{}]*\{[^}]*border-top-color:#9b8cff/);
+ assert.match(stylesheet,/\.auth-screen:is\(:root \*\) \.auth-submit\.auth-submit\.auth-submit\.auth-submit\.is-busy::before/);
  assert.match(stylesheet,/@keyframes authSubmitSpin/);
  assert.match(stylesheet,/@media\(prefers-reduced-motion:reduce\)[\s\S]*?\.auth-submit\.is-busy::before/);
 });
