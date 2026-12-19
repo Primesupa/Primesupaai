@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
-    runs-on: \${"$"}{{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: desktop
@@ -38,7 +38,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v4
         with:
-          name: primesupa-desktop-\${"$"}{{ matrix.os }}
+          name: primesupa-desktop-${{ matrix.os }}
           path: |
             desktop/dist/*.exe
             desktop/dist/*.dmg
@@ -65,5 +65,5 @@ jobs:
         run: sha256sum * > SHA256SUMS.txt
       - name: Publish release and update metadata
         env:
-          GH_TOKEN: \${"$"}{{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" installers/* --repo "$GITHUB_REPOSITORY" --title "Primesupa desktop \${"$"}{GITHUB_REF_NAME#desktop-v}" --generate-notes --latest
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" installers/* --repo "$GITHUB_REPOSITORY" --title "Primesupa desktop ${GITHUB_REF_NAME#desktop-v}" --generate-notes --latest

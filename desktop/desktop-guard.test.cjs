@@ -71,3 +71,11 @@ test("offline page has a strict CSP and no inline script", () => {
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/i);
   assert.doesNotMatch(html, /\son[a-z]+=/i);
 });
+test("desktop release workflow uses valid GitHub Actions expressions", () => {
+  const workflow = fs.readFileSync(path.join(__dirname, "../.github/workflows/desktop.yml"), "utf8");
+  assert.ok(workflow.includes("runs-on: ${{ matrix.os }}"));
+  assert.ok(workflow.includes("name: primesupa-desktop-${{ matrix.os }}"));
+  assert.ok(workflow.includes("GH_TOKEN: ${{ github.token }}"));
+  assert.ok(workflow.includes('--title "Primesupa desktop ${GITHUB_REF_NAME#desktop-v}"'));
+  assert.doesNotMatch(workflow, /\\\\?\\$\\{["']\\$["']\\}/);
+});
