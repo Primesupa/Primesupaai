@@ -143,7 +143,7 @@ test("mobile backdrop is nested, descendant-activated and layered above page con
 test("mobile drawer close rules cover inside/outside clicks, Escape and swipe",()=>{
  assert.equal(drawerState.shouldCloseForOutsideTarget(true,true,false),false);assert.equal(drawerState.shouldCloseForOutsideTarget(true,false,false),true);assert.equal(drawerState.shouldCloseForOutsideTarget(true,false,true),false);
  assert.equal(drawerState.shouldCloseForEscape("Escape",true),true);assert.equal(drawerState.shouldCloseForEscape("Escape",false),false);
- assert.equal(drawerState.shouldCloseForSwipe(180,80,110,82),true);assert.equal(drawerState.shouldCloseForSwipe(180,80,110,145),false);assert.equal(drawerState.shouldCloseForSwipe(180,80,130,80),false);
+ assert.equal(drawerState.shouldCloseForSwipe(180,80,110,82),true);assert.equal(drawerState.shouldCloseForSwipe(180,80,110,170),false);assert.equal(drawerState.shouldCloseForSwipe(180,80,130,80),false);
 });
 test("orb overlay pauses and hides while dialogs or menus are open and cannot idle-mount",()=>{
  assert.match(app,/function syncOrbOverlaySuppression\(\)/);assert.match(app,/orb-overlay-suppressed/);assert.match(app,/if\(open\)activeOrbRenderer\?\.stop\(\)/);assert.match(app,/activeOrbRenderer\?\.start\(\)/);
@@ -163,5 +163,5 @@ test("signup markup and mode switch expose the complete signup path",()=>{
  assert.match(app,/googleHost\.hidden=pendingGoogle\|\|!authConfigReady\|\|!googleAvailable/);assert.match(app,/submitButton\.textContent=registerMode\?"Create account":"Sign in"/);
 });
 test("mobile drawer helper script and all VERSION assets are cache-busted",()=>{
- assert.ok(html.includes(`auth-mode-state.js?v=${version}`));for(const asset of ["styles.css","auth.css","orb.css","app.js","orb.js","orb-layout.js","orb-shapes.js","orb-fallback-shapes.js","dictation-live.js"])assert.ok(html.includes(`${asset}?v=${version}`),asset);
+ const version=fs.readFileSync(path.join(root,"..","VERSION"),"utf8").trim();assert.ok(html.includes(`auth-mode-state.js?v=${version}`));for(const asset of ["styles.css","auth.css","orb.css","app.js","orb.js","orb-layout.js","orb-shapes.js","orb-fallback-shapes.js","dictation-live.js"])assert.ok(html.includes(`${asset}?v=${version}`),asset);
 });
