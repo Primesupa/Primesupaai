@@ -9,13 +9,13 @@ Google sign-in is integrated, but it cannot complete until a real OAuth client I
 1. Open the [Google Cloud Console OAuth clients page](https://console.cloud.google.com/auth/clients).
 2. Select or create a Google Cloud project and configure the OAuth consent screen / audience for the application.
 3. Create an OAuth client with application type **Web application**.
-4. Add this exact Authorized JavaScript origin: `https://uml-studio-6lko.onrender.com`.
+4. Add this exact Authorized JavaScript origin: `https://primesupa.onrender.com`.
 5. For local development, also add the origin you use, such as `http://localhost:8080`.
 6. Copy the **Client ID** and add it to Render as `GOOGLE_CLIENT_ID`.
 7. Under the same OAuth client, reveal/copy the **Client secret** and add it to Render as `GOOGLE_CLIENT_SECRET`. Keep this secret only on the backend; never put it in frontend code, HTML, JavaScript, or a committed file.
 8. Save both variables and wait for Render to redeploy.
 
-For this popup authorization-code flow, add `https://uml-studio-6lko.onrender.com` to **Authorized JavaScript origins** and also to **Authorized redirect URIs** (the same origin, no extra callback path). GIS popup mode defaults `redirect_uri` to the calling page's origin; the backend sends that exact origin during the token exchange. No separate callback endpoint URL or path is needed. The browser only receives the public client ID; `GOOGLE_CLIENT_SECRET` is read by the Java backend.
+For this popup authorization-code flow, add `https://primesupa.onrender.com` to **Authorized JavaScript origins** and also to **Authorized redirect URIs** (the same origin, no extra callback path). GIS popup mode defaults `redirect_uri` to the calling page's origin; the backend sends that exact origin during the token exchange. No separate callback endpoint URL or path is needed. The browser only receives the public client ID; `GOOGLE_CLIENT_SECRET` is read by the Java backend.
 
 Google's popup flow also requires the `X-Requested-With: XmlHttpRequest` header to be checked server-side and the `Cross-Origin-Opener-Policy: same-origin-allow-popups` response header. Primesupa sends and validates that header and sets the required COOP policy. The existing CSP already permits Google's GIS script, frame and connection origins; the popup token exchange is server-to-server, so no additional browser CSP origin is needed.
 
