@@ -43,7 +43,7 @@ Primesupa is built by the **Fleurbyte** team and was founded by **Supacactus**.
 
 ## Download
 
-Primesupa runs in any modern browser at **[uml-studio-6lko.onrender.com](https://primesupa.onrender.com)**. The desktop app opens the same workspace in its own window, with its own taskbar icon, saved window size, and links that open in your normal browser.
+Primesupa runs in any modern browser at **[primesupa.onrender.com](https://primesupa.onrender.com)**. The desktop app opens the same workspace in its own window, with its own taskbar icon, saved window size, and links that open in your normal browser.
 
 | Platform | Private installer |
 |---|---|
