@@ -7,7 +7,7 @@
     if(activeLoader)activeLoader.dispose();
     const panel=document.createElement("section");panel.className="generation-loader";panel.setAttribute("aria-label","Creating your image");
     const header=document.createElement("header");header.className="generation-loader-header";
-    const mark=document.createElement("img");mark.src="/brand-mark.svg";mark.alt="";mark.className="generation-loader-mark";
+    const mark=document.createElement("img");mark.src="/brand-mark-sm.svg";mark.alt="";mark.className="generation-loader-mark";
     const heading=document.createElement("div");heading.className="generation-loader-heading";
     const title=document.createElement("strong");title.textContent="Creating your image";
     const subtitle=document.createElement("span");subtitle.textContent="Primesupa";heading.append(title,subtitle);

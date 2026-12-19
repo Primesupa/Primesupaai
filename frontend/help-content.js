@@ -156,6 +156,10 @@ window.PRIMESUPA_HELP_CONTENT = {
     ]}
   ],
   releaseNotes: [
+    {date:"2026-12-19",title:"New liquid-glass logo",items:[
+      "The Primesupa mark now has a refined liquid-glass finish with matching dark and light versions.",
+      "Compact versions keep the logo crisp in the sidebar, chat and browser tab."
+    ]},
     {date:"2026-12-18",title:"Living Orb image creation",items:[
       "Image requests can now form a softly glowing point-cloud silhouette of the subject before it dissolves into the finished image.",
       "The image is revealed in the same reserved space, with the usual image actions appearing after the transition.",

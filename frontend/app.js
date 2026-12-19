@@ -1227,7 +1227,7 @@ async function exportChatAsPdf(){
   if(!activeUser||!activeChatId||sending){showMessageToast(messages,"Open your own saved chat to export it.");return;}
   setBusy(true);
   const pending=document.createElement("article");pending.className="message assistant pending";
-  pending.innerHTML='<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark.svg" alt=""><span>Primesupa</span></div><div class="pdf-creating-skeleton" role="status" aria-live="polite"><div class="pdf-creating-skeleton-art"></div><span>Creating your PDF…</span></div>';
+  pending.innerHTML='<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark-sm.svg" alt=""><span>Primesupa</span></div><div class="pdf-creating-skeleton" role="status" aria-live="polite"><div class="pdf-creating-skeleton-art"></div><span>Creating your PDF…</span></div>';
   messages.append(pending);scrollMessagesToBottom();
   try{
     const response=await fetch("/api/chat-export-pdf",{method:"POST",credentials:"same-origin",
@@ -1359,7 +1359,7 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
   if (role === "assistant") {
     const mark = document.createElement("img");
     mark.className = "assistant-message-mark";
-    mark.src = "/brand-mark.svg";
+    mark.src = "/brand-mark-sm.svg";
     mark.alt = "";
     meta.append(mark);
   }
@@ -1836,7 +1836,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
   const imageRequested=isImageCreationRequest(messageText)&&!hasPdf&&!orbShapeOnly;
   let imageOrbPanel=(orbShapeOnly||imageRequested)&&orbMotionAllowed()?createImageOrbPanel(messageText,retryImageGeneration,pending,{shapeOnly:orbShapeOnly}):null;
   let imageGenerationPanel=orbShapeOnly?null:(imageOrbPanel||(imageRequested?createImageGenerationPanel(messageText,retryImageGeneration):null));
-  pending.innerHTML = '<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark.svg" alt=""><span>Primesupa</span><span class="thinking-label">Thinking</span></div><div class="thinking"><i></i><i></i><i></i><span>Thinking through your question…</span></div>';
+  pending.innerHTML = '<div class="message-meta"><img class="assistant-message-mark" src="/brand-mark-sm.svg" alt=""><span>Primesupa</span><span class="thinking-label">Thinking</span></div><div class="thinking"><i></i><i></i><i></i><span>Thinking through your question…</span></div>';
   if (imageGenerationPanel) {
     pending.querySelector(".thinking")?.remove();
     pending.querySelector(".thinking-label").textContent = imageOrbPanel ? "Creating image" : "Image Studio";
@@ -2019,7 +2019,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
       pending.setAttribute("aria-live","polite");
       pending.replaceChildren();
       const meta=document.createElement("div");meta.className="message-meta";
-      const mark=document.createElement("img");mark.className="assistant-message-mark";mark.src="/brand-mark.svg";mark.alt="";
+      const mark=document.createElement("img");mark.className="assistant-message-mark";mark.src="/brand-mark-sm.svg";mark.alt="";
       const author=document.createElement("span");author.textContent="Primesupa";meta.append(mark,author);
       const copy=document.createElement("p");copy.className="message-copy";copy.textContent="Primesupa couldn't answer this time.";
       const actions=document.createElement("div");actions.className="message-error-actions";
@@ -4196,8 +4196,8 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     pendingPicture=activeUser?.picture||null;
     profileNameInput.value=activeUser?.displayName||"";
     profileEmailValue.value=activeUser?.email||"";
-    photoPreview.onerror=()=>{photoPreview.onerror=null;photoPreview.src="/brand-mark.svg";};
-    photoPreview.src=pendingPicture||"/brand-mark.svg";
+    photoPreview.onerror=()=>{photoPreview.onerror=null;photoPreview.src="/brand-mark-sm.svg";};
+    photoPreview.src=pendingPicture||"/brand-mark-sm.svg";
     profileRemovePhoto.hidden=!pendingPicture;
     profileError.textContent="";
     profileDialog.hidden=false;
@@ -4565,7 +4565,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     openProfileCrop(file);
   });
 
-  profileRemovePhoto.addEventListener("click",()=>{pendingPicture=null;photoPreview.onerror=null;photoPreview.src="/brand-mark.svg";profileRemovePhoto.hidden=true;photoInput.value="";profileError.textContent="";});
+  profileRemovePhoto.addEventListener("click",()=>{pendingPicture=null;photoPreview.onerror=null;photoPreview.src="/brand-mark-sm.svg";profileRemovePhoto.hidden=true;photoInput.value="";profileError.textContent="";});
   function closeProfileEditor(){profileDialog.hidden=true;document.body.classList.remove("profile-dialog-open");const target=profileEditorReturnFocus;profileEditorReturnFocus=null;if(target?.isConnected&&!target.closest("[hidden]"))requestAnimationFrame(()=>target.focus());}
   document.querySelector("#profileEditorClose").addEventListener("click",closeProfileEditor);
   profileForm.addEventListener("submit",async event=>{
@@ -4581,7 +4581,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       if(!result?.user)throw new Error("Your profile could not be updated. Please try again.");
       activeUser=result.user;
       const displayName=activeUser.displayName||"Your account";
-      const picture=activeUser.picture||"/brand-mark.svg";
+      const picture=activeUser.picture||"/brand-mark-sm.svg";
       const sidebarName=document.querySelector("#sidebarProfileName");
       const sidebarAvatar=document.querySelector("#sidebarAvatar");
       const sidebarEmail=document.querySelector("#sidebarProfileEmail");

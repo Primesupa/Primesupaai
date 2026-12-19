@@ -3049,3 +3049,9 @@ body:has(.legal-shell) .legal-shell {
 .service-status-banner #serviceStatusRetry{flex:0 0 auto;width:auto;min-width:58px;height:30px;padding:0 10px;border:1px solid var(--color-border-strong);border-radius:8px;font-size:12px;font-weight:650}
 
 body.orb-overlay-suppressed .orb-clip{visibility:hidden!important}
+
+/* Theme-matched liquid-glass logo variants (full and compact). */
+:root[data-theme="light"] img[src="/brand-mark.svg"]{content:url("/brand-mark-light.svg")}
+:root[data-theme="light"] img[src="/brand-mark-sm.svg"]{content:url("/brand-mark-sm-light.svg")}
+img[src="/brand-mark-sm.svg"]{object-fit:contain}
+.profile-avatar img[src="/brand-mark-sm.svg"]{object-fit:contain;padding:4px}

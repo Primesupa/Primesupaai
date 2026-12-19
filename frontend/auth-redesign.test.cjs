@@ -111,9 +111,9 @@ test("auth loading overlay retains neutral surfaces in both themes",()=>{
 
 test("Primesupa mark keeps its original SVG silhouette and gains glass reflections",()=>{
  const mark=fs.readFileSync(path.join(root,"brand-mark.svg"),"utf8");
- assert.match(mark,/linearGradient id="liquidGlass"/);
- assert.match(mark,/linearGradient id="glassReflection"/);
- assert.match(mark,/filter id="glassDepth"/);
+ assert.match(mark,/filter id="specular"/);
+ assert.match(mark,/filter id="refract"/);
+ assert.match(mark,/linearGradient id="bodyGrad"/);
  assert.match(html,/class="auth-panel-brand"[\s\S]*?data-text="Primesupa"/);
  assert.match(css,/\.auth-screen \.auth-panel-brand span:after\{content:attr\(data-text\)/);
 });
