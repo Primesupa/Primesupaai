@@ -239,3 +239,17 @@ test("light theme auth controls retain readable text on chromatic surfaces",()=>
  assert.match(stylesheet,/\.auth-screen:is\(:root\[data-theme="light"\] \*\) \.auth-actions \.auth-submit[^{}]*\{[^}]*color:#fff/);
  assert.match(stylesheet,/\.auth-screen:is\(:root\[data-theme="light"\] \*\) \.google-custom-button[^{}]*\{[^}]*color:#17202d/);
 });
+
+
+test("primary auth submit shows a visible animated progress label without hiding text",()=>{
+ const app=fs.readFileSync(path.join(root,"app.js"),"utf8");
+ const stylesheet=fs.readFileSync(path.join(root,"auth.css"),"utf8");
+ assert.match(app,/submitButton\.textContent=registerMode\?"Creating account…":"Signing in…"/);
+ assert.match(app,/form\.setAttribute\("aria-busy","true"\)/);
+ assert.match(app,/form\.setAttribute\("aria-busy","false"\)/);
+ assert.match(app,/submitButton\.classList\.remove\("is-busy"\)/);
+ assert.match(stylesheet,/\.auth-screen \.auth-submit\.is-busy[^{}]*\{[^}]*gap:10px/);
+ assert.match(stylesheet,/\.auth-screen \.auth-submit\.is-busy::before[^{}]*\{[^}]*border-top-color:#9b8cff/);
+ assert.match(stylesheet,/@keyframes authSubmitSpin/);
+ assert.match(stylesheet,/@media\(prefers-reduced-motion:reduce\)[\s\S]*?\.auth-submit\.is-busy::before/);
+});

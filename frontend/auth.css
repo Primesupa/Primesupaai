@@ -2848,3 +2848,57 @@
 .auth-screen .desktop-signin-status{min-height:20px;margin:0;font-size:13px;opacity:.7}
 .auth-screen:is(:root[data-theme="light"] *) .desktop-signin-title{color:#101828}
 .auth-screen:is(:root[data-theme="light"] *) .desktop-signin-intro,.auth-screen:is(:root[data-theme="light"] *) .desktop-signin-status{color:#475467;opacity:1}
+
+
+/* Calm, visible progress state for the primary authentication action. */
+.auth-screen .auth-submit.is-busy,
+.auth-screen .auth-actions .auth-submit.is-busy {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  color:var(--auth-fg,#f5f5f4);
+  opacity:1;
+  filter:none;
+  cursor:progress;
+  pointer-events:none;
+}
+.auth-screen .auth-submit.is-busy::before,
+.auth-screen .auth-actions .auth-submit.is-busy::before {
+  content:"";
+  position:relative;
+  inset:auto;
+  z-index:2;
+  display:inline-block;
+  flex:0 0 15px;
+  width:15px;
+  height:15px;
+  margin:0;
+  padding:0;
+  border:2px solid rgba(139,124,255,.3);
+  border-top-color:#9b8cff;
+  border-right-color:#5ee1ff;
+  border-radius:50%;
+  background:none;
+  opacity:1;
+  transform:none;
+  mix-blend-mode:normal;
+  box-shadow:0 0 10px rgba(139,124,255,.22),0 0 16px rgba(94,225,255,.12);
+  animation:authSubmitSpin .78s cubic-bezier(.4,0,.2,1) infinite;
+}
+.auth-screen .auth-submit.is-busy::after,
+.auth-screen .auth-actions .auth-submit.is-busy::after {
+  content:none;
+  display:none;
+}
+@keyframes authSubmitSpin {
+  to { transform:rotate(360deg); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .auth-screen .auth-submit.is-busy::before,
+  .auth-screen .auth-actions .auth-submit.is-busy::before {
+    animation:none;
+    border-top-color:#9b8cff;
+    border-right-color:#5ee1ff;
+  }
+}

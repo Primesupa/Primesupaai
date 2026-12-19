@@ -3788,7 +3788,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       errorBox.textContent="Please read and accept both the Terms of Service and Privacy Policy before creating your account.";
       (termsAcceptedInput?.checked?privacyAcceptedInput:termsAcceptedInput)?.focus();return;
     }
-    submitButton.disabled=true;submitButton.classList.remove("is-captcha-pending");submitButton.classList.add("is-busy");submitButton.textContent=registerMode?"Create account":"Sign in";form.setAttribute("aria-busy","true");
+    submitButton.disabled=true;submitButton.classList.remove("is-captcha-pending");submitButton.classList.add("is-busy");submitButton.textContent=registerMode?"Creating account…":"Signing in…";form.setAttribute("aria-busy","true");
     try{
       if(!config||!csrfToken)throw new Error("Account setup is still loading. Refresh the page and try again.");
       if(!config.captchaEnabled||!turnstileAvailable)throw new Error("Security check couldn't load. Turn off your ad blocker for this site or refresh.");
