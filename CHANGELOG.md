@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.3 — Web service — 2026-12-19
+- Synchronized the versioned frontend asset URLs with the backend release version so browsers load matching JavaScript and styles after deployment.
+
 ## 1.5.2 — Web service — 2026-12-19
 - Added an authenticated private desktop-update proxy that uses a server-side GitHub read token; update metadata and installer assets are never exposed anonymously.
 - Restricted update requests to signed-in Primesupa sessions and assets attached to stable desktop releases.
