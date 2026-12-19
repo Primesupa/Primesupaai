@@ -128,3 +128,40 @@ test("all Primesupa SVG logo placements preserve the liquid-glass artwork",()=>{
  assert.match(html,/class="auth-brand"[\s\S]*?data-text="Primesupa"/);
  assert.match(html,/class="auth-panel-brand"[\s\S]*?data-text="Primesupa"/);
 });
+
+const drawerState=require("./auth-mode-state.js");
+test("mobile backdrop is nested, descendant-activated and layered above page content",()=>{
+ const start=html.indexOf('<div class="app-shell">'),end=html.indexOf('<section class="generated-image-lightbox"',start);
+ assert.ok(start>=0&&end>start);assert.match(html.slice(start,end),/<button class="mobile-drawer-backdrop"/);
+ const workspace=fs.readFileSync(path.join(root,"styles.css"),"utf8");
+ assert.match(workspace,/\.app-shell\.mobile-sidebar-open \.mobile-drawer-backdrop\s*\{[^}]*opacity:1;visibility:visible;pointer-events:auto/s);
+ assert.doesNotMatch(workspace,/\.app-shell\.mobile-sidebar-open\s*\+\s*\.mobile-drawer-backdrop|body\.mobile-drawer-open|\.app-shell\.mobile-sidebar-open::after/);
+ assert.match(workspace,/\.mobile-drawer-backdrop\s*\{[^}]*z-index:31000/s);assert.match(workspace,/\.sidebar\{[^}]*z-index:32000!important/s);assert.match(workspace,/\.app-shell\{z-index:auto\}/);
+ assert.match(app,/mainPanel\.inert=mobileOpen/);assert.match(app,/drawerCloseButton\?\.focus\(\)/);assert.match(app,/sidebarToggle\.focus\(\)/);
+ assert.match(app,/document\.addEventListener\("pointerdown"/);assert.match(app,/document\.addEventListener\("touchstart"/);assert.match(app,/shouldCloseForEscape/);assert.match(app,/shouldCloseForSwipe/);
+});
+test("mobile drawer close rules cover inside/outside clicks, Escape and swipe",()=>{
+ assert.equal(drawerState.shouldCloseForOutsideTarget(true,true,false),false);assert.equal(drawerState.shouldCloseForOutsideTarget(true,false,false),true);assert.equal(drawerState.shouldCloseForOutsideTarget(true,false,true),false);
+ assert.equal(drawerState.shouldCloseForEscape("Escape",true),true);assert.equal(drawerState.shouldCloseForEscape("Escape",false),false);
+ assert.equal(drawerState.shouldCloseForSwipe(180,80,110,82),true);assert.equal(drawerState.shouldCloseForSwipe(180,80,110,145),false);assert.equal(drawerState.shouldCloseForSwipe(180,80,130,80),false);
+});
+test("orb overlay pauses and hides while dialogs or menus are open and cannot idle-mount",()=>{
+ assert.match(app,/function syncOrbOverlaySuppression\(\)/);assert.match(app,/orb-overlay-suppressed/);assert.match(app,/if\(open\)activeOrbRenderer\?\.stop\(\)/);assert.match(app,/activeOrbRenderer\?\.start\(\)/);
+ assert.match(fs.readFileSync(path.join(root,"styles.css"),"utf8"),/body\.orb-overlay-suppressed \.orb-clip\{visibility:hidden!important\}/);
+ assert.match(app,/if\(!activeOrbPending\|\|activeOrbStage\)return false/);
+});
+test("auth reveal is one-time and gated by cleanup class; footer stays in normal flow",()=>{
+ assert.match(app,/let authEntrancePlayed=false/);assert.match(app,/screen\.classList\.add\("is-entering"\)/);assert.match(app,/screen\.classList\.remove\("is-entering"\)/);
+ assert.match(css,/\.auth-screen\.is-entering \.auth-card-heading\{[^}]*backwards/);assert.doesNotMatch(css,/animation:authPremiumReveal[^;]*\bboth/);
+ assert.match(css,/\.auth-screen \.auth-legal-links\{position:static/);assert.doesNotMatch(css,/\.auth-screen[^{}]*\.auth-legal-links[^{}]*\{[^}]*position\s*:\s*(?:fixed|absolute)/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)[\s\S]*?\.auth-screen\.is-entering[\s\S]*?animation:none/);
+});
+test("signup markup and mode switch expose the complete signup path",()=>{
+ for(const id of ['id="authHeading"','id="authIntro"','id="authName"','id="authEmail"','id="authPassword"','id="authConsent"','id="authSubmit"','id="authDivider"','id="googleSignIn"','id="oauthProviders"','id="authSwitch"','class="auth-legal-links"'])assert.ok(html.includes(id),id+" missing");
+ assert.match(css,/\.auth-screen \.auth-panel-brand\{margin-bottom:32px/);assert.match(css,/\.auth-screen \.auth-card-heading\{margin-bottom:24px/);assert.match(css,/\.auth-screen #authName\{padding-left:15px\}/);
+ assert.match(app,/form\.dataset\.mode=registerMode\?"signup":"login"/);assert.match(app,/authConsent\.hidden=!registerMode\|\|!authConfigReady/);
+ assert.match(app,/googleHost\.hidden=pendingGoogle\|\|!authConfigReady\|\|!googleAvailable/);assert.match(app,/submitButton\.textContent=registerMode\?"Create account":"Sign in"/);
+});
+test("mobile drawer helper script and all VERSION assets are cache-busted",()=>{
+ assert.ok(html.includes(`auth-mode-state.js?v=${version}`));for(const asset of ["styles.css","auth.css","orb.css","app.js","orb.js","orb-layout.js","orb-shapes.js","orb-fallback-shapes.js","dictation-live.js"])assert.ok(html.includes(`${asset}?v=${version}`),asset);
+});

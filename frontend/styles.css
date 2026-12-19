@@ -661,10 +661,7 @@ body.chat-dialog-open { overflow:hidden; }
     transition:transform .24s ease;
   }
   .app-shell.mobile-sidebar-open .sidebar { transform:translateX(0); }
-  .app-shell.mobile-sidebar-open::after {
-    content:""; position:fixed; z-index:1100; inset:0;
-    background:rgba(0,0,0,.42); backdrop-filter:blur(2px);
-  }
+  
   .app-shell.sidebar-collapsed .sidebar { display:flex; }
   .sidebar-toggle { display:grid; }
 }
@@ -691,7 +688,6 @@ body.chat-dialog-open { overflow:hidden; }
  .composer-context,.enter-hint{display:none!important}.attach-button{width:36px;height:36px;border-radius:11px}
  .send-button{width:38px;height:38px;flex-basis:38px;border-radius:12px}.disclaimer{margin:4px 0 0;font-size:9px;line-height:1.35}
  .sidebar{display:flex!important;position:fixed;z-index:1200;inset:0 auto 0 0;width:min(300px,86vw);height:100dvh;flex:0 0 min(300px,86vw);padding:16px 12px max(12px,env(safe-area-inset-bottom));opacity:1;transform:translateX(-105%);overflow:hidden}
- .app-shell.mobile-sidebar-open .sidebar{transform:translateX(0)}.app-shell.mobile-sidebar-open::after{pointer-events:auto}
  .app-shell.sidebar-collapsed .sidebar{display:flex!important}
  .profile-dialog-panel{max-height:calc(100dvh - 28px);overflow:auto}
 }
@@ -1115,9 +1111,9 @@ html,body{max-width:100%;overflow-x:hidden;overscroll-behavior-x:none}
  .composer-actions{gap:4px;flex:0 0 auto}.send-button{width:44px;height:44px;flex:0 0 44px;border-radius:14px}
  .enter-hint,.disclaimer{display:none}.attach-menu{left:0;bottom:calc(100% + 10px);width:min(330px,calc(100vw - 24px))}
  .sidebar{display:flex!important;position:fixed;z-index:1001;left:0;top:0;bottom:0;width:min(85vw,340px);height:100dvh;max-height:100dvh;flex:0 0 auto;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));border-right:1px solid var(--border);background:var(--sidebar);transform:translateX(-105%);visibility:hidden;transition:transform .22s ease,visibility .22s;box-shadow:18px 0 48px rgba(0,0,0,.32);overflow:hidden}
- body.mobile-drawer-open .sidebar{transform:translateX(0);visibility:visible}
- .mobile-drawer-backdrop{position:fixed;z-index:1000;inset:0;border:0;background:rgba(0,0,0,.58);opacity:0;visibility:hidden;transition:opacity .22s,visibility .22s}
- body.mobile-drawer-open .mobile-drawer-backdrop{opacity:1;visibility:visible}
+ 
+ 
+ 
  .sidebar .new-chat,.sidebar .side-link,.sidebar .side-prompt{min-height:44px}
  .sidebar-history{min-height:0;flex:1;overflow:hidden}.chat-history{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
  .chat-dialog,.profile-dialog,.file-editor{align-items:end;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
@@ -1340,15 +1336,16 @@ a:not(.brand){color:var(--accent-text)}
 .sidebar-mobile-close{display:none}
 .mobile-drawer-backdrop{display:none}
 @media(max-width:680px){
-  .app-shell.mobile-sidebar-open::after{display:none!important;content:none!important;backdrop-filter:drop-shadow(0 1px 6px rgba(85,130,165,.18))!important}
+  
+  .app-shell{z-index:auto}
   .mobile-drawer-backdrop{
-    display:block;position:fixed;z-index:1190;inset:0;width:100%;height:100dvh;
+    display:block;position:fixed;z-index:31000;inset:0;width:100%;height:100dvh;
     border:0;background:rgba(0,0,0,.56);opacity:0;visibility:hidden;pointer-events:none;
     transition:opacity .18s ease,visibility .18s ease;
   }
-  .app-shell.mobile-sidebar-open + .mobile-drawer-backdrop{opacity:1;visibility:visible;pointer-events:auto}
+  .app-shell.mobile-sidebar-open .mobile-drawer-backdrop{opacity:1;visibility:visible;pointer-events:auto}
   .sidebar{
-    display:flex!important;position:fixed!important;z-index:1200!important;left:0;top:0;bottom:0;
+    display:flex!important;position:fixed!important;z-index:32000!important;left:0;top:0;bottom:0;
     width:min(320px,88vw)!important;height:100dvh!important;max-height:100dvh!important;
     flex:0 0 min(320px,88vw)!important;min-height:0;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))!important;
     overflow:hidden!important;overscroll-behavior:contain;
@@ -3050,3 +3047,5 @@ body:has(.legal-shell) .legal-shell {
 .message-error-dismiss:hover{color:var(--color-text-primary);text-decoration:underline}
 .service-status-banner #serviceStatusMessage{flex:1;min-width:0}
 .service-status-banner #serviceStatusRetry{flex:0 0 auto;width:auto;min-width:58px;height:30px;padding:0 10px;border:1px solid var(--color-border-strong);border-radius:8px;font-size:12px;font-weight:650}
+
+body.orb-overlay-suppressed .orb-clip{visibility:hidden!important}

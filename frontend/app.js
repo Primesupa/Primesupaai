@@ -2997,55 +2997,40 @@ function returnToWorkspaceHome(event) {
 document.querySelectorAll(".brand[href='/'], .side-link[href='/'], #homeButton, #homeButtonMobile")
   .forEach(control => control.addEventListener("click", returnToWorkspaceHome));
 const appShell = document.querySelector(".app-shell");
-const sidebarToggle = document.querySelector("#sidebarToggle");
-const mobileSidebarQuery = window.matchMedia("(max-width: 680px)");
-function setSidebarState(collapsed, mobileOpen = false, persist = true) {
-  if (!appShell || !sidebarToggle) return;
-  if (mobileSidebarQuery.matches) {
-    appShell.classList.remove("sidebar-collapsed");
-    appShell.classList.toggle("mobile-sidebar-open", mobileOpen);
-    document.body.style.overflow = mobileOpen ? "hidden" : "";
-    if (mobileOpen) {
-      const drawer = document.querySelector("#mainSidebar");
-      if (drawer) drawer.scrollTop = 0;
-      const recentChats = document.querySelector("#chatHistory");
-      if (recentChats) recentChats.scrollTop = 0;
-    }
-    sidebarToggle.setAttribute("aria-label", mobileOpen ? "Close sidebar" : "Open sidebar");
-    sidebarToggle.setAttribute("aria-expanded", String(mobileOpen));
-    sidebarToggle.title = mobileOpen ? "Close sidebar" : "Open sidebar";
-  } else {
-    document.body.style.overflow = "";
-    appShell.classList.remove("mobile-sidebar-open");
-    appShell.classList.toggle("sidebar-collapsed", collapsed);
-    sidebarToggle.setAttribute("aria-label", collapsed ? "Expand sidebar" : "Collapse sidebar");
-    sidebarToggle.setAttribute("aria-expanded", String(!collapsed));
-    sidebarToggle.title = collapsed ? "Expand sidebar" : "Collapse sidebar";
-    if (persist) {
-      try { localStorage.setItem("primesupa-sidebar-collapsed", String(collapsed)); } catch (_) {}
-    }
-  }
+const sidebarToggle=document.querySelector("#sidebarToggle"),mobileSidebarQuery=window.matchMedia("(max-width: 680px)"),mainPanel=appShell?.querySelector(".main-panel"),mobileDrawer=document.querySelector("#mainSidebar"),drawerCloseButton=document.querySelector("#sidebarClose");
+function syncOrbOverlaySuppression(){
+ const open=Boolean(appShell?.classList.contains("mobile-sidebar-open")||document.body.classList.contains("account-panel-open")||document.body.classList.contains("editor-open")||document.body.classList.contains("account-sheet-open")||document.querySelector("#accountMenu:not([hidden]),#accountHelpMenu:not([hidden]),#profileDialog:not([hidden]),#profileCropDialog:not([hidden]),#accountPanel:not([hidden]),#chatDialog:not([hidden]),#commandPalette:not([hidden]),#fileEditor:not([hidden]),#imageStudio:not([hidden]),#generatedImageLightbox:not([hidden]),#pdfPreviewModal:not([hidden]),#attachMenu:not([hidden]),#modePicker:not([hidden]),.history-menu:not([hidden])"));
+ document.body.classList.toggle("orb-overlay-suppressed",open);
+ if(activeOrbClip){activeOrbClip.style.visibility=open?"hidden":"visible";if(open)activeOrbRenderer?.stop();else if(activeOrbPending?.isConnected||activeOrbExitMessage)activeOrbRenderer?.start();}
 }
-let desktopSidebarCollapsed = false;
-try { desktopSidebarCollapsed = localStorage.getItem("primesupa-sidebar-collapsed") === "true"; } catch (_) {}
-setSidebarState(desktopSidebarCollapsed, false, false);
-sidebarToggle?.addEventListener("click", () => {
-  if (mobileSidebarQuery.matches) {
-    setSidebarState(false, !appShell.classList.contains("mobile-sidebar-open"));
-  } else {
-    desktopSidebarCollapsed = !appShell.classList.contains("sidebar-collapsed");
-    setSidebarState(desktopSidebarCollapsed);
-  }
-});
+const orbOverlayObserver=new MutationObserver(syncOrbOverlaySuppression);orbOverlayObserver.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:["class","hidden"]});
+function setSidebarState(collapsed,mobileOpen=false,persist=true){
+ if(!appShell||!sidebarToggle)return;const wasOpen=appShell.classList.contains("mobile-sidebar-open");
+ if(mobileSidebarQuery.matches){
+  appShell.classList.remove("sidebar-collapsed");appShell.classList.toggle("mobile-sidebar-open",mobileOpen);document.body.style.overflow=mobileOpen?"hidden":"";
+  if(mainPanel){mainPanel.inert=mobileOpen;if(mobileOpen)mainPanel.setAttribute("aria-hidden","true");else mainPanel.removeAttribute("aria-hidden");}
+  if(mobileOpen){if(mobileDrawer)mobileDrawer.scrollTop=0;const recent=document.querySelector("#chatHistory");if(recent)recent.scrollTop=0;requestAnimationFrame(()=>drawerCloseButton?.focus());}else if(wasOpen)requestAnimationFrame(()=>sidebarToggle.focus());
+  sidebarToggle.setAttribute("aria-label",mobileOpen?"Close sidebar":"Open sidebar");sidebarToggle.setAttribute("aria-expanded",String(mobileOpen));sidebarToggle.title=mobileOpen?"Close sidebar":"Open sidebar";
+ }else{
+  document.body.style.overflow="";appShell.classList.remove("mobile-sidebar-open");if(mainPanel){mainPanel.inert=false;mainPanel.removeAttribute("aria-hidden");}
+  appShell.classList.toggle("sidebar-collapsed",collapsed);sidebarToggle.setAttribute("aria-label",collapsed?"Expand sidebar":"Collapse sidebar");sidebarToggle.setAttribute("aria-expanded",String(!collapsed));sidebarToggle.title=collapsed?"Expand sidebar":"Collapse sidebar";
+  if(persist){try{localStorage.setItem("primesupa-sidebar-collapsed",String(collapsed));}catch(_){}}if(wasOpen)requestAnimationFrame(()=>sidebarToggle.focus());
+ }syncOrbOverlaySuppression();
+}
+let desktopSidebarCollapsed=false;try{desktopSidebarCollapsed=localStorage.getItem("primesupa-sidebar-collapsed")==="true";}catch(_){}
+setSidebarState(desktopSidebarCollapsed,false,false);
+sidebarToggle?.addEventListener("click",()=>{if(mobileSidebarQuery.matches)setSidebarState(false,!appShell.classList.contains("mobile-sidebar-open"));else{desktopSidebarCollapsed=!appShell.classList.contains("sidebar-collapsed");setSidebarState(desktopSidebarCollapsed);}});
 document.querySelector("#sidebarCollapseBottom")?.addEventListener("click",()=>sidebarToggle?.click());
-appShell?.addEventListener("click", event => {
-  const clickedNavigation=event.target.closest?.(".history-item, .history-menu-item, .new-chat, .side-link, .side-prompt, .tool-link, [data-account-action]");
-  if(mobileSidebarQuery.matches&&appShell.classList.contains("mobile-sidebar-open")&&(event.target===appShell||clickedNavigation))setSidebarState(false,false);
-});
-mobileSidebarQuery.addEventListener?.("change", () => setSidebarState(desktopSidebarCollapsed, false, false));
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && appShell?.classList.contains("mobile-sidebar-open")) setSidebarState(false, false);
-});
+function shouldCloseDrawerFromTarget(target){if(!mobileSidebarQuery.matches||!appShell?.classList.contains("mobile-sidebar-open"))return false;const inside=Boolean(mobileDrawer?.contains(target)),toggle=Boolean(sidebarToggle?.contains(target));return window.PrimesupaMobileDrawer?.shouldCloseForOutsideTarget(true,inside,toggle)??(!inside&&!toggle);}
+appShell?.addEventListener("click",event=>{if(shouldCloseDrawerFromTarget(event.target))setSidebarState(false,false);});
+document.addEventListener("pointerdown",event=>{if(shouldCloseDrawerFromTarget(event.target))setSidebarState(false,false);},{capture:true,passive:true});
+document.addEventListener("touchstart",event=>{if(shouldCloseDrawerFromTarget(event.target))setSidebarState(false,false);},{capture:true,passive:true});
+let drawerTouchOrigin=null;
+mobileDrawer?.addEventListener("touchstart",event=>{const t=event.touches?.[0];drawerTouchOrigin=t?{x:t.clientX,y:t.clientY}:null;},{passive:true});
+mobileDrawer?.addEventListener("touchmove",event=>{if(!drawerTouchOrigin||!appShell?.classList.contains("mobile-sidebar-open"))return;const t=event.touches?.[0];if(!t)return;const close=window.PrimesupaMobileDrawer?.shouldCloseForSwipe(drawerTouchOrigin.x,drawerTouchOrigin.y,t.clientX,t.clientY)??(drawerTouchOrigin.x-t.clientX>60&&Math.abs(drawerTouchOrigin.x-t.clientX)>Math.abs(drawerTouchOrigin.y-t.clientY));if(close){drawerTouchOrigin=null;setSidebarState(false,false);}},{passive:true});
+mobileDrawer?.addEventListener("touchend",()=>{drawerTouchOrigin=null;},{passive:true});
+mobileSidebarQuery.addEventListener?.("change",()=>setSidebarState(desktopSidebarCollapsed,false,false));
+document.addEventListener("keydown",event=>{if(window.PrimesupaMobileDrawer?.shouldCloseForEscape(event.key,appShell?.classList.contains("mobile-sidebar-open")))setSidebarState(false,false);});
 document.addEventListener("keydown", event => {
   if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "o") {
     event.preventDefault();
@@ -3571,12 +3556,12 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(fadeModeLabels){
       modeLabels.forEach(element=>element.animate([{opacity:1,transform:"translateY(0)"},{opacity:0,transform:"translateY(3px)"}],{duration:90,easing:"ease-out",fill:"forwards"}));
       authModeTransitionTimer=window.setTimeout(()=>{
-        heading.textContent=nextHeading;intro.textContent=nextIntro;submitButton.textContent="Continue";
+        heading.textContent=nextHeading;intro.textContent=nextIntro;submitButton.textContent=registerMode?"Create account":"Sign in";
         modeLabels.forEach(element=>element.animate([{opacity:0,transform:"translateY(3px)"},{opacity:1,transform:"translateY(0)"}],{duration:160,easing:"ease-out"}));
         authModeTransitionTimer=null;
       },90);
     }else{
-      heading.textContent=nextHeading;intro.textContent=nextIntro;submitButton.textContent="Continue";
+      heading.textContent=nextHeading;intro.textContent=nextIntro;submitButton.textContent=registerMode?"Create account":"Sign in";
     }
     authNameInput.required=registerMode;
     passwordInput.autocomplete=registerMode?"new-password":"current-password";
@@ -3590,9 +3575,9 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(switchText)switchText.textContent=registerMode?"Already have an account?":"Don't have an account yet?";
     switchButton.textContent=registerMode?"Sign in":"Create an account";switchButton.hidden=false;
     captchaMount.hidden=false;captchaMount.classList.remove("is-expanded");captchaMount.setAttribute("aria-hidden","true");captchaRetry.hidden=!turnstileLoadFailed;
-    googleHost.hidden=registerMode||pendingGoogle||!authConfigReady||!googleAvailable;
+    googleHost.hidden=pendingGoogle||!authConfigReady||!googleAvailable;
     updateOAuthProviderVisibility(!authConfigReady||pendingGoogle);
-    divider.hidden=!authConfigReady||!((!registerMode&&!pendingGoogle&&googleAvailable)||(!pendingGoogle&&(githubEnabled||discordEnabled)));
+    divider.hidden=!authConfigReady||pendingGoogle||!(googleAvailable||githubEnabled||discordEnabled);
     googleUnavailable.hidden=registerMode||!config||googleAvailable||googleConfigured||githubEnabled||discordEnabled;
     if(registerMode)googleError.textContent="";
     submitButton.disabled=true;
@@ -3634,12 +3619,12 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
           captchaRetry.hidden=true;
           captchaMount.classList.remove("is-expanded");captchaMount.setAttribute("aria-hidden","true");
           submitButton.disabled=!captchaToken;
-          submitButton.textContent="Continue";submitButton.classList.toggle("is-captcha-pending",!captchaToken);
+          submitButton.textContent=registerMode?"Create account":"Sign in";submitButton.classList.toggle("is-captcha-pending",!captchaToken);
         },
         "expired-callback":()=>{
           captchaToken="";
           submitButton.disabled=true;
-          submitButton.textContent="Continue";
+          submitButton.textContent=registerMode?"Create account":"Sign in";
           captchaStatus.textContent="Your security check expired. Please verify again.";
           captchaRetry.hidden=false;
           try{window.turnstile.reset(turnstileWidgetId);}catch(_){}
@@ -3647,14 +3632,14 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
         "error-callback":()=>{
           captchaToken="";
           submitButton.disabled=true;
-          submitButton.textContent="Continue";
+          submitButton.textContent=registerMode?"Create account":"Sign in";
           captchaStatus.textContent="We couldn't verify your browser. Please retry the security check.";
           captchaRetry.hidden=false;
         },
         "timeout-callback":()=>{
           captchaToken="";
           submitButton.disabled=true;
-          submitButton.textContent="Continue";
+          submitButton.textContent=registerMode?"Create account":"Sign in";
           captchaStatus.textContent="The security check timed out. Please try again.";
           captchaRetry.hidden=false;
         }
@@ -3675,7 +3660,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     }
     captchaMount.hidden=false;captchaMount.classList.remove("is-expanded");captchaMount.setAttribute("aria-hidden","true");
     submitButton.disabled=true;submitButton.classList.add("is-captcha-pending");
-    submitButton.textContent="Continue";
+    submitButton.textContent=registerMode?"Create account":"Sign in";
     if(turnstileAvailable)captchaStatus.textContent="";
     else if(turnstileLoadFailed)captchaStatus.textContent="Security check couldn't load. Turn off your ad blocker for this site or refresh.";
     captchaRetry.hidden=!turnstileLoadFailed;
@@ -3698,7 +3683,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
   }
   captchaRetry.addEventListener("click",async()=>{
     captchaToken="";captchaRetry.hidden=true;captchaStatus.textContent="Loading security check…";
-    submitButton.disabled=true;submitButton.textContent="Continue";
+    submitButton.disabled=true;submitButton.textContent=registerMode?"Create account":"Sign in";
     if(turnstileWidgetId!==null&&window.turnstile){
       try{window.turnstile.reset(turnstileWidgetId);captchaStatus.textContent="";return;}catch(_){}
     }
@@ -3790,7 +3775,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     document.querySelector("#accountMenuButton")?.setAttribute("aria-expanded","false");document.querySelector("#accountMenuButton")?.classList.remove("is-open");document.body.classList.remove("account-sheet-open");
     document.querySelector("#accountMenuBackdrop")?.setAttribute("hidden","");
     document.body.classList.remove("account-menu-open","account-panel-open","profile-dialog-open");
-    document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);
+    document.querySelector(".auth-account")?.remove();resetCaptcha();showAuthScreen();setMode(false);
     errorBox.textContent="Your session expired. Your unsent draft has been saved. Sign in again to continue.";
     emailInput.focus();
   });
@@ -3803,7 +3788,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       errorBox.textContent="Please read and accept both the Terms of Service and Privacy Policy before creating your account.";
       (termsAcceptedInput?.checked?privacyAcceptedInput:termsAcceptedInput)?.focus();return;
     }
-    submitButton.disabled=true;submitButton.classList.remove("is-captcha-pending");submitButton.classList.add("is-busy");submitButton.textContent="Continue";form.setAttribute("aria-busy","true");
+    submitButton.disabled=true;submitButton.classList.remove("is-captcha-pending");submitButton.classList.add("is-busy");submitButton.textContent=registerMode?"Create account":"Sign in";form.setAttribute("aria-busy","true");
     try{
       if(!config||!csrfToken)throw new Error("Account setup is still loading. Refresh the page and try again.");
       if(!config.captchaEnabled||!turnstileAvailable)throw new Error("Security check couldn't load. Turn off your ad blocker for this site or refresh.");
@@ -3828,7 +3813,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       }
       resetCaptcha();
     }
-    finally{hideAuthLoading();form.setAttribute("aria-busy","false");submitButton.classList.remove("is-busy");submitButton.disabled=!csrfToken||!config?.captchaEnabled||!turnstileAvailable||!captchaToken;submitButton.classList.toggle("is-captcha-pending",!captchaToken);submitButton.textContent="Continue";}
+    finally{hideAuthLoading();form.setAttribute("aria-busy","false");submitButton.classList.remove("is-busy");submitButton.disabled=!csrfToken||!config?.captchaEnabled||!turnstileAvailable||!captchaToken;submitButton.classList.toggle("is-captcha-pending",!captchaToken);submitButton.textContent=registerMode?"Create account":"Sign in";}
   }
   function setGoogleButtonBusy(busy,label){
     googleBusy=busy;
@@ -3886,8 +3871,10 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(loader)loader.hidden=false;
   }
   function hideAppLoading(){const loader=document.querySelector("#appLoading");if(loader)loader.hidden=true;}
+  let authEntrancePlayed=false;
+  function showAuthScreen(){screen.hidden=false;if(authEntrancePlayed||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;authEntrancePlayed=true;screen.classList.add("is-entering");window.setTimeout(()=>screen.classList.remove("is-entering"),980);}
   async function initialize(){
-    screen.hidden=false;
+    showAuthScreen();
     showAppLoading();
     const wakeTimer=window.setTimeout(()=>{
       const messageNode=document.querySelector("#appLoadingMessage");
@@ -3949,15 +3936,15 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
           googleButton.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.74 7.18l7.65 5.94c4.47-4.13 7.13-10.2 7.13-17.59Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.86l-7.65-5.94c-2.13 1.43-4.88 2.27-8.25 2.27-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg><span>Continue with Google</span>';
           googleButton.addEventListener("click",startGoogleSignIn);
           googleHost.append(googleButton);
-          googleAvailable=true;googleHost.hidden=registerMode;divider.hidden=!((!registerMode)||githubEnabled||discordEnabled);googleUnavailable.hidden=true;googleError.textContent="";
+          googleAvailable=true;googleHost.hidden=false;divider.hidden=!(googleAvailable||githubEnabled||discordEnabled);googleUnavailable.hidden=true;googleError.textContent="";
         }catch(error){
-          googleAvailable=false;googleCodeClient=null;googleHost.hidden=githubEnabled||discordEnabled;divider.hidden=registerMode&&!(githubEnabled||discordEnabled);googleError.textContent=githubEnabled||discordEnabled?"":"Google sign-in could not load. Check your browser settings or continue with email.";
+          googleAvailable=false;googleCodeClient=null;googleHost.hidden=true;divider.hidden=!(githubEnabled||discordEnabled);googleError.textContent=githubEnabled||discordEnabled?"":"Google sign-in could not load. Check your browser settings or continue with email.";
           const button=googleHost.querySelector("button");
           if(button){button.disabled=true;button.querySelector("span")?.replaceChildren(document.createTextNode("Google sign-in unavailable"));}
           googleUnavailable.hidden=true;googleError.textContent="Google sign-in could not load. Check your browser settings or continue with email.";
         }
       }else{
-        googleAvailable=false;googleHost.hidden=githubEnabled||discordEnabled;divider.hidden=registerMode&&!(githubEnabled||discordEnabled);googleError.textContent=githubEnabled||discordEnabled?"":"Google sign-in is not configured. Please continue with email.";
+        googleAvailable=false;googleHost.hidden=true;divider.hidden=!(githubEnabled||discordEnabled);googleError.textContent=githubEnabled||discordEnabled?"":"Google sign-in is not configured. Please continue with email.";
         if(fallbackGoogle){fallbackGoogle.disabled=true;fallbackGoogle.querySelector("span")?.replaceChildren(document.createTextNode("Google sign-in unavailable"));}
         googleUnavailable.hidden=true;googleError.textContent="Google sign-in is not configured. Please continue with email.";
       }
@@ -3981,7 +3968,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
           savedChats=[];serverChatReady=false;renderChatHistory();showChatHistoryError();
         },
         showSignIn:error=>{
-          screen.hidden=false;
+          showAuthScreen();
           errorBox.textContent="";
           errorBox.dataset.state="";
           errorBox.setAttribute("role","alert");
@@ -4010,7 +3997,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
           return;
         }
       }catch(_){}
-      screen.hidden=false;
+      showAuthScreen();
       if(!authConfigReady){
         setAuthStartupWaiting(true,true);
       }else{
@@ -4092,7 +4079,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     document.body.style.overflow="";
   }
   function openAccountMenu(){
-    if(!activeUser){screen.hidden=false;return;}
+    if(!activeUser){showAuthScreen();return;}
     if(accountMenuCloseTimer)clearTimeout(accountMenuCloseTimer);
     updateAccountPill(activeUser);
     accountMenu.inert=false;accountHelpMenu.inert=true;
@@ -4122,7 +4109,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(action==="usage"){openSettingsSection("usage","usage");return;}
     if(action==="delete"){openAccountPanel("account",{focusTarget:"delete"});return;}
     if(action==="logout"){
-      const logout=async()=>{closeAccountMenu();try{await authRequest("/api/auth/logout");activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);updateAccountPill(null);}catch(error){alert(error.message);}};
+      const logout=async()=>{closeAccountMenu();try{await authRequest("/api/auth/logout");activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();document.querySelector(".auth-account")?.remove();resetCaptcha();showAuthScreen();setMode(false);updateAccountPill(null);}catch(error){alert(error.message);}};
       closeAccountMenu();
       if(input.value.trim())openChatDialog({title:"Log out with an unsent message?",description:"You have text in the composer that has not been sent. Log out anyway?",confirmLabel:"Log out",danger:false,onConfirm:logout,returnFocus:accountMenuButton});
       else logout();
@@ -4276,7 +4263,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
       const sessionList=add("div","settings-session-list",undefined,sessionsCard);
       const signOutLocally=()=>{
         clearLocalAccountData(activeUser?.id);activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();input.value="";draftStorageKey=null;
-        closeAccountPanel(false);document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);updateAccountPill(null);
+        closeAccountPanel(false);document.querySelector(".auth-account")?.remove();resetCaptcha();showAuthScreen();setMode(false);updateAccountPill(null);
       };
       const refreshSessions=async()=>{
         sessionStatus.textContent="Loading active sessions…";
@@ -4338,7 +4325,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
           const response=await fetch("/api/auth/account",{method:"DELETE",credentials:"same-origin",headers:{"X-CSRF-Token":csrfToken,"X-Requested-With":"XMLHttpRequest","X-Account-Deletion-Confirmation":confirm.value}});
           const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||"Your account could not be deleted. Please try again.");
           clearLocalAccountData(activeUser?.id);activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();input.value="";draftStorageKey=null;closeAccountPanel(false);
-          document.querySelector(".auth-account")?.remove();resetCaptcha();screen.hidden=false;setMode(false);errorBox.textContent="Your account has been permanently deleted.";
+          document.querySelector(".auth-account")?.remove();resetCaptcha();showAuthScreen();setMode(false);errorBox.textContent="Your account has been permanently deleted.";
         }catch(error){status.textContent=error.message||"Your account could not be deleted. Please try again.";del.disabled=false;confirm.disabled=false;confirm.focus();}
       });
       if(focusTarget==="name")requestAnimationFrame(()=>nameInput.focus());
