@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.5 — Web service — 2026-12-20
+- Fixed private desktop update downloads: the release redirect is now followed without forwarding the server token to GitHub storage.
+
 ## 1.5.4 — Web service — 2026-12-19
 - Added a signed-in desktop download page for private installers, checksums and release notes.
 - Served installer files as attachments and restored stable versionless filenames across desktop platforms.

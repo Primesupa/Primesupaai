@@ -234,7 +234,7 @@ final class DesktopUpdateService {
         private final String token;
         private final HttpClient client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(8))
-            .followRedirects(HttpClient.Redirect.NORMAL)
+            .followRedirects(HttpClient.Redirect.NEVER)
             .build();
 
         GitHubReleaseSource(String token) {
@@ -266,6 +266,21 @@ final class DesktopUpdateService {
                 .GET().build();
             HttpResponse<InputStream> response = client.send(request,
                 HttpResponse.BodyHandlers.ofInputStream());
+            // GitHub answers with a redirect to signed storage. Follow it ourselves WITHOUT the token,
+            // because the storage host rejects a second credential and must never receive ours.
+            int hops = 0;
+            while (response.statusCode() / 100 == 3 && hops++ < 3) {
+                String location = response.headers().firstValue("Location").orElse("");
+                response.body().close();
+                URI target = uri.resolve(location);
+                if (!"https".equalsIgnoreCase(target.getScheme())) throw new IOException("Unsafe redirect.");
+                HttpRequest next = HttpRequest.newBuilder(target)
+                    .timeout(Duration.ofMinutes(5))
+                    .header("Accept", "application/octet-stream")
+                    .header("User-Agent", "Primesupa-Private-Update-Service")
+                    .GET().build();
+                response = client.send(next, HttpResponse.BodyHandlers.ofInputStream());
+            }
             long length = response.headers().firstValueAsLong("Content-Length").orElse(-1);
             return new AssetResponse(response.statusCode(),
                 response.headers().firstValue("Content-Type").orElse("application/octet-stream"),
