@@ -85,7 +85,7 @@ test("stylesheet has no !important and covers light and dark", () => {
 
 test("desktop mode hides every in-app sign-in control", () => {
   const css = read("auth.css");
-  const block = css.slice(css.lastIndexOf("Desktop app: sign-in happens"));
+  const block = css.slice(css.lastIndexOf("Desktop app: same layout as the browser sign-in"));
   for (const id of ["#authForm", "#oauthProviders", "#googleSignIn", "#authStartupStatus", ".auth-tabs"]) {
     assert.ok(block.includes(".auth-screen:is(.is-desktop-app *) " + id), id);
   }
@@ -97,4 +97,15 @@ test("assets are wired with the current version", () => {
   const html = read("index.html");
   assert.ok(html.includes(`href="/desktop-signin.css?v=${version}"`));
   assert.ok(html.includes(`src="/desktop-signin.js?v=${version}"`));
+});
+
+test("frameless desktop mode has its own stylesheet and drag regions", () => {
+  assert.match(read("desktop-signin.js"), /PrimesupaFrameless\\\/1/);
+  const css = read("desktop-shell.css");
+  assert.match(css, /is-frameless-desktop/);
+  assert.match(css, /-webkit-app-region:drag/);
+  assert.match(css, /-webkit-app-region:no-drag/);
+  assert.doesNotMatch(css, /!important/);
+  const version = read("../VERSION").trim();
+  assert.ok(read("index.html").includes("/desktop-shell.css?v=" + version));
 });

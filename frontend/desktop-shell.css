@@ -1,0 +1,12 @@
+/* Desktop app only (added by desktop-signin.js): the window has no system title bar, so the page
+   draws to the very top and the system window buttons float over the top right corner. */
+:root.is-frameless-desktop{--shell-controls:150px}
+:root.is-frameless-desktop .topbar{-webkit-app-region:drag;padding-right:var(--shell-controls)}
+:root.is-frameless-desktop .sidebar-header{-webkit-app-region:drag}
+:root.is-frameless-desktop .topbar button,
+:root.is-frameless-desktop .topbar a,
+:root.is-frameless-desktop .topbar input,
+:root.is-frameless-desktop .sidebar-header button,
+:root.is-frameless-desktop .sidebar-header a{-webkit-app-region:no-drag}
+:root.is-frameless-desktop .topbar .top-actions{margin-right:0}
+:root.is-frameless-desktop{scrollbar-width:thin}

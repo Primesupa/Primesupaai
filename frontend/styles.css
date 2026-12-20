@@ -3063,3 +3063,10 @@ img[src="/brand-mark-sm.svg"]{object-fit:contain}
   .composer-area>.composer{pointer-events:auto}
   .messages{min-height:0;flex:1 1 auto;touch-action:pan-y;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
 }
+
+
+/* The logo stands on its own: no tile, no border, just the glass mark. */
+:root .welcome img.welcome-mark{width:84px;height:84px;margin:0 0 14px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;object-fit:contain;filter:drop-shadow(0 10px 30px rgba(120,110,255,.35))}
+:root[data-theme="light"] .welcome img.welcome-mark{box-shadow:none;filter:drop-shadow(0 10px 26px rgba(90,80,200,.25))}
+:root .sidebar img.brand-symbol{background:none;border:0;border-radius:0;box-shadow:none;padding:0}
+@media(max-width:760px){:root .welcome img.welcome-mark{width:64px;height:64px}}

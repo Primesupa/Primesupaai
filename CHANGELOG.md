@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.0 — 2026-12-20
+
+- The chat now follows the conversation: after you send a message, the page scrolls so the reply is visible, and it stops following as soon as you scroll up to read something else.
+- The home-screen logo is the bare glass mark, without a tile behind it.
+- Desktop sign-in now has the same layout as the browser sign-in.
+- The desktop app draws edge to edge, with the window buttons inside the page (needs desktop 1.2.0).
+
 ## 1.7.1 — 2026-12-20
 
 - Fixes a false "Connection interrupted" banner after asking for an orb. A background shape request that the app cancels on purpose was being reported as a lost connection.
@@ -87,6 +94,10 @@
 ## 1.6.0 — 2026-12-19
 - Desktop sign-in now happens in the user's default browser and returns to the app through a one-time, PKCE-protected link; the app no longer shows the in-window form or the security check.
 - Favicon and desktop app icon are now the plain logo on a transparent background.
+
+## Desktop 1.2.0 — 2026-12-20
+
+- No system title bar: the app fills the whole window and the minimise, maximise and close buttons sit inside it, like Claude and Steam.
 
 ## Desktop 1.1.3 — 2026-12-20
 

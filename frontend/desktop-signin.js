@@ -61,54 +61,87 @@
     return node;
   }
 
-  // Desktop app: replace the whole sign-in form with provider buttons that continue in the default browser.
+  // Desktop app: the same layout as the browser sign-in; every choice continues in the default browser.
   function mountDesktopPanel(win){
     const doc=win.document;
     doc.documentElement.classList.add("is-desktop-app");
     const card=doc.getElementById("authCard");
     if(!card||doc.getElementById("desktopSignIn"))return;
+    const heading=doc.getElementById("authHeading"),intro=doc.getElementById("authIntro");
+    const copy=()=>{
+      if(heading&&heading.textContent!=="Login to Primesupa")heading.textContent="Login to Primesupa";
+      const text="Continue with a provider, or use your email in your browser.";
+      if(intro&&intro.textContent!==text)intro.textContent=text;
+    };
+    copy();
+    if(win.MutationObserver)[heading,intro].forEach(node=>{if(node)new win.MutationObserver(copy).observe(node,{childList:true,characterData:true,subtree:true});});
+
     const panel=el(doc,"div","desktop-signin");
     panel.id="desktopSignIn";
     panel.setAttribute("role","group");
-    panel.setAttribute("aria-labelledby","desktopSignInTitle");
-    const title=el(doc,"h2","desktop-signin-title","Sign in to Primesupa");
-    title.id="desktopSignInTitle";
-    const intro=el(doc,"p","desktop-signin-intro","Choose how you want to continue. Your browser opens to finish securely, then brings you back here.");
-    const list=el(doc,"div","desktop-signin-providers");
+    panel.setAttribute("aria-label","Sign in options");
     const status=el(doc,"p","desktop-signin-status","");
     status.id="desktopSignInStatus";
     status.setAttribute("role","status");
     status.setAttribute("aria-live","polite");
-    const labels={google:"Continue with Google",github:"Continue with GitHub",discord:"Continue with Discord"};
-    const icons={google:"#googleSignIn svg",github:'[data-oauth-provider="github"] svg',discord:'[data-oauth-provider="discord"] svg'};
-    const buttons={};
     const launch=provider=>{
       status.textContent="Opening your browser… finish signing in there and you'll return here automatically.";
       win.location.href="primesupa://start-signin?provider="+provider;
     };
-    ["google","github","discord"].forEach(provider=>{
-      const button=el(doc,"button",provider==="google"?"google-custom-button":"oauth-provider-button");
-      button.type="button";
-      button.dataset.desktopProvider=provider;
-      const icon=doc.querySelector(icons[provider]);
-      if(icon)button.appendChild(icon.cloneNode(true));
-      button.appendChild(el(doc,"span","",labels[provider]));
-      button.addEventListener("click",()=>launch(provider));
-      buttons[provider]=button;
-      list.appendChild(button);
-    });
+
+    const actions=el(doc,"div","auth-actions");
     const email=el(doc,"button","auth-submit","Continue with email");
     email.id="desktopSignInButton";
     email.type="button";
     email.addEventListener("click",()=>launch("email"));
-    panel.append(title,intro,list,email,status);
-    card.insertBefore(panel,card.firstChild);
+    actions.appendChild(email);
+
+    const divider=el(doc,"div","auth-divider");
+    divider.appendChild(el(doc,"span","","or"));
+
+    const googleWrap=el(doc,"div","google-signin");
+    const google=el(doc,"button","google-custom-button");
+    google.type="button";
+    google.setAttribute("aria-label","Continue with Google");
+    const googleIcon=doc.querySelector("#googleSignIn svg");
+    if(googleIcon)google.appendChild(googleIcon.cloneNode(true));
+    google.appendChild(el(doc,"span","","Continue with Google"));
+    google.addEventListener("click",()=>launch("google"));
+    googleWrap.appendChild(google);
+
+    const others=el(doc,"div","oauth-providers");
+    const buttons={google:google};
+    ["github","discord"].forEach(provider=>{
+      const button=el(doc,"button","oauth-provider-button");
+      button.type="button";
+      button.setAttribute("aria-label","Continue with "+(provider==="github"?"GitHub":"Discord"));
+      const icon=doc.querySelector('[data-oauth-provider="'+provider+'"] svg');
+      if(icon)button.appendChild(icon.cloneNode(true));
+      button.appendChild(el(doc,"span","",provider==="github"?"GitHub":"Discord"));
+      button.addEventListener("click",()=>launch(provider));
+      buttons[provider]=button;
+      others.appendChild(button);
+    });
+
+    panel.append(actions,divider,googleWrap,others,status);
+    const anchor=card.querySelector(".auth-card-heading");
+    card.insertBefore(panel,anchor?anchor.nextSibling:card.firstChild);
+
+    // "Create an account" has no form to show here, so it continues in the browser too.
+    doc.addEventListener("click",event=>{
+      const target=event.target&&event.target.closest?event.target.closest("#authSwitch"):null;
+      if(!target)return;
+      event.preventDefault();event.stopImmediatePropagation();launch("email");
+    },true);
+
     // Hide providers this server has not configured; show everything if the check fails.
     win.fetch("/api/auth/config",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(config=>{
       if(!config)return;
-      if(config.googleEnabled===false)buttons.google.hidden=true;
+      if(config.googleEnabled===false)googleWrap.hidden=true;
       if(config.githubEnabled===false)buttons.github.hidden=true;
       if(config.discordEnabled===false)buttons.discord.hidden=true;
+      if(config.githubEnabled===false&&config.discordEnabled===false)others.hidden=true;
+      if(config.googleEnabled===false&&config.githubEnabled===false&&config.discordEnabled===false)divider.hidden=true;
     }).catch(()=>{});
   }
 
@@ -187,6 +220,7 @@
 
   function init(win){
     if(!win||!win.document||!win.location)return;
+    if(/PrimesupaFrameless\/1/.test(String(win.navigator&&win.navigator.userAgent||"")))win.document.documentElement.classList.add("is-frameless-desktop");
     if(isDesktopApp(win.navigator&&win.navigator.userAgent)){mountDesktopPanel(win);return;}
     const handoff=parseHandoff(win.location.search);
     if(handoff){

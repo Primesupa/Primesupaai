@@ -122,3 +122,12 @@ test("update window is local, markup-free for notes, and ships its logo", () => 
   assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|eval\(|new Function/);
   assert.match(ui, /renderNotes/);
 });
+
+test("main window is frameless with window buttons inside the page", () => {
+  const main = read("main.js");
+  assert.match(main, /titleBarStyle: "hidden"/);
+  assert.match(main, /titleBarOverlay/);
+  assert.match(main, /PrimesupaFrameless\/1/);
+  assert.match(main, /setTitleBarOverlay/);
+  assert.match(read("offline.html"), /-webkit-app-region:drag/);
+});

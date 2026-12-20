@@ -107,15 +107,38 @@ function loadApp(win) {
   win.loadURL(APP_URL).catch(() => { /* did-fail-load shows the retry page */ });
 }
 
+const OVERLAY_HEIGHT = 48;
+
+// The window buttons sit on top of the page, so their icon colour must follow the page's light or dark theme.
+function keepOverlayInSyncWithTheme(win) {
+  if (process.platform === "darwin" || typeof win.setTitleBarOverlay !== "function") return;
+  let last = "";
+  const apply = async () => {
+    if (win.isDestroyed()) return;
+    try {
+      const theme = await win.webContents.executeJavaScript('document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark"', true);
+      if (theme === last) return;
+      last = theme;
+      win.setTitleBarOverlay({ color: "#00000000", symbolColor: theme === "light" ? "#1c1b20" : "#f6f5f8", height: OVERLAY_HEIGHT });
+    } catch { /* page still loading */ }
+  };
+  const timer = setInterval(apply, 1200);
+  win.on("closed", () => clearInterval(timer));
+}
+
 function createWindow() {
   const state = readState();
   const win = new BrowserWindow({
     width: state.width, height: state.height, minWidth: 480, minHeight: 560,
     show: false, backgroundColor: "#0a0a09", title: "Primesupa", autoHideMenuBar: true,
     icon: path.join(__dirname, "build", "icon.png"),
+    // The app draws edge to edge; the system minimise/maximise/close buttons float over its top right corner.
+    titleBarStyle: "hidden",
+    ...(process.platform === "darwin" ? { trafficLightPosition: { x: 16, y: 16 } } : { titleBarOverlay: { color: "#00000000", symbolColor: "#f6f5f8", height: OVERLAY_HEIGHT } }),
     webPreferences: { ...SAFE_PREFS }
   });
   mainWindow = win;
+  keepOverlayInSyncWithTheme(win);
   if (state.maximized) win.maximize();
   win.once("ready-to-show", () => win.show());
   win.on("close", () => saveState(win));
@@ -129,8 +152,8 @@ function createWindow() {
 
 function configureSession() {
   const ses = session.defaultSession;
-  const ua = ses.getUserAgent().replace(/\s*Electron\/\S+/i, "").replace(/\s*primesupa-desktop\/\S+/i, "").replace(/\s*PrimesupaDesktop\/\S+/g, "").replace(/\s*PrimesupaBrowserSignIn\/\S+/g, "");
-  ses.setUserAgent(ua + " PrimesupaDesktop/" + app.getVersion() + " PrimesupaBrowserSignIn/1");
+  const ua = ses.getUserAgent().replace(/\s*Electron\/\S+/i, "").replace(/\s*primesupa-desktop\/\S+/i, "").replace(/\s*PrimesupaDesktop\/\S+/g, "").replace(/\s*PrimesupaBrowserSignIn\/\S+/g, "").replace(/\s*PrimesupaFrameless\/\S+/g, "");
+  ses.setUserAgent(ua + " PrimesupaDesktop/" + app.getVersion() + " PrimesupaBrowserSignIn/1 PrimesupaFrameless/1");
   ses.setPermissionRequestHandler((contents, permission, callback, details) => {
     callback(policy.isPermissionAllowed(permission, (details && details.requestingUrl) || contents.getURL(), APP_ORIGIN, details));
   });

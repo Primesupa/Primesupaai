@@ -2831,9 +2831,8 @@
 /* Glass reflection under the hero mark (browsers without box-reflect simply skip it). */
 .auth-screen .auth-brand img{-webkit-box-reflect:below 2px linear-gradient(transparent 58%,rgba(255,255,255,.2))}
 
-/* Desktop app: sign-in happens in the user's browser, so only one simple action is shown. */
+/* Desktop app: same layout as the browser sign-in; every choice continues in the default browser. */
 .auth-screen:is(.is-desktop-app *) .auth-tabs,
-.auth-screen:is(.is-desktop-app *) .auth-card-heading,
 .auth-screen:is(.is-desktop-app *) #googleSignIn,
 .auth-screen:is(.is-desktop-app *) #oauthProviders,
 .auth-screen:is(.is-desktop-app *) #authDivider,
@@ -2841,14 +2840,13 @@
 .auth-screen:is(.is-desktop-app *) #authForm,
 .auth-screen:is(.is-desktop-app *) #authVerifyPanel,
 .auth-screen:is(.is-desktop-app *) #authResetPanel{display:none}
-.auth-screen .desktop-signin{display:flex;flex-direction:column;align-items:center;gap:14px;grid-template-columns:none;text-align:center}
-.auth-screen .desktop-signin-title{margin:0;font-size:clamp(26px,4vw,32px);font-weight:650;letter-spacing:-.02em}
-.auth-screen .desktop-signin-intro{margin:0 0 6px;max-width:34ch;line-height:1.55;opacity:.78}
-.auth-screen .desktop-signin #desktopSignInButton{width:100%;text-transform:none;letter-spacing:0;white-space:normal}
-.auth-screen .desktop-signin-status{min-height:20px;margin:0;font-size:13px;opacity:.7}
-.auth-screen:is(:root[data-theme="light"] *) .desktop-signin-title{color:#101828}
-.auth-screen:is(:root[data-theme="light"] *) .desktop-signin-intro,.auth-screen:is(:root[data-theme="light"] *) .desktop-signin-status{color:#475467;opacity:1}
-
+.auth-screen .desktop-signin{order:1;display:flex;flex-direction:column;width:100%}
+.auth-screen .desktop-signin>.auth-actions,.auth-screen .desktop-signin>.auth-divider,.auth-screen .desktop-signin>.google-signin,.auth-screen .desktop-signin>.oauth-providers{order:0}
+.auth-screen .desktop-signin>[hidden]{display:none}
+.auth-screen .desktop-signin-status{min-height:20px;margin:14px 0 0;font-size:13px;text-align:center;opacity:.72}
+.auth-screen:is(:root[data-theme="light"] *) .desktop-signin-status{color:#475467;opacity:1}
+.auth-screen:is(.is-desktop-app *) #googleError{display:none}
+.auth-screen:is(.is-desktop-app *) #googleUnavailable{display:none}
 
 /* Calm, visible progress state for the primary authentication action. */
 .auth-screen .auth-submit.is-busy,
@@ -2909,9 +2907,5 @@
     transition:none;
   }
 }
-.auth-screen .desktop-signin-providers{display:grid;gap:10px;width:100%;max-width:340px}
-.auth-screen .desktop-signin-providers .google-custom-button,.auth-screen .desktop-signin-providers .oauth-provider-button{width:100%;height:48px;min-height:48px;border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
-.auth-screen .desktop-signin-providers [hidden]{display:none}
-.auth-screen .desktop-signin #desktopSignInButton{max-width:340px;margin-top:2px}
-.auth-screen:is(.is-desktop-app *) #googleError{display:none}
-.auth-screen:is(.is-desktop-app *) #googleUnavailable{display:none}
+.auth-screen:is(.is-frameless-desktop *):before{content:"";position:fixed;inset:0 0 auto 0;height:44px;z-index:0;-webkit-app-region:drag}
+.auth-screen:is(.is-frameless-desktop *) .auth-theme-toggle{right:160px;-webkit-app-region:no-drag}

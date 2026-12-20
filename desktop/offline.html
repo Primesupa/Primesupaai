@@ -17,6 +17,7 @@ button:hover{background:rgba(255,255,255,.14)}
 button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.mark{animation:none}}
+body::before{content:"";position:fixed;inset:0 0 auto 0;height:40px;-webkit-app-region:drag}
 </style>
 </head>
 <body>
