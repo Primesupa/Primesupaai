@@ -79,5 +79,9 @@
 - Desktop sign-in now happens in the user's default browser and returns to the app through a one-time, PKCE-protected link; the app no longer shows the in-window form or the security check.
 - Favicon and desktop app icon are now the plain logo on a transparent background.
 
+## Desktop 1.1.1 — 2026-12-20
+
+- Fixes the release build so the Windows, macOS and Linux installers are produced. Same features as 1.1.0, which was never published.
+
 ## Desktop 1.1.0 — 2026-12-19
 - Added the `primesupa://` sign-in link handler and browser sign-in. Update to this version to use it.
