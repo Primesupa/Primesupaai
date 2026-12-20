@@ -66,3 +66,11 @@ test("sign-in deep link must carry a well-formed code and state", () => {
     "not a url"
   ]) assert.equal(policy.parseSignInLink(bad), null, bad);
 });
+
+test("start-signin accepts only known providers", () => {
+  assert.deepEqual(policy.parseStartSignIn("primesupa://start-signin?provider=google"), { provider: "google" });
+  assert.deepEqual(policy.parseStartSignIn("primesupa://start-signin?provider=GitHub"), { provider: "github" });
+  assert.deepEqual(policy.parseStartSignIn("primesupa://start-signin"), { provider: "" });
+  assert.deepEqual(policy.parseStartSignIn("primesupa://start-signin?provider=evil"), { provider: "" });
+  assert.equal(policy.parseStartSignIn("primesupa://signin?provider=google"), null);
+});

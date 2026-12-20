@@ -19,11 +19,26 @@ test("desktop shell is detected only by its sign-in capability token", () => {
 });
 
 test("hand-off parameters are strictly validated", () => {
-  assert.deepEqual(api.parseHandoff(`?desktop_signin=1&challenge=${CHALLENGE}&state=${STATE}`), { challenge: CHALLENGE, state: STATE });
+  assert.deepEqual(api.parseHandoff(`?desktop_signin=1&challenge=${CHALLENGE}&state=${STATE}`), { challenge: CHALLENGE, state: STATE, provider: "" });
   for (const bad of ["", "?desktop_signin=0&challenge=" + CHALLENGE + "&state=" + STATE, `?desktop_signin=1&challenge=short&state=${STATE}`,
     `?desktop_signin=1&challenge=${CHALLENGE}&state=short`, `?desktop_signin=1&challenge=${CHALLENGE}`, `?challenge=${CHALLENGE}&state=${STATE}`]) {
     assert.equal(api.parseHandoff(bad), null, bad);
   }
+});
+
+test("hand-off carries only an allow-listed provider", () => {
+  const base = `?desktop_signin=1&challenge=${CHALLENGE}&state=${STATE}`;
+  for (const provider of ["google", "github", "discord", "email"]) assert.equal(api.parseHandoff(base + "&provider=" + provider).provider, provider);
+  assert.equal(api.parseHandoff(base + "&provider=GitHub").provider, "github");
+  for (const bad of ["facebook", "javascript:alert(1)", "../x", ""]) assert.equal(api.parseHandoff(base + "&provider=" + encodeURIComponent(bad)).provider, "", bad);
+});
+
+test("desktop panel offers each provider and jumps straight to GitHub or Discord in the browser", () => {
+  const js = read("desktop-signin.js");
+  assert.match(js, /primesupa:\/\/start-signin\?provider=/);
+  for (const provider of ["google", "github", "discord"]) assert.match(js, new RegExp('"' + provider + '"'));
+  assert.match(js, /\/api\/auth\/"\+provider\+"\/start/);
+  assert.match(js, /config\[provider\+"Enabled"\]===true/);
 });
 
 test("deep link is built only from well-formed values", () => {

@@ -19,10 +19,38 @@
     return;
   }
 
+  // Turns release-note text into a short bullet list using DOM text nodes only (never markup).
+  function renderNotes(container, text) {
+    container.replaceChildren();
+    const lines = String(text || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const items = [];
+    for (const raw of lines) {
+      if (/^\*\*?full changelog/i.test(raw) || /^full changelog/i.test(raw)) continue;
+      if (/^#{1,6}\s/.test(raw)) {
+        const heading = raw.replace(/^#{1,6}\s+/, "").replace(/\*\*/g, "");
+        if (/^what'?s changed$/i.test(heading)) continue;
+        const label = document.createElement("p");
+        label.textContent = heading;
+        container.appendChild(label);
+        continue;
+      }
+      const cleaned = raw.replace(/^[-*•]\s+/, "").replace(/\*\*/g, "").replace(/\s+by @\S+.*$/i, "").replace(/https?:\/\/\S+/g, "").trim();
+      if (cleaned) items.push(cleaned);
+    }
+    if (!items.length) { container.textContent = "Improvements and maintenance updates."; return; }
+    const list = document.createElement("ul");
+    for (const item of items.slice(0, 12)) {
+      const li = document.createElement("li");
+      li.textContent = item;
+      list.appendChild(li);
+    }
+    container.appendChild(list);
+  }
+
   function render(state) {
     const current = state.currentVersion ? "Current version " + state.currentVersion : "";
-    version.textContent = state.version ? "Primesupa " + state.version + (current ? " · " + current : "") : current;
-    notes.textContent = state.notes || "This release contains Primesupa improvements and maintenance updates.";
+    version.textContent = state.version ? (state.currentVersion ? state.currentVersion + "  →  " + state.version : "Version " + state.version) : current;
+    renderNotes(notes, state.notes);
     message.textContent = state.message || "";
     progressArea.hidden = state.status !== "downloading";
     progressFill.style.width = Math.max(0, Math.min(100, Number(state.progress) || 0)) + "%";

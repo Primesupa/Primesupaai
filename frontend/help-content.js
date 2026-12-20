@@ -156,6 +156,11 @@ window.PRIMESUPA_HELP_CONTENT = {
     ]}
   ],
   releaseNotes: [
+    {date:"2026-12-20",title:"Choose your sign-in method in the desktop app",items:[
+      "The desktop app now shows Google, GitHub and Discord buttons, like other desktop launchers.",
+      "GitHub and Discord go straight to the provider in your default browser, then return you to the app.",
+      "The update window has a new glass design with a clear list of what changed."
+    ]},
     {date:"2026-12-19",title:"Sign in to the desktop app with your browser",items:[
       "In the Primesupa desktop app, sign-in now opens your default browser, so your saved accounts and passkeys work.",
       "After you confirm in the browser, the app signs in automatically.",

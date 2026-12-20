@@ -14,6 +14,7 @@
   const CHALLENGE=/^[A-Za-z0-9_-]{43}$/;
   const STATE=/^[A-Za-z0-9_-]{22}$/;
   const CODE=/^[A-Za-z0-9_-]{43}$/;
+  const PROVIDERS=["google","github","discord","email"];
 
   // The desktop shell advertises browser sign-in support in its user agent.
   function isDesktopApp(userAgent){return /PrimesupaBrowserSignIn\/1/.test(String(userAgent||""));}
@@ -24,7 +25,9 @@
     try{params=new URLSearchParams(String(search||""));}catch{return null;}
     if(params.get("desktop_signin")!=="1")return null;
     const challenge=params.get("challenge")||"",state=params.get("state")||"";
-    return CHALLENGE.test(challenge)&&STATE.test(state)?{challenge,state}:null;
+    const provider=(params.get("provider")||"").toLowerCase();
+    if(!CHALLENGE.test(challenge)||!STATE.test(state))return null;
+    return {challenge,state,provider:PROVIDERS.includes(provider)?provider:""};
   }
 
   function buildLink(code,state){
@@ -58,7 +61,7 @@
     return node;
   }
 
-  // Desktop app: replace the whole sign-in form with a single browser button.
+  // Desktop app: replace the whole sign-in form with provider buttons that continue in the default browser.
   function mountDesktopPanel(win){
     const doc=win.document;
     doc.documentElement.classList.add("is-desktop-app");
@@ -68,22 +71,45 @@
     panel.id="desktopSignIn";
     panel.setAttribute("role","group");
     panel.setAttribute("aria-labelledby","desktopSignInTitle");
-    const title=el(doc,"h2","desktop-signin-title","Sign in with your browser");
+    const title=el(doc,"h2","desktop-signin-title","Sign in to Primesupa");
     title.id="desktopSignInTitle";
-    const intro=el(doc,"p","desktop-signin-intro","Use email, Google, GitHub or Discord in your default browser. Primesupa opens here automatically when you finish.");
-    const button=el(doc,"button","auth-submit","Continue in browser");
-    button.id="desktopSignInButton";
-    button.type="button";
+    const intro=el(doc,"p","desktop-signin-intro","Choose how you want to continue. Your browser opens to finish securely, then brings you back here.");
+    const list=el(doc,"div","desktop-signin-providers");
     const status=el(doc,"p","desktop-signin-status","");
     status.id="desktopSignInStatus";
     status.setAttribute("role","status");
     status.setAttribute("aria-live","polite");
-    button.addEventListener("click",()=>{
-      status.textContent="Waiting for your browser. If nothing opened, choose Continue in browser again.";
-      win.location.href="primesupa://start-signin";
+    const labels={google:"Continue with Google",github:"Continue with GitHub",discord:"Continue with Discord"};
+    const icons={google:"#googleSignIn svg",github:'[data-oauth-provider="github"] svg',discord:'[data-oauth-provider="discord"] svg'};
+    const buttons={};
+    const launch=provider=>{
+      status.textContent="Opening your browser… finish signing in there and you'll return here automatically.";
+      win.location.href="primesupa://start-signin?provider="+provider;
+    };
+    ["google","github","discord"].forEach(provider=>{
+      const button=el(doc,"button",provider==="google"?"google-custom-button":"oauth-provider-button");
+      button.type="button";
+      button.dataset.desktopProvider=provider;
+      const icon=doc.querySelector(icons[provider]);
+      if(icon)button.appendChild(icon.cloneNode(true));
+      button.appendChild(el(doc,"span","",labels[provider]));
+      button.addEventListener("click",()=>launch(provider));
+      buttons[provider]=button;
+      list.appendChild(button);
     });
-    panel.append(title,intro,button,status);
+    const email=el(doc,"button","auth-submit","Continue with email");
+    email.id="desktopSignInButton";
+    email.type="button";
+    email.addEventListener("click",()=>launch("email"));
+    panel.append(title,intro,list,email,status);
     card.insertBefore(panel,card.firstChild);
+    // Hide providers this server has not configured; show everything if the check fails.
+    win.fetch("/api/auth/config",{credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(config=>{
+      if(!config)return;
+      if(config.googleEnabled===false)buttons.google.hidden=true;
+      if(config.githubEnabled===false)buttons.github.hidden=true;
+      if(config.discordEnabled===false)buttons.discord.hidden=true;
+    }).catch(()=>{});
   }
 
   // Browser: once signed in, ask before handing the account to the desktop app.
@@ -167,12 +193,25 @@
       savePending(win.sessionStorage,handoff,Date.now());
       try{
         const url=new URL(win.location.href);
-        ["desktop_signin","challenge","state"].forEach(name=>url.searchParams.delete(name));
+        ["desktop_signin","challenge","state","provider"].forEach(name=>url.searchParams.delete(name));
         win.history.replaceState(null,"",url.pathname+url.search+url.hash);
       }catch{}
     }
     const pending=readPending(win.sessionStorage,Date.now());
     if(pending)waitForSignIn(win,pending);
+    if(handoff&&(handoff.provider==="github"||handoff.provider==="discord"))jumpToProvider(win,handoff.provider);
+  }
+
+  // GitHub and Discord have a redirect flow, so the browser can go straight to the provider.
+  async function jumpToProvider(win,provider){
+    try{
+      const me=await win.fetch("/api/auth/me",{credentials:"same-origin",cache:"no-store"});
+      const data=me.ok?await me.json().catch(()=>null):null;
+      if(data&&data.user)return;
+      const configResponse=await win.fetch("/api/auth/config",{credentials:"same-origin"});
+      const config=configResponse.ok?await configResponse.json().catch(()=>null):null;
+      if(config&&config[provider+"Enabled"]===true)win.location.href="/api/auth/"+provider+"/start";
+    }catch{}
   }
 
   return {STORAGE_KEY,isDesktopApp,parseHandoff,buildLink,savePending,readPending,clearPending,readCsrf,init};

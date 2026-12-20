@@ -2909,3 +2909,9 @@
     transition:none;
   }
 }
+.auth-screen .desktop-signin-providers{display:grid;gap:10px;width:100%;max-width:340px}
+.auth-screen .desktop-signin-providers .google-custom-button,.auth-screen .desktop-signin-providers .oauth-provider-button{width:100%;height:48px;min-height:48px;border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
+.auth-screen .desktop-signin-providers [hidden]{display:none}
+.auth-screen .desktop-signin #desktopSignInButton{max-width:340px;margin-top:2px}
+.auth-screen:is(.is-desktop-app *) #googleError{display:none}
+.auth-screen:is(.is-desktop-app *) #googleUnavailable{display:none}

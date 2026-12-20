@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0 — 2026-12-20
+
+- Desktop sign-in shows Google, GitHub and Discord buttons plus an email option. GitHub and Discord open straight to the provider in the default browser, then return to the app.
+- Desktop update window redesigned with a glass look and a readable "What's new" list. Needs desktop 1.1.3 or later to display.
+
 ## 1.6.5 — Web service — 2026-12-20
 - Fixed private desktop update downloads: the release redirect is now followed without forwarding the server token to GitHub storage.
 
@@ -78,6 +83,11 @@
 ## 1.6.0 — 2026-12-19
 - Desktop sign-in now happens in the user's default browser and returns to the app through a one-time, PKCE-protected link; the app no longer shows the in-window form or the security check.
 - Favicon and desktop app icon are now the plain logo on a transparent background.
+
+## Desktop 1.1.3 — 2026-12-20
+
+- Sign-in screen with Google, GitHub and Discord buttons that continue in your default browser.
+- Redesigned update window with a glass look and a readable "What's new" list.
 
 ## Desktop 1.1.2 — 2026-12-20
 

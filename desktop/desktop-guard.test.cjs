@@ -112,3 +112,13 @@ test("first-launch welcome window is local, sandboxed and shown once", () => {
   assert.match(main, /isWelcomeSender/);
   assert.equal(pkg.build.nsis.oneClick, true);
 });
+
+test("update window is local, markup-free for notes, and ships its logo", () => {
+  const html = read("update-window.html");
+  const ui = read("update-ui.js");
+  assert.match(html, /default-src 'none'/);
+  assert.match(html, /img-src 'self'/);
+  assert.doesNotMatch(html, /https?:\/\/|\son[a-z]+=/i);
+  assert.doesNotMatch(ui, /innerHTML|outerHTML|insertAdjacentHTML|eval\(|new Function/);
+  assert.match(ui, /renderNotes/);
+});

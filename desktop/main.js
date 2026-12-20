@@ -143,7 +143,7 @@ function guardContents(contents) {
   const guard = (event, url) => {
     if (policy.isStartSignInUrl(url)) {
       event.preventDefault();
-      if (isAppPage(contents)) startBrowserSignIn();
+      if (isAppPage(contents)) startBrowserSignIn((policy.parseStartSignIn(url) || {}).provider);
       return;
     }
     const kind = policy.classifyUrl(url, APP_ORIGIN);
@@ -172,7 +172,7 @@ function base64Url(buffer) {
 }
 
 // Opens the user's default browser to sign in; the result returns through a primesupa:// link.
-function startBrowserSignIn() {
+function startBrowserSignIn(provider) {
   const verifier = base64Url(crypto.randomBytes(32));
   const challenge = base64Url(crypto.createHash("sha256").update(verifier).digest());
   const state = base64Url(crypto.randomBytes(16));
@@ -181,6 +181,7 @@ function startBrowserSignIn() {
   url.searchParams.set("desktop_signin", "1");
   url.searchParams.set("challenge", challenge);
   url.searchParams.set("state", state);
+  if (policy.SIGN_IN_PROVIDERS.includes(provider)) url.searchParams.set("provider", provider);
   shell.openExternal(url.toString()).catch(() => {});
 }
 

@@ -54,6 +54,15 @@ function isStartSignInUrl(value) {
   return Boolean(url) && url.protocol === DEEP_LINK_SCHEME && url.hostname === "start-signin";
 }
 
+const SIGN_IN_PROVIDERS = Object.freeze(["google", "github", "discord", "email"]);
+
+// Reads the optional ?provider= from primesupa://start-signin; anything unknown means "let the user choose".
+function parseStartSignIn(value) {
+  if (!isStartSignInUrl(value)) return null;
+  const provider = (parse(value).searchParams.get("provider") || "").toLowerCase();
+  return { provider: SIGN_IN_PROVIDERS.includes(provider) ? provider : "" };
+}
+
 // Parses primesupa://signin?code=...&state=... and returns { code, state }, or null when anything is off.
 function parseSignInLink(value) {
   const url = parse(value);
@@ -64,4 +73,4 @@ function parseSignInLink(value) {
   return { code, state };
 }
 
-module.exports = { DEFAULT_APP_URL, AUTH_HOSTS, DEEP_LINK_SCHEME, START_SIGN_IN_URL, TOKEN_43, STATE_TOKEN, resolveAppUrl, classifyUrl, isPermissionAllowed, isStartSignInUrl, parseSignInLink };
+module.exports = { DEFAULT_APP_URL, AUTH_HOSTS, DEEP_LINK_SCHEME, START_SIGN_IN_URL, TOKEN_43, STATE_TOKEN, resolveAppUrl, classifyUrl, isPermissionAllowed, isStartSignInUrl, parseStartSignIn, SIGN_IN_PROVIDERS, parseSignInLink };
