@@ -25,6 +25,7 @@ jobs:
           node-version: '22'
       - name: Validate release tag
         if: startsWith(github.ref, 'refs/tags/desktop-v')
+        shell: bash
         run: |
           expected="desktop-v$(node -p "require('./package.json').version")"
           test "$GITHUB_REF_NAME" = "$expected"
