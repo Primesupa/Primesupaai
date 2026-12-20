@@ -74,12 +74,19 @@ jobs:
           node --check frontend/desktop-download.js
           node --check frontend/desktop-signin.js
           node --test frontend/desktop-signin.test.cjs
+          node --check frontend/desktop-screen.js
+          node --test frontend/desktop-screen.test.cjs
+          node --check frontend/chat-follow.js
+          node --test frontend/chat-follow.test.cjs
           node --test frontend/desktop-download.test.cjs
       - name: Desktop shell guard tests
         run: |
           node --check desktop/main.js
           node --check desktop/update-preload.js
           node --check desktop/update-ui.js
+          node --check desktop/screen-capture.js
+          node --check desktop/app-preload.js
+          node --test desktop/screen-capture.test.cjs
           node --test desktop/url-policy.test.cjs desktop/desktop-guard.test.cjs frontend/brand-mark.test.cjs
       - name: Sign-in startup smoke test
         run: node --test frontend/startup.test.cjs

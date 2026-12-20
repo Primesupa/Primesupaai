@@ -1,6 +1,6 @@
 "use strict";
 
-const { app, BrowserWindow, Menu, dialog, session, shell, screen, ipcMain } = require("electron");
+const { app, BrowserWindow, Menu, dialog, session, shell, screen, ipcMain, desktopCapturer, systemPreferences } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -9,6 +9,7 @@ const { fileURLToPath } = require("node:url");
 const { Readable, Transform } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const policy = require("./url-policy");
+const { createScreenService } = require("./screen-capture");
 
 const APP_URL = policy.resolveAppUrl(process.env.PRIMESUPA_URL);
 const APP_ORIGIN = new URL(APP_URL).origin;
@@ -88,6 +89,22 @@ function isWelcomeSender(event) {
   return Boolean(welcomeWindow) && event.sender === welcomeWindow.webContents && isTrustedLocalPage(event.senderFrame && event.senderFrame.url);
 }
 
+// Only the signed-in app page itself (top frame, our own origin) may use the desktop bridge.
+function isAppSender(event) {
+  try {
+    const frame = event.senderFrame;
+    return Boolean(frame) && frame === event.sender.mainFrame && new URL(frame.url).origin === APP_ORIGIN;
+  } catch {
+    return false;
+  }
+}
+
+function configureScreenShare() {
+  const service = createScreenService({ desktopCapturer, systemPreferences, platform: process.platform });
+  ipcMain.handle("screen:list", event => (isAppSender(event) ? service.list() : { ok: false, error: "denied" }));
+  ipcMain.handle("screen:capture", (event, id) => (isAppSender(event) ? service.capture(id) : { ok: false, error: "denied" }));
+}
+
 function configureWelcome() {
   ipcMain.on("welcome:start", event => {
     if (!isWelcomeSender(event)) return;
@@ -135,7 +152,7 @@ function createWindow() {
     // The app draws edge to edge; the system minimise/maximise/close buttons float over its top right corner.
     titleBarStyle: "hidden",
     ...(process.platform === "darwin" ? { trafficLightPosition: { x: 16, y: 16 } } : { titleBarOverlay: { color: "#00000000", symbolColor: "#f6f5f8", height: OVERLAY_HEIGHT } }),
-    webPreferences: { ...SAFE_PREFS }
+    webPreferences: { ...SAFE_PREFS, preload: path.join(__dirname, "app-preload.js") }
   });
   mainWindow = win;
   keepOverlayInSyncWithTheme(win);
@@ -509,6 +526,7 @@ if (!app.requestSingleInstanceLock()) {
     configureSession();
     buildMenu();
     configureWelcome();
+    configureScreenShare();
     if (hasSeenWelcome()) createWindow(); else showWelcome();
     configureAutoUpdates();
     if (app.isPackaged) app.setAsDefaultProtocolClient("primesupa");

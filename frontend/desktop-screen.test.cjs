@@ -1,0 +1,50 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const api = require("./desktop-screen.js");
+const read = f => fs.readFileSync(path.join(__dirname, f), "utf8");
+
+test("screen requests in plain language are recognised", () => {
+  for (const text of ["what is on my screen?", "What's on my screen", "look at my screen", "can you see my screen", "what am I seeing right now on my screen", "check my desktop", "describe my display"]) {
+    assert.equal(api.wantsScreen(text), true, text);
+  }
+});
+
+test("ordinary messages never trigger the screen picker", () => {
+  for (const text of ["draw a class diagram", "how do I set a screen saver", "explain what a monitor is", "write a story about a desktop computer", "hello", ""]) {
+    assert.equal(api.wantsScreen(text), false, text);
+  }
+});
+
+test("file names are stable and every error code has readable text", () => {
+  assert.equal(api.fileName(new Date(2026, 11, 20, 9, 5, 7)), "screen-20261220-090507.jpg");
+  for (const code of ["permission", "unavailable", "expired", "too-fast", "gone", "too-large", "denied", "something-new"]) {
+    assert.ok(api.describeError(code).length > 10, code);
+  }
+});
+
+test("the script only runs with the desktop bridge and never sends without the Send button", () => {
+  const js = read("desktop-screen.js");
+  assert.match(js, /primesupaDesktop&&win\.primesupaDesktop\.screen/);
+  assert.match(js, /Send to Primesupa/);
+  assert.match(js, /addPendingFiles/);
+  assert.doesNotMatch(js, /innerHTML|outerHTML|insertAdjacentHTML|eval\(|new Function|\.style\.|localStorage|sessionStorage/);
+});
+
+test("stylesheet has no !important and supports light theme and reduced motion", () => {
+  const css = read("desktop-screen.css");
+  assert.doesNotMatch(css, /!important/);
+  assert.match(css, /:root\[data-theme="light"\] \.dsc-card/);
+  assert.match(css, /prefers-reduced-motion/);
+  assert.match(css, /:focus-visible/);
+});
+
+test("page wiring uses the current version and the privacy policy mentions screen captures", () => {
+  const version = read("../VERSION").trim();
+  const html = read("index.html");
+  assert.ok(html.includes("/desktop-screen.js?v=" + version));
+  assert.ok(html.includes("/desktop-screen.css?v=" + version));
+  assert.match(read("privacy.html"), /Screen captures you choose to share/);
+});

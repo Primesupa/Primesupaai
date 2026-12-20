@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.0 — 2026-12-20
+
+- Desktop app: "Share my screen". Pick a screen or window, review a preview, then send it. Typing something like "what is on my screen?" offers the same step first. Nothing is captured until you press Send, and the image is not saved on your computer.
+- Privacy Policy now describes screen captures you choose to share.
+
 ## 1.8.0 — 2026-12-20
 
 - The chat now follows the conversation: after you send a message, the page scrolls so the reply is visible, and it stops following as soon as you scroll up to read something else.
@@ -94,6 +99,10 @@
 ## 1.6.0 — 2026-12-19
 - Desktop sign-in now happens in the user's default browser and returns to the app through a one-time, PKCE-protected link; the app no longer shows the in-window form or the security check.
 - Favicon and desktop app icon are now the plain logo on a transparent background.
+
+## Desktop 1.3.0 — 2026-12-20
+
+- Screen sharing for the assistant through a safe bridge between the app and the website: only the signed-in Primesupa page can use it, only from a list the app produced, and each capture is rate limited.
 
 ## Desktop 1.2.0 — 2026-12-20
 

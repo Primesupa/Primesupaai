@@ -131,3 +131,19 @@ test("main window is frameless with window buttons inside the page", () => {
   assert.match(main, /setTitleBarOverlay/);
   assert.match(read("offline.html"), /-webkit-app-region:drag/);
 });
+
+test("desktop bridge is minimal and every call is checked against the app origin", () => {
+  const main = read("main.js");
+  const preload = read("app-preload.js");
+  assert.match(preload, /exposeInMainWorld\("primesupaDesktop"/);
+  assert.match(preload, /screen:list/);
+  assert.match(preload, /screen:capture/);
+  assert.doesNotMatch(preload, /require\("(fs|child_process|node:fs|node:child_process)"\)|shell\.|exec/);
+  assert.match(main, /function isAppSender/);
+  assert.match(main, /isAppSender\(event\)/);
+  assert.match(main, /frame === event\.sender\.mainFrame/);
+  assert.match(main, /preload: path\.join\(__dirname, "app-preload\.js"\)/);
+  const pkg = JSON.parse(read("package.json"));
+  assert.ok(pkg.build.files.includes("app-preload.js"));
+  assert.ok(pkg.build.files.includes("screen-capture.js"));
+});

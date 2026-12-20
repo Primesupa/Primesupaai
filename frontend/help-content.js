@@ -156,6 +156,11 @@ window.PRIMESUPA_HELP_CONTENT = {
     ]}
   ],
   releaseNotes: [
+    {date:"2026-12-20",title:"Share your screen with Primesupa (desktop app)",items:[
+      "Choose Share my screen from the + menu, or ask what is on your screen, then pick a screen or window.",
+      "You see a preview first, and nothing is sent until you press Send to Primesupa.",
+      "The image is not saved on your computer."
+    ]},
     {date:"2026-12-20",title:"Choose your sign-in method in the desktop app",items:[
       "The desktop app now shows Google, GitHub and Discord buttons, like other desktop launchers.",
       "GitHub and Discord go straight to the provider in your default browser, then return you to the app.",
