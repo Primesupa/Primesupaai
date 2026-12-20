@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.1 — 2026-12-20
+
+- Maintenance release for the screen sharing feature; the Privacy Policy text is unchanged.
+
 ## 1.9.0 — 2026-12-20
 
 - Desktop app: "Share my screen". Pick a screen or window, review a preview, then send it. Typing something like "what is on my screen?" offers the same step first. Nothing is captured until you press Send, and the image is not saved on your computer.
