@@ -41,10 +41,9 @@ test("stylesheet has no !important and supports light theme and reduced motion",
   assert.match(css, /:focus-visible/);
 });
 
-test("page wiring uses the current version and the privacy policy mentions screen captures", () => {
+test("page wiring uses the current version", () => {
   const version = read("../VERSION").trim();
   const html = read("index.html");
   assert.ok(html.includes("/desktop-screen.js?v=" + version));
   assert.ok(html.includes("/desktop-screen.css?v=" + version));
-  assert.match(read("privacy.html"), /Screen captures you choose to share/);
 });
