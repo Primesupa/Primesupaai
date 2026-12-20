@@ -79,6 +79,11 @@
 - Desktop sign-in now happens in the user's default browser and returns to the app through a one-time, PKCE-protected link; the app no longer shows the in-window form or the security check.
 - Favicon and desktop app icon are now the plain logo on a transparent background.
 
+## Desktop 1.1.2 — 2026-12-20
+
+- New first-launch welcome window with a glass design and a short animated introduction.
+- One-click installer: no wizard pages, a single progress bar, and Primesupa opens when it finishes.
+
 ## Desktop 1.1.1 — 2026-12-20
 
 - Fixes the release build so the Windows, macOS and Linux installers are produced. Same features as 1.1.0, which was never published.

@@ -16,11 +16,13 @@ const UPDATE_FEED_URL = new URL("/api/desktop/updates/", APP_URL).toString();
 const SAFE_PREFS = Object.freeze({ contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: true });
 const TRUSTED_LOCAL_PAGES = new Set([
   path.resolve(path.join(__dirname, "offline.html")),
-  path.resolve(path.join(__dirname, "update-window.html"))
+  path.resolve(path.join(__dirname, "update-window.html")),
+  path.resolve(path.join(__dirname, "welcome.html"))
 ]);
 
 let mainWindow = null;
 let updateWindow = null;
+let welcomeWindow = null;
 let updateCheckInProgress = false;
 let macInstallerPath = "";
 let pendingSignIn = null;
@@ -58,6 +60,47 @@ function isTrustedLocalPage(value) {
   } catch {
     return false;
   }
+}
+
+function welcomeFlagFile() { return path.join(app.getPath("userData"), "welcome-seen"); }
+function hasSeenWelcome() { try { return fs.existsSync(welcomeFlagFile()); } catch { return true; } }
+function markWelcomeSeen() { try { fs.writeFileSync(welcomeFlagFile(), String(Date.now())); } catch { /* shown again next launch */ } }
+
+// First launch only: a short branded welcome before the app itself opens.
+function showWelcome() {
+  const win = new BrowserWindow({
+    width: 620, height: 700, minWidth: 520, minHeight: 640, show: false, frame: false, resizable: false,
+    backgroundColor: "#09090c", title: "Welcome to Primesupa", autoHideMenuBar: true,
+    icon: path.join(__dirname, "build", "icon.png"),
+    webPreferences: { ...SAFE_PREFS, preload: path.join(__dirname, "welcome-preload.js") }
+  });
+  welcomeWindow = win;
+  win.once("ready-to-show", () => win.show());
+  win.on("closed", () => { if (welcomeWindow === win) welcomeWindow = null; });
+  win.loadFile(path.join(__dirname, "welcome.html")).catch(() => {
+    welcomeWindow = null;
+    win.destroy();
+    createWindow();
+  });
+}
+
+function isWelcomeSender(event) {
+  return Boolean(welcomeWindow) && event.sender === welcomeWindow.webContents && isTrustedLocalPage(event.senderFrame && event.senderFrame.url);
+}
+
+function configureWelcome() {
+  ipcMain.on("welcome:start", event => {
+    if (!isWelcomeSender(event)) return;
+    markWelcomeSeen();
+    const win = welcomeWindow;
+    welcomeWindow = null;
+    createWindow();
+    if (win && !win.isDestroyed()) win.close();
+  });
+  ipcMain.on("welcome:close", event => {
+    if (!isWelcomeSender(event)) return;
+    welcomeWindow.close();
+  });
 }
 
 function loadApp(win) {
@@ -441,11 +484,12 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     configureSession();
     buildMenu();
-    createWindow();
+    configureWelcome();
+    if (hasSeenWelcome()) createWindow(); else showWelcome();
     configureAutoUpdates();
     if (app.isPackaged) app.setAsDefaultProtocolClient("primesupa");
     if (queuedDeepLink) { const link = queuedDeepLink; queuedDeepLink = ""; setTimeout(() => handleDeepLink(link), 1500); }
-    app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+    app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) { if (hasSeenWelcome()) createWindow(); else showWelcome(); } });
   });
   app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
 }

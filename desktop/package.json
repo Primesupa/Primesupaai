@@ -1,6 +1,6 @@
 {
   "name": "primesupa-desktop",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "private": true,
   "description": "Primesupa desktop app",
   "author": "Primesupa",
@@ -31,6 +31,11 @@
       "offline.html",
       "offline.js",
       "update-window.html",
+      "welcome.html",
+      "welcome.css",
+      "welcome.js",
+      "welcome-preload.js",
+      "welcome-mark.svg",
       "update-ui.js",
       "update-preload.js",
       "package.json"
@@ -53,9 +58,12 @@
       "icon": "build/icon.png"
     },
     "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "perMachine": false
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Primesupa"
     },
     "mac": {
       "target": [

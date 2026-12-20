@@ -97,3 +97,18 @@ test("browser sign-in is PKCE based and never puts a session in a URL", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.deepEqual(pkg.build.protocols[0].schemes, ["primesupa"]);
 });
+
+test("first-launch welcome window is local, sandboxed and shown once", () => {
+  const main = read("main.js");
+  const pkg = JSON.parse(read("package.json"));
+  for (const file of ["welcome.html", "welcome.css", "welcome.js", "welcome-preload.js", "welcome-mark.svg"]) {
+    assert.ok(pkg.build.files.includes(file), file + " must ship in the installer");
+    assert.ok(fs.existsSync(path.join(__dirname, file)), file);
+  }
+  assert.match(read("welcome.html"), /default-src 'none'/);
+  assert.doesNotMatch(read("welcome.html"), /<style|\son[a-z]+=|style=|https?:\/\//i);
+  assert.equal(read("welcome-mark.svg"), fs.readFileSync(path.join(__dirname, "..", "frontend", "brand-mark.svg"), "utf8"));
+  assert.match(main, /welcome-seen/);
+  assert.match(main, /isWelcomeSender/);
+  assert.equal(pkg.build.nsis.oneClick, true);
+});
