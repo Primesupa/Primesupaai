@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.2 — 2026-12-20
+
+- Orb shapes for any subject: the assistant now works out the parts of what you asked for (for example head, neck, body, legs and stripes for a zebra) before building it, and can use up to 36 pieces instead of 18.
+- The orb waits up to about 25 seconds for the drawn shape instead of 6, and tries a second engine before it ever shows a generic stand-in shape.
+
 ## 1.9.1 — 2026-12-20
 
 - Maintenance release for the screen sharing feature; the Privacy Policy text is unchanged.

@@ -1711,7 +1711,7 @@ function createImageOrbPanel(prompt,onRetry,pending,options={}){
   // Prefer remote prompt-specific geometry; fall back to the curated subject library only for shape-only requests.
   const localShapeFallback=shapeOnly?window.PrimesupaOrbFallbackShapes.getFallbackSketch(prompt):null;
   const sketchGate=window.PrimesupaOrbFallbackShapes.createSketchFallbackGate(localShapeFallback,sketch=>arrival.sketchReady(sketch),{
-    remoteOnly:!shapeOnly,delayMs:6500
+    remoteOnly:!shapeOnly,delayMs:25000
   });
   function lockRipple(){
     if(!rendererRef?.setPulse)return;

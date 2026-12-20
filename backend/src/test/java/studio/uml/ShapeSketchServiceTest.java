@@ -25,9 +25,9 @@ class ShapeSketchServiceTest {
         assertEquals(1, result.path("primitives").size());
     }
 
-    @Test void rejectsMoreThanEighteenPrimitives() {
+    @Test void rejectsMoreThanThirtySixPrimitives() {
         StringBuilder json = new StringBuilder("{\"label\":\"many\",\"primitives\":[");
-        for (int i = 0; i < 19; i++) {
+        for (int i = 0; i < 37; i++) {
             if (i > 0) json.append(',');
             json.append(VALID.substring(VALID.indexOf("{\"type\""), VALID.lastIndexOf(']')));
         }

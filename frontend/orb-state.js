@@ -34,7 +34,7 @@
   }
   function validSketch(sketch){
     return !!sketch&&typeof sketch==="object"&&typeof sketch.label==="string"&&sketch.label.length<=40
-      &&Array.isArray(sketch.primitives)&&sketch.primitives.length<=18
+      &&Array.isArray(sketch.primitives)&&sketch.primitives.length<=36
       &&sketch.primitives.every(p=>p&&TYPES.has(p.type)&&Array.isArray(p.pos)&&p.pos.length===3
         &&p.pos.every(Number.isFinite)&&Array.isArray(p.size)&&p.size.length===3
         &&p.size.every(n=>Number.isFinite(n)&&n>=.02&&n<=2)&&Array.isArray(p.rot)&&p.rot.length===3

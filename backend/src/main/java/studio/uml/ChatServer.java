@@ -343,7 +343,12 @@ public final class ChatServer {
         this.llm = llm;
         CloudflareShapeSketchClient cloudflareShapes = new CloudflareShapeSketchClient(
             System.getenv("CLOUDFLARE_ACCOUNT_ID"), System.getenv("CLOUDFLARE_AI_TOKEN"));
-        this.shapeSketchService = new ShapeSketchService(cloudflareShapes::generate, cloudflareShapes::isDegraded);
+        // Cloudflare first; when it is unavailable or its answer is unusable, ask Gemini for the same geometry.
+        this.shapeSketchService = new ShapeSketchService(prompt -> {
+            String primary = cloudflareShapes.generate(prompt);
+            if (primary != null && ShapeSketchService.validateSpec(primary) != null) return primary;
+            return llm == null ? primary : llm.generateShapeSketch(prompt);
+        }, () -> cloudflareShapes.isDegraded() && (llm == null || llm.isShapeSketchDegraded()));
         this.database = database == null ? MongoDatabaseService.disabled() : database;
         this.titleExecutor = java.util.concurrent.Executors.newFixedThreadPool(2, runnable -> {
             Thread thread = new Thread(runnable, "conversation-title");

@@ -5,6 +5,8 @@
   if(root)root.PrimesupaOrbShapes=api;
 })(typeof globalThis!=="undefined"?globalThis:null,function(){
   "use strict";
+  // A detailed shape can take the AI a while; waiting beats showing an unrelated stand-in.
+  const SKETCH_WAIT_MS=24000;
   const TYPES=new Set(["box","sphere","cylinder","cone","pyramid","torus","capsule","plane","mesh"]);
   const meshCache=new WeakMap();
   function seededRandom(seed){
@@ -36,7 +38,7 @@
     return p.triangles.every(t=>Array.isArray(t)&&t.length===3&&t.every(i=>Number.isInteger(i)&&i>=0&&i<p.vertices.length)&&new Set(t).size===3);
   }
   function validateSpec(spec){
-    if(!spec||typeof spec!=="object"||!Array.isArray(spec.primitives)||spec.primitives.length>18||!spec.primitives.every(validPrimitive))throw new TypeError("Invalid orb shape specification");
+    if(!spec||typeof spec!=="object"||!Array.isArray(spec.primitives)||spec.primitives.length>36||!spec.primitives.every(validPrimitive))throw new TypeError("Invalid orb shape specification");
     return spec;
   }
   function meshGeometry(p){
@@ -180,7 +182,7 @@
     const normalized=typeof prompt==="string"?prompt.trim().replace(/\s+/g," "):"";
     if(!normalized||normalized.length>500||typeof fetch!=="function"||typeof AbortController!=="function")return null;
     const controller=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(),6000);
+    const timeout=setTimeout(()=>controller.abort(),SKETCH_WAIT_MS);
     const onAbort=()=>controller.abort(signal&&signal.reason);
     if(signal){
       if(signal.aborted)controller.abort(signal.reason);

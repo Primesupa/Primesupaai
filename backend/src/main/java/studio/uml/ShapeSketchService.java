@@ -16,7 +16,7 @@ import java.util.function.Supplier;
 /** Bounded, privacy-preserving abstract shape sketch generation and validation. */
 final class ShapeSketchService {
     static final int MAX_PROMPT_CHARS = 500;
-    static final int MAX_PRIMITIVES = 18;
+    static final int MAX_PRIMITIVES = 36;
     static final long CACHE_TTL_MILLIS = 10 * 60 * 1000L;
     static final int CACHE_CAPACITY = 500;
     private static final ObjectMapper JSON = new ObjectMapper();

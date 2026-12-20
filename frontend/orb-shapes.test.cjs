@@ -6,7 +6,7 @@ test("seeded PRNG and Fibonacci sphere are deterministic",()=>{const a=seededRan
 test("Fibonacci sphere returns exactly N bounded points and per-point seeds",()=>{const p=fibonacciSphere(257,99);assert.equal(p.length,257*4);for(let i=0;i<p.length;i+=4){const length=Math.hypot(p[i],p[i+1],p[i+2]);assert.ok(Math.abs(length-1)<1e-5);assert.ok(p[i+3]>=0&&p[i+3]<=1);}});
 test("primitive sampler returns exactly N points with stable colours",()=>{const spec={label:"Temple",primitives:[box,{...box,type:"cone",size:[.5,1,.5],color:"#FF4FA3"}]};const a=samplePrimitives(spec,500,12),b=samplePrimitives(spec,500,12);assert.deepEqual(a.positions,b.positions);assert.deepEqual(a.colors,b.colors);assert.equal(a.positions.length,2000);assert.ok(a.colors.some(c=>c.startsWith("#F4D35E")));assert.ok(a.colors.some(c=>c.startsWith("#FF4FA3")));for(let i=0;i<a.positions.length;i++)assert.ok(Number.isFinite(a.positions[i]));});
 test("surface-area weights favour larger primitives",()=>{const large={...box,size:[4,4,4]},small={...box,size:[.2,.2,.2],color:"#000000"};const sampled=samplePrimitives({primitives:[large,small]},5000,3);const count=sampled.colors.filter(c=>c.startsWith("#F4D35E")).length;assert.ok(count>4600);assert.ok(surfaceArea(large)>surfaceArea(small));});
-test("invalid primitive schemas and excessive primitive counts are rejected",()=>{assert.throws(()=>validateSpec({primitives:[{...box,type:"dragon"}]}),TypeError);assert.throws(()=>validateSpec({primitives:Array(19).fill(box)}),TypeError);assert.throws(()=>samplePrimitives({primitives:[{...box,color:"red"}]},20,1),TypeError);assert.throws(()=>samplePrimitives({primitives:[{...box,pos:[NaN,0,0]}]},20,1),TypeError);assert.throws(()=>fibonacciSphere(-1,1),RangeError);});
+test("invalid primitive schemas and excessive primitive counts are rejected",()=>{assert.throws(()=>validateSpec({primitives:[{...box,type:"dragon"}]}),TypeError);assert.throws(()=>validateSpec({primitives:Array(37).fill(box)}),TypeError);assert.throws(()=>samplePrimitives({primitives:[{...box,color:"red"}]},20,1),TypeError);assert.throws(()=>samplePrimitives({primitives:[{...box,pos:[NaN,0,0]}]},20,1),TypeError);assert.throws(()=>fibonacciSphere(-1,1),RangeError);});
 
 function assertBalancedPrefix(points,count){
   let x=0,y=0,z=0;
@@ -78,7 +78,7 @@ test("requestShapeSketch aborts after six seconds and returns null",async t=>{
  try{
   const {requestShapeSketch}=require("./orb-shapes.js");
   const pending=requestShapeSketch("temple");
-  t.mock.timers.tick(6000);
+  t.mock.timers.tick(24000);
   assert.equal(await pending,null);
  }finally{global.fetch=oldFetch;t.mock.timers.reset();}
 });
