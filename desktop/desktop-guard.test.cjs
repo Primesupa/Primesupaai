@@ -24,7 +24,9 @@ test("package files and build config are complete and secret-free", () => {
   assert.ok(fs.existsSync(path.join(__dirname, pkg.build.win.icon)));
   assert.ok(fs.statSync(path.join(__dirname, "build", "icon.png")).size > 1000);
   assert.equal(pkg.dependencies["electron-updater"], "6.8.11");
-  assert.equal(pkg.build.updateManifest, false);
+  // electron-builder rejects unknown top-level options and the whole release build fails.
+  const allowedBuildKeys = ["appId", "productName", "copyright", "directories", "files", "publish", "artifactName", "win", "nsis", "mac", "dmg", "linux", "protocols", "asar", "extraMetadata", "extraResources", "afterPack", "compression"];
+  for (const key of Object.keys(pkg.build)) assert.ok(allowedBuildKeys.includes(key), "unsupported electron-builder option: " + key);
   assert.equal(pkg.build.publish[0].provider, "generic");
   assert.equal(pkg.build.artifactName, "Primesupa-${os}-${arch}.${ext}");
   assert.equal(pkg.build.publish[0].url, "https://primesupa.onrender.com/api/desktop/updates/");

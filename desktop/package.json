@@ -41,8 +41,6 @@
         "url": "https://primesupa.onrender.com/api/desktop/updates/"
       }
     ],
-    "publishAutoUpdate": true,
-    "updateManifest": false,
     "win": {
       "target": [
         {
