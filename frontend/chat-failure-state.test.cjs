@@ -91,3 +91,10 @@ test("error-card and service-banner styles are served with a fresh stylesheet ca
  assert.ok(css.includes(".message-error-actions{"));
  assert.ok(css.includes(".service-status-banner #serviceStatusRetry{"));
 });
+
+test("cancelled requests never raise the connection-interrupted banner", () => {
+  const app = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+  const catchBlock = app.slice(app.indexOf("}catch(error){\n      // A request the app cancelled"));
+  assert.ok(catchBlock.length > 0, "AbortError guard is present");
+  assert.ok(catchBlock.indexOf('error.name==="AbortError"') < catchBlock.indexOf("Connection interrupted"), "the guard runs before the banner");
+});

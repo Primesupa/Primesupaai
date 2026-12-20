@@ -33,6 +33,8 @@
       }
       return response;
     }catch(error){
+      // A request the app cancelled on purpose (timeouts, superseded orb sketches) is not a lost connection.
+      if(error&&error.name==="AbortError")throw error;
       if(isApi){const banner=document.getElementById("serviceStatusBanner"),message=document.getElementById("serviceStatusMessage"),retry=document.getElementById("serviceStatusRetry");
         if(banner&&message){message.textContent="Connection interrupted. Your message is still here — try again in a moment.";if(retry)retry.hidden=false;banner.hidden=false;}}
       throw error;

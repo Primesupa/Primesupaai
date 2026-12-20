@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.1 — 2026-12-20
+
+- Fixes a false "Connection interrupted" banner after asking for an orb. A background shape request that the app cancels on purpose was being reported as a lost connection.
+
 ## 1.7.0 — 2026-12-20
 
 - Desktop sign-in shows Google, GitHub and Discord buttons plus an email option. GitHub and Discord open straight to the provider in the default browser, then return to the app.
