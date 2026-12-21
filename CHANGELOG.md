@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.3 — 2026-12-22
+
+- The desktop download page now uses the same dark space design as the Terms and Privacy pages, recommends the right installer for your computer, and shows readable release notes with install steps.
+
 ## 1.10.2 — 2026-12-22
 
 - The project now lives in the public repository `Primesupa/Primesupaai`. The desktop update service reads releases from it and no longer needs a GitHub token (the token is still supported if the repository is ever made private).

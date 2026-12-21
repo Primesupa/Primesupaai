@@ -1,0 +1,24 @@
+/* Download page extras; everything else comes from legal.css. */
+.dl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:18px 0 6px}
+.dl-grid:empty{display:none}
+.dl-card{position:relative;display:grid;gap:6px;padding:18px 18px 16px;border:1px solid var(--legal-line);border-radius:8px;background:rgba(128,128,128,.035);color:var(--legal-text);text-decoration:none;transition:border-color .18s ease,background .18s ease,transform .18s ease}
+.legal-section a.dl-card{color:var(--legal-text);text-decoration:none}
+.dl-card:hover{border-color:var(--legal-line-strong);background:rgba(255,255,255,.06);transform:translateY(-2px)}
+.dl-card:focus-visible{outline:2px solid var(--legal-text);outline-offset:3px}
+.dl-card--recommended{grid-column:1/-1;padding:22px 22px 20px;border-color:var(--legal-line-strong);background:linear-gradient(135deg,rgba(255,255,255,.08),rgba(255,255,255,.02))}
+.dl-card--recommended::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:8px 0 0 8px;background:#f6821f}
+.legal-section .dl-badge{margin:0 0 2px;color:#f6821f;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.legal-section .dl-os{margin:0;line-height:1.3;font-size:18px;font-weight:620;letter-spacing:-.02em;color:var(--legal-text)}
+.legal-section .dl-card--recommended .dl-os{font-size:22px}
+.legal-section .dl-sub{margin:0;line-height:1.4;color:var(--legal-body);font-size:13px}
+.legal-section .dl-file{margin:0;line-height:1.4;color:var(--legal-muted);font-size:11px;overflow-wrap:anywhere}
+.dl-action{margin-top:10px;display:inline-flex;align-items:center;gap:8px;width:max-content;padding:9px 16px;border-radius:5px;border:1px solid var(--legal-line-strong);background:rgba(255,255,255,.06);color:var(--legal-text);font-size:13px;font-weight:620}
+.dl-card--recommended .dl-action{border-color:transparent;background:#f6821f;color:#1a0e03}
+.dl-card:hover .dl-action{background:rgba(255,255,255,.12)}
+.dl-card--recommended:hover .dl-action{background:#ff9a45}
+.dl-checksums{margin:10px 0 0}
+.dl-checksums:empty{display:none}
+.dl-notes h3{margin:18px 0 8px;font-size:15px;font-weight:620;color:var(--legal-text)}
+.dl-notes ul{margin:8px 0 12px}
+.dl-notes p{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){.dl-card{transition:none}.dl-card:hover{transform:none}}
