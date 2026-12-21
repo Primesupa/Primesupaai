@@ -138,6 +138,10 @@ test("desktop bridge is minimal and every call is checked against the app origin
   assert.match(preload, /exposeInMainWorld\("primesupaDesktop"/);
   assert.match(preload, /screen:list/);
   assert.match(preload, /screen:capture/);
+  for (const channel of ["screen:start", "screen:stop", "screen:status", "screen:snapshot"]) {
+    assert.match(preload, new RegExp(channel));
+    assert.match(main, new RegExp('ipcMain\\.handle\\("' + channel + '", [^\\n]*isAppSender\\(event\\)'));
+  }
   assert.doesNotMatch(preload, /require\("(fs|child_process|node:fs|node:child_process)"\)|shell\.|exec/);
   assert.match(main, /function isAppSender/);
   assert.match(main, /isAppSender\(event\)/);

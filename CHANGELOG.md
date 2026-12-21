@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.0 — 2026-12-21
+
+- Desktop app: live screen sharing. A new button next to the microphone lets you pick a screen or window. While it is on, a fresh picture of just that screen or window is sent with each message you write, so you can ask "what's going on here?" at any moment. A "Sharing" chip shows while it is active, and the button or its Stop button ends it. Nothing is captured between messages and nothing is saved on your computer.
+
 ## 1.9.3 — 2026-12-20
 
 - Orb shapes for any subject: the assistant now works out the parts of what you asked for (for example head, neck, body, legs and stripes for a zebra) before building it, and can use up to 36 pieces instead of 18.

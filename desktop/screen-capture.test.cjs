@@ -66,3 +66,34 @@ test("macOS reports a missing screen recording permission instead of an empty li
   const { service } = fakes([], { platform: "darwin", prefs: { getMediaAccessStatus: () => "denied" } });
   assert.deepEqual(await service.list(), { ok: false, error: "permission" });
 });
+
+test("a live session captures only the chosen source, survives the list expiring, and stops on request", async () => {
+  const sources = [{ id: "screen:0:0", name: "Entire screen", thumbnail: image() }, { id: "window:7:0", name: "Notes", thumbnail: image() }];
+  const { service, advance } = fakes(sources);
+  assert.equal((await service.snapshot()).error, "no-session");
+  assert.equal(service.start("window:7:0").error, "expired", "must be picked from a list first");
+  await service.list();
+  assert.equal(service.start("window:99:0").error, "expired");
+  assert.deepEqual(service.start("window:7:0"), { ok: true, name: "Notes" });
+  assert.deepEqual(service.status(), { ok: true, active: true, name: "Notes" });
+  advance(LIST_TTL_MS + 5000);
+  const shot = await service.snapshot();
+  assert.equal(shot.ok, true);
+  assert.equal(shot.name, "Notes");
+  assert.equal((await service.snapshot()).error, "too-fast");
+  assert.deepEqual(service.stop(), { ok: true });
+  assert.equal(service.status().active, false);
+  advance(2000);
+  assert.equal((await service.snapshot()).error, "no-session");
+});
+
+test("a live session ends by itself when the shared window disappears", async () => {
+  const sources = [{ id: "window:7:0", name: "Notes", thumbnail: image() }];
+  const { service, advance } = fakes(sources);
+  await service.list();
+  service.start("window:7:0");
+  sources.length = 0;
+  advance(2000);
+  assert.equal((await service.snapshot()).error, "gone");
+  assert.equal(service.status().active, false);
+});

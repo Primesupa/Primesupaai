@@ -80,8 +80,8 @@
       mount(parts);
     }
 
-    async function pick(afterSend){
-      const parts=shell("Share your screen","Choose a screen or window. You'll see a preview before anything is sent.");
+    async function pick(afterSend,onChoose){
+      const parts=shell("Share your screen",onChoose?"Choose the screen or window Primesupa may look at while you chat.":"Choose a screen or window. You'll see a preview before anything is sent.");
       const status=el(doc,"p","dsc-note","Looking for screens and windows…");
       status.setAttribute("role","status");
       const grid=el(doc,"div","dsc-grid");
@@ -93,13 +93,13 @@
       let result;
       try{result=await bridge.list();}catch{result={ok:false,error:"unavailable"};}
       if(dialog!==parts.overlay)return;
-      if(!result||!result.ok){showMessage(describeError(result&&result.error),()=>pick(afterSend));return;}
+      if(!result||!result.ok){showMessage(describeError(result&&result.error),()=>pick(afterSend,onChoose));return;}
       status.textContent=result.sources.length?"Pick what Primesupa should look at.":"No screens or windows were found.";
       for(const source of result.sources){
         const button=el(doc,"button","dsc-source");button.type="button";
         const thumb=doc.createElement("img");thumb.src=source.thumbnail;thumb.alt="";thumb.width=180;thumb.height=112;
         button.append(thumb,el(doc,"span","dsc-source-name",(source.kind==="screen"?"Screen · ":"")+source.name));
-        button.addEventListener("click",()=>preview(source,afterSend));
+        button.addEventListener("click",()=>(onChoose?onChoose(source):preview(source,afterSend)));
         grid.append(button);
       }
     }
@@ -158,10 +158,124 @@
       menu.insertBefore(item,note||null);
     }
 
+
+    // Live sharing: pick one screen or window; while it is on, a fresh image of just that source is attached
+    // each time a message is sent. Nothing is captured between messages.
+    let live=false,busy=false,toggle=null,chip=null,chipName=null;
+    const svgNs="http://www.w3.org/2000/svg";
+    function monitorIcon(){
+      const svg=doc.createElementNS(svgNs,"svg");
+      svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");
+      const rect=doc.createElementNS(svgNs,"rect");
+      rect.setAttribute("x","3");rect.setAttribute("y","4");rect.setAttribute("width","18");rect.setAttribute("height","12");rect.setAttribute("rx","2");
+      const stand=doc.createElementNS(svgNs,"path");
+      stand.setAttribute("d","M8 20h8M12 16v4");
+      svg.append(rect,stand);
+      return svg;
+    }
+    function setLive(on,name){
+      live=on;
+      if(toggle){
+        toggle.classList.toggle("is-live",on);
+        toggle.setAttribute("aria-pressed",on?"true":"false");
+        toggle.setAttribute("aria-label",on?"Stop sharing my screen":"Share my screen with Primesupa");
+        toggle.title=on?"Stop sharing your screen":"Share your screen while you chat";
+      }
+      if(chip){chip.hidden=!on;if(on&&chipName)chipName.textContent=name||"your screen";}
+    }
+    async function stopLive(){
+      try{await bridge.stop();}catch{}
+      setLive(false);
+    }
+    function notice(text){
+      lastFocus=doc.activeElement;
+      doc.addEventListener("keydown",onKey,true);
+      showMessage(text);
+    }
+    function confirmLive(source){
+      const parts=shell("Let Primesupa look while you chat?");
+      parts.card.append(el(doc,"p","dsc-lead","Sharing: "+(source.kind==="screen"?"Screen · ":"")+source.name));
+      parts.card.append(el(doc,"p","dsc-note","Each time you send a message, Primesupa takes a fresh picture of this "+(source.kind==="screen"?"screen":"window")+" and sends it with your question, so it can see what you are doing right now. Nothing is captured between messages and nothing is saved on this computer. Stop any time with the button next to the microphone."));
+      const actions=el(doc,"div","dsc-actions");
+      const back=el(doc,"button","dsc-secondary","Choose again");back.type="button";back.addEventListener("click",()=>pick(null,confirmLive));
+      const cancel=el(doc,"button","dsc-secondary","Cancel");cancel.type="button";cancel.addEventListener("click",close);
+      const go=el(doc,"button","dsc-primary","Start sharing");go.type="button";
+      go.addEventListener("click",async()=>{
+        go.disabled=true;
+        let result;
+        try{result=await bridge.start(source.id);}catch{result={ok:false,error:"unavailable"};}
+        if(!result||!result.ok){showMessage(describeError(result&&result.error),()=>pick(null,confirmLive));return;}
+        setLive(true,result.name);
+        close();
+        if(input)input.focus();
+      });
+      actions.append(back,cancel,go);
+      parts.card.append(actions);
+      mount(parts);
+    }
+    function openLive(){
+      lastFocus=doc.activeElement;
+      doc.addEventListener("keydown",onKey,true);
+      pick(null,confirmLive);
+    }
+    function wait(ms){return new Promise(resolve=>win.setTimeout(resolve,ms));}
+    async function attachLive(){
+      let result;
+      for(let attempt=0;attempt<2;attempt++){
+        try{result=await bridge.snapshot();}catch{result={ok:false,error:"unavailable"};}
+        if(result&&result.ok)break;
+        if(result&&result.error==="too-fast"){await wait(1700);continue;}
+        break;
+      }
+      if(!result||!result.ok){
+        const code=result&&result.error;
+        if(code==="gone"||code==="permission"||code==="no-session"){
+          setLive(false);
+          notice(code==="gone"?"The window you were sharing was closed, so sharing stopped. Your message is still here. Start sharing again, or press send to continue without it.":describeError(code));
+        }else{
+          notice(describeError(code));
+        }
+        return false;
+      }
+      try{
+        const blob=await(await win.fetch(result.dataUrl)).blob();
+        const file=new win.File([blob],fileName(new Date()),{type:"image/jpeg"});
+        if(typeof win.addPendingFiles!=="function")throw new Error("attach");
+        await win.addPendingFiles([file]);
+        return true;
+      }catch{
+        notice("The picture of your screen couldn't be attached. Please try again.");
+        return false;
+      }
+    }
+    const actionsRow=doc.querySelector(".composer-actions"),mic=doc.getElementById("dictationButton");
+    if(actionsRow&&mic){
+      chip=el(doc,"span","live-screen-chip");chip.hidden=true;chip.setAttribute("role","status");
+      chip.append(el(doc,"i","live-screen-dot"));
+      chipName=el(doc,"span","live-screen-name","your screen");
+      const chipStop=el(doc,"button","live-screen-stop","Stop");chipStop.type="button";chipStop.setAttribute("aria-label","Stop sharing my screen");
+      chipStop.addEventListener("click",stopLive);
+      chip.append(el(doc,"span","live-screen-label","Sharing"),chipName,chipStop);
+      toggle=el(doc,"button","live-screen-button");toggle.id="liveScreenButton";toggle.type="button";
+      toggle.append(monitorIcon());
+      toggle.addEventListener("click",()=>{if(live)stopLive();else openLive();});
+      actionsRow.insertBefore(chip,mic);
+      actionsRow.insertBefore(toggle,mic);
+      setLive(false);
+      Promise.resolve().then(()=>bridge.status()).then(state=>{if(state&&state.ok&&state.active)setLive(true,state.name);}).catch(()=>{});
+    }
+
     // "What's on my screen?" offers the share instead of answering blind.
     if(form&&input){
       form.addEventListener("submit",event=>{
         if(skipNext){skipNext=false;return;}
+        if(live&&input.value.trim()){
+          event.preventDefault();event.stopImmediatePropagation();
+          if(busy)return;
+          busy=true;
+          attachLive().then(ok=>{busy=false;if(ok){skipNext=true;form.requestSubmit();}},()=>{busy=false;});
+          return;
+        }
         if(!wantsScreen(input.value))return;
         event.preventDefault();event.stopImmediatePropagation();
         open(()=>{skipNext=true;form.requestSubmit();});

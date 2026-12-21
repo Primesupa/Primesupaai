@@ -47,3 +47,17 @@ test("page wiring uses the current version", () => {
   assert.ok(html.includes("/desktop-screen.js?v=" + version));
   assert.ok(html.includes("/desktop-screen.css?v=" + version));
 });
+
+test("live sharing: button beside the mic, a fresh picture per message, and a clear way to stop", () => {
+  const js = read("desktop-screen.js");
+  assert.match(js, /liveScreenButton/);
+  assert.match(js, /insertBefore\(toggle,mic\)/);
+  assert.match(js, /bridge\.snapshot\(\)/);
+  assert.match(js, /bridge\.start\(source\.id\)/);
+  assert.match(js, /bridge\.stop\(\)/);
+  assert.match(js, /Nothing is captured between messages/);
+  assert.match(js, /live&&input\.value\.trim\(\)/);
+  const css = read("desktop-screen.css");
+  assert.match(css, /\.live-screen-button\.is-live/);
+  assert.match(css, /\.live-screen-chip/);
+});

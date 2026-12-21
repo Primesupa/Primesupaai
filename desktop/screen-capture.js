@@ -13,6 +13,7 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
   let allowed = new Map();
   let allowedAt = 0;
   let lastCaptureAt = 0;
+  let session = null;
 
   function permissionProblem() {
     if (platform !== "darwin" || !systemPreferences || typeof systemPreferences.getMediaAccessStatus !== "function") return false;
@@ -39,9 +40,7 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
     return { ok: true, sources: items };
   }
 
-  async function capture(id) {
-    const wanted = String(id || "");
-    if (!SOURCE_ID.test(wanted) || !allowed.has(wanted) || now() - allowedAt > LIST_TTL_MS) return { ok: false, error: "expired" };
+  async function grab(id, name) {
     if (now() - lastCaptureAt < MIN_GAP_MS) return { ok: false, error: "too-fast" };
     lastCaptureAt = now();
     if (permissionProblem()) return { ok: false, error: "permission" };
@@ -51,20 +50,52 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
     } catch {
       return { ok: false, error: "unavailable" };
     }
-    const source = sources.find(item => item.id === wanted);
+    const source = sources.find(item => item.id === id);
     if (!source || source.thumbnail.isEmpty()) return { ok: false, error: "gone" };
     const size = source.thumbnail.getSize();
     for (const quality of QUALITIES) {
       const jpeg = source.thumbnail.toJPEG(quality);
       if (jpeg.length <= MAX_IMAGE_BYTES || quality === QUALITIES[QUALITIES.length - 1]) {
         if (jpeg.length > MAX_IMAGE_BYTES) return { ok: false, error: "too-large" };
-        return { ok: true, name: allowed.get(wanted), width: size.width, height: size.height, dataUrl: "data:image/jpeg;base64," + jpeg.toString("base64") };
+        return { ok: true, name, width: size.width, height: size.height, dataUrl: "data:image/jpeg;base64," + jpeg.toString("base64") };
       }
     }
     return { ok: false, error: "too-large" };
   }
 
-  return { list, capture };
+  async function capture(id) {
+    const wanted = String(id || "");
+    if (!SOURCE_ID.test(wanted) || !allowed.has(wanted) || now() - allowedAt > LIST_TTL_MS) return { ok: false, error: "expired" };
+    return grab(wanted, allowed.get(wanted));
+  }
+
+  // Live session: the user picks one screen or window, and the app then grabs a fresh image of just that
+  // source each time a message is sent. Nothing is captured in between, and nothing is written to disk.
+  function start(id) {
+    const wanted = String(id || "");
+    if (!SOURCE_ID.test(wanted) || !allowed.has(wanted) || now() - allowedAt > LIST_TTL_MS) return { ok: false, error: "expired" };
+    session = { id: wanted, name: allowed.get(wanted) };
+    return { ok: true, name: session.name };
+  }
+
+  function stop() {
+    session = null;
+    return { ok: true };
+  }
+
+  function status() {
+    return session ? { ok: true, active: true, name: session.name } : { ok: true, active: false };
+  }
+
+  async function snapshot() {
+    if (!session) return { ok: false, error: "no-session" };
+    const current = session;
+    const result = await grab(current.id, current.name);
+    if (!result.ok && (result.error === "gone" || result.error === "permission")) session = null;
+    return result;
+  }
+
+  return { list, capture, start, stop, status, snapshot };
 }
 
 module.exports = { createScreenService, SOURCE_ID, MAX_IMAGE_BYTES, LIST_TTL_MS, MIN_GAP_MS };

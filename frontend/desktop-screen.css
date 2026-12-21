@@ -24,6 +24,20 @@
 :root[data-theme="light"] .dsc-lead,:root[data-theme="light"] .dsc-note{color:#55535f}
 :root[data-theme="light"] .dsc-source{border-color:rgba(0,0,0,.1);background:rgba(0,0,0,.03)}
 :root[data-theme="light"] .dsc-secondary{border-color:rgba(0,0,0,.14);background:rgba(0,0,0,.04);color:#16151a}
+/* Live sharing button and chip, next to the microphone. */
+.live-screen-button{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border:1px solid var(--border);border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.live-screen-button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.live-screen-button:hover{background:var(--surface-hover);color:var(--text);border-color:var(--subtle)}
+.live-screen-button.is-live{color:#f6821f;border-color:rgba(246,130,31,.7);background:rgba(246,130,31,.12)}
+.live-screen-button:focus-visible,.live-screen-stop:focus-visible{outline:2px solid #f6821f;outline-offset:2px}
+.live-screen-chip{display:inline-flex;align-items:center;gap:7px;max-width:260px;padding:5px 6px 5px 10px;border-radius:999px;border:1px solid rgba(246,130,31,.45);background:rgba(246,130,31,.1);color:var(--text);font-size:12px;animation:dsc-rise .2s ease both}
+.live-screen-chip[hidden]{display:none}
+.live-screen-dot{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#f6821f;animation:live-pulse 1.6s ease-in-out infinite}
+.live-screen-label{font-weight:650;flex:0 0 auto}
+.live-screen-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.live-screen-stop{flex:0 0 auto;font:inherit;font-size:11.5px;font-weight:650;padding:3px 9px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer}
+.live-screen-stop:hover{background:var(--surface-hover)}
+@keyframes live-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.8)}}
 @keyframes dsc-fade{from{opacity:0}to{opacity:1}}
 @keyframes dsc-rise{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.dsc-overlay,.dsc-card{animation:none}.dsc-source,.dsc-primary{transition:none}}
+@media (prefers-reduced-motion:reduce){.dsc-overlay,.dsc-card,.live-screen-chip,.live-screen-dot{animation:none}.dsc-source,.dsc-primary{transition:none}}

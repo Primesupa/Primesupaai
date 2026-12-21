@@ -103,6 +103,10 @@ function configureScreenShare() {
   const service = createScreenService({ desktopCapturer, systemPreferences, platform: process.platform });
   ipcMain.handle("screen:list", event => (isAppSender(event) ? service.list() : { ok: false, error: "denied" }));
   ipcMain.handle("screen:capture", (event, id) => (isAppSender(event) ? service.capture(id) : { ok: false, error: "denied" }));
+  ipcMain.handle("screen:start", (event, id) => (isAppSender(event) ? service.start(id) : { ok: false, error: "denied" }));
+  ipcMain.handle("screen:stop", event => (isAppSender(event) ? service.stop() : { ok: false, error: "denied" }));
+  ipcMain.handle("screen:status", event => (isAppSender(event) ? service.status() : { ok: false, error: "denied" }));
+  ipcMain.handle("screen:snapshot", event => (isAppSender(event) ? service.snapshot() : { ok: false, error: "denied" }));
 }
 
 function configureWelcome() {
