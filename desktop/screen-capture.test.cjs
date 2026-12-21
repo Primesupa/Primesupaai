@@ -97,3 +97,38 @@ test("a live session ends by itself when the shared window disappears", async ()
   assert.equal((await service.snapshot()).error, "gone");
   assert.equal(service.status().active, false);
 });
+
+test("a capture only asks the system for the kind of source that was chosen", async () => {
+  const sources = [{ id: "screen:0:0", name: "Entire screen", thumbnail: image() }, { id: "window:7:0", name: "Notes", thumbnail: image() }];
+  const { service, calls, advance } = fakes(sources);
+  await service.list();
+  calls.length = 0;
+  assert.equal((await service.capture("window:7:0")).ok, true);
+  assert.deepEqual(calls[0].types, ["window"]);
+  advance(2000);
+  assert.equal((await service.capture("screen:0:0")).ok, true);
+  assert.deepEqual(calls[1].types, ["screen"]);
+});
+
+test("one unreadable window does not break listing or capturing, and failures carry a short reason", async () => {
+  const good = [{ id: "screen:0:0", name: "Entire screen", thumbnail: image() }];
+  let mode = "listFails";
+  const capturer = { getSources: async options => {
+    if (mode === "listFails" && options.types.includes("window")) throw new Error("Failed to get sources");
+    if (mode === "allFail") throw new Error("Could not start capture\nfor this display");
+    if (mode === "bigFails" && options.thumbnailSize.width > 1300) throw new Error("too big");
+    return good;
+  } };
+  const { createScreenService: make } = require("./screen-capture");
+  let time = 5_000_000;
+  const service = make({ desktopCapturer: capturer, platform: "win32", now: () => time });
+  const listed = await service.list();
+  assert.equal(listed.ok, true, "falls back to whole screens");
+  mode = "bigFails";
+  assert.equal((await service.capture("screen:0:0")).ok, true, "retries at a smaller size");
+  time += 2000;
+  mode = "allFail";
+  const failed = await service.capture("screen:0:0");
+  assert.equal(failed.error, "unavailable");
+  assert.equal(failed.detail, "Could not start capture for this display");
+});

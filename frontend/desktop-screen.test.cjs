@@ -61,3 +61,11 @@ test("live sharing: button beside the mic, a fresh picture per message, and a cl
   assert.match(css, /\.live-screen-button\.is-live/);
   assert.match(css, /\.live-screen-chip/);
 });
+
+test("an unavailable error can show the short reason, and the picker groups screens and windows", () => {
+  assert.match(api.describeError("unavailable", "Failed to get sources"), /Reason: Failed to get sources/);
+  assert.doesNotMatch(api.describeError("permission", "x"), /Reason/);
+  const js = read("desktop-screen.js");
+  assert.match(js, /"Screens"/);
+  assert.match(js, /"Windows"/);
+});

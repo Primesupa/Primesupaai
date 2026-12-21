@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.1 — 2026-12-21
+
+- Desktop app: the screen picker is redesigned as a square-edged glass panel, with screens and windows listed in separate groups.
+- Desktop app: sharing no longer fails with "Your screen couldn't be read" because one unrelated window can't be captured. Only the screen or window you picked is requested, a smaller size is tried if needed, and any remaining error now shows a short reason.
+
 ## 1.10.0 — 2026-12-21
 
 - Desktop app: live screen sharing. A new button next to the microphone lets you pick a screen or window. While it is on, a fresh picture of just that screen or window is sent with each message you write, so you can ask "what's going on here?" at any moment. A "Sharing" chip shows while it is active, and the button or its Stop button ends it. Nothing is captured between messages and nothing is saved on your computer.

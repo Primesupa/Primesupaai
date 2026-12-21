@@ -15,6 +15,11 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
   let lastCaptureAt = 0;
   let session = null;
 
+  function detailOf(error) {
+    // Only the engine's short reason (never any screen content), so a failure can be diagnosed.
+    return String((error && error.message) || error || "").replace(/\s+/g, " ").slice(0, 90);
+  }
+
   function permissionProblem() {
     if (platform !== "darwin" || !systemPreferences || typeof systemPreferences.getMediaAccessStatus !== "function") return false;
     return systemPreferences.getMediaAccessStatus("screen") !== "granted";
@@ -25,8 +30,13 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
     let sources;
     try {
       sources = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 360, height: 225 }, fetchWindowIcons: false });
-    } catch {
-      return { ok: false, error: "unavailable" };
+    } catch (first) {
+      // One window that cannot be read should not stop the whole list: fall back to whole screens.
+      try {
+        sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 360, height: 225 }, fetchWindowIcons: false });
+      } catch {
+        return { ok: false, error: "unavailable", detail: detailOf(first) };
+      }
     }
     allowed = new Map();
     allowedAt = now();
@@ -44,12 +54,20 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
     if (now() - lastCaptureAt < MIN_GAP_MS) return { ok: false, error: "too-fast" };
     lastCaptureAt = now();
     if (permissionProblem()) return { ok: false, error: "permission" };
+    // Ask only for the kind that was chosen, so an unrelated window cannot make the capture fail.
+    const types = id.startsWith("screen:") ? ["screen"] : ["window"];
     let sources;
-    try {
-      sources = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 1920, height: 1200 }, fetchWindowIcons: false });
-    } catch {
-      return { ok: false, error: "unavailable" };
+    let failure = null;
+    for (const thumbnailSize of [{ width: 1920, height: 1200 }, { width: 1280, height: 800 }]) {
+      try {
+        sources = await desktopCapturer.getSources({ types, thumbnailSize, fetchWindowIcons: false });
+        failure = null;
+        break;
+      } catch (error) {
+        failure = error;
+      }
     }
+    if (failure) return { ok: false, error: "unavailable", detail: detailOf(failure) };
     const source = sources.find(item => item.id === id);
     if (!source || source.thumbnail.isEmpty()) return { ok: false, error: "gone" };
     const size = source.thumbnail.getSize();

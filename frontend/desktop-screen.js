@@ -22,7 +22,11 @@
   };
 
   function wantsScreen(text){return SCREEN_REQUEST.test(String(text||""));}
-  function describeError(code){return ERRORS[code]||ERRORS.unavailable;}
+  function describeError(code,detail){
+    const text=ERRORS[code]||ERRORS.unavailable;
+    const reason=String(detail||"").trim();
+    return reason&&(!ERRORS[code]||code==="unavailable")?text+" (Reason: "+reason+")":text;
+  }
   function fileName(now){
     const d=now instanceof Date?now:new Date();
     const p=n=>String(n).padStart(2,"0");
@@ -91,17 +95,25 @@
       parts.card.append(status,grid,actions);
       mount(parts);
       let result;
-      try{result=await bridge.list();}catch{result={ok:false,error:"unavailable"};}
+      try{result=await bridge.list();}catch(error){result={ok:false,error:"unavailable",detail:String(error&&error.message||"").slice(0,90)};}
       if(dialog!==parts.overlay)return;
-      if(!result||!result.ok){showMessage(describeError(result&&result.error),()=>pick(afterSend,onChoose));return;}
+      if(!result||!result.ok){showMessage(describeError(result&&result.error,result&&result.detail),()=>pick(afterSend,onChoose));return;}
       status.textContent=result.sources.length?"Pick what Primesupa should look at.":"No screens or windows were found.";
-      for(const source of result.sources){
-        const button=el(doc,"button","dsc-source");button.type="button";
-        const thumb=doc.createElement("img");thumb.src=source.thumbnail;thumb.alt="";thumb.width=180;thumb.height=112;
-        button.append(thumb,el(doc,"span","dsc-source-name",(source.kind==="screen"?"Screen · ":"")+source.name));
-        button.addEventListener("click",()=>(onChoose?onChoose(source):preview(source,afterSend)));
-        grid.append(button);
+      const groups=[["Screens",result.sources.filter(item=>item.kind==="screen")],["Windows",result.sources.filter(item=>item.kind!=="screen")]];
+      for(const [label,items] of groups){
+        if(!items.length)continue;
+        parts.card.insertBefore(el(doc,"h3","dsc-group",label),actions);
+        const section=el(doc,"div","dsc-grid");
+        parts.card.insertBefore(section,actions);
+        for(const source of items){
+          const button=el(doc,"button","dsc-source");button.type="button";
+          const thumb=doc.createElement("img");thumb.src=source.thumbnail;thumb.alt="";thumb.width=180;thumb.height=112;
+          button.append(thumb,el(doc,"span","dsc-source-name",source.name));
+          button.addEventListener("click",()=>(onChoose?onChoose(source):preview(source,afterSend)));
+          section.append(button);
+        }
       }
+      grid.remove();
     }
 
     async function preview(source,afterSend){
@@ -110,9 +122,9 @@
       parts.card.append(status);
       mount(parts);
       let result;
-      try{result=await bridge.capture(source.id);}catch{result={ok:false,error:"unavailable"};}
+      try{result=await bridge.capture(source.id);}catch(error){result={ok:false,error:"unavailable",detail:String(error&&error.message||"").slice(0,90)};}
       if(dialog!==parts.overlay)return;
-      if(!result||!result.ok){showMessage(describeError(result&&result.error),()=>pick(afterSend));return;}
+      if(!result||!result.ok){showMessage(describeError(result&&result.error,result&&result.detail),()=>pick(afterSend));return;}
       status.remove();
       const frame=el(doc,"div","dsc-preview");
       const img=doc.createElement("img");img.src=result.dataUrl;img.alt="Preview of "+source.name;
@@ -203,8 +215,8 @@
       go.addEventListener("click",async()=>{
         go.disabled=true;
         let result;
-        try{result=await bridge.start(source.id);}catch{result={ok:false,error:"unavailable"};}
-        if(!result||!result.ok){showMessage(describeError(result&&result.error),()=>pick(null,confirmLive));return;}
+        try{result=await bridge.start(source.id);}catch(error){result={ok:false,error:"unavailable",detail:String(error&&error.message||"").slice(0,90)};}
+        if(!result||!result.ok){showMessage(describeError(result&&result.error,result&&result.detail),()=>pick(null,confirmLive));return;}
         setLive(true,result.name);
         close();
         if(input)input.focus();
@@ -222,7 +234,7 @@
     async function attachLive(){
       let result;
       for(let attempt=0;attempt<2;attempt++){
-        try{result=await bridge.snapshot();}catch{result={ok:false,error:"unavailable"};}
+        try{result=await bridge.snapshot();}catch(error){result={ok:false,error:"unavailable",detail:String(error&&error.message||"").slice(0,90)};}
         if(result&&result.ok)break;
         if(result&&result.error==="too-fast"){await wait(1700);continue;}
         break;
@@ -231,9 +243,9 @@
         const code=result&&result.error;
         if(code==="gone"||code==="permission"||code==="no-session"){
           setLive(false);
-          notice(code==="gone"?"The window you were sharing was closed, so sharing stopped. Your message is still here. Start sharing again, or press send to continue without it.":describeError(code));
+          notice(code==="gone"?"The window you were sharing was closed, so sharing stopped. Your message is still here. Start sharing again, or press send to continue without it.":describeError(code,result&&result.detail));
         }else{
-          notice(describeError(code));
+          notice(describeError(code,result&&result.detail));
         }
         return false;
       }
