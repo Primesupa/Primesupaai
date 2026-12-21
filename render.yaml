@@ -4,11 +4,11 @@ projects:
       - name: production
         services:
           - type: web
-            name: uml-studio
+            name: primesupa
             runtime: docker
             plan: free
             region: frankfurt
-            repo: https://github.com/Primesupa/Ai-Agent
+            repo: https://github.com/Primesupa/Primesupaai
             branch: main
             dockerfilePath: ./Dockerfile
             dockerContext: .

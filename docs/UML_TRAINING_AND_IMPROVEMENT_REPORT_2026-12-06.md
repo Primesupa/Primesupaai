@@ -1,7 +1,7 @@
 # UML Training Review and Practical Improvement Plan
 
 Date: 6 December 2026  
-Repository reviewed: `Primesupa/Ai-Agent`, branch `main`  
+Repository reviewed: `Primesupa/Primesupaai`, branch `main`  
 Reviewed head before this report: `e18de0d888d60afe796d205c907e6f3b6ccf644a`
 
 ## Executive assessment

@@ -17,13 +17,13 @@ import java.time.Duration;
 import java.util.function.BooleanSupplier;
 
 /**
- * Authenticated proxy for desktop release metadata and assets stored in the private GitHub repository.
- * The GitHub credential is server-side only; desktop clients authenticate with their existing Primesupa session.
+ * Authenticated proxy for desktop release metadata and assets stored in the GitHub repository.
+ * Only signed-in Primesupa users can reach it. An optional GitHub credential stays server-side only; desktop clients authenticate with their existing Primesupa session.
  */
 final class DesktopUpdateService {
     static final String PREFIX = "/api/desktop/updates/";
     private static final String RELEASES_API =
-        "https://api.github.com/repos/Primesupa/Ai-Agent/releases";
+        "https://api.github.com/repos/Primesupa/Primesupaai/releases";
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final long CACHE_MILLIS = Duration.ofMinutes(2).toMillis();
 
@@ -48,7 +48,7 @@ final class DesktopUpdateService {
 
     DesktopUpdateService(AuthService authService, BooleanSupplier schemaReady, String githubToken) {
         this(authService == null ? token -> null : authService::authenticate, schemaReady,
-            githubToken == null || githubToken.isBlank() ? null : new GitHubReleaseSource(githubToken));
+            new GitHubReleaseSource(githubToken));
     }
 
     DesktopUpdateService(SessionAuthenticator authenticator, BooleanSupplier schemaReady, ReleaseSource source) {
@@ -238,16 +238,21 @@ final class DesktopUpdateService {
             .build();
 
         GitHubReleaseSource(String token) {
-            this.token = token.strip();
+            this.token = token == null ? "" : token.strip();
+        }
+
+        // The token is optional: public repositories serve release data without one.
+        private String[] authHeaders(String accept) {
+            java.util.List<String> headers = new java.util.ArrayList<>(java.util.List.of(
+                "Accept", accept, "X-GitHub-Api-Version", "2022-11-28", "User-Agent", "Primesupa-Update-Service"));
+            if (!token.isEmpty()) headers.addAll(java.util.List.of("Authorization", "Bearer " + token));
+            return headers.toArray(new String[0]);
         }
 
         @Override public JsonNode releases() throws Exception {
             HttpRequest request = HttpRequest.newBuilder(URI.create(RELEASES_API + "?per_page=100"))
                 .timeout(Duration.ofSeconds(20))
-                .header("Authorization", "Bearer " + token)
-                .header("Accept", "application/vnd.github+json")
-                .header("X-GitHub-Api-Version", "2022-11-28")
-                .header("User-Agent", "Primesupa-Private-Update-Service")
+                .headers(authHeaders("application/vnd.github+json"))
                 .GET().build();
             HttpResponse<String> response = client.send(request,
                 HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
@@ -259,10 +264,7 @@ final class DesktopUpdateService {
             URI uri = URI.create(RELEASES_API + "/assets/" + assetId);
             HttpRequest request = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofMinutes(5))
-                .header("Authorization", "Bearer " + token)
-                .header("Accept", "application/octet-stream")
-                .header("X-GitHub-Api-Version", "2022-11-28")
-                .header("User-Agent", "Primesupa-Private-Update-Service")
+                .headers(authHeaders("application/octet-stream"))
                 .GET().build();
             HttpResponse<InputStream> response = client.send(request,
                 HttpResponse.BodyHandlers.ofInputStream());

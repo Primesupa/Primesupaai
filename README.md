@@ -9,17 +9,22 @@
 
 ### A calmer, more capable space to think, build, and create.
 
-**AI workspace · UML specialist · Voice dictation · Image & PDF tools · Desktop app**
+An AI workspace for the web and desktop, with a deep speciality in UML and software design.
 
-[Launch Primesupa](https://primesupa.onrender.com) · [Download the desktop app](https://primesupa.onrender.com/desktop-download.html) · [Report an issue](https://github.com/Primesupa/Ai-Agent/issues)
+[**Launch Primesupa**](https://primesupa.onrender.com) &nbsp;·&nbsp; [Download the desktop app](https://primesupa.onrender.com/desktop-download.html) &nbsp;·&nbsp; [Releases](https://github.com/Primesupa/Primesupaai/releases) &nbsp;·&nbsp; [Report an issue](https://github.com/Primesupa/Primesupaai/issues)
 
 <br>
 
-[![CI](https://github.com/Primesupa/Ai-Agent/actions/workflows/java-build.yml/badge.svg?branch=main)](https://github.com/Primesupa/Ai-Agent/actions/workflows/java-build.yml)
+[![CI](https://github.com/Primesupa/Primesupaai/actions/workflows/java-build.yml/badge.svg?branch=main)](https://github.com/Primesupa/Primesupaai/actions/workflows/java-build.yml)
+[![Desktop build](https://github.com/Primesupa/Primesupaai/actions/workflows/desktop.yml/badge.svg)](https://github.com/Primesupa/Primesupaai/actions/workflows/desktop.yml)
 ![Java 17](https://img.shields.io/badge/Java-17-111111?style=flat-square&logo=openjdk&logoColor=white)
 ![Vanilla JavaScript](https://img.shields.io/badge/Frontend-Vanilla_JS-111111?style=flat-square&logo=javascript&logoColor=F7DF1E)
 ![Electron](https://img.shields.io/badge/Desktop-Electron-111111?style=flat-square&logo=electron&logoColor=9FEAF9)
 ![Render](https://img.shields.io/badge/Deploy-Render-111111?style=flat-square&logo=render&logoColor=white)
+
+<br>
+
+<img src="docs/screenshots/workspace-current.webp" alt="The Primesupa workspace" width="900">
 
 </div>
 
@@ -27,110 +32,82 @@
 
 ## Contents
 
-[The idea](#the-idea) · [Download](#download) · [At a glance](#at-a-glance) · [Product tour](#product-tour) · [How it works](#how-it-works) · [Technology](#technology) · [Run locally](#run-locally) · [Configuration](#configuration) · [Security](#security-principles) · [Releases and versioning](#releases-and-versioning) · [Repository map](#repository-map) · [Contributing](#contributing-and-release-workflow)
+[Overview](#overview) · [Features](#features) · [Desktop app](#desktop-app) · [How it works](#how-it-works) · [Technology](#technology) · [Getting started](#getting-started) · [Configuration](#configuration) · [Deploying](#deploying-on-render) · [Security](#security-principles) · [Releases](#releases-and-versioning) · [Repository map](#repository-map) · [Contributing](#contributing) · [Known boundaries](#known-boundaries)
 
-## The idea
+## Overview
 
-Primesupa is a general-purpose AI workspace built around a simple principle: useful intelligence should help people move from a question to a clear result.
+Primesupa is a general-purpose AI workspace built around one principle: useful intelligence should help people move from a question to a clear result. Conversations, diagrams, research, voice input, images and documents live together in one fast, responsive interface.
 
-Powered by the **Fleurbyte engine**, Primesupa combines everyday assistance with a deeper speciality in **UML, object-oriented programming, software engineering, and PlantUML modelling**. It brings conversations, diagrams, research, voice input, images, and documents into one responsive workspace.
-
-The Fleurbyte engine is the application layer that the Fleurbyte team designs and builds: curated UML and software-engineering knowledge, bounded tool use, safety and rate limits, account and data controls, and the workspace itself. It runs on third-party AI model providers; Primesupa does not train its own foundation model. The providers used are listed in the [Privacy Policy](https://primesupa.onrender.com/privacy).
-
-## Built by
+It is powered by the **Fleurbyte engine**, the application layer that the Fleurbyte team designs and builds: curated UML and software-engineering knowledge, bounded tool use, safety and rate limits, account and data controls, and the workspace itself. The engine runs on third-party AI model providers; Primesupa does not train its own foundation model. The providers in use are listed in the [Privacy Policy](https://primesupa.onrender.com/privacy).
 
 Primesupa is built by the **Fleurbyte** team and was founded by **Supacactus**.
 
-## Download
+## Features
 
-Primesupa runs in any modern browser at **[primesupa.onrender.com](https://primesupa.onrender.com)**. The desktop app opens the same workspace in its own window, with its own taskbar icon, saved window size, and links that open in your normal browser.
-
-| Platform | Private installer |
-|---|---|
-| **Windows** 10 / 11 (64-bit) | [Download for Windows](https://primesupa.onrender.com/desktop-download.html) |
-| **macOS** Apple Silicon or Intel | [Download for macOS](https://primesupa.onrender.com/desktop-download.html) |
-| **Linux** x64 | [Download for Linux](https://primesupa.onrender.com/desktop-download.html) |
-
-Sign in to Primesupa to access the private installers, checksums and release notes. The download page serves files through the authenticated update service; GitHub release URLs are not public.
-
-**First launch.** The installers are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper show a warning the first time. On Windows choose **More info → Run anyway**. On macOS open the app with **right-click → Open**. Verify a download against the `SHA256SUMS.txt` file attached to each release if you want to be sure it is untouched.
-
-**What the desktop app is.** A thin, sandboxed shell around the hosted service. It contains no server code and no secrets, and it needs an internet connection. Sign-in and data stay on the hosted service. Source and build notes: [`desktop/`](desktop/README.md).
-
-## At a glance
-
-| Capability | What you can do |
-|---|---|
-| **AI conversations** | Ask questions, learn concepts, write, reason, and work through programming problems. |
-| **UML Studio** | Design and review use-case, class, sequence, activity, state-machine, component, deployment, and package diagrams. |
-| **Voice dictation** | Speak naturally and see a rolling transcript preview while recording; the final transcription is authoritative. |
-| **Living Orb** | Enable an optional animated, WebGL2-powered visual experience, with reduced-motion and static fallbacks. |
-| **Image Studio** | Open the integrated image editor, make changes, and bring the result back into a conversation. |
-| **Image generation** | Generate images with Cloudflare Workers AI when configured. |
-| **Orb shape generation** | Cloudflare Workers AI interprets image prompts and generates bounded 3D geometry for the Living Orb; it uses a separate provider from the main assistant. |
-| **PDF workflows** | Attach supported PDFs for analysis and create downloadable PDF documents. |
-| **Web research** | Search the public web through the configured provider and work with source links and citations. |
-| **Sign-in options** | Email and password, plus Google, GitHub and Discord when enabled by the deployment owner, with verified-email account linking. |
-| **Desktop app** | Install Primesupa as a native window on Windows, macOS and Linux. |
-| **Personal workspace** | Manage conversations, appearance, account settings, sessions, usage, and data controls. |
-
-## Product tour
-
-### The workspace
-
-The main workspace is designed to keep the conversation central while making common tools easy to reach. The sidebar provides quick access to new chats, Image Studio, UML starters, and recent conversations.
-
-![Primesupa workspace](docs/screenshots/workspace-current.webp)
-
-<sub>Current Primesupa workspace capture, supplied from the live application on 18 December 2026. It shows the updated pure-black theme, starfield welcome surface, refreshed sidebar, and current composer layout.</sub>
-
-### Voice dictation
-
-Primesupa supports browser microphone recording with a rolling transcription preview:
-
-- Audio is recorded in short browser chunks.
-- While recording, the browser periodically submits a rolling preview for transcription.
-- The visible transcript can be revised as later previews improve recognition.
-- The final transcription remains authoritative when recording stops.
-- Recording is bounded to 90 seconds; rolling previews pause after 60 seconds.
-
-**Important:** this is periodic rolling-preview transcription, not a continuous WebSocket speech stream. Audio is processed by the configured online provider; this is not yet an offline/local transcription mode.
-
-### Living Orb
-
-The optional Living Orb is a real-time visual effect rendered with WebGL2. It can respond to application states and support transitions into the Primesupa identity. The feature respects reduced-motion preferences and provides a static fallback when animation is disabled or WebGL2 is unavailable.
+| | Capability | What you can do |
+|---|---|---|
+| 💬 | **AI conversations** | Ask questions, learn concepts, write, reason and work through programming problems. |
+| 📐 | **UML Studio** | Design and review use-case, class, sequence, activity, state-machine, component, deployment and package diagrams with PlantUML. |
+| 🎙️ | **Voice dictation** | Speak naturally and watch a rolling transcript while recording; the final transcription is authoritative. |
+| 🔮 | **Living Orb** | An optional WebGL2 visual that responds to the app and can form 3D shapes of what you ask for. Reduced-motion and static fallbacks included. |
+| 🖼️ | **Image Studio** | Edit an image in the integrated editor and bring it back into the conversation. |
+| 🎨 | **Image generation** | Generate images through Cloudflare Workers AI when configured. |
+| 📄 | **PDF workflows** | Attach PDFs for analysis and create downloadable PDF documents. |
+| 🔎 | **Web research** | Search the public web and work with source links and citations. |
+| 🖥️ | **Screen sharing** *(desktop)* | Share a screen or window once, or keep a live session that sends a fresh picture with each message. |
+| 🔐 | **Sign-in** | Email and password, plus Google, GitHub and Discord when enabled, with verified-email account linking. |
+| ⚙️ | **Personal workspace** | Manage conversations, appearance (dark and light), sessions, usage and data controls. |
 
 ### UML and software design
 
-Primesupa's curated UML guidance covers structural and behavioural modelling, including:
+Primesupa's curated guidance covers structural and behavioural modelling:
 
 - Use-case diagrams and actor relationships, including `include` and `extend`.
-- Class diagrams, attributes, operations, inheritance, associations, and multiplicities.
+- Class diagrams: attributes, operations, inheritance, associations and multiplicities.
 - Sequence and activity diagrams for workflows and interactions.
-- State-machine diagrams and state transitions.
-- Component, deployment, and package views.
-- PlantUML source generation, review, and export workflows.
+- State-machine diagrams and transitions.
+- Component, deployment and package views.
+- PlantUML source generation, review and export.
 
-Treat generated models as drafts: verify requirements, notation, and domain assumptions before relying on them.
+Treat generated models as drafts: verify requirements, notation and domain assumptions before relying on them.
 
-### Images and documents
+### Voice dictation
 
-- **Image Studio** provides an integrated editing surface.
-- Optional image generation is enabled only when the server-side provider credentials are configured.
-- Supported PDFs can be attached for analysis.
-- PDF generation and authenticated file retrieval are available through the application.
+- Audio is recorded in short browser chunks and previewed with a rolling transcription; later previews can revise earlier text.
+- The final transcription is authoritative when recording stops.
+- Recording is limited to 90 seconds, and rolling previews pause after 60.
 
-### Account, appearance, and privacy controls
+This is periodic rolling-preview transcription, not a continuous WebSocket speech stream, and audio is processed by the configured online provider.
 
-The application includes email-based account access and supported identity-provider sign-in, account settings, dark/light appearance, conversation management, session controls, usage information, data export, and account deletion controls.
+### Living Orb
 
-The interface includes responsive glass-style surfaces and an optional dark presentation. Appearance and animation preferences should not interfere with reduced-motion accessibility settings.
+A real-time WebGL2 effect that reacts to application states. Ask it for a shape and Cloudflare Workers AI (with a second engine as backup) describes the parts of the subject, which are then rendered as bounded 3D geometry. It respects reduced-motion preferences and falls back to a static view when animation is off or WebGL2 is unavailable.
+
+### Accounts and privacy
+
+Email-based access and supported identity-provider sign-in, account settings, session controls, usage information, data export and account deletion. Account data stays scoped to its owner.
+
+## Desktop app
+
+The desktop app opens the same workspace in its own native window for **Windows**, **macOS** and **Linux**.
+
+- **Frameless glass window** with theme-aware window controls and a first-launch welcome screen.
+- **Sign in through your normal browser**, in the same layout as the website, with one-click Google, GitHub and Discord options. A short-lived, single-use code hands the session back to the app (PKCE-style); the app never sees your provider password.
+- **Screen sharing:** pick a screen or window and review a preview before anything is sent, or switch on a live session with the button next to the microphone. In a live session a fresh picture of only the chosen screen or window is attached to each message you send. Nothing is captured between messages and nothing is saved on your computer.
+- **Automatic updates** with a release-notes window, an explicit **Update now**, progress, and **Restart and install** (Windows and Linux).
+- **One-click installer** for Windows, with checksums (`SHA256SUMS.txt`) attached to every release.
+
+Get the installer from the signed-in [download page](https://primesupa.onrender.com/desktop-download.html) or from the repository's [Releases](https://github.com/Primesupa/Primesupaai/releases).
+
+**First launch.** The installers are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper show a warning the first time. On Windows choose **More info → Run anyway**. On macOS open the app with **right-click → Open**. Verify a download against `SHA256SUMS.txt` if you want to be sure it is untouched.
+
+**Design.** The desktop app is a thin, sandboxed shell around the hosted service. It contains no server code and no secrets and needs an internet connection. The hosted page gets only one small, frozen bridge (screen sharing), and every call is re-checked against the app origin in the main process. Details: [`desktop/`](desktop/README.md).
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    B[Browser workspace] -->|HTTPS / JSON| API[Java API]
+    B[Browser or desktop workspace] -->|HTTPS / JSON| API[Java API]
     API --> AUTH[Authentication and sessions]
     API --> AI[Model client]
     AI <--> TOOLS[Allow-listed tools]
@@ -143,11 +120,11 @@ flowchart LR
 
 ### Request lifecycle
 
-1. The browser submits a prompt, bounded conversation context, and supported attachments.
-2. The Java server validates the request, checks the authenticated session, and applies request limits and safeguards.
+1. The client submits a prompt, bounded conversation context and supported attachments.
+2. The Java server validates the request, checks the authenticated session and applies request limits and safeguards.
 3. The model client receives the prompt and relevant curated knowledge.
-4. If a tool is needed, the server validates the requested tool against its allow-list and executes it within the application's limits.
-5. The response and eligible conversation metadata are returned to the browser and persisted to the configured conversation store.
+4. If a tool is needed, the server validates it against its allow-list and runs it within the application's limits.
+5. The response and eligible conversation metadata are returned and stored in the configured conversation store.
 
 ## Technology
 
@@ -155,132 +132,128 @@ flowchart LR
 |---|---|
 | Backend | Java 17, Maven, built-in Java HTTP server |
 | AI | Fleurbyte engine: curated knowledge and bounded tool calling over third-party model providers |
-| Frontend | HTML, CSS, and vanilla JavaScript |
+| Frontend | HTML, CSS and vanilla JavaScript, with no build step and no CDN scripts |
 | Diagrams | PlantUML source workflows |
-| Data | MongoDB integration for persistent application data |
+| Data | MongoDB for persistent application data |
 | Voice | Browser MediaRecorder with authenticated server-side transcription |
 | Visual effects | WebGL2 with accessibility fallbacks |
 | Sign-in | Server-side OAuth (authorization code with PKCE) for GitHub and Discord, Google identity sign-in, email and password |
-| Desktop | Electron shell, built with GitHub Actions, published through GitHub Releases |
+| Desktop | Electron shell, built with GitHub Actions and published through GitHub Releases |
 | Deployment | Docker on Render, deployed from `main` |
-| Quality checks | Maven verification, Java tests, JavaScript checks, and sign-in startup smoke test |
+| Quality checks | Maven verification, Java tests, JavaScript checks and a sign-in startup smoke test |
 
-## Run locally
+## Getting started
 
 ### Requirements
 
-- Java 17
-- Maven
-- Node.js (for frontend checks)
+- Java 17 and Maven
+- Node.js (for the frontend and desktop checks)
 - A Google Gemini API key
-- MongoDB connection details when using persistent database features
+- MongoDB connection details when using persistent features
 
-### Setup
+### Run locally
 
-1. Clone the repository:
+```bash
+git clone https://github.com/Primesupa/Primesupaai.git
+cd Primesupaai
+cp .env.example .env          # then add your own keys; never commit them
+mvn --batch-mode -f backend/pom.xml clean verify
+mvn --batch-mode -f backend/pom.xml exec:java
+```
 
-   ```bash
-   git clone https://github.com/Primesupa/Ai-Agent.git
-   cd Ai-Agent
-   ```
+Open [http://localhost:8080](http://localhost:8080). Optional integrations stay unavailable until their server-side settings are configured.
 
-2. Copy the example environment file:
+### Run the desktop app locally
 
-   ```bash
-   cp .env.example .env
-   ```
-
-3. Add your own `GEMINI_API_KEY` and configure the database and any optional integrations you intend to use. Keep real credentials in your local environment only.
-
-4. Build and run the verification suite:
-
-   ```bash
-   mvn --batch-mode -f backend/pom.xml clean verify
-   ```
-
-5. Start the application:
-
-   ```bash
-   mvn --batch-mode -f backend/pom.xml exec:java
-   ```
-
-6. Open [http://localhost:8080](http://localhost:8080).
-
-The Dockerfile and Render configuration define the production container workflow. Optional integrations remain unavailable until their server-side settings are configured.
+```bash
+cd desktop
+npm install
+npm start                                        # opens https://primesupa.onrender.com
+PRIMESUPA_URL=http://localhost:8080 npm start    # use your local backend
+```
 
 ## Configuration
 
 | Variable | Purpose |
 |---|---|
-| `GEMINI_API_KEY` | Required for Gemini-backed assistant responses. |
-| `GEMINI_MODEL` | Optional model override; defaults to the model configured by the application. |
-| `MONGODB_URI` | Optional MongoDB connection string for persistent storage. |
-| `MONGODB_DATABASE` | MongoDB database name. |
+| `GEMINI_API_KEY` | Required for assistant responses. |
+| `GEMINI_MODEL` | Optional model override. |
+| `APP_SECRET` | Server secret used for signing; set a long random value. |
+| `MONGODB_URI` / `MONGODB_DATABASE` | MongoDB connection string and database name for persistent storage. |
 | `TAVILY_API_KEY` | Optional web research integration. |
-| `GITHUB_RELEASE_TOKEN` | Optional server-only fine-grained GitHub token with Contents: Read-only access to this private repository; used only by the authenticated desktop update proxy. Never put it in the desktop app or frontend. |
-| `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` | Cloudflare Workers AI credentials for image and prompt-driven orb-shape generation; token needs Workers AI Read permission. |
-| `CLOUDFLARE_SHAPE_MODEL` | Optional Workers AI model override; defaults to `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (JSON Mode supported). |
-| `IMAGE_DAILY_CAP` | Application-level image-generation cap. |
-| `PORT` | HTTP port; defaults to the application configuration. |
-| `WORKSPACE_DIR` | Runtime workspace directory. |
+| `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_AI_TOKEN` | Cloudflare Workers AI for image generation and orb shapes; the token needs Workers AI Read. |
+| `CLOUDFLARE_SHAPE_MODEL` | Optional orb-shape model override (default: Llama 3.3 70B fast). |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google sign-in. |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub sign-in (an OAuth app, separate from the repository). |
+| `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` | Discord sign-in. |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile bot protection on sign-in. |
+| `PUBLIC_BASE_URL` | Public address of the deployment. On Render it is detected automatically; set it for a custom domain. |
+| `EMAIL_PROVIDER`, `GMAIL_RELAY_URL`, `GMAIL_RELAY_SECRET`, `SMTP_*`, `MAIL_FROM` | Outgoing email for verification and password messages. |
+| `GITHUB_RELEASE_TOKEN` | **Optional.** Only needed if this repository is made private; read-only token for the desktop update proxy. Server-side only. |
+| `IMAGE_DAILY_CAP` | Application-level image generation cap. |
+| `PORT` / `WORKSPACE_DIR` | HTTP port and runtime workspace directory. |
 
-See [`.env.example`](.env.example) for the complete list. Never commit real API keys, OAuth secrets, database credentials, session tokens, or private user data.
+See [`.env.example`](.env.example) for the complete list. Never commit real API keys, OAuth secrets, database credentials, session tokens or private user data.
+
+## Deploying on Render
+
+The repository ships a [`Dockerfile`](Dockerfile) and a [`render.yaml`](render.yaml) blueprint.
+
+1. In Render, create a **Web Service** (or a Blueprint) from this repository, runtime **Docker**, branch `main`, health check path `/api/health`.
+2. Add the environment variables above in Render's dashboard. Secrets live only there.
+3. Register each sign-in provider's callback address at your service's public address (Render detects the address automatically; set `PUBLIC_BASE_URL` for a custom domain).
+4. With **Auto-Deploy: After CI checks pass**, every push to `main` that passes the build is deployed. The Docker build also runs the Maven test suite.
 
 ## Security principles
 
-- Provider credentials remain on the server and are not exposed in the browser bundle.
-- Authenticated routes apply session and request-origin protections.
+- Provider credentials remain on the server and are never exposed in the browser bundle or the desktop app.
+- Authenticated routes apply session, CSRF and request-origin protections.
 - Tool execution is allow-listed and bounded; arbitrary shell execution is not exposed to the assistant.
-- Audio and transcript content are not intentionally written to application logs or retained as user files by the dictation flow.
-- Generated files and account data must remain scoped to the authenticated owner.
-- AI-generated answers, diagrams, citations, code, and documents require human review.
+- Audio, transcripts and model output are not intentionally written to application logs.
+- Generated files and account data remain scoped to the authenticated owner.
+- A strict Content Security Policy is used: no inline scripts or styles, no third-party script CDNs.
+- AI-generated answers, diagrams, citations, code and documents require human review.
 
-Read the [Privacy Policy](https://primesupa.onrender.com/privacy) and [Terms of Service](https://primesupa.onrender.com/terms) for the application's current disclosures.
-
-## Known boundaries
-
-- Desktop installers remain unsigned and online-only. Authenticated private update checks are supported; Windows/Linux install after user approval and restart, while macOS requires manual replacement.
-- Google sign-in may be refused by Google inside embedded app windows; GitHub, Discord and email sign-in are unaffected.
-- Voice transcription currently uses periodic rolling previews; it is not true continuous streaming.
-- Rolling previews pause after 60 seconds, while final recording is limited to 90 seconds.
-- Voice transcription is online and provider-dependent; offline desktop inference is not part of the current web application.
-- AI output can be incomplete or incorrect. Verify important technical, academic, and professional work.
-- Optional provider features depend on account configuration, quotas, availability, and provider terms.
-- The Image Studio editor and KaTeX stylesheet load from their documented upstream hosts and require an internet connection.
+Found a vulnerability? Please read [`docs/SECURITY.md`](docs/SECURITY.md) and report it privately rather than in a public issue. The current disclosures are in the [Privacy Policy](https://primesupa.onrender.com/privacy) and [Terms of Service](https://primesupa.onrender.com/terms).
 
 ## Releases and versioning
 
 - The web application version lives in the root [`VERSION`](VERSION) file and is shown in Settings and the Help Center. Every change to `frontend/` or `backend/` must bump it (patch for a fix, minor for a feature, major for a redesign); CI enforces this.
 - Notable changes are recorded in the [`CHANGELOG`](CHANGELOG.md) and in the in-app release notes.
-- **Web releases** are tagged `vX.Y.Z` and describe the hosted application, which is deployed continuously from `main`.
-- **Desktop releases** are tagged `desktop-vX.Y.Z`. Pushing such a tag runs the [Desktop build](.github/workflows/desktop.yml) workflow, which builds the Windows, macOS and Linux installers, writes `SHA256SUMS.txt` and stores them in a private GitHub Release. Installers are served only through the authenticated desktop download page.
+- **Web releases** describe the hosted application, which is deployed continuously from `main`.
+- **Desktop releases** are tagged `desktop-vX.Y.Z`, where the number equals `desktop/package.json`. Pushing the tag runs the [Desktop build](.github/workflows/desktop.yml) workflow, which builds the Windows, macOS and Linux installers, writes `SHA256SUMS.txt` and publishes a GitHub Release that installed apps use for updates.
 
 ## Repository map
 
 | Path | Purpose |
 |---|---|
-| `backend/` | Java API, authentication, Gemini integration, tools, storage, transcription, PlantUML, and PDF services. |
-| `frontend/` | Browser application, UI, themes, dictation, orb, editor, and legal pages. |
-| `desktop/` | Electron desktop shell, navigation policy, offline page and installer configuration. |
+| `backend/` | Java API, authentication, model integrations, tools, storage, transcription, PlantUML and PDF services. |
+| `frontend/` | Browser application: UI, themes, dictation, orb, editor and legal pages. |
+| `desktop/` | Electron shell: navigation policy, sign-in handoff, screen sharing, updater and installer configuration. |
 | `scripts/` | Repository checks such as the VERSION bump guard. |
-| `knowledge/` | Curated UML, OOP, software engineering, programming, and learning material. |
-| `docs/` | Architecture, security, product decisions, implementation notes, and screenshots. |
+| `knowledge/` | Curated UML, OOP, software-engineering and learning material. |
+| `docs/` | Architecture, security, product decisions and implementation notes. |
 | `examples/` | UML and PlantUML learning examples. |
-| `workspace/` | Runtime UML artifacts; keep private/generated data out of source control. |
 
-## Contributing and release workflow
+## Contributing
 
-- Production work is made on `main` with forward-only commits.
-- Do not amend commits, force-push, or deploy an unverified partial change.
-- Run and inspect the required checks before pushing.
-- The required CI gate covers Maven verification, Java tests, JavaScript checks, and the existing sign-in startup smoke test.
-- Browser screenshot/visual tests are not part of the blocking CI gate.
-- Desktop shell guard tests (`desktop/`) run in the same gate; installers are built separately by the Desktop build workflow.
-- Render automatically deploys from `main` after the configured checks pass.
+- Work happens on `main` with forward-only commits: no amended commits and no force-pushes.
+- Run the checks before pushing: Maven verification and Java tests, the JavaScript syntax and guard tests, and the sign-in startup smoke test. Browser screenshot tests are not part of the blocking gate.
+- Desktop guard tests (`desktop/`) run in the same gate; installers are built separately by the Desktop build workflow.
+- Keep credentials out of the repository. Use the `.env.example` placeholders only.
+
+## Known boundaries
+
+- Desktop installers are not code-signed, so first-run warnings are expected. They are online-only. Windows and Linux update in-app after you approve; macOS requires replacing the app manually.
+- Google sign-in can be refused inside embedded windows, so the desktop app signs in through your normal browser.
+- Voice transcription uses periodic rolling previews, not true streaming, and is online and provider-dependent.
+- AI output can be incomplete or incorrect. Verify important technical, academic and professional work.
+- Optional provider features depend on configuration, quotas, availability and provider terms.
+- The Image Studio editor and the KaTeX stylesheet load from their documented upstream hosts and need an internet connection.
 
 ## License
 
-No open-source license is currently declared. Unless the repository owner adds a license, the source remains subject to applicable copyright law and is not automatically licensed for reuse.
+No open-source license is declared. The source is visible so the project can be reviewed and its builds run in the open, but unless the owner adds a license it remains under applicable copyright law and is not automatically licensed for reuse.
 
 ---
 

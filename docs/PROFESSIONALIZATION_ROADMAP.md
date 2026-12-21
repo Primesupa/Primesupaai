@@ -2,7 +2,7 @@
 
 **Status:** Architecture review baseline  
 **Reviewed:** 2026-12-03  
-**Repository:** `Primesupa/Ai-Agent`  
+**Repository:** `Primesupa/Primesupaai`  
 **Runtime:** Java 17, built-in `HttpServer`, static browser client, Google Gemini API, Render
 
 This document separates verified current behavior from recommended future architecture. It is a planning document, not a claim that the future controls are already implemented.

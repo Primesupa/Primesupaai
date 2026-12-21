@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.2 — 2026-12-22
+
+- The project now lives in the public repository `Primesupa/Primesupaai`. The desktop update service reads releases from it and no longer needs a GitHub token (the token is still supported if the repository is ever made private).
+- Rewritten README with the desktop app, live screen sharing and Render deployment guide.
+
 ## 1.10.1 — 2026-12-21
 
 - Desktop app: the screen picker is redesigned as a square-edged glass panel, with screens and windows listed in separate groups.

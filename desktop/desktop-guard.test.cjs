@@ -47,7 +47,7 @@ test("updater is opt-in, packaged-only and uses a narrow IPC bridge", () => {
   assert.match(main, /primesupa_session/);
   assert.match(main, /autoUpdater\.requestHeaders/);
   assert.match(main, /cookies\.on\("changed"/);
-  assert.doesNotMatch(main, /api\.github\.com\/repos\/Primesupa\/Ai-Agent\/releases/);
+  assert.doesNotMatch(main, /api\.github\.com\/repos\/Primesupa\/Primesupaai\/releases/);
   assert.match(main, /autoUpdater\.downloadUpdate\(\)/);
   assert.match(main, /autoUpdater\.quitAndInstall\(false, true\)/);
   assert.match(main, /6 \* 60 \* 60 \* 1000/);
