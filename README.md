@@ -97,7 +97,17 @@ The desktop app opens the same workspace in its own native window for **Windows*
 - **Automatic updates** with a release-notes window, an explicit **Update now**, progress, and **Restart and install** (Windows and Linux).
 - **One-click installer** for Windows, with checksums (`SHA256SUMS.txt`) attached to every release.
 
-Get the installer from the signed-in [download page](https://primesupa.onrender.com/desktop-download.html) or from the repository's [Releases](https://github.com/Primesupa/Primesupaai/releases).
+### Download
+
+| Platform | Installer |
+|---|---|
+| Windows 10 / 11 (64-bit) | [**Primesupa-win-x64.exe**](https://github.com/Primesupa/Primesupaai/releases/latest/download/Primesupa-win-x64.exe) |
+| macOS (Apple Silicon) | [**Primesupa-mac-arm64.dmg**](https://github.com/Primesupa/Primesupaai/releases/latest/download/Primesupa-mac-arm64.dmg) |
+| macOS (Intel) | [**Primesupa-mac-x64.dmg**](https://github.com/Primesupa/Primesupaai/releases/latest/download/Primesupa-mac-x64.dmg) |
+| Linux (64-bit) | [**Primesupa-linux-x86_64.AppImage**](https://github.com/Primesupa/Primesupaai/releases/latest/download/Primesupa-linux-x86_64.AppImage) |
+| Checksums | [SHA256SUMS.txt](https://github.com/Primesupa/Primesupaai/releases/latest/download/SHA256SUMS.txt) |
+
+Older versions are on the [Releases](https://github.com/Primesupa/Primesupaai/releases) page. You can also get the installer from the signed-in [download page](https://primesupa.onrender.com/desktop-download.html) 
 
 **First launch.** The installers are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper show a warning the first time. On Windows choose **More info → Run anyway**. On macOS open the app with **right-click → Open**. Verify a download against `SHA256SUMS.txt` if you want to be sure it is untouched.
 
