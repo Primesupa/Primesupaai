@@ -1,6 +1,6 @@
 {
   "name": "primesupa-desktop",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "private": true,
   "description": "Primesupa desktop app",
   "author": "Primesupa",
@@ -85,7 +85,11 @@
         }
       ],
       "category": "public.app-category.productivity",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Primesupa uses the microphone only when you press the voice button or turn on Talk.",
+        "NSCameraUsageDescription": "Primesupa does not use the camera."
+      }
     },
     "linux": {
       "target": [

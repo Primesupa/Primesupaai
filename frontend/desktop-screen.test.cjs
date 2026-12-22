@@ -69,3 +69,25 @@ test("an unavailable error can show the short reason, and the picker groups scre
   assert.match(js, /"Screens"/);
   assert.match(js, /"Windows"/);
 });
+
+test("screenshots are decoded without fetch(), so the page's content policy cannot block them", () => {
+  const js = read("desktop-screen.js");
+  assert.doesNotMatch(js, /win\.fetch\(/);
+  assert.match(js, /dataUrlToBlob\(win,result\.dataUrl\)/);
+  assert.match(js, /replaceLive:true/);
+  assert.match(js, /if\(!added\)/);
+});
+
+test("chat requests never re-send old attachment data, and talk mode is wired end to end", () => {
+  const app = read("app.js");
+  assert.match(app, /function compactHistoryForRequest/);
+  assert.match(app, /history: requestHistory/);
+  assert.match(app, /compactHistoryForRequest\(retryOptions\?\.history/);
+  assert.match(app, /form\.requestSubmit\(\);\}/, "voice send goes through the form so a fresh screenshot is attached");
+  assert.match(app, /window\.primesupaVoice=/);
+  assert.match(app, /talkAfterReply\(\);/);
+  assert.match(app, /if\(!talkMode\)startDictationLive\(\)/);
+  const screen = read("desktop-screen.js");
+  assert.match(screen, /primesupaVoice/);
+  assert.match(screen, /live-screen-talk/);
+});

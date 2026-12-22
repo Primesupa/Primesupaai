@@ -1045,12 +1045,12 @@ function stopAssistantSpeech() {
   activeSpeechButton?.classList.remove("is-active");
   activeSpeechButton = null;
 }
-function readAssistantMessage(article, button) {
-  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
+function readAssistantMessage(article, button, onDone) {
+  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") { if (onDone) onDone(); return; }
   if (activeSpeechButton === button && (window.speechSynthesis.speaking || window.speechSynthesis.paused)) { stopAssistantSpeech(); return; }
   stopAssistantSpeech();
   const text = stripMarkdownForSpeech(article.querySelector(".message-body")?.innerText || "");
-  if (!text) return;
+  if (!text) { if (onDone) onDone(); return; }
   const utterance = new SpeechSynthesisUtterance(text);
   const language = /[\u0600-\u06FF]/.test(text) ? "ar" : /[àâçéèêëîïôûùüÿœæ]/i.test(text) ? "fr" : "en";
   const voices = window.speechSynthesis.getVoices();
@@ -1058,6 +1058,7 @@ function readAssistantMessage(article, button) {
   utterance.lang = utterance.voice?.lang || (language === "ar" ? "ar" : language === "fr" ? "fr-FR" : "en-US");
   utterance.onend = utterance.onerror = () => {
     if (activeSpeechButton === button) { button.classList.remove("is-active"); activeSpeechButton = null; }
+    if (onDone) onDone();
   };
   activeSpeechButton = button;
   button.classList.add("is-active");
@@ -1804,6 +1805,17 @@ async function preloadGeneratedImage(id, altText) {
   else await new Promise((resolve, reject) => { image.addEventListener("load", resolve, { once: true }); image.addEventListener("error", () => reject(new Error("The generated image could not be loaded.")), { once: true }); });
   return image;
 }
+// Earlier turns only need their text. Re-sending old screenshots or files on every message grows the request
+// past the server's body limit after a couple of live screenshots.
+function compactHistoryForRequest(list) {
+  return (Array.isArray(list) ? list : []).map(item => {
+    const source = Array.isArray(item?.attachments) ? item.attachments : item?.attachment ? [item.attachment] : null;
+    if (!source || !source.length) return item;
+    const compact = { ...item, attachments: source.map(a => ({ id: a.id, name: a.name, mimeType: a.mimeType, size: a.size })) };
+    delete compact.attachment;
+    return compact;
+  });
+}
 async function submit(text, attachmentOverride = null, retryOptions = null) {
   const prompt = text.trim();
   let attachments = Array.isArray(attachmentOverride) ? attachmentOverride
@@ -1813,7 +1825,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
   if ((!messageText && !attachment) || sending) return;
   const userMessageId = retryOptions?.userMessageId || crypto.randomUUID();
   const userMessage = retryOptions?.userMessage || addMessage("user", messageText, null, false, attachments, false, false, null, [], "", { messageId: userMessageId });
-  const requestHistory = retryOptions?.history || conversationHistory.slice(-16);
+  const requestHistory = compactHistoryForRequest(retryOptions?.history || conversationHistory.slice(-16));
   const requestMode = retryOptions?.mode || activeChatMode;
   const requestChatId = retryOptions && Object.prototype.hasOwnProperty.call(retryOptions,"chatId")
     ? retryOptions.chatId : activeChatId;
@@ -1900,7 +1912,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-CSRF-Token": window.primesupaCsrfToken || "", "X-Requested-With": "XMLHttpRequest" },
       body: JSON.stringify({ message: messageText, userMessageId, mode: requestMode, history: requestHistory, attachments, ...(requestChatId ? { chatId: requestChatId } : {}) }),
-      signal: imageOrbPanel?.signal || imageGenerationPanel?.signal || AbortSignal.timeout(100000)
+      signal: imageOrbPanel?.signal || imageGenerationPanel?.signal || AbortSignal.timeout(125000)
     });
     const data = await response.json().catch(() => ({}));
     if(data.chatId&&activeUser){
@@ -2046,6 +2058,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
     refreshAssistantToolbarStates();
     setBusy(false);
     input.focus();
+    talkAfterReply();
   }
 }
 function persistDraft(value = input.value) {
@@ -2198,7 +2211,41 @@ function stopDictationClock(){if(dictationStartedAt&&dictationMode==="recording"
 function dictationInsert(text){const value=String(text||"").trim();if(!value)return;const current=input.value,start=Math.min(dictationStart,current.length),end=Math.min(dictationEnd,current.length),prefix=current.slice(0,start),suffix=current.slice(end),inserted=(prefix&&!/\\s$/.test(prefix)?" ":"")+value;input.value=prefix+inserted+suffix;const caret=(prefix+inserted).length;input.setSelectionRange(caret,caret);resizeInput();updateSendButtonState();persistDraft();input.focus();}
 function releaseDictationStream(){const api=window.PrimesupaDictationLive;if(api)api.cleanupResources({stream:dictationStream,audioContext:dictationAudioContext,animationFrame:dictationAnimation,cancelAnimationFrameFn:window.cancelAnimationFrame.bind(window)});else{dictationStream?.getTracks().forEach(track=>track.stop());if(dictationAnimation)cancelAnimationFrame(dictationAnimation);dictationAudioContext?.close().catch(()=>{});}dictationStream=null;dictationAnimation=0;dictationAnalyser=null;dictationAudioContext=null;}
 function resetDictation(restore=false){stopDictationLive("cancel");stopDictationClock();if(mediaRecorder&&mediaRecorder.state!=="inactive"){dictationMode="idle";try{mediaRecorder.stop();}catch(_){}}mediaRecorder=null;audioChunks=[];recordedAudio=null;dictationStopIntent="insert";dictationPendingSend=false;releaseDictationStream();if(dictationAbort){dictationAbort.abort();dictationAbort=null;}if(restore){input.value=dictationBase;resizeInput();updateSendButtonState();persistDraft();}showDictation("idle");dictationSetTimer(0);}
-function dictationPermissionMessage(error){if(error?.name==="NotAllowedError"||error?.name==="SecurityError")return "Microphone access is blocked. Allow the microphone for this site in your browser’s site settings, then try again.";if(error?.name==="NotFoundError"||error?.name==="DevicesNotFoundError")return "No microphone was found. Connect a microphone and try again.";if(error?.name==="NotReadableError")return "Your microphone is busy or unavailable. Close other apps using it and retry.";return "Microphone access could not start. Check your browser permissions and try again.";}
+/* Hands-free talk mode for the desktop app: listen, send when you pause, read the reply aloud, listen again. */
+let talkMode=false,talkHeard=false,talkLastLoud=0,talkTimer=0;
+function talkTick(data){
+  if(dictationMode!=="recording")return;
+  let sum=0;for(let i=0;i<data.length;i++)sum+=data[i];
+  const level=sum/(data.length*255),now=Date.now();
+  if(level>0.1){talkHeard=true;talkLastLoud=now;}
+  if(talkHeard&&now-talkLastLoud>1400&&now-dictationStartedAt>900){talkHeard=false;stopDictationRecording("send");}
+  else if(!talkHeard&&now-dictationStartedAt>20000){resetDictation(false);scheduleTalkListen(400);}
+}
+function scheduleTalkListen(delay){
+  clearTimeout(talkTimer);
+  talkTimer=setTimeout(()=>{
+    if(!talkMode)return;
+    if(dictationMode==="error"&&!recordedAudio)showDictation("idle");
+    if(dictationMode!=="idle"||sending)return;
+    talkHeard=false;startDictation();
+  },delay);
+}
+function talkAfterReply(){
+  if(!talkMode)return;
+  const article=[...messages.querySelectorAll(".message.assistant")].pop();
+  const again=()=>scheduleTalkListen(500);
+  if(!article||article.querySelector(".message-error-card")){scheduleTalkListen(1500);return;}
+  const button=article.querySelector('.message-toolbar [aria-label="Read aloud"]')||document.createElement("button");
+  readAssistantMessage(article,button,again);
+}
+function setTalkMode(on){
+  talkMode=Boolean(on);clearTimeout(talkTimer);talkHeard=false;
+  if(talkMode){stopAssistantSpeech();scheduleTalkListen(0);}
+  else{stopAssistantSpeech();if(dictationMode==="recording")resetDictation(false);}
+  window.dispatchEvent(new CustomEvent("primesupa-talk-change",{detail:{on:talkMode}}));
+}
+window.primesupaVoice={setTalk:setTalkMode,isTalk:()=>talkMode};
+function dictationPermissionMessage(error){if(error?.name==="NotAllowedError"||error?.name==="SecurityError")return window.primesupaDesktop?"Microphone access is blocked. On Windows open Settings → Privacy & security → Microphone and turn on \"Let desktop apps access your microphone\". On Mac open System Settings → Privacy & Security → Microphone and allow Primesupa. Then try again.":"Microphone access is blocked. Allow the microphone for this site in your browser’s site settings, then try again.";if(error?.name==="NotFoundError"||error?.name==="DevicesNotFoundError")return "No microphone was found. Connect a microphone and try again.";if(error?.name==="NotReadableError")return "Your microphone is busy or unavailable. Close other apps using it and retry.";return "Microphone access could not start. Check your browser permissions and try again.";}
 async function startDictation(){
  if(dictationMode!=="idle")return;const getUserMedia=navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
  if(!getUserMedia||typeof MediaRecorder==="undefined"){showDictation("error","Audio recording is unavailable. Use a secure HTTPS connection and a supported browser.");return;}
@@ -2206,15 +2253,15 @@ async function startDictation(){
  try{dictationStream=await getUserMedia({audio:true,video:false});const candidates=["audio/webm;codecs=opus","audio/ogg;codecs=opus","audio/mp4"],mimeType=candidates.find(type=>!MediaRecorder.isTypeSupported||MediaRecorder.isTypeSupported(type))||"";mediaRecorder=mimeType?new MediaRecorder(dictationStream,{mimeType}):new MediaRecorder(dictationStream);audioChunks=[];recordedAudio=null;
   mediaRecorder.addEventListener("dataavailable",event=>{if(event.data?.size)audioChunks.push(event.data);});
   mediaRecorder.addEventListener("stop",()=>{if(dictationMode==="idle"){audioChunks=[];recordedAudio=null;releaseDictationStream();return;}const intent=dictationStopIntent;dictationStopIntent="insert";recordedAudio=new Blob(audioChunks,{type:mediaRecorder?.mimeType||mimeType||"audio/webm"});audioChunks=[];releaseDictationStream();stopDictationClock();if(!recordedAudio.size){showDictation("error","No audio was captured. Please try recording again.");return;}if(recordedAudio.size>2*1024*1024){showDictation("error","This recording is over 2 MB. Record a shorter message.");dictationRetry.hidden=true;return;}transcribeDictation(intent==="send");});
-  mediaRecorder.start(1000);showDictation("recording");dictationStartClock();startDictationLive();
-  try{dictationAudioContext=new AudioContext();const source=dictationAudioContext.createMediaStreamSource(dictationStream);dictationAnalyser=dictationAudioContext.createAnalyser();dictationAnalyser.fftSize=64;source.connect(dictationAnalyser);const data=new Uint8Array(dictationAnalyser.frequencyBinCount),bars=[...dictationWaveform.querySelectorAll("i")];const draw=()=>{if(!dictationAnalyser)return;dictationAnalyser.getByteFrequencyData(data);bars.forEach((bar,index)=>{const v=data[Math.floor(index*data.length/bars.length)]/255;bar.style.height=(2+v*9)+"px";bar.style.opacity=String(.35+v*.65);});dictationAnimation=requestAnimationFrame(draw);};draw();}catch(_){}
+  mediaRecorder.start(1000);showDictation("recording");dictationStartClock();if(!talkMode)startDictationLive();
+  try{dictationAudioContext=new AudioContext();const source=dictationAudioContext.createMediaStreamSource(dictationStream);dictationAnalyser=dictationAudioContext.createAnalyser();dictationAnalyser.fftSize=64;source.connect(dictationAnalyser);const data=new Uint8Array(dictationAnalyser.frequencyBinCount),bars=[...dictationWaveform.querySelectorAll("i")];const draw=()=>{if(!dictationAnalyser)return;dictationAnalyser.getByteFrequencyData(data);if(talkMode)talkTick(data);bars.forEach((bar,index)=>{const v=data[Math.floor(index*data.length/bars.length)]/255;bar.style.height=(2+v*9)+"px";bar.style.opacity=String(.35+v*.65);});dictationAnimation=requestAnimationFrame(draw);};draw();}catch(_){}
  }catch(error){releaseDictationStream();recordedAudio=null;showDictation("error",dictationPermissionMessage(error));}
 }
 function stopDictationRecording(intent="insert"){if(dictationMode!=="recording")return;dictationStopIntent=intent;stopDictationLive("confirm");stopDictationClock();showDictation("transcribing");if(mediaRecorder&&mediaRecorder.state!=="inactive"){try{mediaRecorder.stop();}catch(_){showDictation("error","The recording could not be stopped. Your audio is still available to retry.");}}}
 async function transcribeDictation(sendImmediately=dictationPendingSend){
  if(!recordedAudio)return;dictationPendingSend=Boolean(sendImmediately);showDictation("transcribing");dictationAbort=new AbortController();
  try{const mimeType=(recordedAudio.type||"audio/webm").split(";")[0],csrf=(document.cookie.split("; ").find(part=>part.startsWith("primesupa_csrf="))||"").split("=").slice(1).join("=");const response=await fetch("/api/transcribe",{method:"POST",credentials:"same-origin",headers:{"Content-Type":mimeType,"X-CSRF-Token":csrf,"X-Audio-Duration-Ms":String(Math.max(1,dictationElapsed))},body:recordedAudio,signal:dictationAbort.signal});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Transcription failed. Please retry.");const transcript=String(data.text||"").trim();if(!transcript)throw new Error("No speech was detected. Record again or try a longer message.");const sendNow=dictationPendingSend;dictationAbort=null;recordedAudio=null;dictationPendingSend=false;
-  if(sendNow){const existing=input.value.trimEnd(),message=[existing,transcript].filter(Boolean).join(existing?" ":"");showDictation("idle");dictationSetTimer(0);await submit(message);}else{dictationInsert(transcript);showDictation("idle");dictationSetTimer(0);}
+  if(sendNow){const existing=input.value.trimEnd(),message=[existing,transcript].filter(Boolean).join(existing?" ":"");showDictation("idle");dictationSetTimer(0);input.value=message;resizeInput();updateSendButtonState();form.requestSubmit();}else{dictationInsert(transcript);showDictation("idle");dictationSetTimer(0);}
  }catch(error){if(error.name==="AbortError")return;dictationAbort=null;showDictation("error",error.message||"Transcription failed. Your recording is still available to retry.");}
 }
 dictationButton.addEventListener("click",()=>{if(dictationMode==="error"&&!recordedAudio)showDictation("idle");startDictation();});dictationConfirm.addEventListener("click",()=>stopDictationRecording("insert"));dictationCancel.addEventListener("click",()=>resetDictation(true));dictationRetry.addEventListener("click",()=>transcribeDictation(dictationPendingSend));
@@ -3111,8 +3158,10 @@ function updateAttachmentStatus(messages=[]){
   const status=document.querySelector("#attachmentStatus");if(!status)return;
   status.textContent=messages.join(" · ");status.hidden=!messages.length;
 }
-async function addPendingFiles(files){
-  const errors=[];
+const liveAttachmentIds=new Set();
+async function addPendingFiles(files,options={}){
+  const errors=[];let added=0;
+  if(options.replaceLive)pendingAttachments=pendingAttachments.filter(item=>!liveAttachmentIds.has(item.id));
   for(const file of Array.from(files||[])){
     if(pendingAttachments.length>=MAX_PENDING_ATTACHMENTS){errors.push("You can attach up to 5 files per message.");continue;}
     let pdfHeader=false;
@@ -3129,6 +3178,7 @@ async function addPendingFiles(files){
       const rawName=file.name||"document";
       const pdfName=rawName.toLowerCase().endsWith(".pdf")?rawName:rawName.replace(/\.[^.]+$/,"")+".pdf";
       pendingAttachments.push({id:crypto.randomUUID(),name:pdfName,mimeType:"application/pdf",size:file.size,file});
+      added++;
       continue;
     }
     if(file.size>MAX_ATTACHMENT_FILE_BYTES){errors.push((file.name||"This file")+" is larger than 3 MB.");continue;}
@@ -3139,11 +3189,14 @@ async function addPendingFiles(files){
       if(image)attachment.data=await readAttachmentDataUrl(file);
       else attachment.text=(await file.text()).slice(0,10000);
       pendingAttachments.push(attachment);
+      added++;
+      if(options.live&&image)liveAttachmentIds.add(attachment.id);
     }catch(_){errors.push("Could not read "+(file.name||"this file")+".");}
   }
   updatePendingAttachment();
   updateAttachmentStatus(errors);
   input.focus();
+  return added;
 }
 function updatePendingAttachment(){
   const wrap=document.querySelector("#pendingAttachment"),list=document.querySelector("#pendingAttachmentList");

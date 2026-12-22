@@ -151,3 +151,11 @@ test("desktop bridge is minimal and every call is checked against the app origin
   assert.ok(pkg.build.files.includes("app-preload.js"));
   assert.ok(pkg.build.files.includes("screen-capture.js"));
 });
+
+test("microphone access works on every platform: macOS asks once, checks without a media type stay audio-only, usage text is declared", () => {
+  const main = fs.readFileSync(path.join(__dirname, "main.js"), "utf8");
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"), "utf8"));
+  assert.match(main, /askForMediaAccess\("microphone"\)/);
+  assert.match(main, /mediaTypes: type && type !== "unknown" \? \[type\] : \["audio"\]/);
+  assert.match(pkg.build.mac.extendInfo.NSMicrophoneUsageDescription, /microphone/i);
+});

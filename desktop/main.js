@@ -176,10 +176,19 @@ function configureSession() {
   const ua = ses.getUserAgent().replace(/\s*Electron\/\S+/i, "").replace(/\s*primesupa-desktop\/\S+/i, "").replace(/\s*PrimesupaDesktop\/\S+/g, "").replace(/\s*PrimesupaBrowserSignIn\/\S+/g, "").replace(/\s*PrimesupaFrameless\/\S+/g, "");
   ses.setUserAgent(ua + " PrimesupaDesktop/" + app.getVersion() + " PrimesupaBrowserSignIn/1 PrimesupaFrameless/1");
   ses.setPermissionRequestHandler((contents, permission, callback, details) => {
-    callback(policy.isPermissionAllowed(permission, (details && details.requestingUrl) || contents.getURL(), APP_ORIGIN, details));
+    const allowed = policy.isPermissionAllowed(permission, (details && details.requestingUrl) || contents.getURL(), APP_ORIGIN, details);
+    // macOS asks the person once for microphone access; without this call it silently refuses.
+    if (allowed && permission === "media" && process.platform === "darwin" && systemPreferences.askForMediaAccess) {
+      systemPreferences.askForMediaAccess("microphone").then(callback, () => callback(false));
+      return;
+    }
+    callback(allowed);
   });
-  ses.setPermissionCheckHandler((contents, permission, requestingOrigin, details) =>
-    policy.isPermissionAllowed(permission, requestingOrigin, APP_ORIGIN, { mediaTypes: details && details.mediaType ? [details.mediaType] : [] }));
+  // Permission checks often arrive without a media type; treat those as the microphone-only case we allow.
+  ses.setPermissionCheckHandler((contents, permission, requestingOrigin, details) => {
+    const type = details && details.mediaType;
+    return policy.isPermissionAllowed(permission, requestingOrigin, APP_ORIGIN, { mediaTypes: type && type !== "unknown" ? [type] : ["audio"] });
+  });
 }
 
 function guardContents(contents) {

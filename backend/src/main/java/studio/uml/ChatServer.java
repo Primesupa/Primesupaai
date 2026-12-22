@@ -70,6 +70,11 @@ public final class ChatServer {
         - You can inspect image attachments when the request includes one; describe visible details,
           read legible text, and state uncertainty when details are unclear. Do not claim to edit
           the original image: image edits are performed in the user's local browser editor.
+        - In the desktop app the user can share their screen. A message can then include a screenshot of their
+          screen, taken at the moment they sent it and with their permission (the attachment name starts with
+          "screen-"). When one is attached, treat it as what the user is looking at right now and answer from it.
+          Never say you cannot see their screen when such an image is attached. If no screenshot is attached,
+          say that no screenshot came through and suggest they turn on screen sharing next to the microphone.
         - For every explicit request to create, draw, generate, or make a picture, use the generate_image tool.
           The server also enforces image requests when the model does not call the tool, so never substitute
           instructions for using another image service or claim the user must sign in without verified evidence.
@@ -2560,8 +2565,11 @@ public final class ChatServer {
                         attachmentBytes += size;
                         if (attachmentBytes > MAX_ATTACHMENT_TOTAL_BYTES)
                             throw new IllegalArgumentException("Images and text attachments must total 3 MB or less.");
-                        if (CHAT_IMAGE_MIMES.contains(attachment.path("mimeType").asText("")))
+                        if (CHAT_IMAGE_MIMES.contains(attachment.path("mimeType").asText(""))) {
                             imageData.add(attachment.path("data").asText(""));
+                            if (attachment.path("name").asText("").startsWith("screen-"))
+                                attachmentContext.append("\n\n[The attached image is a screenshot of the user's screen, taken just now with their permission.]");
+                        }
                         else attachmentContext.append("\n\nAttached file: ").append(attachment.path("name").asText("file"))
                             .append("\n<FILE CONTENT>\n").append(attachment.path("text").asText(""))
                             .append("\n</FILE CONTENT>");

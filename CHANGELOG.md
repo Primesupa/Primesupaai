@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.11.0 — 2026-12-22
+
+- Desktop app: screen sharing now actually reaches the assistant. The screenshot was being blocked by the page's content policy before it could be attached; it is now attached reliably, replaces the previous live screenshot, and is reported if it cannot be attached.
+- Chat requests no longer re-send earlier screenshots and files in the history, which pushed requests past the size limit after a few messages with sharing on.
+- The assistant is told when a message carries a screenshot of the user's screen, so it no longer claims it cannot see it.
+- Desktop app: new **Talk** button in the sharing chip. Speak, and when you pause the message is sent with a fresh picture of your screen; the reply is read aloud and it listens again. Voice messages now also carry the screenshot.
+- Desktop app: microphone access works reliably (macOS asks once; checks without a media type stay audio-only), and the microphone error now gives the right steps for Windows and Mac.
+- Popups use a stronger glass look: translucent panels with a bright top edge, small corners, and an orange edge on notices, including the connection banner and the inline "couldn't answer" card.
+
 ## 1.10.3 — 2026-12-22
 
 - The desktop download page now uses the same dark space design as the Terms and Privacy pages, recommends the right installer for your computer, and shows readable release notes with install steps.

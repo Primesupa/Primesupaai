@@ -40,6 +40,16 @@
     return node;
   }
 
+  // Turns the capture's data: URL into a Blob without fetch(), which the page's content policy blocks.
+  function dataUrlToBlob(win,dataUrl){
+    const parts=String(dataUrl||"").split(",");
+    const mime=(parts[0].match(/^data:([^;,]+)/)||[])[1]||"image/jpeg";
+    const binary=win.atob(parts.slice(1).join(","));
+    const bytes=new win.Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    return new win.Blob([bytes],{type:mime});
+  }
+
   function init(win){
     const doc=win&&win.document;
     const bridge=win&&win.primesupaDesktop&&win.primesupaDesktop.screen;
@@ -137,7 +147,7 @@
       send.addEventListener("click",async()=>{
         send.disabled=true;
         try{
-          const blob=await(await win.fetch(result.dataUrl)).blob();
+          const blob=dataUrlToBlob(win,result.dataUrl);
           const file=new win.File([blob],fileName(new Date()),{type:"image/jpeg"});
           if(typeof win.addPendingFiles!=="function")throw new Error("attach");
           await win.addPendingFiles([file]);
@@ -196,6 +206,7 @@
       if(chip){chip.hidden=!on;if(on&&chipName)chipName.textContent=name||"your screen";}
     }
     async function stopLive(){
+      try{if(win.primesupaVoice)win.primesupaVoice.setTalk(false);}catch{}
       try{await bridge.stop();}catch{}
       setLive(false);
     }
@@ -250,10 +261,14 @@
         return false;
       }
       try{
-        const blob=await(await win.fetch(result.dataUrl)).blob();
+        const blob=dataUrlToBlob(win,result.dataUrl);
         const file=new win.File([blob],fileName(new Date()),{type:"image/jpeg"});
         if(typeof win.addPendingFiles!=="function")throw new Error("attach");
-        await win.addPendingFiles([file]);
+        const added=await win.addPendingFiles([file],{live:true,replaceLive:true});
+        if(!added){
+          notice("The picture of your screen couldn't be attached. Remove other attached images or files, or choose a smaller screen, then try again.");
+          return false;
+        }
         return true;
       }catch{
         notice("The picture of your screen couldn't be attached. Please try again.");
@@ -267,7 +282,22 @@
       chipName=el(doc,"span","live-screen-name","your screen");
       const chipStop=el(doc,"button","live-screen-stop","Stop");chipStop.type="button";chipStop.setAttribute("aria-label","Stop sharing my screen");
       chipStop.addEventListener("click",stopLive);
-      chip.append(el(doc,"span","live-screen-label","Sharing"),chipName,chipStop);
+      const talk=el(doc,"button","live-screen-talk","Talk");talk.type="button";talk.setAttribute("aria-pressed","false");
+      talk.title="Hands-free: speak, it sends with a fresh picture of your screen, and the reply is read aloud";
+      talk.addEventListener("click",()=>{
+        const voice=win.primesupaVoice;
+        if(!voice)return;
+        const on=!voice.isTalk();
+        voice.setTalk(on);
+        talk.setAttribute("aria-pressed",on?"true":"false");
+        talk.classList.toggle("is-on",on);
+        talk.textContent=on?"Talking":"Talk";
+      });
+      win.addEventListener("primesupa-talk-change",event=>{
+        const on=Boolean(event.detail&&event.detail.on);
+        talk.setAttribute("aria-pressed",on?"true":"false");talk.classList.toggle("is-on",on);talk.textContent=on?"Talking":"Talk";
+      });
+      chip.append(el(doc,"span","live-screen-label","Sharing"),chipName,talk,chipStop);
       toggle=el(doc,"button","live-screen-button");toggle.id="liveScreenButton";toggle.type="button";
       toggle.append(monitorIcon());
       toggle.addEventListener("click",()=>{if(live)stopLive();else openLive();});
