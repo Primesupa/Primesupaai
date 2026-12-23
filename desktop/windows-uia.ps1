@@ -14,8 +14,19 @@ try {
     if ($actionType -eq "openApp") {
       $allowedApps = @("notepad.exe","calc.exe","mspaint.exe","explorer.exe","msedge.exe","chrome.exe","firefox.exe")
       if ($allowedApps -notcontains [string]$action.appName) { Emit-Result @{ok=$false;error="app-not-allowed"} }
-      Start-Process -FilePath ([string]$action.appName) | Out-Null
-      Emit-Result @{ok=$true;actionType=$actionType;appName=[string]$action.appName}
+      $process = Start-Process -FilePath ([string]$action.appName) -PassThru
+      $windowHandle = 0
+      $windowTitle = ""
+      for ($attempt = 0; $attempt -lt 12; $attempt++) {
+        try {
+          $process.Refresh()
+          $windowHandle = [int]$process.MainWindowHandle
+          $windowTitle = [string]$process.MainWindowTitle
+          if ($windowHandle -gt 0) { break }
+        } catch { }
+        Start-Sleep -Milliseconds 250
+      }
+      Emit-Result @{ok=$true;actionType=$actionType;appName=[string]$action.appName;processId=[int]$process.Id;nativeWindowHandle=$windowHandle;windowTitle=$windowTitle}
     }
     if ($WindowHandle -lt 1) { Emit-Result @{ok=$false;error="invalid-window-handle"} }
     $desktop = [System.Windows.Automation.AutomationElement]::RootElement

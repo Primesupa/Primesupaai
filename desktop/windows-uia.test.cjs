@@ -42,7 +42,7 @@ test("Windows helper never reads edit values or password contents",()=>{
  assert.match(script,/focusedCurrent\.IsPassword/);
  assert.match(script,/allowedApps/);
  assert.match(script,/msedge\.exe.*chrome\.exe.*firefox\.exe/);
- assert.match(script,/appName=\[string\]\$action\.appName/);assert.match(script,/confirmation-required/);
+ assert.match(script,/appName=\[string\]\$action\.appName/);assert.match(script,/Start-Process -FilePath \(\[string\]\$action\.appName\) -PassThru/);assert.match(script,/MainWindowHandle/);assert.match(script,/nativeWindowHandle=\$windowHandle/);assert.match(script,/confirmation-required/);
 });
 test("UIA action validator allowlists controls, applications and confirmation-sensitive actions",()=>{
  const {validateAction}=require("./windows-uia");
@@ -77,4 +77,10 @@ test("UIA executor sends only base64 allowlisted actions to PowerShell",async()=
  const action=JSON.parse(Buffer.from(encoded,"base64").toString("utf8"));
  assert.equal(action.type,"invoke");assert.equal(action.confirmed,true);
  assert.equal(call.options.timeout,5000);assert.notEqual(call.options.shell,true);
+});
+
+test("opening an approved app returns its exact native window handle for safe live-source selection",async()=>{
+ const service=createWindowsUiaService({platform:"win32",helperPath:"C:/app/windows-uia.ps1",existsSync:()=>true,execFile:(exe,args,options,callback)=>callback(null,JSON.stringify({ok:true,actionType:"openApp",appName:"notepad.exe",processId:42,nativeWindowHandle:123,windowTitle:"Untitled - Notepad"}),"")});
+ const result=await service.execute("Current",{type:"openApp",appName:"notepad.exe",confirmed:true},123);
+ assert.equal(result.ok,true);assert.equal(result.processId,42);assert.equal(result.nativeWindowHandle,123);assert.equal(result.windowTitle,"Untitled - Notepad");
 });

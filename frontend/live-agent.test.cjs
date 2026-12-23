@@ -48,6 +48,8 @@ test("Live Vision forwards the selected mode and dispatches only declared Contro
  for (const name of ["workspace_list","workspace_read","workspace_search","workspace_write"]) assert.ok(live.includes('name==="'+name+'"'),name+" dispatch missing");
  assert.match(live,/bridge\.screen\.list\(\)/);
  assert.match(live,/bridge\.screen\.start\(source\.id\)/);
+ assert.match(live,/Number\(String\(item\.id\|\|""\)\.split\(":"\)\[1\]\)===handle/);
+ assert.match(live,/opened\.nativeWindowHandle/);
  assert.match(live,/options\.source=source/);
  assert.match(live,/new-window-not-found/);
  for (const app of ["msedge.exe","chrome.exe","firefox.exe"]) assert.ok(live.includes('"'+app+'"'),app+" auto-selection matcher missing");

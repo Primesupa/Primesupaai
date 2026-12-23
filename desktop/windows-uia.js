@@ -99,7 +99,7 @@ function createWindowsUiaService({ platform, helperPath, execFile, existsSync = 
         let data;
         try { data = JSON.parse(stdout.replace(/^\\uFEFF/,"").trim()); } catch { return resolve({ok:false,error:"invalid-helper-response"}); }
         if (!data || data.ok !== true) return resolve({ok:false,error:data && typeof data.error === "string" ? data.error : "action-failed"});
-        return resolve({ok:true,actionType:checked.action.type,...(checked.action.appName?{appName:checked.action.appName}:{})});
+        return resolve({ok:true,actionType:checked.action.type,...(checked.action.appName?{appName:checked.action.appName}:{}),...(checked.action.type==="openApp"?{processId:Number.isSafeInteger(data.processId)?data.processId:null,nativeWindowHandle:Number.isSafeInteger(data.nativeWindowHandle)?data.nativeWindowHandle:null,windowTitle:typeof data.windowTitle==="string"?data.windowTitle.slice(0,120):""}:{})});
       });
     });
   }

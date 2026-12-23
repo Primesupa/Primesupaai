@@ -71,19 +71,18 @@
       if(name==="open_application"){
        const opened=await bridge.agent.control.execute({type:"openApp",appName:args.appName});
        if(!opened||!opened.ok)return opened;
-       const matchers={"notepad.exe":/notepad/i,"calc.exe":/calculator|calc/i,"mspaint.exe":/paint/i,"explorer.exe":/file explorer|explorer/i,"msedge.exe":/edge/i,"chrome.exe":/chrome/i,"firefox.exe":/firefox/i};
-       const matcher=matchers[opened.appName||args.appName];
-       if(!matcher)return{ok:true,opened:true,selected:false,error:"new-window-not-found"};
-       for(let attempt=0;attempt<2;attempt++){
-        if(attempt)await wait(700);
+       const handle=Number(opened.nativeWindowHandle);
+       if(!Number.isSafeInteger(handle)||handle<1)return{ok:true,opened:true,selected:false,error:"new-window-not-found"};
+       for(let attempt=0;attempt<3;attempt++){
+        if(attempt)await wait(500);
         const listed=await bridge.screen.list();
         if(!listed||!listed.ok)continue;
-        const source=(Array.isArray(listed.sources)?listed.sources:[]).find(item=>item.kind==="window"&&matcher.test(String(item.name||"")));
+        const source=(Array.isArray(listed.sources)?listed.sources:[]).find(item=>item.kind==="window"&&Number(String(item.id||"").split(":")[1])===handle);
         if(!source)continue;
         const selected=await bridge.screen.start(source.id);
-        if(selected&&selected.ok){options.source=source;return{ok:true,opened:true,selected:true,windowName:source.name};}
+        if(selected&&selected.ok){options.source=source;return{ok:true,opened:true,selected:true,windowName:source.name,nativeWindowHandle:handle};}
        }
-       return{ok:true,opened:true,selected:false,error:"new-window-not-found"};
+       return{ok:true,opened:true,selected:false,error:"new-window-not-found",windowTitle:opened.windowTitle||""};
       }
       if(name==="toggle_control")return bridge.agent.control.execute({...args,type:"toggle"});
       if(name==="select_control")return bridge.agent.control.execute({...args,type:"select"});
