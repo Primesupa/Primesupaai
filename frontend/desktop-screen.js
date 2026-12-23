@@ -87,25 +87,6 @@
     function showMessage(text,onRetry){
       const parts=shell("Share your screen");
       parts.card.append(el(doc,"p","dsc-note",text));
-      const desktopBridge=win.primesupaDesktop;
-      if(agentTaskPending&&win.PrimesupaLiveAgent&&win.PrimesupaLiveBundle&&win.PrimesupaLiveBundle.LiveVisionClient&&desktopBridge&&desktopBridge.screen&&typeof desktopBridge.screen.snapshotLive==="function"){
-        const liveOption=el(doc,"label","dsc-note");
-        liveVision=doc.createElement("input");liveVision.type="checkbox";
-        liveOption.append(liveVision,el(doc,"span",""," Start Live Vision · stream this selected screen at about 1 frame/second until you press STOP. Frames are not saved."));
-        options.append(liveOption);
-        if(desktopBridge.agent.permissions&&typeof desktopBridge.agent.permissions.status==="function"){
-          let permissionState=null;try{permissionState=await desktopBridge.agent.permissions.status();}catch{}
-          if(dialog!==parts.overlay)return;
-          if(permissionState&&permissionState.permissions&&permissionState.permissions.microphone&&permissionState.permissions.microphone.ready){
-            const micOption=el(doc,"label","dsc-note");
-            includeMic=doc.createElement("input");includeMic.type="checkbox";
-            micOption.append(includeMic,el(doc,"span",""," Include microphone input (optional). You can mute it with MUTE; STOP ends microphone capture."));
-            options.append(micOption);
-          }else{
-            options.append(el(doc,"p","dsc-note","To enable voice input, grant MICROPHONE in the floating agent Access panel first."));
-          }
-        }
-      }
       const actions=el(doc,"div","dsc-actions");
       const closeButton=el(doc,"button","dsc-secondary","Close");closeButton.type="button";closeButton.addEventListener("click",close);
       actions.append(closeButton);
@@ -174,6 +155,25 @@
           options.append(option);
         }else if(accessState&&accessState.supported){
           options.append(el(doc,"p","dsc-note","To include accessible control labels, grant ACCESSIBILITY in the floating agent bar first."));
+        }
+      }
+      const desktopBridge=win.primesupaDesktop;
+      if(agentTaskPending&&win.PrimesupaLiveAgent&&win.PrimesupaLiveBundle&&win.PrimesupaLiveBundle.LiveVisionClient&&desktopBridge&&desktopBridge.screen&&typeof desktopBridge.screen.snapshotLive==="function"){
+        const liveOption=el(doc,"label","dsc-note");
+        liveVision=doc.createElement("input");liveVision.type="checkbox";
+        liveOption.append(liveVision,el(doc,"span",""," Start Live Vision · stream this selected screen at about 1 frame/second until you press STOP. Frames are not saved."));
+        options.append(liveOption);
+        if(desktopBridge.agent.permissions&&typeof desktopBridge.agent.permissions.status==="function"){
+          let permissionState=null;try{permissionState=await desktopBridge.agent.permissions.status();}catch{}
+          if(dialog!==parts.overlay)return;
+          if(permissionState&&permissionState.permissions&&permissionState.permissions.microphone&&permissionState.permissions.microphone.ready){
+            const micOption=el(doc,"label","dsc-note");
+            includeMic=doc.createElement("input");includeMic.type="checkbox";
+            micOption.append(includeMic,el(doc,"span",""," Include microphone input (optional). You can mute it with MUTE; STOP ends microphone capture."));
+            options.append(micOption);
+          }else{
+            options.append(el(doc,"p","dsc-note","To enable voice input, grant MICROPHONE in the floating agent Access panel first."));
+          }
         }
       }
       const actions=el(doc,"div","dsc-actions");
