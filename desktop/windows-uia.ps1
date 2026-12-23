@@ -31,6 +31,24 @@ try {
     } elseif ([string]$action.targetName) {
       $targetCondition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, [string]$action.targetName)
       $target = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $targetCondition)
+    } elseif ($actionType -eq "scroll") {
+      $bestArea = 0.0
+      $scrollTarget = $null
+      $descendants = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+      foreach ($candidate in $descendants) {
+        try {
+          $candidateCurrent = $candidate.Current
+          if (-not $candidateCurrent.IsEnabled -or $candidateCurrent.IsOffscreen) { continue }
+          $scrollPattern = $candidate.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+          $canScroll = if ([string]$action.direction -in @("up","down")) { $scrollPattern.Current.VerticallyScrollable } else { $scrollPattern.Current.HorizontallyScrollable }
+          if (-not $canScroll) { continue }
+          $candidateRect = $candidateCurrent.BoundingRectangle
+          $area = $candidateRect.Width * $candidateRect.Height
+          if ($area -gt $bestArea) { $bestArea = $area; $scrollTarget = $candidate }
+        } catch { }
+      }
+      if ($null -eq $scrollTarget) { Emit-Result @{ok=$false;error="scroll-control-not-found"} }
+      $target = $scrollTarget
     }
     if ($null -eq $target) { Emit-Result @{ok=$false;error="control-not-found"} }
     $current = $target.Current

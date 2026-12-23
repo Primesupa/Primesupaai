@@ -31,7 +31,7 @@ test("Windows helper never reads edit values or password contents",()=>{
  assert.match(script,/AutomationElement/);assert.match(script,/safeNameTypes/);assert.match(script,/WindowHandle/);assert.match(script,/NativeWindowHandleProperty/);assert.match(script,/AndCondition/);assert.match(script,/invalid-window-handle/);
  assert.match(script,/ValuePattern\]::Pattern/);assert.match(script,/\.SetValue\(/);
  assert.doesNotMatch(script,/\.Current\.Value|Invoke-Expression|ScriptBlock/);
- assert.match(script,/control-type-not-allowed/);
+ assert.match(script,/control-type-not-allowed/);assert.match(script,/FindAll\(/);assert.match(script,/VerticallyScrollable/);assert.match(script,/scroll-control-not-found/);
  assert.match(script,/account number\|routing number\|social security/);
  assert.match(script,/\$invokeTypes/);
  assert.match(script,/SendWait/);
@@ -57,6 +57,8 @@ test("UIA action validator allowlists controls, applications and confirmation-se
  assert.equal(validateAction({type:"setText",targetName:"OTP",text:"123456"}).error,"sensitive-field-blocked");
  assert.equal(validateAction({type:"setText",targetName:"SSN",text:"123"}).error,"sensitive-field-blocked");
  assert.equal(validateAction({type:"setText",targetName:"Search",text:"hello"}).ok,true);
+ assert.equal(validateAction({type:"scroll",direction:"down",amount:"small"}).ok,true);
+ assert.equal(validateAction({type:"scroll",direction:"diagonal",amount:"small"}).error,"invalid-scroll");
  assert.equal(validateAction({type:"invoke",targetName:"Send"}).requiresConfirmation,true);
  assert.equal(validateAction({type:"invoke",targetName:"Save"}).requiresConfirmation,true);
  for (const type of ["toggle","select","expand","collapse"]) assert.equal(validateAction({type,targetName:"Option"}).requiresConfirmation,true);
