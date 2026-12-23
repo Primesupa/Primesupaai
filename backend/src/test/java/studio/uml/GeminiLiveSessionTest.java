@@ -89,6 +89,10 @@ class GeminiLiveSessionTest {
             assertEquals("workspace_write", control.path("tools").get(15).path("name").asText());
             assertTrue(control.path("tools").get(11).path("parameters").path("properties").path("key").path("enum").isArray());
             assertEquals("NUMBER", control.path("tools").get(0).path("parameters").path("properties").path("annotations").path("items").path("properties").path("x2").path("type").asText());
+            assertEquals(0, control.path("tools").get(0).path("parameters").path("properties").path("annotations").path("items").path("properties").path("x").path("minimum").asInt());
+            assertEquals(1, control.path("tools").get(0).path("parameters").path("properties").path("annotations").path("items").path("properties").path("x").path("maximum").asInt());
+            assertEquals(20, control.path("tools").get(0).path("parameters").path("properties").path("annotations").path("maxItems").asInt());
+            assertEquals(100, control.path("tools").get(0).path("parameters").path("properties").path("annotations").path("items").path("properties").path("text").path("maxLength").asInt());
             assertEquals("STRING", control.path("tools").get(4).path("parameters").path("properties").path("text").path("type").asText());
             assertEquals("{}", bodies.get(3));
         } finally {
