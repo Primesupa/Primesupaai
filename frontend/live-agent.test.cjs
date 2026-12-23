@@ -82,7 +82,7 @@ test("Control Mode automatically inspects after every native action without read
  assert.match(live,/postActionInspection/);
  assert.match(live,/executeControl\(\{\.\.\.args,type:"invoke"\}\)/);
  assert.match(live,/executeControl\(\{\.\.\.args,type:"setText"\}\)/);
- assert.match(live,/Field values were intentionally not read back/);
+ assert.match(live,/field values were intentionally not read back/i);
  assert.match(uia,/toggleState,selected/);
  assert.doesNotMatch(live,/\.Current\.Value|\.ValuePattern/);
 });
