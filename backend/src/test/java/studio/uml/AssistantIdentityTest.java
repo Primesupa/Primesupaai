@@ -35,5 +35,8 @@ class AssistantIdentityTest {
         assertNull(AssistantIdentity.responseFor("what is an API"));
         assertNull(AssistantIdentity.responseFor("which machine learning model should I use"));
         assertNull(AssistantIdentity.responseFor("what is my name"));
+        assertNull(AssistantIdentity.responseFor("What are you seeing on my screen right now?"));
+        assertNull(AssistantIdentity.responseFor("what are you doing"));
+        assertNotNull(AssistantIdentity.responseFor("what are you?"));
     }
 }

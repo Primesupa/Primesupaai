@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.1 — 2026-12-23
+
+- Fixed: asking "What are you seeing on my screen?" no longer returns the standard "I'm Primesupa, powered by Fleurbyte Engine" answer. Only genuine identity questions such as "what are you?" or "what are you powered by?" get it.
+
 ## 1.11.0 — 2026-12-22
 
 - Desktop app: screen sharing now actually reaches the assistant. The screenshot was being blocked by the page's content policy before it could be attached; it is now attached reliably, replaces the previous live screenshot, and is reported if it cannot be attached.

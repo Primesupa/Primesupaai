@@ -32,7 +32,7 @@ final class AssistantIdentity {
     private static final Pattern ENGINE_QUESTION = Pattern.compile(
         "(?is).*\\b(?:what|which)\\s+(?:ai\\s+)?(?:model|llm|language\\s+model|api|provider|engine)\\b"
         + ".{0,55}\\b(?:are\\s+you|do\\s+you\\s+use|is\\s+this|powers?\\s+you|running|behind)\\b.*"
-        + "|(?is).*\\b(?:what\\s+(?:are\\s+you|is\\s+powering\\s+you)|what\\s+powers?\\s+you|"
+        + "|(?is).*\\b(?:what\\s+(?:are\\s+you(?=\\s*[?.!]*\\s*$|\\s+(?:powered|built|based|running|made|using))|is\\s+powering\\s+you)|what\\s+powers?\\s+you|"
         + "what\\s+are\\s+you\\s+powered\\s+by|what\\s+do\\s+you\\s+run\\s+on|"
         + "what\\s+is\\s+behind\\s+you|tell\\s+me\\s+what\\s+powers?\\s+you)\\b.*"
         + "|(?is).*\\b(?:are\\s+you|do\\s+you\\s+use|do\\s+you\\s+run\\s+on|powered\\s+by)\\b"
