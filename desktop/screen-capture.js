@@ -98,9 +98,9 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
     const wanted = String(id || "");
     if (!SOURCE_ID.test(wanted) || !allowed.has(wanted) || now() - allowedAt > LIST_TTL_MS) return { ok: false, error: "expired" };
     const kind = wanted.startsWith("window:") ? "window" : "screen";
-    const processId = kind === "window" ? Number(wanted.split(":")[1]) : null;
-    session = { id: wanted, name: allowed.get(wanted), kind, processId };
-    return { ok: true, name: session.name, kind, processId };
+    const nativeWindowHandle = kind === "window" ? Number(wanted.split(":")[1]) : null;
+    session = { id: wanted, name: allowed.get(wanted), kind, nativeWindowHandle };
+    return { ok: true, name: session.name, kind, nativeWindowHandle };
   }
 
   function stop() {
@@ -109,7 +109,7 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
   }
 
   function status() {
-    return session ? { ok: true, active: true, name: session.name, kind: session.kind, processId: session.processId } : { ok: true, active: false };
+    return session ? { ok: true, active: true, name: session.name, kind: session.kind, nativeWindowHandle: session.nativeWindowHandle } : { ok: true, active: false };
   }
 
   async function snapshot() {

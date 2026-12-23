@@ -74,8 +74,8 @@ test("a live session captures only the chosen source, survives the list expiring
   assert.equal(service.start("window:7:0").error, "expired", "must be picked from a list first");
   await service.list();
   assert.equal(service.start("window:99:0").error, "expired");
-  assert.deepEqual(service.start("window:7:0"), { ok: true, name: "Notes", kind: "window", processId: 7 });
-  assert.deepEqual(service.status(), { ok: true, active: true, name: "Notes", kind: "window", processId: 7 });
+  assert.deepEqual(service.start("window:7:0"), { ok: true, name: "Notes", kind: "window", nativeWindowHandle: 7 });
+  assert.deepEqual(service.status(), { ok: true, active: true, name: "Notes", kind: "window", nativeWindowHandle: 7 });
   advance(LIST_TTL_MS + 5000);
   const shot = await service.snapshot();
   assert.equal(shot.ok, true);

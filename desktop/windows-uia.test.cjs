@@ -1,13 +1,13 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict");
 const{createWindowsUiaService}=require("./windows-uia");
-const good={ok:true,processId:123,processName:"notepad",windowBounds:{x:1,y:2,width:800,height:600},elements:[{controlType:"Button",name:"Save",automationId:"saveButton",enabled:true,offscreen:false,bounds:{x:10,y:20,width:50,height:25}},{controlType:"Edit",name:"private text",automationId:"searchBox",enabled:true,offscreen:false,bounds:{x:1,y:1,width:10,height:10}}]};
+const good={ok:true,processId:42,nativeWindowHandle:123,processName:"notepad",windowBounds:{x:1,y:2,width:800,height:600},elements:[{controlType:"Button",name:"Save",automationId:"saveButton",enabled:true,offscreen:false,bounds:{x:10,y:20,width:50,height:25}},{controlType:"Edit",name:"private text",automationId:"searchBox",enabled:true,offscreen:false,bounds:{x:1,y:1,width:10,height:10}}]};
 test("Windows UIA invokes the packaged helper without a shell and returns safe control metadata",async()=>{
  let call;
  const service=createWindowsUiaService({platform:"win32",helperPath:"C:/app/windows-uia.ps1",existsSync:()=>true,systemRoot:"C:/Windows",execFile:(exe,args,options,callback)=>{call={exe,args,options};callback(null,JSON.stringify(good),"");}});
  const result=await service.inspect("Notepad",123);
  assert.equal(result.ok,true);assert.equal(result.elements.length,2);assert.equal(result.elements[0].name,"Save");assert.equal(result.elements[0].automationId,"saveButton");assert.equal(result.elements[1].controlType,"Edit");
- assert.equal(call.exe,"C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe");assert.ok(call.args.includes("-NoProfile"));assert.equal(call.args[call.args.indexOf("-WindowTitle")+1],"Notepad");assert.equal(call.args[call.args.indexOf("-WindowProcessId")+1],"123");assert.equal(result.processId,123);assert.equal(call.options.windowsHide,true);assert.equal(call.args[call.args.indexOf("-WindowProcessId")+1],"123");assert.equal(call.options.timeout,5000);assert.notEqual(call.options.shell,true);
+ assert.equal(call.exe,"C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe");assert.ok(call.args.includes("-NoProfile"));assert.equal(call.args[call.args.indexOf("-WindowTitle")+1],"Notepad");assert.equal(call.args[call.args.indexOf("-WindowHandle")+1],"123");assert.equal(result.nativeWindowHandle,123);assert.equal(call.options.windowsHide,true);assert.equal(call.args[call.args.indexOf("-WindowHandle")+1],"123");assert.equal(call.options.timeout,5000);assert.notEqual(call.options.shell,true);
 });
 test("Windows UIA rejects missing permission helper, invalid titles and unsupported platforms",async()=>{
  const missing=createWindowsUiaService({platform:"win32",helperPath:"missing",existsSync:()=>false,execFile:()=>{}});
@@ -28,7 +28,7 @@ test("Windows UIA bounds malformed helper output and handles timeouts",async()=>
 test("Windows helper never reads edit values or password contents",()=>{
  const fs=require("node:fs"),path=require("node:path");
  const script=fs.readFileSync(path.join(__dirname,"windows-uia.ps1"),"utf8");
- assert.match(script,/AutomationElement/);assert.match(script,/safeNameTypes/);assert.match(script,/WindowProcessId/);assert.match(script,/ProcessIdProperty/);assert.match(script,/AndCondition/);
+ assert.match(script,/AutomationElement/);assert.match(script,/safeNameTypes/);assert.match(script,/WindowHandle/);assert.match(script,/NativeWindowHandleProperty/);assert.match(script,/AndCondition/);
  assert.match(script,/ValuePattern\]::Pattern/);assert.match(script,/\.SetValue\(/);
  assert.doesNotMatch(script,/\.Current\.Value|Invoke-Expression|ScriptBlock/);
  assert.match(script,/control-type-not-allowed/);
