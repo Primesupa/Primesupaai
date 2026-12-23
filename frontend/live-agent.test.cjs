@@ -52,7 +52,8 @@ test("Live Vision forwards the selected mode and dispatches only declared Contro
  assert.match(live,/opened\.nativeWindowHandle/);
  assert.match(live,/options\.source=source/);
  assert.match(live,/new-window-not-found/);
- for (const app of ["msedge.exe","chrome.exe","firefox.exe"]) assert.ok(live.includes('"'+app+'"'),app+" auto-selection matcher missing");
+ assert.match(live,/opened\.nativeWindowHandle/);
+ assert.doesNotMatch(live,/matchers=|matcher\.test/);
  for (const name of ["toggle_control","select_control","expand_control","collapse_control"]) assert.ok(live.includes('name==="'+name+'"'),name+" dispatch missing");
  assert.match(preload,/agent:control:execute/);
 });
