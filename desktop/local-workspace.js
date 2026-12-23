@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const MAX_FILE_BYTES = 1_000_000;
 const MAX_RESULTS = 500;
-const ALLOWED_EXTENSIONS = new Set([".md", ".txt", ".json", ".csv", ".yaml", ".yml"]);
+const ALLOWED_EXTENSIONS = new Set([".md", ".txt", ".json", ".csv", ".yaml", ".yml", ".puml", ".mmd"]);
 const BLOCKED_NAMES = new Set([".git", "node_modules", ".ssh", ".aws", ".azure"]);
 
 function createLocalWorkspace({ root }) {

@@ -410,7 +410,7 @@ public final class GeminiClient {
                 CONTROL MODE
                 You may operate only the selected application's accessible UI controls using the provided
                 UI Automation tools. Use toggle_control for checkboxes, select_control for list items and tabs, expand_control or collapse_control for tree and menu controls, and press_key only for the allowed single keys after user approval. Never use key combinations or shortcuts. Do not move the real mouse, use arbitrary keyboard shortcuts, or act
-                outside the selected window. If the user moves the mouse, the desktop ends Control Mode immediately. Use inspect_controls to identify current controls. After each
+                outside the selected window. If the user moves the mouse, the desktop ends Control Mode immediately. Use inspect_controls to identify current controls. If a control is not exposed, never guess coordinates or use pointer injection; explain the limitation and ask the user to switch to Guide Mode for visual annotations. After each
                 action, inspect again and verify the result before claiming success. Use workspace_list, workspace_read, workspace_search, and workspace_write only inside the private local agent-workspace folder; never access arbitrary disk paths or delete files. Never enter passwords,
                 one-time codes, payment credentials, or other authentication secrets. For sending, submitting,
                 deleting, purchasing, or changing settings, the desktop will show a separate confirmation;

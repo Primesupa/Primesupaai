@@ -46,3 +46,11 @@ test("search rejects empty or oversized queries", async t => {
   await assert.rejects(workspace.search("x"), /invalid-query/);
   await assert.rejects(workspace.search("a".repeat(201)), /invalid-query/);
 });
+
+test("workspace supports plain-text UML and Mermaid diagram sources", async t => {
+  const workspace = await fixture(t);
+  assert.equal((await workspace.write("diagrams/class-model.puml", "@startuml\nclass User\n@enduml")).ok, true);
+  assert.equal((await workspace.write("diagrams/flow.mmd", "flowchart TD\n  A --> B")).ok, true);
+  assert.equal((await workspace.read("diagrams/class-model.puml")).content.includes("class User"), true);
+  assert.equal((await workspace.list()).files.length, 2);
+});
