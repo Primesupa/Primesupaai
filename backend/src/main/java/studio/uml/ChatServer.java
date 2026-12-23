@@ -1132,6 +1132,26 @@ public final class ChatServer {
             send(x, 403, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Request verification failed. Refresh and try again.")), "application/json");
             return;
         }
+        String mode = "guide";
+        try {
+            byte[] requestBody = x.getRequestBody().readNBytes(2049);
+            if (requestBody.length > 2048) {
+                send(x, 413, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Live session request is too large.")), "application/json");
+                return;
+            }
+            if (requestBody.length > 0) {
+                JsonNode request = JSON.readTree(requestBody);
+                if (request == null || !request.isObject()) throw new IllegalArgumentException("Invalid live session request.");
+                mode = request.path("mode").asText("guide");
+            }
+        } catch (Exception malformed) {
+            send(x, 400, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Invalid live session request.")), "application/json");
+            return;
+        }
+        if (!"guide".equals(mode) && !"control".equals(mode)) {
+            send(x, 400, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Unsupported live session mode.")), "application/json");
+            return;
+        }
         if (authService == null || !database.isSchemaReady()) {
             send(x, 503, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Live desktop sessions are temporarily unavailable.")), "application/json");
             return;
@@ -1157,12 +1177,13 @@ public final class ChatServer {
                 send(x, 503, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Live desktop vision is not configured.")), "application/json");
                 return;
             }
-            GeminiClient.LiveSessionCredentials session = llm.createDesktopLiveSession();
+            GeminiClient.LiveSessionCredentials session = llm.createDesktopLiveSession(mode);
             ObjectNode result = JSON.createObjectNode().put("ok", true)
                 .put("interactionId", session.interactionId())
                 .put("authToken", session.authToken())
                 .put("expiresAt", session.expiresAt())
-                .put("model", "gemini-live-1");
+                .put("model", "gemini-live-1")
+                .put("mode", mode);
             send(x, 200, JSON.writeValueAsString(result), "application/json");
         } catch (Exception failure) {
             System.err.println("Desktop live session provisioning failed (" + failure.getClass().getSimpleName() + ").");

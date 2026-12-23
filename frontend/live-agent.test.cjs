@@ -35,3 +35,14 @@ test("optional microphone input is consent-gated and can be muted without renego
  assert.match(live,/disableMic/);
  assert.match(client,/setAudioEnabled\(Boolean\(enabled\)\)/);
 });
+
+test("Live Vision forwards the selected mode and dispatches only declared Control tools through the narrow bridge",()=>{
+ const live=read("live-agent.js"),preload=fs.readFileSync(path.join(__dirname,"../desktop/app-preload.js"),"utf8");
+ assert.match(live,/mode:options\.mode==="control"\?"control":"guide"/);
+ assert.match(live,/name==="inspect_controls"/);
+ assert.match(live,/name==="invoke_control"/);
+ assert.match(live,/name==="set_text"/);
+ assert.match(live,/name==="scroll_control"/);
+ assert.match(live,/name==="open_application"/);
+ assert.match(preload,/agent:control:execute/);
+});

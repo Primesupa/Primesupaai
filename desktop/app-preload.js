@@ -45,6 +45,9 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
     permissions: Object.freeze({
       status() { return ipcRenderer.invoke("agent:permissions:status"); }
     }),
+    control: Object.freeze({
+      execute(action) { return ipcRenderer.invoke("agent:control:execute", action); }
+    }),
     setMicState(available, enabled) { ipcRenderer.send("agent:mic-state", { available: Boolean(available), enabled: Boolean(enabled) }); },
     onMicToggle(fn) {
       if (typeof fn !== "function") return () => {};

@@ -50,7 +50,7 @@
    const first=await bridge.screen.snapshotLive();
    if(!first||!first.ok||!first.dataUrl)throw new Error("The first live screen frame could not be captured.");
    await drawFrame(win,canvas,first.dataUrl);
-   const response=await win.fetch("/api/desktop/agent/live-session",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken()},body:"{}"});
+   const response=await win.fetch("/api/desktop/agent/live-session",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken()},body:JSON.stringify({mode:options.mode==="control"?"control":"guide"})});
    const token=await response.json().catch(()=>({}));
    if(!response.ok||!token.interactionId||!token.authToken)throw new Error(token.error||"Live vision could not start. Please try again.");
    audio=doc.createElement("audio");audio.autoplay=true;audio.playsInline=true;audio.setAttribute("aria-hidden","true");audio.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;bottom:-10px";doc.body.append(audio);session.audio=audio;
@@ -61,7 +61,14 @@
     onToolCall:async(name,args)=>{
      if(name==="draw_guide_annotations")return bridge.agent.overlay.show(args);
      if(name==="clear_guide_annotations")return bridge.agent.overlay.clear();
-     return{ok:false,error:"Unknown Guide tool."};
+     if(options.mode==="control"){
+      if(name==="inspect_controls")return bridge.agent.perception.inspect(options.source.name);
+      if(name==="invoke_control")return bridge.agent.control.execute({...args,type:"invoke"});
+      if(name==="set_text")return bridge.agent.control.execute({...args,type:"setText"});
+      if(name==="scroll_control")return bridge.agent.control.execute({...args,type:"scroll"});
+      if(name==="open_application")return bridge.agent.control.execute({type:"openApp",appName:args.appName});
+     }
+     return{ok:false,error:"Tool unavailable in this mode."};
     }
    });
    session.client=client;

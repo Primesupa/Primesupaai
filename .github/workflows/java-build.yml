@@ -112,3 +112,18 @@ jobs:
         run: node --test frontend/startup.test.cjs
       - name: Compile and test
         run: mvn -f backend/pom.xml --batch-mode clean verify
+
+  windows-uia-script-parse:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse Windows UI Automation helper without executing it
+        shell: powershell
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD\desktop\windows-uia.ps1", [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }

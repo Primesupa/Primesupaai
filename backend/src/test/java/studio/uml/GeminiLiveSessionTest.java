@@ -62,6 +62,20 @@ class GeminiLiveSessionTest {
             assertEquals("clear_guide_annotations", create.path("tools").get(1).path("name").asText());
             assertEquals("ARRAY", create.path("tools").get(0).path("parameters").path("properties").path("annotations").path("type").asText());
             assertEquals("{}", bodies.get(1));
+
+            GeminiClient.LiveSessionCredentials controlResult = client.createDesktopLiveSession("control");
+            assertEquals("v1_test123", controlResult.interactionId());
+            JsonNode control = json.readTree(bodies.get(2));
+            assertTrue(control.path("system_instruction").asText().contains("CONTROL MODE"));
+            assertTrue(control.path("system_instruction").asText().contains("Never enter passwords"));
+            assertEquals("inspect_controls", control.path("tools").get(2).path("name").asText());
+            assertEquals("invoke_control", control.path("tools").get(3).path("name").asText());
+            assertEquals("set_text", control.path("tools").get(4).path("name").asText());
+            assertEquals("scroll_control", control.path("tools").get(5).path("name").asText());
+            assertEquals("open_application", control.path("tools").get(6).path("name").asText());
+            assertEquals("NUMBER", control.path("tools").get(0).path("parameters").path("properties").path("annotations").path("items").path("properties").path("x2").path("type").asText());
+            assertEquals("STRING", control.path("tools").get(4).path("parameters").path("properties").path("text").path("type").asText());
+            assertEquals("{}", bodies.get(3));
         } finally {
             server.stop(0);
         }
