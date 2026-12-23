@@ -17,11 +17,11 @@ try {
       Start-Process -FilePath ([string]$action.appName) | Out-Null
       Emit-Result @{ok=$true;actionType=$actionType;appName=[string]$action.appName}
     }
-    if ($WindowHandle -lt 1) { Emit-Result @{ok=$false;error="invalid-window-process"} }
+    if ($WindowHandle -lt 1) { Emit-Result @{ok=$false;error="invalid-window-handle"} }
     $desktop = [System.Windows.Automation.AutomationElement]::RootElement
     $titleCondition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $WindowTitle)
-    $processCondition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NativeWindowHandleProperty, $WindowHandle)
-    $windowCondition = [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.Condition[]]@($titleCondition,$processCondition))
+    $handleCondition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NativeWindowHandleProperty, $WindowHandle)
+    $windowCondition = [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.Condition[]]@($titleCondition,$handleCondition))
     $window = $desktop.FindFirst([System.Windows.Automation.TreeScope]::Children, $windowCondition)
     if ($null -eq $window) { Emit-Result @{ok=$false;error="selected-window-not-found"} }
     $target = $window
@@ -120,10 +120,10 @@ public static class PrimesupaNativeWindow {
   }
 
   $desktop = [System.Windows.Automation.AutomationElement]::RootElement
-  if ($WindowHandle -lt 1) { Emit-Result @{ok=$false;error="invalid-window-process"} }
+  if ($WindowHandle -lt 1) { Emit-Result @{ok=$false;error="invalid-window-handle"} }
   $titleCondition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $WindowTitle)
-  $processCondition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NativeWindowHandleProperty, $WindowHandle)
-  $condition = [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.Condition[]]@($titleCondition,$processCondition))
+  $handleCondition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NativeWindowHandleProperty, $WindowHandle)
+  $condition = [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.Condition[]]@($titleCondition,$handleCondition))
   $window = $desktop.FindFirst([System.Windows.Automation.TreeScope]::Children, $condition)
   if ($null -eq $window) { Emit-Result @{ ok = $false; error = "selected-window-not-found" } }
   $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker

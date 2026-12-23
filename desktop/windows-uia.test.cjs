@@ -28,7 +28,7 @@ test("Windows UIA bounds malformed helper output and handles timeouts",async()=>
 test("Windows helper never reads edit values or password contents",()=>{
  const fs=require("node:fs"),path=require("node:path");
  const script=fs.readFileSync(path.join(__dirname,"windows-uia.ps1"),"utf8");
- assert.match(script,/AutomationElement/);assert.match(script,/safeNameTypes/);assert.match(script,/WindowHandle/);assert.match(script,/NativeWindowHandleProperty/);assert.match(script,/AndCondition/);
+ assert.match(script,/AutomationElement/);assert.match(script,/safeNameTypes/);assert.match(script,/WindowHandle/);assert.match(script,/NativeWindowHandleProperty/);assert.match(script,/AndCondition/);assert.match(script,/invalid-window-handle/);
  assert.match(script,/ValuePattern\]::Pattern/);assert.match(script,/\.SetValue\(/);
  assert.doesNotMatch(script,/\.Current\.Value|Invoke-Expression|ScriptBlock/);
  assert.match(script,/control-type-not-allowed/);
