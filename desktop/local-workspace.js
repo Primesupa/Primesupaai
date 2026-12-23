@@ -84,7 +84,7 @@ function createLocalWorkspace({ root }) {
       if (matches.length >= 100) break;
       if (file.bytes > MAX_FILE_BYTES) continue;
       const result = await read(file.path);
-      const lines = result.content.split(/\\r?\\n/);
+      const lines = result.content.split(/\r?\n/);
       lines.forEach((line, index) => {
         if (matches.length < 100 && line.toLocaleLowerCase().includes(needle)) {
           matches.push({ path: file.path, line: index + 1, excerpt: line.slice(0, 240) });
