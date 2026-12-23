@@ -69,6 +69,10 @@
       if(name==="set_text")return bridge.agent.control.execute({...args,type:"setText"});
       if(name==="scroll_control")return bridge.agent.control.execute({...args,type:"scroll"});
       if(name==="open_application")return bridge.agent.control.execute({type:"openApp",appName:args.appName});
+      if(name==="toggle_control")return bridge.agent.control.execute({...args,type:"toggle"});
+      if(name==="select_control")return bridge.agent.control.execute({...args,type:"select"});
+      if(name==="expand_control")return bridge.agent.control.execute({...args,type:"expand"});
+      if(name==="collapse_control")return bridge.agent.control.execute({...args,type:"collapse"});
      }
      return{ok:false,error:"Tool unavailable in this mode."};
     }

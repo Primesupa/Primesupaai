@@ -409,7 +409,7 @@ public final class GeminiClient {
                 
                 CONTROL MODE
                 You may operate only the selected application's accessible UI controls using the provided
-                UI Automation tools. Do not move the real mouse, use arbitrary keyboard shortcuts, or act
+                UI Automation tools. Use toggle_control for checkboxes, select_control for list items and tabs, and expand_control or collapse_control for tree and menu controls. Do not move the real mouse, use arbitrary keyboard shortcuts, or act
                 outside the selected window. If the user moves the mouse, the desktop ends Control Mode immediately. Use inspect_controls to identify current controls. After each
                 action, inspect again and verify the result before claiming success. Never enter passwords,
                 one-time codes, payment credentials, or other authentication secrets. For sending, submitting,
@@ -469,7 +469,7 @@ public final class GeminiClient {
             var invokeProps = invokeParams.putObject("properties");
             invokeProps.putObject("targetName").put("type", "STRING");
             invokeProps.putObject("targetAutomationId").put("type", "STRING");
-            invokeProps.putObject("controlType").put("type", "STRING").putArray("enum").add("Button").add("MenuItem").add("Hyperlink").add("TabItem").add("ListItem").add("CheckBox").add("RadioButton").add("TreeItem");
+            invokeProps.putObject("controlType").put("type", "STRING").putArray("enum").add("Button").add("MenuItem").add("Hyperlink").add("TabItem").add("ListItem").add("TreeItem");
             invokeParams.putArray("required").add("targetName");
 
             var setText = tools.addObject();
@@ -500,6 +500,41 @@ public final class GeminiClient {
             openParams.putObject("properties").putObject("appName").put("type", "STRING")
                 .putArray("enum").add("notepad.exe").add("calc.exe").add("mspaint.exe").add("explorer.exe");
             openParams.putArray("required").add("appName");
+            var toggle = tools.addObject();
+            toggle.put("type", "function").put("name", "toggle_control")
+                .put("description", "Toggle a visible checkbox, radio button, or toggle button. The desktop asks for approval before changing it.");
+            var toggleParams = toggle.putObject("parameters"); toggleParams.put("type", "OBJECT");
+            var toggleProps = toggleParams.putObject("properties");
+            toggleProps.putObject("targetName").put("type", "STRING");
+            toggleProps.putObject("targetAutomationId").put("type", "STRING");
+            toggleParams.putArray("required").add("targetName");
+
+            var select = tools.addObject();
+            select.put("type", "function").put("name", "select_control")
+                .put("description", "Select a visible list item, tree item, or tab. The desktop asks for approval before changing the selection.");
+            var selectParams = select.putObject("parameters"); selectParams.put("type", "OBJECT");
+            var selectProps = selectParams.putObject("properties");
+            selectProps.putObject("targetName").put("type", "STRING");
+            selectProps.putObject("targetAutomationId").put("type", "STRING");
+            selectParams.putArray("required").add("targetName");
+
+            var expand = tools.addObject();
+            expand.put("type", "function").put("name", "expand_control")
+                .put("description", "Expand a visible tree item, combo box, or menu. The desktop asks for approval first.");
+            var expandParams = expand.putObject("parameters"); expandParams.put("type", "OBJECT");
+            var expandProps = expandParams.putObject("properties");
+            expandProps.putObject("targetName").put("type", "STRING");
+            expandProps.putObject("targetAutomationId").put("type", "STRING");
+            expandParams.putArray("required").add("targetName");
+
+            var collapse = tools.addObject();
+            collapse.put("type", "function").put("name", "collapse_control")
+                .put("description", "Collapse a visible tree item, combo box, or menu. The desktop asks for approval first.");
+            var collapseParams = collapse.putObject("parameters"); collapseParams.put("type", "OBJECT");
+            var collapseProps = collapseParams.putObject("properties");
+            collapseProps.putObject("targetName").put("type", "STRING");
+            collapseProps.putObject("targetAutomationId").put("type", "STRING");
+            collapseParams.putArray("required").add("targetName");
         }
         HttpRequest createRequest = HttpRequest.newBuilder(URI.create(apiRoot + "/interactions"))
             .timeout(Duration.ofSeconds(15))
