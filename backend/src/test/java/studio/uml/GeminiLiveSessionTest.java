@@ -58,6 +58,9 @@ class GeminiLiveSessionTest {
             assertFalse(create.path("store").asBoolean(true));
             assertFalse(create.has("input"));
             assertTrue(create.path("system_instruction").asText().contains("You are Primesupa"));
+            assertEquals("draw_guide_annotations", create.path("tools").get(0).path("name").asText());
+            assertEquals("clear_guide_annotations", create.path("tools").get(1).path("name").asText());
+            assertEquals("array", create.path("tools").get(0).path("parameters").path("properties").path("annotations").path("type").asText());
             assertEquals("{}", bodies.get(1));
         } finally {
             server.stop(0);

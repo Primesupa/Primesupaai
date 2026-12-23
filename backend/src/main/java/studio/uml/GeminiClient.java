@@ -404,6 +404,32 @@ public final class GeminiClient {
                 submit forms, change settings, or control the computer. Give safe, clear guidance only.
                 """);
         body.putObject("generation_config").put("thinking_level", "low");
+        var tools = body.putArray("tools");
+        var draw = tools.addObject();
+        draw.put("type", "function").put("name", "draw_guide_annotations")
+            .put("description", "Draw short-lived circles, arrows, and labels on the user's screen to explain the next safe step.");
+        var parameters = draw.putObject("parameters");
+        parameters.put("type", "object");
+        var properties = parameters.putObject("properties");
+        var annotations = properties.putObject("annotations");
+        annotations.put("type", "array");
+        var item = annotations.putObject("items");
+        item.put("type", "object");
+        var itemProperties = item.putObject("properties");
+        itemProperties.putObject("type").put("type", "string").putArray("enum").add("circle").add("arrow").add("label");
+        itemProperties.putObject("x").put("type", "number");
+        itemProperties.putObject("y").put("type", "number");
+        itemProperties.putObject("x2").put("type", "number");
+        itemProperties.putObject("y2").put("type", "number");
+        itemProperties.putObject("radius").put("type", "number");
+        itemProperties.putObject("text").put("type", "string");
+        itemProperties.putObject("color").put("type", "string").putArray("enum").add("#d7e5d5").add("#e8c67b").add("#ff8e86").add("#f5f4f1");
+        item.putArray("required").add("type").add("x").add("y");
+        parameters.putArray("required").add("annotations");
+        var clear = tools.addObject();
+        clear.put("type", "function").put("name", "clear_guide_annotations")
+            .put("description", "Clear all temporary Guide Mode screen annotations.");
+        clear.putObject("parameters").put("type", "object").putObject("properties");
         HttpRequest createRequest = HttpRequest.newBuilder(URI.create(apiRoot + "/interactions"))
             .timeout(Duration.ofSeconds(15))
             .header("x-goog-api-key", key)

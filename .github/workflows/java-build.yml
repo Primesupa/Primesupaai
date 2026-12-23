@@ -16,11 +16,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
+      - name: Build pinned Gemini Live WebRTC browser bundle
+        run: |
+          npm install --prefix /tmp/primesupa-live-sdk --no-save --no-audit --no-fund @google/genai@3.7.0 esbuild@0.25.0
+          /tmp/primesupa-live-sdk/node_modules/.bin/esbuild frontend/live-agent-entry.mjs --bundle --platform=browser --format=iife --global-name=PrimesupaLiveBundle --target=es2022 --outfile=frontend/gemini-live.bundle.js
       - name: Test VERSION bump guard
         run: node --test scripts/check-version-bump.test.cjs
       - name: Enforce VERSION bump on main pushes
@@ -28,6 +35,10 @@ jobs:
         run: git diff --name-only HEAD~1 HEAD | node scripts/check-version-bump.js
       - name: Check frontend JavaScript syntax
         run: |
+          node --check frontend/live-agent-entry.mjs
+          node --check frontend/live-agent.js
+          node --check frontend/gemini-live.bundle.js
+          node --test frontend/live-agent.test.cjs
           node --check frontend/startup-core.js
           node --check frontend/dictation-live.js
           node --test frontend/dictation-live.test.cjs

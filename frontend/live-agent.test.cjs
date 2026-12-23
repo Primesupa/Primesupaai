@@ -1,0 +1,27 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const read=file=>fs.readFileSync(path.join(__dirname,file),"utf8");
+test("Live desktop client uses the server token endpoint and never embeds a Gemini API key",()=>{
+ const source=read("live-agent.js");
+ assert.match(source,/\/api\/desktop\/agent\/live-session/);
+ assert.match(source,/X-CSRF-Token/);
+ assert.match(source,/credentials:"same-origin"/);
+ assert.match(source,/snapshotLive\(\)/);
+ assert.match(source,/new win\.PrimesupaLiveBundle\.LiveVisionClient/);
+ assert.doesNotMatch(source,/AIza[0-9A-Za-z_-]{20,}|GEMINI_API_KEY|localStorage|sessionStorage/);
+});
+test("Live vision is stoppable, streams only the selected source and exposes Guide overlay tools",()=>{
+ const source=read("live-agent.js");
+ assert.match(source,/bridge\.screen\.start\(options\.source\.id\)/);
+ assert.match(source,/bridge\.screen\.stop\(\)/);
+ assert.match(source,/draw_guide_annotations/);
+ assert.match(source,/clear_guide_annotations/);
+ assert.match(source,/await stop\(\)/);
+});
+test("Live WebRTC client sends user text and returns function results without arbitrary tool dispatch",()=>{
+ const source=read("live-agent-entry.mjs");
+ assert.match(source,/InteractionWebRTCTransport/);
+ assert.match(source,/this\.session\.send\(value\)/);
+ assert.match(source,/event_type:"function_result"/);
+ assert.doesNotMatch(source,/eval\(|new Function|child_process|exec\(/);
+});
