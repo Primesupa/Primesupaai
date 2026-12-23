@@ -87,6 +87,13 @@
     function showMessage(text,onRetry){
       const parts=shell("Share your screen");
       parts.card.append(el(doc,"p","dsc-note",text));
+      const bridge=win.primesupaDesktop;
+      if(agentTaskPending&&win.PrimesupaLiveAgent&&win.PrimesupaLiveBundle&&win.PrimesupaLiveBundle.LiveVisionClient&&bridge&&bridge.screen&&typeof bridge.screen.snapshotLive==="function"){
+        const option=el(doc,"label","dsc-note");
+        liveVision=doc.createElement("input");liveVision.type="checkbox";
+        option.append(liveVision,el(doc,"span",""," Start Live Vision · stream this selected screen at about 1 frame/second until you press STOP. Frames are not saved."));
+        parts.card.append(option);
+      }
       const actions=el(doc,"div","dsc-actions");
       const closeButton=el(doc,"button","dsc-secondary","Close");closeButton.type="button";closeButton.addEventListener("click",close);
       actions.append(closeButton);
@@ -141,7 +148,7 @@
       const img=doc.createElement("img");img.src=result.dataUrl;img.alt="Preview of "+source.name;
       frame.append(img);
       const note=el(doc,"p","dsc-note","Only this image is sent, once, to answer your question. It is not saved on this computer. If it shows passwords, banking or other private details, go back and choose a different window.");
-      let includeControls=null;
+      let includeControls=null,liveVision=null;
       const perception=win.primesupaDesktop&&win.primesupaDesktop.agent&&win.primesupaDesktop.agent.perception;
       if(agentTaskPending&&source.kind==="window"&&input&&perception&&typeof perception.status==="function"&&typeof perception.inspect==="function"){
         let accessState=null;
@@ -164,6 +171,16 @@
         send.disabled=true;
         const originalText=input?input.value:"";
         try{
+          if(liveVision&&liveVision.checked){
+            send.textContent="Starting Live Vision…";
+            await win.PrimesupaLiveAgent.start({
+              window:win,document:doc,bridge:win.primesupaDesktop,source,task:originalText,
+              includeControls:Boolean(includeControls&&includeControls.checked),
+              onError:message=>notice("Live vision stopped: "+String(message||"connection ended").slice(0,180))
+            });
+            close();
+            return;
+          }
           if(includeControls&&includeControls.checked){
             send.textContent="Reading controls…";
             const tree=await perception.inspect(source.name);
@@ -185,9 +202,9 @@
           await win.addPendingFiles([file]);
           close();
           if(afterSend)afterSend();else if(input)input.focus();
-        }catch{
+        }catch(error){
           if(input){input.value=originalText;input.dispatchEvent(new win.Event("input",{bubbles:true}));}
-          send.textContent="Send to Primesupa";send.disabled=false;note.textContent="The image or accessibility context couldn't be attached. Please try again.";
+          send.textContent="Send to Primesupa";send.disabled=false;note.textContent=error instanceof Error?String(error.message).slice(0,220):"The image or accessibility context couldn't be attached. Please try again.";
         }
       });
       actions.append(back,cancel,send);

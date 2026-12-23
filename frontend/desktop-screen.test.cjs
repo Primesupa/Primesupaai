@@ -115,3 +115,13 @@ test("Guide screen review offers optional Windows UIA context only with explicit
   assert.match(js,/typed field values and password contents were not collected/);
   assert.match(js,/grant ACCESSIBILITY in the floating agent bar/);
 });
+
+test("Live Vision is explicit opt-in and starts only the selected source",()=>{
+  const js=read("desktop-screen.js");
+  assert.match(js,/Start Live Vision/);
+  assert.match(js,/liveVision&&liveVision\.checked/);
+  assert.match(js,/PrimesupaLiveAgent\.start/);
+  assert.match(js,/about 1 frame\/second/);
+  assert.match(js,/agentBridge\.onLiveText/);
+  assert.match(js,/agentBridge\.onStop/);
+});

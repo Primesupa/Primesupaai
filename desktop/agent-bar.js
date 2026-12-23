@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 let expanded = false;
 let mode = "guide";
 let active = false;
+let liveConnected = false;
 let permissionsOpen = false;
 let permissionState = null;
 
@@ -13,8 +14,9 @@ function render() {
   $("access").setAttribute("aria-expanded", String(permissionsOpen));
   $("mode").textContent = mode === "guide" ? "GUIDE MODE" : "CONTROL MODE";
   $("mode").setAttribute("aria-pressed", String(mode === "control"));
-  $("state").textContent = active ? "SESSION ACTIVE" : "READY";
-  $("hint").textContent = mode === "guide" ? "Guide mode · No computer input" : "Control mode · Permission gated";
+  $("state").textContent = liveConnected ? "LIVE · 1 FPS" : active ? "SESSION ACTIVE" : "READY";
+  $("hint").textContent = liveConnected ? "Live vision · selected window only" : mode === "guide" ? "Guide mode · No computer input" : "Control mode · Permission gated";
+  $("live-output").hidden = !liveConnected && !$("live-output").textContent;
   $("stop").disabled = !active;
 }
 
@@ -106,7 +108,9 @@ $("send").addEventListener("click", () => {
 });
 $("task").addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("send").click(); } });
 window.agentBar.onToggle(() => { expanded = !expanded; if (expanded) window.agentBar.expand(); else window.agentBar.minimise(); render(); });
-window.agentBar.onState(state => { active = Boolean(state.active); render(); });
+window.agentBar.onState(state => { active = Boolean(state.active); if (!active) { liveConnected = false; $("live-output").textContent = ""; } render(); });
+window.agentBar.onLiveState(connected => { liveConnected = Boolean(connected); render(); });
+window.agentBar.onLiveMessage(message => { $("live-output").textContent = String(message || "").slice(0, 3000); render(); });
 window.agentBar.onEmergencyStop(() => { active = false; render(); });
 window.agentBar.permissions.onState(state => { if (state && state.permissions) { permissionState = state.permissions; if (!permissionState.controlMode.ready) mode = "guide"; renderPermissions(); render(); } });
 refreshPermissions();

@@ -8,3 +8,14 @@ test("agent bar is a compact local-only interface with distinct Guide and Contro
  assert.match(html,/Content-Security-Policy/);assert.doesNotMatch(html,/https?:\/\//);
  assert.match(preload,/contextBridge\.exposeInMainWorld/);assert.doesNotMatch(preload,/child_process|node:fs|shell\./);
 });
+
+test("floating bar renders live session state and model captions through narrow preload listeners",()=>{
+ const html=read("agent-bar.html");
+ const js=read("agent-bar.js");
+ const preload=read("agent-bar-preload.js");
+ assert.match(html,/id="live-output"/);
+ assert.match(js,/LIVE · 1 FPS/);
+ assert.match(js,/onLiveMessage/);
+ assert.match(preload,/agent:live:message/);
+ assert.match(preload,/agent:live:state/);
+});

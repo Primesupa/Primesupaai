@@ -10,7 +10,8 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
     start(id) { return ipcRenderer.invoke("screen:start", String(id)); },
     stop() { return ipcRenderer.invoke("screen:stop"); },
     status() { return ipcRenderer.invoke("screen:status"); },
-    snapshot() { return ipcRenderer.invoke("screen:snapshot"); }
+    snapshot() { return ipcRenderer.invoke("screen:snapshot"); },
+    snapshotLive() { return ipcRenderer.invoke("screen:snapshot-live"); }
   }),
   agent: Object.freeze({
     onRequest(fn) {
@@ -32,6 +33,14 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
     perception: Object.freeze({
       status() { return ipcRenderer.invoke("agent:perception:status"); },
       inspect(windowTitle) { return ipcRenderer.invoke("agent:perception:inspect", String(windowTitle || "")); }
-    })
+    }),
+    publishLiveMessage(message) { ipcRenderer.send("agent:live:message", String(message || "").slice(0, 3000)); },
+    setLiveState(connected) { ipcRenderer.send("agent:live:state", Boolean(connected)); },
+    onLiveText(fn) {
+      if (typeof fn !== "function") return () => {};
+      const listener = (_event, payload) => fn(payload);
+      ipcRenderer.on("desktop-agent:live-text", listener);
+      return () => ipcRenderer.removeListener("desktop-agent:live-text", listener);
+    }
   })
 }));
