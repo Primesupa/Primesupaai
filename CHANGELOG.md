@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.57 — 2026-12-23
+
+- Desktop agent workspace: folder containment now uses the operating system's own real path on both sides, fixing "invalid path" errors on Windows.
+
 ## 1.11.56 — 2026-12-23
 
 - Desktop agent: the private agent workspace works on Windows folders whose real path differs from the stored one (short 8.3 names, symlinks, drive-letter case). Reads and writes were rejected as "invalid path" there.

@@ -12,7 +12,7 @@ function createLocalWorkspace({ root }) {
   const requestedRoot = path.resolve(root);
   fs.mkdirSync(requestedRoot, { recursive: true, mode: 0o700 });
   // Use the real path (Windows 8.3 short names, symlinked temp folders, drive-letter case) so the containment checks compare like with like.
-  const workspaceRoot = fs.realpathSync(requestedRoot);
+  const workspaceRoot = fs.realpathSync.native(requestedRoot);
 
   function resolveRelative(relativePath) {
     if (typeof relativePath !== "string" || !relativePath.trim() || relativePath.length > 500) throw new Error("invalid-path");
