@@ -24,6 +24,8 @@ const TRUSTED_LOCAL_PAGES = new Set([
 let mainWindow = null;
 let updateWindow = null;
 let welcomeWindow = null;
+let agentBarWindow = null;
+let agentActive = false;
 let updateCheckInProgress = false;
 let macInstallerPath = "";
 let pendingSignIn = null;
@@ -107,6 +109,61 @@ function configureScreenShare() {
   ipcMain.handle("screen:stop", event => (isAppSender(event) ? service.stop() : { ok: false, error: "denied" }));
   ipcMain.handle("screen:status", event => (isAppSender(event) ? service.status() : { ok: false, error: "denied" }));
   ipcMain.handle("screen:snapshot", event => (isAppSender(event) ? service.snapshot() : { ok: false, error: "denied" }));
+}
+
+
+function createAgentBar() {
+  const area = screen.getPrimaryDisplay().workArea;
+  const win = new BrowserWindow({
+    width: 62, height: 62, minWidth: 62, minHeight: 62, maxWidth: 440, maxHeight: 150,
+    x: Math.max(12, area.x + area.width - 86), y: area.y + Math.round(area.height * 0.45),
+    show: false, frame: false, transparent: true, backgroundColor: "#00000000",
+    resizable: false, movable: true, alwaysOnTop: true, skipTaskbar: true,
+    hasShadow: false, autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true,
+      preload: path.join(__dirname, "agent-bar-preload.js") }
+  });
+  agentBarWindow = win;
+  win.setAlwaysOnTop(true, "floating");
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
+  win.once("ready-to-show", () => win.showInactive());
+  win.on("closed", () => { if (agentBarWindow === win) agentBarWindow = null; });
+  win.loadFile(path.join(__dirname, "agent-bar.html")).catch(() => win.destroy());
+}
+function configureAgentBar() {
+  ipcMain.on("agent:expand", event => {
+    if (!agentBarWindow || event.sender !== agentBarWindow.webContents) return;
+    agentBarWindow.setResizable(true); agentBarWindow.setSize(420, 132); agentBarWindow.setResizable(false);
+    agentBarWindow.show(); agentBarWindow.focus();
+  });
+  ipcMain.on("agent:minimise", event => {
+    if (!agentBarWindow || event.sender !== agentBarWindow.webContents) return;
+    agentBarWindow.setResizable(true); agentBarWindow.setSize(62, 62); agentBarWindow.setResizable(false);
+    agentBarWindow.showInactive();
+  });
+  ipcMain.on("agent:stop", event => {
+    if (!agentBarWindow || event.sender !== agentBarWindow.webContents) return;
+    agentActive = false;
+    agentBarWindow.webContents.send("agent:state", { active: false });
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
+  });
+  ipcMain.on("agent:submit", (event, payload) => {
+    if (!agentBarWindow || event.sender !== agentBarWindow.webContents || !payload || typeof payload.task !== "string") return;
+    const task = payload.task.trim().slice(0, 1000);
+    if (!task || !["guide", "control"].includes(payload.mode)) return;
+    // Safe foundation only: task planning and computer input are not wired up yet.
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:request", { task, mode: payload.mode });
+  });
+  globalShortcut.register("CommandOrControl+/", () => {
+    if (!agentBarWindow || agentBarWindow.isDestroyed()) return;
+    agentBarWindow.webContents.send("agent:toggle"); agentBarWindow.show();
+  });
+  globalShortcut.register("Escape", () => {
+    if (!agentActive || !agentBarWindow || agentBarWindow.isDestroyed()) return;
+    agentActive = false; agentBarWindow.webContents.send("agent:emergency-stop");
+    agentBarWindow.webContents.send("agent:state", { active: false });
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
+  });
 }
 
 function configureWelcome() {
@@ -540,6 +597,8 @@ if (!app.requestSingleInstanceLock()) {
     buildMenu();
     configureWelcome();
     configureScreenShare();
+    createAgentBar();
+    configureAgentBar();
     if (hasSeenWelcome()) createWindow(); else showWelcome();
     configureAutoUpdates();
     if (app.isPackaged) app.setAsDefaultProtocolClient("primesupa");
