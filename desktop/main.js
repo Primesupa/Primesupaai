@@ -11,6 +11,7 @@ const { pipeline } = require("node:stream/promises");
 const policy = require("./url-policy");
 const { createScreenService } = require("./screen-capture");
 const { createLocalWorkspace } = require("./local-workspace");
+const { createAgentPermissionService } = require("./agent-permissions");
 
 const APP_URL = policy.resolveAppUrl(process.env.PRIMESUPA_URL);
 const APP_ORIGIN = new URL(APP_URL).origin;
@@ -26,6 +27,8 @@ let mainWindow = null;
 let updateWindow = null;
 let welcomeWindow = null;
 let agentBarWindow = null;
+let agentPermissions = null;
+let screenService = null;
 let agentActive = false;
 let updateCheckInProgress = false;
 let macInstallerPath = "";
@@ -102,21 +105,30 @@ function isAppSender(event) {
   }
 }
 
+function configureAgentPermissions() {
+  agentPermissions = createAgentPermissionService({
+    platform: process.platform,
+    systemPreferences,
+    filePath: path.join(app.getPath("userData"), "agent-permissions.json")
+  });
+}
+
 function configureScreenShare() {
-  const service = createScreenService({ desktopCapturer, systemPreferences, platform: process.platform });
-  ipcMain.handle("screen:list", event => (isAppSender(event) ? service.list() : { ok: false, error: "denied" }));
-  ipcMain.handle("screen:capture", (event, id) => (isAppSender(event) ? service.capture(id) : { ok: false, error: "denied" }));
-  ipcMain.handle("screen:start", (event, id) => (isAppSender(event) ? service.start(id) : { ok: false, error: "denied" }));
-  ipcMain.handle("screen:stop", event => (isAppSender(event) ? service.stop() : { ok: false, error: "denied" }));
-  ipcMain.handle("screen:status", event => (isAppSender(event) ? service.status() : { ok: false, error: "denied" }));
-  ipcMain.handle("screen:snapshot", event => (isAppSender(event) ? service.snapshot() : { ok: false, error: "denied" }));
+  screenService = createScreenService({ desktopCapturer, systemPreferences, platform: process.platform });
+  const allowed = event => isAppSender(event) && agentPermissions && agentPermissions.isGranted("screenRecording");
+  ipcMain.handle("screen:list", event => allowed(event) ? screenService.list() : { ok: false, error: isAppSender(event) ? "consent-required" : "denied" });
+  ipcMain.handle("screen:capture", (event, id) => allowed(event) ? screenService.capture(id) : { ok: false, error: isAppSender(event) ? "consent-required" : "denied" });
+  ipcMain.handle("screen:start", (event, id) => allowed(event) ? screenService.start(id) : { ok: false, error: isAppSender(event) ? "consent-required" : "denied" });
+  ipcMain.handle("screen:stop", event => (isAppSender(event) ? screenService.stop() : { ok: false, error: "denied" }));
+  ipcMain.handle("screen:status", event => (isAppSender(event) ? screenService.status() : { ok: false, error: "denied" }));
+  ipcMain.handle("screen:snapshot", event => allowed(event) ? screenService.snapshot() : { ok: false, error: isAppSender(event) ? "consent-required" : "denied" });
 }
 
 
 function createAgentBar() {
   const area = screen.getPrimaryDisplay().workArea;
   const win = new BrowserWindow({
-    width: 62, height: 62, minWidth: 62, minHeight: 62, maxWidth: 440, maxHeight: 150,
+    width: 62, height: 62, minWidth: 62, minHeight: 62, maxWidth: 440, maxHeight: 270,
     x: Math.max(12, area.x + area.width - 86), y: area.y + Math.round(area.height * 0.45),
     show: false, frame: false, transparent: true, backgroundColor: "#00000000",
     resizable: false, movable: true, alwaysOnTop: true, skipTaskbar: true,
@@ -138,9 +150,30 @@ function configureAgentBar() {
   ipcMain.handle("agent:workspace:read", (event, relativePath) => isAgentBarSender(event) ? workspace.read(relativePath) : { ok: false, error: "denied" });
   ipcMain.handle("agent:workspace:write", (event, relativePath, content) => isAgentBarSender(event) ? workspace.write(relativePath, content) : { ok: false, error: "denied" });
   ipcMain.handle("agent:workspace:search", (event, query) => isAgentBarSender(event) ? workspace.search(query) : { ok: false, error: "denied" });
+  ipcMain.handle("agent:permissions:status", event => isAgentBarSender(event) ? agentPermissions.status() : { ok: false, error: "denied" });
+  ipcMain.handle("agent:permissions:grant", async (event, key) => {
+    if (!isAgentBarSender(event)) return { ok: false, error: "denied" };
+    const result = await agentPermissions.grant(String(key || ""));
+    if (result.needsOsPermission && process.platform === "darwin") {
+      shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture").catch(() => {});
+    }
+    if (key === "screenRecording" && !result.ok && result.error === "os-permission-required" && process.platform === "darwin") {
+      shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture").catch(() => {});
+    }
+    if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:permissions:state", agentPermissions.status());
+    return { ...result, permissions: agentPermissions.status().permissions };
+  });
+  ipcMain.handle("agent:permissions:revoke", (event, key) => {
+    if (!isAgentBarSender(event)) return { ok: false, error: "denied" };
+    const result = agentPermissions.revoke(String(key || ""));
+    if (key === "screenRecording" && screenService) screenService.stop();
+    if (key === "controlMode") agentActive = false;
+    if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:permissions:state", agentPermissions.status());
+    return { ...result, permissions: agentPermissions.status().permissions };
+  });
   ipcMain.on("agent:expand", event => {
     if (!agentBarWindow || event.sender !== agentBarWindow.webContents) return;
-    agentBarWindow.setResizable(true); agentBarWindow.setSize(420, 132); agentBarWindow.setResizable(false);
+    agentBarWindow.setResizable(true); agentBarWindow.setSize(420, 238); agentBarWindow.setResizable(false);
     agentBarWindow.show(); agentBarWindow.focus();
   });
   ipcMain.on("agent:minimise", event => {
@@ -240,7 +273,10 @@ function configureSession() {
   const ua = ses.getUserAgent().replace(/\s*Electron\/\S+/i, "").replace(/\s*primesupa-desktop\/\S+/i, "").replace(/\s*PrimesupaDesktop\/\S+/g, "").replace(/\s*PrimesupaBrowserSignIn\/\S+/g, "").replace(/\s*PrimesupaFrameless\/\S+/g, "");
   ses.setUserAgent(ua + " PrimesupaDesktop/" + app.getVersion() + " PrimesupaBrowserSignIn/1 PrimesupaFrameless/1");
   ses.setPermissionRequestHandler((contents, permission, callback, details) => {
-    const allowed = policy.isPermissionAllowed(permission, (details && details.requestingUrl) || contents.getURL(), APP_ORIGIN, details);
+    const mediaTypes = details && Array.isArray(details.mediaTypes) ? details.mediaTypes : [];
+    const needsMicrophoneConsent = permission === "media" && (!mediaTypes.length || mediaTypes.includes("audio"));
+    const consented = !needsMicrophoneConsent || Boolean(agentPermissions && agentPermissions.isGranted("microphone"));
+    const allowed = consented && policy.isPermissionAllowed(permission, (details && details.requestingUrl) || contents.getURL(), APP_ORIGIN, details);
     // macOS asks the person once for microphone access; without this call it silently refuses.
     if (allowed && permission === "media" && process.platform === "darwin" && systemPreferences.askForMediaAccess) {
       systemPreferences.askForMediaAccess("microphone").then(callback, () => callback(false));
@@ -251,7 +287,10 @@ function configureSession() {
   // Permission checks often arrive without a media type; treat those as the microphone-only case we allow.
   ses.setPermissionCheckHandler((contents, permission, requestingOrigin, details) => {
     const type = details && details.mediaType;
-    return policy.isPermissionAllowed(permission, requestingOrigin, APP_ORIGIN, { mediaTypes: type && type !== "unknown" ? [type] : ["audio"] });
+    const mediaTypes = type && type !== "unknown" ? [type] : ["audio"];
+    const needsMicrophoneConsent = permission === "media" && mediaTypes.includes("audio");
+    return (!needsMicrophoneConsent || Boolean(agentPermissions && agentPermissions.isGranted("microphone")))
+      && policy.isPermissionAllowed(permission, requestingOrigin, APP_ORIGIN, { mediaTypes });
   });
 }
 
@@ -600,6 +639,7 @@ if (!app.requestSingleInstanceLock()) {
     if (app.isReady()) handleDeepLink(url); else queuedDeepLink = url;
   });
   app.whenReady().then(() => {
+    configureAgentPermissions();
     configureSession();
     buildMenu();
     configureWelcome();

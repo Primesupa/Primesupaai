@@ -1,0 +1,76 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const { createAgentPermissionService } = require("./agent-permissions");
+
+async function fixture(t, platform = "win32", systemPreferences = {}) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "primesupa-permissions-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const filePath = path.join(dir, "permissions.json");
+  const service = createAgentPermissionService({ platform, systemPreferences, filePath, now: () => 123456 });
+  return { service, filePath };
+}
+
+test("permissions start denied and are never inferred from app installation", async t => {
+  const { service } = await fixture(t);
+  const state = service.status().permissions;
+  for (const key of ["screenRecording", "accessibility", "microphone", "controlMode"]) {
+    assert.equal(state[key].consented, false);
+  }
+  assert.equal(state.screenRecording.ready, false);
+  assert.equal(state.controlMode.ready, false);
+});
+
+test("explicit app consent persists locally and can be revoked", async t => {
+  const { service, filePath } = await fixture(t);
+  assert.equal((await service.grant("screenRecording")).ok, true);
+  assert.equal(service.isGranted("screenRecording"), true);
+  const restored = createAgentPermissionService({ platform: "win32", filePath });
+  assert.equal(restored.isGranted("screenRecording"), true);
+  assert.equal(restored.revoke("screenRecording").ok, true);
+  assert.equal(restored.isGranted("screenRecording"), false);
+});
+
+test("Windows never reports UI Automation as available before its native helper exists", async t => {
+  const { service } = await fixture(t, "win32");
+  assert.equal(service.status().permissions.accessibility.supported, false);
+  assert.equal((await service.grant("accessibility")).error, "native-helper-unavailable");
+  assert.equal((await service.grant("controlMode")).error, "accessibility-required");
+});
+
+test("macOS Accessibility requires the real OS trust state", async t => {
+  let trusted = false;
+  const { service } = await fixture(t, "darwin", {
+    isTrustedAccessibilityClient: prompt => { assert.equal(prompt, true); return trusted; },
+    getMediaAccessStatus: type => type === "microphone" ? "granted" : "not-determined"
+  });
+  assert.equal((await service.grant("accessibility")).error, "os-permission-required");
+  trusted = true;
+  assert.equal((await service.grant("accessibility")).ok, true);
+  assert.equal((await service.grant("controlMode")).ok, true);
+  service.revoke("accessibility");
+  assert.equal(service.isGranted("controlMode"), false);
+});
+
+test("macOS microphone grant must be accepted by the OS", async t => {
+  let asked = 0;
+  const { service } = await fixture(t, "darwin", {
+    askForMediaAccess: async type => { asked++; assert.equal(type, "microphone"); return false; },
+    getMediaAccessStatus: () => "denied"
+  });
+  assert.equal((await service.grant("microphone")).error, "os-permission-denied");
+  assert.equal(asked, 1);
+  assert.equal(service.isGranted("microphone"), false);
+});
+
+test("screen recording consent is explicit and reports the separate macOS OS gate", async t => {
+  const { service } = await fixture(t, "darwin", { getMediaAccessStatus: () => "not-determined" });
+  const result = await service.grant("screenRecording");
+  assert.equal(result.ok, true);
+  assert.equal(result.needsOsPermission, true);
+  assert.equal(service.status().permissions.screenRecording.ready, false);
+});

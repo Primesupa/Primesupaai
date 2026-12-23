@@ -1,15 +1,115 @@
 "use strict";
-const $=id=>document.getElementById(id);
-let expanded=false,mode="guide",active=false;
-function render(){ $("orb").hidden=expanded; $("panel").hidden=!expanded; $("mode").textContent=mode==="guide"?"GUIDE MODE":"CONTROL MODE"; $("mode").setAttribute("aria-pressed",String(mode==="control")); $("state").textContent=active?"SESSION ACTIVE":"READY"; $("hint").textContent=mode==="guide"?"Guide mode · No computer input":"Control mode · Permission required"; $("stop").disabled=!active; }
-$("orb").addEventListener("click",()=>{expanded=true;window.agentBar.expand();render();$("task").focus()});
-$("min").addEventListener("click",()=>{expanded=false;window.agentBar.minimise();render()});
-$("close").addEventListener("click",()=>{active=false;window.agentBar.stop();expanded=false;window.agentBar.minimise();render()});
-$("mode").addEventListener("click",()=>{mode=mode==="guide"?"control":"guide";render()});
-$("stop").addEventListener("click",()=>{active=false;window.agentBar.stop();render()});
-$("send").addEventListener("click",()=>{const task=$("task").value.trim();if(!task)return;window.agentBar.submit({task,mode});$("task").value="";});
-$("task").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("send").click()}});
-window.agentBar.onToggle(()=>{expanded=!expanded;if(expanded)window.agentBar.expand();else window.agentBar.minimise();render()});
-window.agentBar.onState(s=>{active=Boolean(s.active);render()});
-window.agentBar.onEmergencyStop(()=>{active=false;render()});
+const $ = id => document.getElementById(id);
+let expanded = false;
+let mode = "guide";
+let active = false;
+let permissionsOpen = false;
+let permissionState = null;
+
+function render() {
+  $("orb").hidden = expanded;
+  $("panel").hidden = !expanded;
+  $("permissions").hidden = !permissionsOpen;
+  $("access").setAttribute("aria-expanded", String(permissionsOpen));
+  $("mode").textContent = mode === "guide" ? "GUIDE MODE" : "CONTROL MODE";
+  $("mode").setAttribute("aria-pressed", String(mode === "control"));
+  $("state").textContent = active ? "SESSION ACTIVE" : "READY";
+  $("hint").textContent = mode === "guide" ? "Guide mode · No computer input" : "Control mode · Permission gated";
+  $("stop").disabled = !active;
+  $("mode").disabled = mode === "guide" && !(permissionState?.controlMode?.ready);
+}
+
+function renderPermissions() {
+  if (!permissionState) return;
+  const labels = {
+    screenRecording: "SCREEN",
+    accessibility: "ACCESSIBILITY",
+    microphone: "MICROPHONE",
+    controlMode: "CONTROL MODE"
+  };
+  for (const [key, label] of Object.entries(labels)) {
+    const state = permissionState[key];
+    const button = document.querySelector('[data-permission="' + key + '"]');
+    button.disabled = !state.supported && key !== "accessibility";
+    if (key === "accessibility" && !state.supported) button.disabled = true;
+    const value = state.ready ? "ON" : state.consented && state.os !== "granted" && state.os !== "managed-by-app" ? "OS SETUP" : "OFF";
+    button.textContent = label + " · " + value;
+    button.setAttribute("aria-pressed", String(state.consented));
+    button.title = state.ready ? "Revoke " + label.toLowerCase() : "Grant " + label.toLowerCase();
+  }
+  const access = permissionState.accessibility;
+  const control = permissionState.controlMode;
+  $("permission-note").textContent = !access.supported
+    ? "Native Accessibility integration is not available on this platform build yet. Control Mode stays locked."
+    : !access.ready
+      ? "Grant Screen Recording and Accessibility before enabling computer control."
+      : control.ready
+        ? "Permissions are active. You can revoke any permission here or press STOP at any time."
+        : "Accessibility is ready. Grant Control Mode separately before any real input is allowed.";
+  $("mode").disabled = !control.ready;
+}
+
+async function refreshPermissions() {
+  try {
+    const result = await window.agentBar.permissions.status();
+    if (result && result.ok) {
+      permissionState = result.permissions;
+      renderPermissions();
+      render();
+    }
+  } catch { $("permission-note").textContent = "Permission status is temporarily unavailable."; }
+}
+
+$("orb").addEventListener("click", () => { expanded = true; window.agentBar.expand(); render(); $("task").focus(); });
+$("min").addEventListener("click", () => { expanded = false; window.agentBar.minimise(); render(); });
+$("close").addEventListener("click", () => { active = false; window.agentBar.stop(); expanded = false; window.agentBar.minimise(); render(); });
+$("access").addEventListener("click", () => { permissionsOpen = !permissionsOpen; render(); if (permissionsOpen) refreshPermissions(); });
+$("mode").addEventListener("click", () => {
+  if (mode === "guide" && !permissionState?.controlMode?.ready) {
+    permissionsOpen = true;
+    render();
+    refreshPermissions();
+    return;
+  }
+  mode = mode === "guide" ? "control" : "guide";
+  render();
+});
+document.querySelectorAll("[data-permission]").forEach(button => button.addEventListener("click", async () => {
+  const key = button.dataset.permission;
+  const current = permissionState && permissionState[key];
+  if (!current || !current.supported) return;
+  button.disabled = true;
+  try {
+    const result = current.consented
+      ? await window.agentBar.permissions.revoke(key)
+      : await window.agentBar.permissions.grant(key);
+    if (result && result.permissions) permissionState = result.permissions;
+    if (result && result.error) {
+      $("permission-note").textContent = result.error === "native-helper-unavailable"
+        ? "This platform needs its native Accessibility helper before Control Mode can be enabled."
+        : result.error === "accessibility-required"
+          ? "Grant Accessibility first."
+          : result.error === "os-permission-required" || result.needsOsPermission
+            ? "Allow Primesupa in your operating system's privacy settings, then refresh."
+            : "That permission could not be granted. Check your operating system settings.";
+    }
+  } catch { $("permission-note").textContent = "Permission update failed. Please try again."; }
+  finally { await refreshPermissions(); button.disabled = false; }
+}));
+$("stop").addEventListener("click", () => { active = false; window.agentBar.stop(); render(); });
+$("send").addEventListener("click", () => {
+  const task = $("task").value.trim();
+  if (!task) return;
+  if (mode === "control" && !permissionState?.controlMode?.ready) {
+    permissionsOpen = true; render(); refreshPermissions(); return;
+  }
+  window.agentBar.submit({ task, mode });
+  $("task").value = "";
+});
+$("task").addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("send").click(); } });
+window.agentBar.onToggle(() => { expanded = !expanded; if (expanded) window.agentBar.expand(); else window.agentBar.minimise(); render(); });
+window.agentBar.onState(state => { active = Boolean(state.active); render(); });
+window.agentBar.onEmergencyStop(() => { active = false; render(); });
+window.agentBar.permissions.onState(state => { if (state && state.permissions) { permissionState = state.permissions; renderPermissions(); render(); } });
+refreshPermissions();
 render();
