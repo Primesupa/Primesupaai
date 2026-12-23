@@ -156,6 +156,7 @@ test("microphone access works on every platform: macOS asks once, checks without
   const main = fs.readFileSync(path.join(__dirname, "main.js"), "utf8");
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"), "utf8"));
   assert.match(main, /askForMediaAccess\("microphone"\)/);
-  assert.match(main, /mediaTypes: type && type !== "unknown" \? \[type\] : \["audio"\]/);
+  assert.match(main, /const mediaTypes = type && type !== "unknown" \? \[type\] : \["audio"\]/);
+  assert.match(main, /needsMicrophoneConsent = permission === "media"/);
   assert.match(pkg.build.mac.extendInfo.NSMicrophoneUsageDescription, /microphone/i);
 });
