@@ -20,7 +20,7 @@ function render() {
   $("hint").textContent = liveConnected ? "Live vision · selected window only" : mode === "guide" ? "Guide mode · No computer input" : "Control mode · Permission gated";
   $("live-output").hidden = !liveConnected && !$("live-output").textContent;
   $("mic-toggle").disabled = !liveConnected || !micAvailable;
-  $("mic-toggle").textContent = micEnabled ? "MIC ON" : "MIC OFF";
+  $("mic-toggle").textContent = micEnabled ? "MUTE" : "MIC MUTED";
   $("mic-toggle").classList.toggle("is-on", micEnabled);
   $("stop").disabled = !active;
 }

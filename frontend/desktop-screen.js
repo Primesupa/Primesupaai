@@ -87,22 +87,22 @@
     function showMessage(text,onRetry){
       const parts=shell("Share your screen");
       parts.card.append(el(doc,"p","dsc-note",text));
-      const bridge=win.primesupaDesktop;
-      if(agentTaskPending&&win.PrimesupaLiveAgent&&win.PrimesupaLiveBundle&&win.PrimesupaLiveBundle.LiveVisionClient&&bridge&&bridge.screen&&typeof bridge.screen.snapshotLive==="function"){
-        const option=el(doc,"label","dsc-note");
+      const desktopBridge=win.primesupaDesktop;
+      if(agentTaskPending&&win.PrimesupaLiveAgent&&win.PrimesupaLiveBundle&&win.PrimesupaLiveBundle.LiveVisionClient&&desktopBridge&&desktopBridge.screen&&typeof desktopBridge.screen.snapshotLive==="function"){
+        const liveOption=el(doc,"label","dsc-note");
         liveVision=doc.createElement("input");liveVision.type="checkbox";
-        option.append(liveVision,el(doc,"span",""," Start Live Vision · stream this selected screen at about 1 frame/second until you press STOP. Frames are not saved."));
-        parts.card.append(option);
-        if(bridge.agent.permissions&&typeof bridge.agent.permissions.status==="function"){
-          let permissionState=null;try{permissionState=await bridge.agent.permissions.status();}catch{}
+        liveOption.append(liveVision,el(doc,"span",""," Start Live Vision · stream this selected screen at about 1 frame/second until you press STOP. Frames are not saved."));
+        options.append(liveOption);
+        if(desktopBridge.agent.permissions&&typeof desktopBridge.agent.permissions.status==="function"){
+          let permissionState=null;try{permissionState=await desktopBridge.agent.permissions.status();}catch{}
           if(dialog!==parts.overlay)return;
           if(permissionState&&permissionState.permissions&&permissionState.permissions.microphone&&permissionState.permissions.microphone.ready){
             const micOption=el(doc,"label","dsc-note");
             includeMic=doc.createElement("input");includeMic.type="checkbox";
-            micOption.append(includeMic,el(doc,"span",""," Include microphone input (optional). You can mute it with MIC OFF."));
-            parts.card.append(micOption);
+            micOption.append(includeMic,el(doc,"span",""," Include microphone input (optional). You can mute it with MUTE; STOP ends microphone capture."));
+            options.append(micOption);
           }else{
-            parts.card.append(el(doc,"p","dsc-note","To enable voice input, grant MICROPHONE in the floating agent Access panel first."));
+            options.append(el(doc,"p","dsc-note","To enable voice input, grant MICROPHONE in the floating agent Access panel first."));
           }
         }
       }
@@ -160,6 +160,7 @@
       const img=doc.createElement("img");img.src=result.dataUrl;img.alt="Preview of "+source.name;
       frame.append(img);
       const note=el(doc,"p","dsc-note","Only this image is sent, once, to answer your question. It is not saved on this computer. If it shows passwords, banking or other private details, go back and choose a different window.");
+      const options=el(doc,"div","dsc-options");
       let includeControls=null,liveVision=null,includeMic=null;
       const perception=win.primesupaDesktop&&win.primesupaDesktop.agent&&win.primesupaDesktop.agent.perception;
       if(agentTaskPending&&source.kind==="window"&&input&&perception&&typeof perception.status==="function"&&typeof perception.inspect==="function"){
@@ -170,9 +171,9 @@
           const option=el(doc,"label","dsc-note");
           includeControls=doc.createElement("input");includeControls.type="checkbox";
           option.append(includeControls,el(doc,"span",""," Also include accessible control labels for this window (no typed field or password values)."));
-          parts.card.append(option);
+          options.append(option);
         }else if(accessState&&accessState.supported){
-          parts.card.append(el(doc,"p","dsc-note","To include accessible control labels, grant ACCESSIBILITY in the floating agent bar first."));
+          options.append(el(doc,"p","dsc-note","To include accessible control labels, grant ACCESSIBILITY in the floating agent bar first."));
         }
       }
       const actions=el(doc,"div","dsc-actions");
@@ -221,7 +222,7 @@
         }
       });
       actions.append(back,cancel,send);
-      parts.card.append(frame,note,actions);
+      parts.card.append(frame,note,options,actions);
       mount(parts);
       send.focus();
     }
