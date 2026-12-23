@@ -8,11 +8,13 @@ const path = require("node:path");
 const { fileURLToPath } = require("node:url");
 const { Readable, Transform } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
+const { execFile } = require("node:child_process");
 const policy = require("./url-policy");
 const { createScreenService } = require("./screen-capture");
 const { createLocalWorkspace } = require("./local-workspace");
 const { createAgentPermissionService } = require("./agent-permissions");
 const { createAgentOverlay } = require("./agent-overlay");
+const { createWindowsUiaService } = require("./windows-uia");
 
 const APP_URL = policy.resolveAppUrl(process.env.PRIMESUPA_URL);
 const APP_ORIGIN = new URL(APP_URL).origin;
@@ -30,6 +32,7 @@ let welcomeWindow = null;
 let agentBarWindow = null;
 let agentPermissions = null;
 let agentOverlay = null;
+let perceptionService = null;
 let agentMode = "guide";
 let screenService = null;
 let agentActive = false;
@@ -108,16 +111,29 @@ function isAppSender(event) {
   }
 }
 
+function windowsUiaHelperPath() {
+  return app.isPackaged ? path.join(process.resourcesPath, "windows-uia.ps1") : path.join(__dirname, "windows-uia.ps1");
+}
 function configureAgentPermissions() {
   agentPermissions = createAgentPermissionService({
-    platform: process.platform,
-    systemPreferences,
+    platform: process.platform, systemPreferences,
+    accessibilityHelperAvailable: process.platform === "win32" && fs.existsSync(windowsUiaHelperPath()),
     filePath: path.join(app.getPath("userData"), "agent-permissions.json")
   });
 }
 
 function configureScreenShare() {
   screenService = createScreenService({ desktopCapturer, systemPreferences, platform: process.platform });
+  perceptionService = createWindowsUiaService({ platform: process.platform, helperPath: windowsUiaHelperPath(), execFile });
+  ipcMain.handle("agent:perception:status", event => {
+    if (!isAppSender(event)) return { ok: false, error: "denied" };
+    const permissions = agentPermissions.status().permissions;
+    return { ok: true, supported: process.platform === "win32" && permissions.accessibility.supported, ready: process.platform === "win32" && permissions.accessibility.ready };
+  });
+  ipcMain.handle("agent:perception:inspect", (event, windowTitle) => {
+    if (!isAppSender(event) || !agentActive || agentMode !== "guide" || !agentPermissions.isGranted("screenRecording") || !agentPermissions.isGranted("accessibility")) return { ok: false, error: "permission-required" };
+    return perceptionService.inspect(windowTitle);
+  });
   const allowed = event => isAppSender(event) && agentPermissions && agentPermissions.isGranted("screenRecording");
   ipcMain.handle("screen:list", event => allowed(event) ? screenService.list() : { ok: false, error: isAppSender(event) ? "consent-required" : "denied" });
   ipcMain.handle("screen:capture", (event, id) => allowed(event) ? screenService.capture(id) : { ok: false, error: isAppSender(event) ? "consent-required" : "denied" });

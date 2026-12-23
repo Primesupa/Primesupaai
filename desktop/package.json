@@ -1,6 +1,6 @@
 {
   "name": "primesupa-desktop",
-  "version": "1.6.8",
+  "version": "1.6.9",
   "private": true,
   "description": "Primesupa desktop app",
   "author": "Primesupa",
@@ -51,7 +51,8 @@
       "agent-overlay-preload.js",
       "agent-overlay.html",
       "agent-overlay.css",
-      "agent-overlay-renderer.js"
+      "agent-overlay-renderer.js",
+      "windows-uia.js"
     ],
     "publish": [
       {
@@ -124,6 +125,12 @@
         "schemes": [
           "primesupa"
         ]
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "windows-uia.ps1",
+        "to": "windows-uia.ps1"
       }
     ]
   }

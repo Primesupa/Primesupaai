@@ -55,12 +55,13 @@
     const bridge=win&&win.primesupaDesktop&&win.primesupaDesktop.screen;
     if(!doc||!bridge)return;
     const form=doc.getElementById("chatForm"),input=doc.getElementById("message"),menu=doc.getElementById("attachMenu");
-    let skipNext=false,dialog=null,lastFocus=null;
+    let skipNext=false,dialog=null,lastFocus=null,agentTaskPending=false;
 
     function close(){
       if(!dialog)return;
       dialog.remove();dialog=null;
       doc.removeEventListener("keydown",onKey,true);
+      agentTaskPending=false;
       if(lastFocus&&lastFocus.focus)lastFocus.focus();
     }
     function onKey(event){if(event.key==="Escape"){event.stopPropagation();close();}}
@@ -140,20 +141,54 @@
       const img=doc.createElement("img");img.src=result.dataUrl;img.alt="Preview of "+source.name;
       frame.append(img);
       const note=el(doc,"p","dsc-note","Only this image is sent, once, to answer your question. It is not saved on this computer. If it shows passwords, banking or other private details, go back and choose a different window.");
+      let includeControls=null;
+      const perception=win.primesupaDesktop&&win.primesupaDesktop.agent&&win.primesupaDesktop.agent.perception;
+      if(agentTaskPending&&source.kind==="window"&&input&&perception&&typeof perception.status==="function"&&typeof perception.inspect==="function"){
+        let accessState=null;
+        try{accessState=await perception.status();}catch{}
+        if(dialog!==parts.overlay)return;
+        if(accessState&&accessState.ready){
+          const option=el(doc,"label","dsc-note");
+          includeControls=doc.createElement("input");includeControls.type="checkbox";
+          option.append(includeControls,el(doc,"span",""," Also include accessible control labels for this window (no typed field or password values)."));
+          parts.card.append(option);
+        }else if(accessState&&accessState.supported){
+          parts.card.append(el(doc,"p","dsc-note","To include accessible control labels, grant ACCESSIBILITY in the floating agent bar first."));
+        }
+      }
       const actions=el(doc,"div","dsc-actions");
       const back=el(doc,"button","dsc-secondary","Choose again");back.type="button";back.addEventListener("click",()=>pick(afterSend));
       const cancel=el(doc,"button","dsc-secondary","Cancel");cancel.type="button";cancel.addEventListener("click",close);
       const send=el(doc,"button","dsc-primary","Send to Primesupa");send.type="button";
       send.addEventListener("click",async()=>{
         send.disabled=true;
+        const originalText=input?input.value:"";
         try{
+          if(includeControls&&includeControls.checked){
+            send.textContent="Reading controls…";
+            const tree=await perception.inspect(source.name);
+            if(!tree||!tree.ok){
+              note.textContent="The controls could not be read. Uncheck the option to send the screenshot only.";
+              send.textContent="Send to Primesupa";send.disabled=false;return;
+            }
+            const rows=(Array.isArray(tree.elements)?tree.elements:[]).slice(0,60).map(item=>{
+              const label=item.name?" · "+item.name:"";
+              const bounds=item.bounds?" [x "+Math.round(item.bounds.x)+", y "+Math.round(item.bounds.y)+", w "+Math.round(item.bounds.width)+", h "+Math.round(item.bounds.height)+"]":"";
+              return "- "+String(item.controlType||"Control").slice(0,40)+label+bounds;
+            });
+            const context="\n\n[Accessible UI map for the selected window. Control labels only; typed field values and password contents were not collected.]\nApplication: "+String(tree.processName||"unknown").slice(0,80)+"\n"+rows.join("\n");
+            if(input){input.value=(originalText+context).slice(0,9000);input.dispatchEvent(new win.Event("input",{bubbles:true}));}
+          }
           const blob=dataUrlToBlob(win,result.dataUrl);
           const file=new win.File([blob],fileName(new Date()),{type:"image/jpeg"});
           if(typeof win.addPendingFiles!=="function")throw new Error("attach");
           await win.addPendingFiles([file]);
           close();
           if(afterSend)afterSend();else if(input)input.focus();
-        }catch{send.disabled=false;note.textContent="The image couldn't be attached. Please try again.";}
+        }catch{
+          if(input){input.value=originalText;input.dispatchEvent(new win.Event("input",{bubbles:true}));}
+          send.textContent="Send to Primesupa";send.disabled=false;note.textContent="The image or accessibility context couldn't be attached. Please try again.";
+        }
       });
       actions.append(back,cancel,send);
       parts.card.append(frame,note,actions);
@@ -334,6 +369,7 @@
           notice("Control Mode is not available yet. Switch to Guide Mode to continue safely.");
           return;
         }
+        agentTaskPending=true;
         input.value=task;
         input.dispatchEvent(new win.Event("input",{bubbles:true}));
         if(live){form.requestSubmit();return;}

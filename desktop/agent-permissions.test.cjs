@@ -7,11 +7,11 @@ const os = require("node:os");
 const path = require("node:path");
 const { createAgentPermissionService } = require("./agent-permissions");
 
-async function fixture(t, platform = "win32", systemPreferences = {}) {
+async function fixture(t, platform = "win32", systemPreferences = {}, accessibilityHelperAvailable = false) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "primesupa-permissions-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));
   const filePath = path.join(dir, "permissions.json");
-  const service = createAgentPermissionService({ platform, systemPreferences, filePath, now: () => 123456 });
+  const service = createAgentPermissionService({ platform, systemPreferences, filePath, now: () => 123456, accessibilityHelperAvailable });
   return { service, filePath };
 }
 
@@ -35,12 +35,16 @@ test("explicit app consent persists locally and can be revoked", async t => {
   assert.equal(restored.isGranted("screenRecording"), false);
 });
 
-test("Windows never reports UI Automation as available before its native helper exists", async t => {
-  const { service } = await fixture(t, "win32");
-  assert.equal(service.status().permissions.accessibility.supported, false);
-  assert.equal((await service.grant("accessibility")).error, "native-helper-unavailable");
-  assert.equal((await service.grant("controlMode")).ok, true);
-  assert.equal(service.status().permissions.controlMode.ready, false);
+test("Windows Accessibility becomes available only when the packaged UI Automation helper exists", async t => {
+  const missing = await fixture(t, "win32");
+  assert.equal(missing.service.status().permissions.accessibility.supported, false);
+  assert.equal((await missing.service.grant("accessibility")).error, "native-helper-unavailable");
+  const ready = await fixture(t, "win32", {}, true);
+  assert.equal(ready.service.status().permissions.accessibility.supported, true);
+  assert.equal((await ready.service.grant("accessibility")).ok, true);
+  assert.equal(ready.service.status().permissions.accessibility.ready, true);
+  assert.equal((await ready.service.grant("controlMode")).ok, true);
+  assert.equal(ready.service.status().permissions.controlMode.ready, false, "perception does not enable input control");
 });
 
 test("macOS Accessibility requires the real OS trust state", async t => {

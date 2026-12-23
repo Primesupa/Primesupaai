@@ -43,7 +43,7 @@ function renderPermissions() {
       ? "Grant Screen Recording and Accessibility before enabling computer control."
       : control.ready
         ? "Permissions are active. You can revoke any permission here or press STOP at any time."
-        : "Accessibility is ready. Grant Control Mode separately before any real input is allowed.";
+        : "Accessibility is ready for screen understanding. Control Mode remains locked until a native input executor ships.";
 }
 
 async function refreshPermissions() {

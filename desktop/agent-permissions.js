@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const KEYS = Object.freeze(["screenRecording", "accessibility", "microphone", "controlMode"]);
 
-function createAgentPermissionService({ platform, systemPreferences = {}, filePath, now = Date.now, controlExecutorAvailable = false }) {
+function createAgentPermissionService({ platform, systemPreferences = {}, filePath, now = Date.now, controlExecutorAvailable = false, accessibilityHelperAvailable = false }) {
   let records = Object.create(null);
 
   function load() {
@@ -33,7 +33,7 @@ function createAgentPermissionService({ platform, systemPreferences = {}, filePa
 
   function osStatus(key) {
     if (platform !== "darwin") {
-      if (key === "accessibility") return platform === "win32" ? "native-helper-unavailable" : "unsupported";
+      if (key === "accessibility") return platform === "win32" && accessibilityHelperAvailable ? "managed-by-app" : platform === "win32" ? "native-helper-unavailable" : "unsupported";
       return "managed-by-app";
     }
     try {
@@ -47,9 +47,9 @@ function createAgentPermissionService({ platform, systemPreferences = {}, filePa
     const permissions = {};
     for (const key of KEYS) {
       const os = osStatus(key);
-      const supported = key !== "accessibility" || platform === "darwin";
+      const supported = key !== "accessibility" || platform === "darwin" || (platform === "win32" && accessibilityHelperAvailable);
       const consented = isGranted(key);
-      const osReady = key === "accessibility" ? os === "granted"
+      const osReady = key === "accessibility" ? os === "granted" || os === "managed-by-app"
         : (platform !== "darwin" || os === "granted");
       const ready = key === "controlMode"
         ? consented && Boolean(permissions.accessibility?.ready) && Boolean(permissions.screenRecording?.ready) && controlExecutorAvailable
@@ -62,7 +62,12 @@ function createAgentPermissionService({ platform, systemPreferences = {}, filePa
   async function grant(key) {
     if (!KEYS.includes(key)) return { ok: false, error: "unknown-permission" };
     if (key === "accessibility") {
-      if (platform === "win32") return { ok: false, error: "native-helper-unavailable" };
+      if (platform === "win32" && !accessibilityHelperAvailable) return { ok: false, error: "native-helper-unavailable" };
+      if (platform === "win32") {
+        records[key] = { consentedAt: now() };
+        persist();
+        return { ok: true, needsOsPermission: false, permissions: status().permissions };
+      }
       if (platform !== "darwin") return { ok: false, error: "unsupported-platform" };
       let trusted = false;
       try { trusted = Boolean(systemPreferences.isTrustedAccessibilityClient(true)); } catch { /* OS API unavailable */ }

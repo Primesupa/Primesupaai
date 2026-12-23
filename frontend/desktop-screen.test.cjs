@@ -106,3 +106,12 @@ test("floating agent bar routes Guide tasks through the reviewed screen picker a
   assert.match(screen,/open\(\(\)=>\{skipNext=true;form\.requestSubmit\(\);\}\)/);
   assert.match(screen,/agentBridge\.onStop/);
 });
+
+test("Guide screen review offers optional Windows UIA context only with explicit checkbox consent",()=>{
+  const js=read("desktop-screen.js");
+  assert.match(js,/agentTaskPending&&source\.kind==="window"/);
+  assert.match(js,/includeControls\.checked/);
+  assert.match(js,/perception\.inspect\(source\.name\)/);
+  assert.match(js,/typed field values and password contents were not collected/);
+  assert.match(js,/grant ACCESSIBILITY in the floating agent bar/);
+});

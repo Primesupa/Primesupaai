@@ -28,6 +28,10 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
     overlay: Object.freeze({
       show(payload) { return ipcRenderer.invoke("agent:overlay:show", payload); },
       clear() { return ipcRenderer.invoke("agent:overlay:clear"); }
+    }),
+    perception: Object.freeze({
+      status() { return ipcRenderer.invoke("agent:perception:status"); },
+      inspect(windowTitle) { return ipcRenderer.invoke("agent:perception:inspect", String(windowTitle || "")); }
     })
   })
 }));

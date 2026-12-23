@@ -31,7 +31,7 @@ test("package files and build config are complete and secret-free", () => {
   assert.equal(pkg.build.artifactName, "Primesupa-${os}-${arch}.${ext}");
   assert.equal(pkg.build.publish[0].url, "https://primesupa.onrender.com/api/desktop/updates/");
   assert.ok(pkg.build.mac.target.some(target => target.target === "zip"));
-  for (const f of ["main.js", "url-policy.js", "offline.js", "offline.html", "package.json", "update-preload.js", "update-ui.js", "update-window.html"]) {
+  for (const f of ["main.js", "url-policy.js", "offline.js", "offline.html", "package.json", "update-preload.js", "update-ui.js", "update-window.html", "windows-uia.js"]) {
     assert.doesNotMatch(read(f), /(api[_-]?key|secret|token)\s*[:=]\s*["'][^"']{8,}/i, f);
   }
 });
@@ -150,6 +150,7 @@ test("desktop bridge is minimal and every call is checked against the app origin
   const pkg = JSON.parse(read("package.json"));
   assert.ok(pkg.build.files.includes("app-preload.js"));
   assert.ok(pkg.build.files.includes("screen-capture.js"));
+  assert.ok(pkg.build.extraResources.some(resource => resource.from === "windows-uia.ps1" && resource.to === "windows-uia.ps1"));
 });
 
 test("microphone access works on every platform: macOS asks once, checks without a media type stay audio-only, usage text is declared", () => {
