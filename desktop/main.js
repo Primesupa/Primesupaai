@@ -458,7 +458,13 @@ function configureAgentBar() {
     agentActive = true;
     agentMode = payload.mode;
     pendingAgentRequest = { task, mode: payload.mode };
-    agentBarWindow.webContents.send("agent:state", { active: true });
+    // The window picker opens inside the main Primesupa window, so bring it forward; otherwise the task looks like it did nothing.
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+    agentBarWindow.webContents.send("agent:state", { active: true, message: payload.mode === "control" ? "Choose the window to control in the Primesupa app, then confirm to start." : "Choose the window to look at in the Primesupa app, then confirm to start." });
     dispatchPendingAgentRequest();
   });
   globalShortcut.register("CommandOrControl+0", () => {
@@ -682,9 +688,9 @@ function showUpdateWindow() {
     return;
   }
   const win = new BrowserWindow({
-    width: 500, height: 560, minWidth: 420, minHeight: 500, resizable: false, show: false,
+    width: 640, height: 720, minWidth: 560, minHeight: 600, resizable: false, show: false,
     modal: Boolean(mainWindow), parent: mainWindow || undefined, title: "Primesupa Update",
-    backgroundColor: "#0b0b0d", autoHideMenuBar: true,
+    backgroundColor: "#000000", autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "update-preload.js"),
       contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true

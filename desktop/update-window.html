@@ -6,59 +6,62 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'self';">
   <title>Primesupa update</title>
   <style>
-    :root{color-scheme:dark;font-family:Inter,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;--accent:#f6821f;--muted:#a9a6b6;--ink:#f6f5f8}
+    :root{color-scheme:dark;font-family:Inter,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;--accent:#f6821f;--muted:#8d9396;--body:#c0c3c4;--ink:#f4f4f2;--line:#242628}
     *{box-sizing:border-box}
-    body{margin:0;min-height:100vh;padding:26px;color:var(--ink);background:#09090c;overflow:hidden;-webkit-font-smoothing:antialiased}
-    .aurora{position:fixed;inset:0;z-index:0;pointer-events:none}
-    .aurora i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.5;animation:drift 20s ease-in-out infinite alternate}
-    .aurora i:nth-child(1){width:360px;height:360px;left:-100px;top:-120px;background:#5b4bff}
-    .aurora i:nth-child(2){width:320px;height:320px;right:-90px;bottom:-110px;background:#2a8cff;animation-duration:24s}
-    @keyframes drift{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(40px,28px,0) scale(1.1)}}
-    main{position:relative;z-index:1;max-width:520px;margin:0 auto;padding:26px 26px 22px;border-radius:22px;border:1px solid rgba(255,255,255,.14);background:linear-gradient(160deg,rgba(255,255,255,.09),rgba(255,255,255,.025));-webkit-backdrop-filter:blur(24px) saturate(140%);backdrop-filter:blur(24px) saturate(140%);box-shadow:0 24px 70px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.16);animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
-    @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-    .brand{display:flex;align-items:center;gap:12px}
-    .brand img{width:64px;height:64px;margin:-12px -6px -12px -10px;filter:drop-shadow(0 8px 18px rgba(91,75,255,.45))}
-    .brand span{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
-    h1{font-size:25px;line-height:1.15;letter-spacing:-.035em;margin:20px 0 10px;font-weight:700}
-    #version{display:inline-flex;align-items:center;gap:8px;padding:5px 11px;border-radius:99px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#d9d6e4;font-size:12px;font-weight:600}
-    #status{margin:18px 0 4px;font-size:14px;font-weight:600}
-    #message{margin:0 0 6px;color:var(--muted);font-size:12px;line-height:1.5;min-height:0}
+    html,body{height:100%}
+    body{margin:0;color:var(--ink);background:#000;overflow:hidden;-webkit-font-smoothing:antialiased;font-size:13px}
+    .space{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse at 50% 118%,rgba(94,111,132,.2),transparent 46%),radial-gradient(ellipse at 84% 8%,rgba(70,88,112,.12),transparent 38%),#000}
+    .stars{position:absolute;inset:0;background-image:radial-gradient(1px 1px at 8% 14%,rgba(225,232,240,.8) 98%,transparent),radial-gradient(1px 1px at 26% 66%,rgba(225,232,240,.55) 98%,transparent),radial-gradient(1.5px 1.5px at 44% 29%,rgba(225,232,240,.7) 98%,transparent),radial-gradient(1px 1px at 63% 78%,rgba(225,232,240,.5) 98%,transparent),radial-gradient(1px 1px at 82% 18%,rgba(225,232,240,.7) 98%,transparent),radial-gradient(1.5px 1.5px at 94% 55%,rgba(225,232,240,.55) 98%,transparent),radial-gradient(1px 1px at 17% 41%,rgba(225,232,240,.5) 98%,transparent),radial-gradient(1px 1px at 72% 47%,rgba(225,232,240,.45) 98%,transparent);background-size:420px 380px;opacity:.55;animation:twinkle 7s ease-in-out infinite alternate}
+    @keyframes twinkle{from{opacity:.4}to{opacity:.7}}
+    .planet{position:absolute;left:50%;bottom:-430px;width:900px;height:900px;margin-left:-450px;border-radius:50%;border:1px solid rgba(179,195,212,.2);background:radial-gradient(ellipse at 50% 0%,rgba(120,143,168,.2),rgba(20,26,34,.9) 38%,#000 70%);box-shadow:0 -14px 80px rgba(104,128,153,.18),inset 0 18px 60px rgba(116,137,158,.1)}
+    .shell{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;padding:22px 24px 18px}
+    .brand{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:11px;font-weight:650;letter-spacing:.16em;text-transform:uppercase}
+    .brand img{width:30px;height:30px}
+    .head{margin:16px 0 14px}
+    .eyebrow{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+    #version{display:inline-flex;align-items:center;padding:3px 9px;border:1px solid rgba(246,130,31,.55);border-radius:4px;color:#ffb67a;background:rgba(246,130,31,.1);font-size:11px;font-weight:650;letter-spacing:.03em}
+    #status{color:var(--muted);font-size:12px}
+    h1{margin:0;font-size:26px;line-height:1.15;letter-spacing:-.03em;font-weight:650}
+    #message{margin:8px 0 0;color:#ff9f8f;font-size:12px;line-height:1.5}
     #message:empty{display:none}
-    .notes{border:1px solid rgba(255,255,255,.1);border-radius:16px;background:rgba(0,0,0,.22);padding:14px 16px;margin-top:14px}
-    .notes h2{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 9px;font-weight:700}
-    #notes{font-size:13px;line-height:1.55;max-height:180px;overflow:auto;color:#e8e6ee}
-    #notes ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
-    #notes li{position:relative;padding-left:16px}
-    #notes li:before{content:"";position:absolute;left:0;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--accent)}
-    #notes p{margin:0 0 6px;color:var(--muted);font-size:12px;font-weight:650}
-    .progress{height:8px;border-radius:20px;background:rgba(255,255,255,.1);overflow:hidden;margin:16px 0 6px}
-    #progressFill{height:100%;width:0;border-radius:20px;background:linear-gradient(90deg,#6c5cff,#9d92ff,#6c5cff);background-size:200% 100%;animation:flow 1.6s linear infinite;transition:width .25s ease}
-    @keyframes flow{to{background-position:-200% 0}}
+    .notes{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:6px;background:rgba(8,9,9,.78);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:18px 20px;scrollbar-width:thin;scrollbar-color:#34383b transparent}
+    #notes .lead{margin:0 0 4px;font-size:15px;font-weight:600;color:var(--ink)}
+    #notes .intro{margin:0 0 16px;color:var(--body);font-size:13px;line-height:1.65}
+    #notes section{margin-top:18px}
+    #notes section:first-of-type{margin-top:6px}
+    .tag{display:inline-block;margin:0 0 10px;padding:3px 8px;border-radius:3px;font-size:10px;font-weight:750;letter-spacing:.14em;text-transform:uppercase;background:#242628;color:#c9cdcf}
+    .tag.new{background:var(--accent);color:#1a0e03}
+    .tag.improved{background:#2c3a4a;color:#b9d4f2}
+    .tag.fixed{background:#2a3a2c;color:#b9e2bd}
+    #notes ul{list-style:none;margin:0;padding:0;display:grid;gap:11px}
+    #notes li{padding-left:14px;border-left:2px solid #34383b;line-height:1.6;color:var(--body)}
+    #notes li strong{display:block;color:var(--ink);font-weight:620;font-size:13px}
+    #notes li span{font-size:12.5px}
+    .progress{height:4px;border-radius:2px;background:#1a1c1d;overflow:hidden;margin:14px 0 6px}
+    #progressFill{height:100%;width:0;background:var(--accent);transition:width .25s ease}
     #progressLabel{font-size:11px;color:var(--muted);text-align:right}
-    footer{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
-    button{font:inherit;font-size:13px;font-weight:650;border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:11px 18px;color:#ecebf2;background:rgba(255,255,255,.07);cursor:pointer;transition:transform .15s,background .15s,filter .15s}
-    button:hover:not(:disabled){background:rgba(255,255,255,.12);transform:translateY(-1px)}
-    button.primary{border-color:transparent;color:#1a0e03;background:linear-gradient(180deg,#ff9a45,var(--accent));box-shadow:0 8px 22px rgba(246,130,31,.3),inset 0 1px 0 rgba(255,255,255,.4)}
-    button.primary:hover:not(:disabled){background:linear-gradient(180deg,#ffa55a,#ff8a2b);filter:brightness(1.04)}
-    button:disabled{opacity:.6;cursor:default}
-    button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+    footer{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
+    button{font:inherit;font-size:13px;font-weight:620;border:1px solid #34383b;border-radius:5px;padding:9px 18px;color:#ecebf2;background:rgba(255,255,255,.05);cursor:pointer;transition:background .15s,border-color .15s}
+    button:hover:not(:disabled){background:rgba(255,255,255,.1);border-color:#4a4f53}
+    button.primary{border-color:transparent;color:#1a0e03;background:var(--accent)}
+    button.primary:hover:not(:disabled){background:#ff913a}
+    button:disabled{opacity:.55;cursor:default}
+    button:focus-visible{outline:2px solid #fff;outline-offset:2px}
     [hidden]{display:none!important}
-    @media (prefers-reduced-motion:reduce){.aurora i,main,#progressFill{animation:none}}
+    @media (prefers-reduced-motion:reduce){.stars{animation:none}}
   </style>
   <script src="update-ui.js" defer></script>
 </head>
 <body>
-  <div class="aurora" aria-hidden="true"><i></i><i></i></div>
-  <main>
+  <div class="space" aria-hidden="true"><div class="stars"></div><div class="planet"></div></div>
+  <div class="shell">
     <div class="brand"><img src="welcome-mark.svg" alt=""><span>Primesupa · Desktop</span></div>
-    <h1 id="heading">A new version is available</h1>
-    <div id="version">Preparing update details…</div>
-    <div id="status" role="status" aria-live="polite">Checking release information…</div>
-    <p id="message"></p>
-    <section class="notes" aria-labelledby="notesHeading">
-      <h2 id="notesHeading">What's new</h2>
-      <div id="notes">Release notes will appear here.</div>
-    </section>
+    <div class="head">
+      <div class="eyebrow"><span id="version">Preparing…</span><span id="status" role="status" aria-live="polite">Checking release information…</span></div>
+      <h1 id="heading">What's new</h1>
+      <p id="message"></p>
+    </div>
+    <section class="notes" aria-label="What's new"><div id="notes">Release notes will appear here.</div></section>
     <div id="progressArea" hidden>
       <div class="progress"><div id="progressFill"></div></div>
       <div id="progressLabel">0%</div>
@@ -67,6 +70,6 @@
       <button id="laterButton" type="button">Later</button>
       <button id="primaryButton" class="primary" type="button">Update now</button>
     </footer>
-  </main>
+  </div>
 </body>
 </html>

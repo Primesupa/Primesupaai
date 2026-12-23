@@ -19,32 +19,53 @@
     return;
   }
 
-  // Turns release-note text into a short bullet list using DOM text nodes only (never markup).
+  // Turns release-note text into headline, intro and tagged sections (New / Improved / Fixed).
+  // Only DOM text nodes are used, never markup, so release text cannot inject anything.
+  function parseInline(text) {
+    const clean = String(text || "").replace(/https?:\/\/\S+/g, "").replace(/\s+by @\S+.*$/i, "").trim();
+    const match = clean.match(/^\*\*(.+?)\*\*\s*(?:[—–-]\s*)?(.*)$/);
+    return match ? { title: match[1].trim(), body: match[2].trim() } : { title: "", body: clean.replace(/\*\*/g, "") };
+  }
   function renderNotes(container, text) {
     container.replaceChildren();
     const lines = String(text || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-    const items = [];
+    let lead = "", intro = [], current = null;
+    const sections = [];
     for (const raw of lines) {
-      if (/^\*\*?full changelog/i.test(raw) || /^full changelog/i.test(raw)) continue;
-      if (/^#{1,6}\s/.test(raw)) {
-        const heading = raw.replace(/^#{1,6}\s+/, "").replace(/\*\*/g, "");
-        if (/^what'?s changed$/i.test(heading)) continue;
-        const label = document.createElement("p");
-        label.textContent = heading;
-        container.appendChild(label);
+      if (/^\**full changelog/i.test(raw)) continue;
+      const h2 = raw.match(/^##\s+(.*)$/), h3 = raw.match(/^#{3,6}\s+(.*)$/);
+      if (h2 && !h3) {
+        const title = h2[1].replace(/\*\*/g, "").trim();
+        if (/^what'?s changed$/i.test(title)) { current = { name: "Changes", items: [] }; sections.push(current); } else if (!lead) lead = title;
         continue;
       }
-      const cleaned = raw.replace(/^[-*•]\s+/, "").replace(/\*\*/g, "").replace(/\s+by @\S+.*$/i, "").replace(/https?:\/\/\S+/g, "").trim();
-      if (cleaned) items.push(cleaned);
+      if (h3) { current = { name: h3[1].replace(/\*\*/g, "").trim(), items: [] }; sections.push(current); continue; }
+      const bullet = raw.match(/^[-*•]\s+(.*)$/);
+      if (bullet) {
+        if (!current) { current = { name: "Changes", items: [] }; sections.push(current); }
+        current.items.push(parseInline(bullet[1]));
+      } else if (!current) intro.push(raw.replace(/\*\*/g, ""));
     }
-    if (!items.length) { container.textContent = "Improvements and maintenance updates."; return; }
-    const list = document.createElement("ul");
-    for (const item of items.slice(0, 12)) {
-      const li = document.createElement("li");
-      li.textContent = item;
-      list.appendChild(li);
+    const filled = sections.filter(section => section.items.length);
+    if (!filled.length && !lead && !intro.length) { container.textContent = "Improvements and maintenance updates."; return; }
+    if (lead) { const p = document.createElement("p"); p.className = "lead"; p.textContent = lead; container.appendChild(p); }
+    if (intro.length) { const p = document.createElement("p"); p.className = "intro"; p.textContent = intro.join(" "); container.appendChild(p); }
+    for (const section of filled) {
+      const box = document.createElement("section");
+      const tag = document.createElement("span");
+      const kind = /^new/i.test(section.name) ? "new" : /^improv/i.test(section.name) ? "improved" : /^fix/i.test(section.name) ? "fixed" : "";
+      tag.className = "tag" + (kind ? " " + kind : "");
+      tag.textContent = section.name;
+      const list = document.createElement("ul");
+      for (const item of section.items.slice(0, 14)) {
+        const li = document.createElement("li");
+        if (item.title) { const strong = document.createElement("strong"); strong.textContent = item.title; li.appendChild(strong); }
+        if (item.body) { const span = document.createElement("span"); span.textContent = item.body; li.appendChild(span); }
+        list.appendChild(li);
+      }
+      box.append(tag, list);
+      container.appendChild(box);
     }
-    container.appendChild(list);
   }
 
   function render(state) {

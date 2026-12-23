@@ -25,7 +25,7 @@ test("package files and build config are complete and secret-free", () => {
   assert.ok(fs.statSync(path.join(__dirname, "build", "icon.png")).size > 1000);
   assert.equal(pkg.dependencies["electron-updater"], "6.8.11");
   // electron-builder rejects unknown top-level options and the whole release build fails.
-  const allowedBuildKeys = ["appId", "productName", "copyright", "directories", "files", "publish", "artifactName", "win", "nsis", "mac", "dmg", "linux", "protocols", "asar", "extraMetadata", "extraResources", "afterPack", "compression"];
+  const allowedBuildKeys = ["releaseInfo", "appId", "productName", "copyright", "directories", "files", "publish", "artifactName", "win", "nsis", "mac", "dmg", "linux", "protocols", "asar", "extraMetadata", "extraResources", "afterPack", "compression"];
   for (const key of Object.keys(pkg.build)) assert.ok(allowedBuildKeys.includes(key), "unsupported electron-builder option: " + key);
   assert.equal(pkg.build.publish[0].provider, "generic");
   assert.equal(pkg.build.artifactName, "Primesupa-${os}-${arch}.${ext}");
@@ -246,4 +246,16 @@ test("agent bar stays on screen and uses Ctrl+0", () => {
   assert.match(main, /getDisplayMatching/);
   assert.doesNotMatch(main, /agentBarWindow\.setSize\(/);
   assert.match(main, /globalShortcut\.register\("CommandOrControl\+0"/);
+});
+
+test("every release ships readable What's new notes in the updater feed", () => {
+  const pkg = JSON.parse(read("package.json"));
+  assert.equal(pkg.build.releaseInfo.releaseNotesFile, "release-notes.md");
+  const notes = fs.readFileSync(path.join(__dirname, "build", "release-notes.md"), "utf8");
+  assert.match(notes, /^## .+/m);
+  assert.match(notes, /^### New/m);
+  assert.match(notes, /^- \*\*.+\*\* — .+/m);
+  // The update window renders sections as tagged groups and must keep using text nodes only.
+  assert.match(read("update-ui.js"), /className = "tag"/);
+  assert.match(read("update-window.html"), /class="planet"/);
 });

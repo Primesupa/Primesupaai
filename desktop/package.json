@@ -1,6 +1,6 @@
 {
   "name": "primesupa-desktop",
-  "version": "1.8.31",
+  "version": "1.8.32",
   "private": true,
   "description": "Primesupa desktop app",
   "author": "Primesupa",
@@ -132,6 +132,9 @@
         "from": "windows-uia.ps1",
         "to": "windows-uia.ps1"
       }
-    ]
+    ],
+    "releaseInfo": {
+      "releaseNotesFile": "release-notes.md"
+    }
   }
 }

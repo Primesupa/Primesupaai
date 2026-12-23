@@ -10,13 +10,14 @@ let permissionsOpen = false;
 let permissionState = null;
 let pendingConfirmation = null;
 let actionLog = [];
+let statusNote = "";
 
 function renderActionLog() {
   const section = $("action-log"), list = $("action-log-list");
   list.replaceChildren();
   for (const entry of actionLog) {
     const item = document.createElement("li");
-    const status = entry.ok ? "DONE" : entry.error === "cancelled" ? "CANCELLED" : "BLOCKED";
+    const status = entry.ok ? "Done" : entry.error === "cancelled" ? "Cancelled" : "Blocked";
     item.textContent = status + " · " + entry.actionType + " · " + entry.target + (entry.error && entry.error !== "cancelled" ? " · " + entry.error : "");
     list.append(item);
   }
@@ -28,13 +29,13 @@ function render() {
   $("permissions").hidden = !permissionsOpen;
   $("control-confirm").hidden = !pendingConfirmation;
   $("access").setAttribute("aria-expanded", String(permissionsOpen));
-  $("mode").textContent = mode === "guide" ? "GUIDE MODE" : "CONTROL MODE";
+  $("mode").textContent = mode === "guide" ? "Guide mode" : "Control mode";
   $("mode").setAttribute("aria-pressed", String(mode === "control"));
-  $("state").textContent = liveConnected ? "LIVE · 1 FPS" : active ? "SESSION ACTIVE" : "READY";
-  $("hint").textContent = liveConnected ? (mode === "control" ? "Control mode · Move mouse or STOP to take over" : "Live vision · selected window only") : mode === "guide" ? "Guide mode · No computer input" : "Control mode · Permission gated";
+  $("state").textContent = liveConnected ? "Live · 1 fps" : active ? "Session active" : "Ready";
+  $("hint").textContent = statusNote ? statusNote : liveConnected ? (mode === "control" ? "Control mode · Move mouse or Stop to take over" : "Live vision · selected window only") : mode === "guide" ? "Guide mode · No computer input" : "Control mode · Permission gated";
   $("live-output").hidden = !liveConnected && !$("live-output").textContent;
   $("mic-toggle").disabled = !liveConnected || !micAvailable;
-  $("mic-toggle").textContent = micEnabled ? "MUTE" : "MIC MUTED";
+  $("mic-toggle").textContent = micEnabled ? "Mute" : "Mic muted";
   $("mic-toggle").classList.toggle("is-on", micEnabled);
   $("stop").disabled = !active;
   if (expanded) requestAnimationFrame(() => window.agentBar.resize($("panel").offsetHeight + 4));
@@ -43,16 +44,16 @@ function render() {
 function renderPermissions() {
   if (!permissionState) return;
   const labels = {
-    screenRecording: "SCREEN",
-    accessibility: "ACCESSIBILITY",
-    microphone: "MICROPHONE",
-    controlMode: "CONTROL MODE"
+    screenRecording: "Screen",
+    accessibility: "Accessibility",
+    microphone: "Microphone",
+    controlMode: "Control mode"
   };
   for (const [key, label] of Object.entries(labels)) {
     const state = permissionState[key];
     const button = document.querySelector('[data-permission="' + key + '"]');
     button.disabled = !state.supported || (key === "controlMode" && !permissionState.accessibility.ready);
-    const value = state.ready ? "ON" : key === "controlMode" && state.consented ? "NOT READY" : state.consented && state.os !== "granted" && state.os !== "managed-by-app" ? "OS SETUP" : "OFF";
+    const value = state.ready ? "On" : key === "controlMode" && state.consented ? "Not ready" : state.consented && state.os !== "granted" && state.os !== "managed-by-app" ? "Needs OS setup" : "Off";
     button.textContent = label + " · " + value;
     button.setAttribute("aria-pressed", String(state.consented));
     button.title = state.ready ? "Revoke " + label.toLowerCase() : "Grant " + label.toLowerCase();
@@ -138,8 +139,8 @@ $("send").addEventListener("click", () => {
 });
 $("task").addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("send").click(); } });
 window.agentBar.onToggle(() => { expanded = !expanded; if (expanded) window.agentBar.expand(); else window.agentBar.minimise(); render(); });
-window.agentBar.onState(state => { active = Boolean(state.active); if (!active) { liveConnected = false; micAvailable = false; micEnabled = false; $("live-output").textContent = ""; } render(); });
-window.agentBar.onLiveState(connected => { liveConnected = Boolean(connected); render(); });
+window.agentBar.onState(state => { statusNote = state && typeof state.message === "string" ? state.message.slice(0, 140) : ""; active = Boolean(state.active); if (!active) { liveConnected = false; micAvailable = false; micEnabled = false; $("live-output").textContent = ""; } render(); });
+window.agentBar.onLiveState(connected => { liveConnected = Boolean(connected); if (liveConnected) statusNote = ""; render(); });
 window.agentBar.onLiveMessage(message => { $("live-output").textContent = String(message || "").slice(0, 3000); render(); });
 window.agentBar.onMicState(state => { micAvailable = Boolean(state.available); micEnabled = Boolean(state.enabled); render(); });
 $("mic-toggle").addEventListener("click", () => window.agentBar.toggleMic());

@@ -3,7 +3,7 @@ const test=require("node:test"),assert=require("node:assert/strict"),fs=require(
 const read=f=>fs.readFileSync(path.join(__dirname,f),"utf8");
 test("agent bar is a compact local-only interface with distinct Guide and Control modes",()=>{
  const html=read("agent-bar.html"),js=read("agent-bar.js"),css=read("agent-bar.css"),preload=read("agent-bar-preload.js");
- assert.match(html,/GUIDE MODE|agent-bar.js/);assert.match(html,/data-permission="screenRecording"/);assert.match(html,/id="permissions"/);assert.match(js,/mode = mode === "guide" \? "control" : "guide"/);
+ assert.match(html,/Guide mode|agent-bar.js/);assert.match(html,/data-permission="screenRecording"/);assert.match(html,/id="permissions"/);assert.match(js,/mode = mode === "guide" \? "control" : "guide"/);
  assert.match(js,/window\.agentBar\.stop/);assert.match(js,/controlMode/);assert.match(js,/permissions\.grant/);assert.match(js,/onEmergencyStop/);assert.match(css,/backdrop-filter/);
  assert.match(html,/Content-Security-Policy/);assert.doesNotMatch(html,/https?:\/\//);
  assert.match(preload,/contextBridge\.exposeInMainWorld/);assert.doesNotMatch(preload,/child_process|node:fs|shell\./);
@@ -14,7 +14,7 @@ test("floating bar renders live session state and model captions through narrow 
  const js=read("agent-bar.js");
  const preload=read("agent-bar-preload.js");
  assert.match(html,/id="live-output"/);
- assert.match(js,/LIVE · 1 FPS/);
+ assert.match(js,/Live · 1 fps/);
  assert.match(js,/onLiveMessage/);
  assert.match(preload,/agent:live:message/);
  assert.match(preload,/agent:live:state/);
@@ -23,8 +23,8 @@ test("floating bar renders live session state and model captions through narrow 
 test("floating bar exposes a visible, permission-gated microphone toggle",()=>{
  const html=read("agent-bar.html"),js=read("agent-bar.js"),preload=read("agent-bar-preload.js");
  assert.match(html,/id="mic-toggle"/);
- assert.match(js,/MIC MUTED/);
- assert.match(js,/MUTE/);
+ assert.match(js,/Mic muted/);
+ assert.match(js,/Mute/);
  assert.match(js,/micAvailable/);
  assert.match(preload,/agent:mic-toggle/);
  assert.match(preload,/agent:mic-state/);
@@ -37,7 +37,7 @@ test("floating agent exposes a per-action Control Mode confirmation and cancella
  assert.match(html,/id="control-cancel"/);
  assert.match(js,/onControlConfirmation/);
  assert.match(js,/Stop the current session before changing modes/);
- assert.match(js,/Move mouse or STOP to take over/);
+ assert.match(js,/Move mouse or Stop to take over/);
  assert.match(js,/decideControl\(pendingConfirmation\.id,true\)/);
  assert.match(js,/decideControl\(pendingConfirmation\.id,false\)/);
  assert.match(preload,/agent:control:decision/);
