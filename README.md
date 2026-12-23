@@ -94,7 +94,7 @@ The desktop app opens the same workspace in its own native window for **Windows*
 - **Frameless glass window** with theme-aware window controls and a first-launch welcome screen.
 - **Sign in through your normal browser**, in the same layout as the website, with one-click Google, GitHub and Discord options. A short-lived, single-use code hands the session back to the app (PKCE-style); the app never sees your provider password.
 - **Live Vision:** explicitly choose a screen or window and confirm before starting a live session. The selected source is streamed at about one frame per second while the session is active; stop the session to end capture.
-- **Floating computer-use agent:** press **Ctrl + /** to show the compact always-on-top assistant. Send a task by text or optional voice, then choose Guide or Control Mode.
+- **Floating computer-use agent:** press **Ctrl + 0** to show the compact always-on-top assistant. Send a task by text or optional voice, then choose Guide or Control Mode.
 - **Guide Mode:** the model can draw temporary circles, arrows and labels on a transparent click-through overlay. It never clicks or types for you.
 - **Control Mode (Windows):** with separate screen, Accessibility and Control Mode consent, the agent can inspect Windows UI Automation controls in the selected window, open an allowlisted app/browser, fill ordinary fields, scroll, toggle/select controls and press a restricted single key. Clicks, state changes, key presses, app launches and local file writes require a one-time approval. Password-like fields and arbitrary key combinations are blocked.
 - **Emergency stop:** press STOP or Escape, or move the mouse to take control. Control Mode is currently Windows-only; on macOS and Linux, use Guide Mode.

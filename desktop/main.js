@@ -131,6 +131,20 @@ function isAppSender(event) {
   }
 }
 
+// Resize the bar but keep it fully visible: it grows leftwards/upwards from the edge instead of running off the screen.
+function resizeAgentBar(width, height, keepRightEdge) {
+  const win = agentBarWindow;
+  if (!win || win.isDestroyed()) return;
+  const before = win.getBounds();
+  const area = screen.getDisplayMatching(before).workArea;
+  let x = keepRightEdge ? before.x + before.width - width : before.x;
+  let y = before.y;
+  x = Math.max(area.x + 8, Math.min(x, area.x + area.width - width - 8));
+  y = Math.max(area.y + 8, Math.min(y, area.y + area.height - height - 8));
+  win.setResizable(true);
+  win.setBounds({ x: Math.round(x), y: Math.round(y), width, height });
+  win.setResizable(false);
+}
 function isAgentBarSender(event) {
   return Boolean(agentBarWindow) && !agentBarWindow.isDestroyed() && event.sender === agentBarWindow.webContents;
 }
@@ -317,7 +331,7 @@ function configureAgentBar() {
   });
   ipcMain.on("agent:expand", event => {
     if (!agentBarWindow || event.sender !== agentBarWindow.webContents) return;
-    agentBarWindow.setResizable(true); agentBarWindow.setSize(420, 238); agentBarWindow.setResizable(false);
+    resizeAgentBar(420, 238, true);
     agentBarWindow.show(); agentBarWindow.focus();
   });
   ipcMain.on("agent:resize", (event, height) => {
@@ -328,11 +342,11 @@ function configureAgentBar() {
     if (w < 200) return; // collapsed pill
     const next = Math.min(640, h);
     if (next === current) return;
-    agentBarWindow.setResizable(true); agentBarWindow.setSize(420, next); agentBarWindow.setResizable(false);
+    resizeAgentBar(420, next, true);
   });
   ipcMain.on("agent:minimise", event => {
     if (!agentBarWindow || event.sender !== agentBarWindow.webContents) return;
-    agentBarWindow.setResizable(true); agentBarWindow.setSize(62, 62); agentBarWindow.setResizable(false);
+    resizeAgentBar(62, 62, true);
     agentBarWindow.showInactive();
   });
   ipcMain.on("agent:ready", event => {
@@ -447,7 +461,7 @@ function configureAgentBar() {
     agentBarWindow.webContents.send("agent:state", { active: true });
     dispatchPendingAgentRequest();
   });
-  globalShortcut.register("CommandOrControl+/", () => {
+  globalShortcut.register("CommandOrControl+0", () => {
     if (!agentBarWindow || agentBarWindow.isDestroyed()) return;
     agentBarWindow.webContents.send("agent:toggle"); agentBarWindow.show();
   });

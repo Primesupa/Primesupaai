@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.11.59 — 2026-12-24
+
+- Desktop agent: the floating bar no longer opens partly off the right edge of the screen; it grows leftwards and stays fully visible.
+- Desktop agent: the shortcut to show or hide the bar is now **Ctrl + 0**.
+
 ## 1.11.58 — 2026-12-23
 
 - Desktop agent workspace: folder containment is checked with a case-insensitive relative path, so Windows drive-letter and short-name differences cannot cause false "invalid path" errors.

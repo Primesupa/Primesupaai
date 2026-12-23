@@ -211,7 +211,7 @@ test("all desktop emergency stop paths terminate a running native UI Automation 
  assert.match(uia,/child\.kill\(\)/);
  assert.match(uia,/return Object\.freeze\(\{inspect,execute,validateAction,stop\}\)/);
  assert.match(main,/perceptionService && typeof perceptionService\.stop === "function"/);
- const stop=main.slice(main.indexOf('ipcMain.on("agent:stop"'),main.indexOf('globalShortcut.register("CommandOrControl+/")'));
+ const stop=main.slice(main.indexOf('ipcMain.on("agent:stop"'),main.indexOf('globalShortcut.register("CommandOrControl+0")'));
  assert.match(stop,/agentOverlay\.clear\(\)/);
  assert.match(stop,/perceptionService\.stop\(\)/);
 });
@@ -238,4 +238,12 @@ test("page security policy lets the live session reach the model service", () =>
   const server = fs.readFileSync(path.join(__dirname, "..", "backend", "src", "main", "java", "studio", "uml", "ChatServer.java"), "utf8");
   const csp = server.match(/connect-src[^"]*/)[0];
   assert.match(csp, /https:\/\/generativelanguage\.googleapis\.com/);
+});
+
+test("agent bar stays on screen and uses Ctrl+0", () => {
+  const main = read("main.js");
+  assert.match(main, /function resizeAgentBar\(/);
+  assert.match(main, /getDisplayMatching/);
+  assert.doesNotMatch(main, /agentBarWindow\.setSize\(/);
+  assert.match(main, /globalShortcut\.register\("CommandOrControl\+0"/);
 });

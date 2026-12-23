@@ -4,7 +4,7 @@ The desktop agent is a permission-gated assistant that lives in a compact, alway
 
 ## Start and stop
 
-- Press **Ctrl + /** to show or hide the floating bar.
+- Press **Ctrl + 0** to show or hide the floating bar.
 - Enter a task by text or use the optional microphone.
 - Choose **Guide** or **Control** before starting a session.
 - Select the exact screen or application window and confirm the preview before streaming.
