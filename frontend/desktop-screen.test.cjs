@@ -102,7 +102,9 @@ test("floating agent bar routes Guide tasks through the reviewed screen picker a
   assert.match(main,/payload\.mode === "control"/);
   assert.match(main,/agentActive = true/);
   assert.match(screen,/agentBridge\.onRequest/);
-  assert.match(screen,/payload\.mode!=="guide"/);
+  assert.match(screen,/!\["guide","control"\]\.includes\(payload\.mode\)/);
+  assert.match(screen,/agentTaskMode=payload\.mode/);
+  assert.match(screen,/mode:agentTaskMode/);
   assert.match(screen,/open\(\(\)=>\{skipNext=true;form\.requestSubmit\(\);\}\)/);
   assert.match(screen,/agentBridge\.onStop/);
 });
