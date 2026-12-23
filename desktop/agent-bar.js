@@ -107,7 +107,7 @@ document.querySelectorAll("[data-permission]").forEach(button => button.addEvent
 $("stop").addEventListener("click", () => { active = false; if(pendingConfirmation)window.agentBar.decideControl(pendingConfirmation.id,false); pendingConfirmation=null; window.agentBar.stop(); render(); });
 $("control-cancel").addEventListener("click",()=>{if(pendingConfirmation)window.agentBar.decideControl(pendingConfirmation.id,false);pendingConfirmation=null;render();});
 $("control-allow").addEventListener("click",()=>{if(pendingConfirmation)window.agentBar.decideControl(pendingConfirmation.id,true);pendingConfirmation=null;render();});
-window.agentBar.onControlConfirmation(payload=>{if(!payload||typeof payload.id!=="string")return;pendingConfirmation=payload;expanded=true;window.agentBar.expand();$("control-confirm-note").textContent="Allow Primesupa to "+String(payload.action||"interact with")+" “"+String(payload.target||"selected control").slice(0,100)+"” in the selected window? This approval applies to this action only.";render();$("control-allow").focus();});
+window.agentBar.onControlConfirmation(payload=>{if(!payload||typeof payload.id!=="string")return;pendingConfirmation=payload;expanded=true;window.agentBar.expand();$("control-confirm-note").textContent="Allow Primesupa to "+String(payload.action||"interact with")+" “"+String(payload.target||"selected control").slice(0,100)+"”? This approval applies to this action only.";render();$("control-allow").focus();});
 $("send").addEventListener("click", () => {
   const task = $("task").value.trim();
   if (!task) return;

@@ -215,6 +215,38 @@ function configureAgentBar() {
   ipcMain.handle("agent:workspace:read", (event, relativePath) => isAgentBarSender(event) ? workspace.read(relativePath) : { ok: false, error: "denied" });
   ipcMain.handle("agent:workspace:write", (event, relativePath, content) => isAgentBarSender(event) ? workspace.write(relativePath, content) : { ok: false, error: "denied" });
   ipcMain.handle("agent:workspace:search", (event, query) => isAgentBarSender(event) ? workspace.search(query) : { ok: false, error: "denied" });
+  const agentWorkspaceAllowed = event => {
+    if (!isAppSender(event) || !agentActive || agentMode !== "control" || !agentLiveConnected) return false;
+    try { return Boolean(agentPermissions.status().permissions.controlMode.ready); } catch { return false; }
+  };
+  ipcMain.handle("agent:workspace:agent-list", async event => {
+    if (!agentWorkspaceAllowed(event)) return { ok: false, error: "permission-required" };
+    try { return await workspace.list(); } catch { return { ok: false, error: "workspace-unavailable" }; }
+  });
+  ipcMain.handle("agent:workspace:agent-read", async (event, relativePath) => {
+    if (!agentWorkspaceAllowed(event)) return { ok: false, error: "permission-required" };
+    if (typeof relativePath !== "string" || relativePath.length > 200) return { ok: false, error: "invalid-path" };
+    try { return await workspace.read(relativePath); } catch { return { ok: false, error: "file-not-readable" }; }
+  });
+  ipcMain.handle("agent:workspace:agent-search", async (event, query) => {
+    if (!agentWorkspaceAllowed(event)) return { ok: false, error: "permission-required" };
+    if (typeof query !== "string" || query.length > 200) return { ok: false, error: "invalid-query" };
+    try { return await workspace.search(query); } catch { return { ok: false, error: "workspace-search-failed" }; }
+  });
+  ipcMain.handle("agent:workspace:agent-write", async (event, relativePath, content) => {
+    if (!agentWorkspaceAllowed(event)) return { ok: false, error: "permission-required" };
+    if (typeof relativePath !== "string" || relativePath.length > 200 || typeof content !== "string" || Buffer.byteLength(content, "utf8") > 262144) return { ok: false, error: "invalid-file" };
+    if (!agentBarWindow || agentBarWindow.isDestroyed()) return { ok: false, error: "confirmation-unavailable" };
+    const id = crypto.randomUUID();
+    const decision = new Promise(resolve => {
+      const timer = setTimeout(() => { pendingControlConfirmations.delete(id); resolve(false); }, 30000);
+      pendingControlConfirmations.set(id, { resolve, timer });
+    });
+    agentBarWindow.webContents.send("agent:control:confirmation", { id, action: "write file", target: relativePath });
+    const approved = await decision;
+    if (!approved || !agentWorkspaceAllowed(event)) return { ok: false, error: "cancelled" };
+    try { return await workspace.write(relativePath, content); } catch { return { ok: false, error: "file-not-writable" }; }
+  });
   ipcMain.handle("agent:permissions:status", event => isAgentBarSender(event) || isAppSender(event) ? agentPermissions.status() : { ok: false, error: "denied" });
   ipcMain.handle("agent:permissions:grant", async (event, key) => {
     if (!isAgentBarSender(event)) return { ok: false, error: "denied" };

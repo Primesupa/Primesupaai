@@ -42,3 +42,9 @@ test("floating agent exposes a per-action Control Mode confirmation and cancella
  assert.match(js,/decideControl\(pendingConfirmation\.id,false\)/);
  assert.match(preload,/agent:control:decision/);
 });
+
+test("Control confirmation copy is scoped to the approved action, not just screen clicks",()=>{
+ const js=read("agent-bar.js");
+ assert.match(js,/This approval applies to this action only/);
+ assert.doesNotMatch(js,/in the selected window/);
+});

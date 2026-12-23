@@ -411,7 +411,7 @@ public final class GeminiClient {
                 You may operate only the selected application's accessible UI controls using the provided
                 UI Automation tools. Use toggle_control for checkboxes, select_control for list items and tabs, expand_control or collapse_control for tree and menu controls, and press_key only for the allowed single keys after user approval. Never use key combinations or shortcuts. Do not move the real mouse, use arbitrary keyboard shortcuts, or act
                 outside the selected window. If the user moves the mouse, the desktop ends Control Mode immediately. Use inspect_controls to identify current controls. After each
-                action, inspect again and verify the result before claiming success. Never enter passwords,
+                action, inspect again and verify the result before claiming success. Use workspace_list, workspace_read, workspace_search, and workspace_write only inside the private local agent-workspace folder; never access arbitrary disk paths or delete files. Never enter passwords,
                 one-time codes, payment credentials, or other authentication secrets. For sending, submitting,
                 deleting, purchasing, or changing settings, the desktop will show a separate confirmation;
                 wait for that confirmation result and stop if the user cancels.
@@ -544,6 +544,34 @@ public final class GeminiClient {
                 .putArray("enum").add("ENTER").add("TAB").add("ESC").add("BACKSPACE").add("SPACE")
                 .add("UP").add("DOWN").add("LEFT").add("RIGHT").add("HOME").add("END").add("PAGEUP").add("PAGEDOWN");
             keyParams.putArray("required").add("key");
+            
+            var workspaceList = tools.addObject();
+            workspaceList.put("type", "function").put("name", "workspace_list")
+                .put("description", "List text files in the private local Primesupa agent workspace only. No full-disk access.");
+            workspaceList.putObject("parameters").put("type", "OBJECT").putObject("properties");
+
+            var workspaceRead = tools.addObject();
+            workspaceRead.put("type", "function").put("name", "workspace_read")
+                .put("description", "Read one supported text file from the private local Primesupa agent workspace.");
+            var workspaceReadParams = workspaceRead.putObject("parameters"); workspaceReadParams.put("type", "OBJECT");
+            workspaceReadParams.putObject("properties").putObject("path").put("type", "STRING");
+            workspaceReadParams.putArray("required").add("path");
+
+            var workspaceSearch = tools.addObject();
+            workspaceSearch.put("type", "function").put("name", "workspace_search")
+                .put("description", "Search text inside files in the private local Primesupa agent workspace.");
+            var workspaceSearchParams = workspaceSearch.putObject("parameters"); workspaceSearchParams.put("type", "OBJECT");
+            workspaceSearchParams.putObject("properties").putObject("query").put("type", "STRING");
+            workspaceSearchParams.putArray("required").add("query");
+
+            var workspaceWrite = tools.addObject();
+            workspaceWrite.put("type", "function").put("name", "workspace_write")
+                .put("description", "Create or replace a supported text file in the private local Primesupa agent workspace. The desktop requires explicit approval before writing.");
+            var workspaceWriteParams = workspaceWrite.putObject("parameters"); workspaceWriteParams.put("type", "OBJECT");
+            var workspaceWriteProps = workspaceWriteParams.putObject("properties");
+            workspaceWriteProps.putObject("path").put("type", "STRING");
+            workspaceWriteProps.putObject("content").put("type", "STRING");
+            workspaceWriteParams.putArray("required").add("path").add("content");
         }
         HttpRequest createRequest = HttpRequest.newBuilder(URI.create(apiRoot + "/interactions"))
             .timeout(Duration.ofSeconds(15))

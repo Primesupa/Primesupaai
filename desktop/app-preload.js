@@ -4,6 +4,12 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 // The only things the website can ask the desktop app to do. Every call is checked again in the main process.
 contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
+  workspace: Object.freeze({
+    list() { return ipcRenderer.invoke("agent:workspace:agent-list"); },
+    read(relativePath) { return ipcRenderer.invoke("agent:workspace:agent-read", String(relativePath)); },
+    search(query) { return ipcRenderer.invoke("agent:workspace:agent-search", String(query)); },
+    write(relativePath, content) { return ipcRenderer.invoke("agent:workspace:agent-write", String(relativePath), String(content)); }
+  }),
   screen: Object.freeze({
     list() { return ipcRenderer.invoke("screen:list"); },
     capture(id) { return ipcRenderer.invoke("screen:capture", String(id)); },

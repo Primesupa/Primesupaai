@@ -144,6 +144,10 @@ test("desktop bridge is minimal and every call is checked against the app origin
   }
   assert.doesNotMatch(preload, /require\("(fs|child_process|node:fs|node:child_process)"\)|shell\.|(?:^|[^\w.])exec(?:File|Sync)?\s*\(/);
   assert.match(preload, /agent:control:execute/);
+  assert.match(preload, /agent:workspace:agent-list/);
+  assert.match(preload, /agent:workspace:agent-write/);
+  assert.match(main, /agentWorkspaceAllowed/);
+  assert.match(main, /agent:workspace:agent-write/);
   assert.match(main, /ipcMain\.handle\("agent:control:execute"/);
   assert.match(main, /agent:control:confirmation/);
   assert.match(main, /agent:control:decision/);

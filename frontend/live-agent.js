@@ -90,6 +90,10 @@
       if(name==="expand_control")return bridge.agent.control.execute({...args,type:"expand"});
       if(name==="collapse_control")return bridge.agent.control.execute({...args,type:"collapse"});
       if(name==="press_key")return bridge.agent.control.execute({type:"pressKey",key:args.key});
+      if(name==="workspace_list")return bridge.workspace.list();
+      if(name==="workspace_read")return bridge.workspace.read(args.path);
+      if(name==="workspace_search")return bridge.workspace.search(args.query);
+      if(name==="workspace_write")return bridge.workspace.write(args.path,args.content);
      }
      return{ok:false,error:"Tool unavailable in this mode."};
     }

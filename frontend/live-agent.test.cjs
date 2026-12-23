@@ -45,6 +45,7 @@ test("Live Vision forwards the selected mode and dispatches only declared Contro
  assert.match(live,/name==="scroll_control"/);
  assert.match(live,/name==="open_application"/);
  assert.match(live,/name==="press_key"/);
+ for (const name of ["workspace_list","workspace_read","workspace_search","workspace_write"]) assert.ok(live.includes('name==="'+name+'"'),name+" dispatch missing");
  assert.match(live,/bridge\.screen\.list\(\)/);
  assert.match(live,/bridge\.screen\.start\(source\.id\)/);
  assert.match(live,/options\.source=source/);
