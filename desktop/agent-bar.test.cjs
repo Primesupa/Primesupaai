@@ -48,3 +48,18 @@ test("Control confirmation copy is scoped to the approved action, not just scree
  assert.match(js,/This approval applies to this action only/);
  assert.doesNotMatch(js,/in the selected window/);
 });
+
+test("Control Mode shows a local-only recent action log without recording entered text",()=>{
+ const html=read("agent-bar.html"),css=read("agent-bar.css"),js=read("agent-bar.js"),preload=read("agent-bar-preload.js"),main=read("main.js");
+ assert.match(html,/id="action-log"/);
+ assert.match(html,/id="action-log-list"/);
+ assert.match(js,/onControlResult/);
+ assert.match(js,/actionLog\.slice\(0,4\)/);
+ assert.match(js,/item\.textContent/);
+ assert.match(preload,/agent:control:result/);
+ assert.match(main,/publishControlResult/);
+ assert.match(main,/agent:control:result/);
+ assert.match(main,/const target = String\(action && \(action\.targetName \|\| action\.appName\)/);
+ assert.doesNotMatch(main.slice(main.indexOf("function publishControlResult"),main.indexOf("function stateFile")),/action\.text|action\.content/);
+ assert.match(css,/\.action-log/);
+});

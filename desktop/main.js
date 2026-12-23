@@ -41,6 +41,13 @@ const pendingControlConfirmations = new Map();
 function cancelPendingControlConfirmations() {
   for (const [id, pending] of pendingControlConfirmations) { clearTimeout(pending.timer); pending.resolve(false); pendingControlConfirmations.delete(id); }
 }
+function publishControlResult(action, result) {
+  if (!agentBarWindow || agentBarWindow.isDestroyed()) return;
+  const target = String(action && (action.targetName || action.appName) || "selected window").replace(/[\r\n\t]+/g, " ").slice(0, 80);
+  const actionType = String(action && action.type || "action").slice(0, 24);
+  const error = result && result.ok === true ? "" : String(result && result.error || "action-failed").slice(0, 60);
+  agentBarWindow.webContents.send("agent:control:result", { actionType, target, ok: Boolean(result && result.ok === true), error });
+}
 let updateCheckInProgress = false;
 let macInstallerPath = "";
 let pendingSignIn = null;
@@ -169,9 +176,20 @@ function configureScreenShare() {
       });
       agentBarWindow.webContents.send("agent:control:confirmation", { id, action: checked.action.type, target });
       approved = await decision;
-      if (!approved || !agentActive || agentMode !== "control" || !agentLiveConnected) return { ok: false, error: "cancelled" };
+      if (!approved || !agentActive || agentMode !== "control" || !agentLiveConnected) {
+        const cancelled = { ok: false, error: "cancelled" };
+        publishControlResult(checked.action, cancelled);
+        return cancelled;
+      }
     }
-    return perceptionService.execute(selected.name, { ...checked.action, confirmed: approved || checked.action.confirmed === true }, selected.nativeWindowHandle);
+    let result;
+    try {
+      result = await perceptionService.execute(selected.name, { ...checked.action, confirmed: approved || checked.action.confirmed === true }, selected.nativeWindowHandle);
+    } catch {
+      result = { ok: false, error: "action-failed" };
+    }
+    publishControlResult(checked.action, result);
+    return result;
   });
   const allowed = event => isAppSender(event) && agentPermissions && agentPermissions.isGranted("screenRecording");
   ipcMain.handle("screen:list", event => allowed(event) ? screenService.list() : { ok: false, error: isAppSender(event) ? "consent-required" : "denied" });

@@ -9,7 +9,19 @@ let micEnabled = false;
 let permissionsOpen = false;
 let permissionState = null;
 let pendingConfirmation = null;
+let actionLog = [];
 
+function renderActionLog() {
+  const section = $("action-log"), list = $("action-log-list");
+  list.replaceChildren();
+  for (const entry of actionLog) {
+    const item = document.createElement("li");
+    const status = entry.ok ? "DONE" : entry.error === "cancelled" ? "CANCELLED" : "BLOCKED";
+    item.textContent = status + " · " + entry.actionType + " · " + entry.target + (entry.error && entry.error !== "cancelled" ? " · " + entry.error : "");
+    list.append(item);
+  }
+  section.hidden = actionLog.length === 0;
+}
 function render() {
   $("orb").hidden = expanded;
   $("panel").hidden = !expanded;
@@ -108,6 +120,12 @@ $("stop").addEventListener("click", () => { active = false; if(pendingConfirmati
 $("control-cancel").addEventListener("click",()=>{if(pendingConfirmation)window.agentBar.decideControl(pendingConfirmation.id,false);pendingConfirmation=null;render();});
 $("control-allow").addEventListener("click",()=>{if(pendingConfirmation)window.agentBar.decideControl(pendingConfirmation.id,true);pendingConfirmation=null;render();});
 window.agentBar.onControlConfirmation(payload=>{if(!payload||typeof payload.id!=="string")return;pendingConfirmation=payload;expanded=true;window.agentBar.expand();$("control-confirm-note").textContent="Allow Primesupa to "+String(payload.action||"interact with")+" “"+String(payload.target||"selected control").slice(0,100)+"”? This approval applies to this action only.";render();$("control-allow").focus();});
+window.agentBar.onControlResult(payload=>{
+  if(!payload||typeof payload!=="object")return;
+  actionLog.unshift({actionType:String(payload.actionType||"action").slice(0,24),target:String(payload.target||"selected window").slice(0,80),ok:payload.ok===true,error:String(payload.error||"").slice(0,60)});
+  actionLog=actionLog.slice(0,4);
+  renderActionLog();
+});
 $("send").addEventListener("click", () => {
   const task = $("task").value.trim();
   if (!task) return;
