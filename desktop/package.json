@@ -1,6 +1,6 @@
 {
   "name": "primesupa-desktop",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "description": "Primesupa desktop app",
   "author": "Primesupa",
@@ -40,7 +40,11 @@
       "welcome-mark.svg",
       "update-ui.js",
       "update-preload.js",
-      "package.json"
+      "package.json",
+      "agent-bar.html",
+      "agent-bar.css",
+      "agent-bar.js",
+      "agent-bar-preload.js"
     ],
     "publish": [
       {
