@@ -48,12 +48,14 @@ function createWindowsUiaService({ platform, helperPath, execFile, existsSync = 
     const type = typeof input.type === "string" ? input.type : "";
     if (type === "openApp") {
       const appName = typeof input.appName === "string" ? input.appName.toLowerCase() : "";
-      return APP_ALLOWLIST.has(appName) ? {ok:true,requiresConfirmation:true,action:{type,appName}} : {ok:false,error:"app-not-allowed"};
+      const confirmed = input.confirmed === true;
+      return APP_ALLOWLIST.has(appName) ? {ok:true,requiresConfirmation:!confirmed,action:{type,appName,confirmed}} : {ok:false,error:"app-not-allowed"};
     }
     if (type === "pressKey") {
     const key = typeof input.key === "string" ? input.key.toUpperCase() : "";
     if (!KEY_ALLOWLIST.has(key)) return {ok:false,error:"action-not-allowed"};
-    return {ok:true,requiresConfirmation:true,action:{type,key}};
+    const confirmed = input.confirmed === true;
+    return {ok:true,requiresConfirmation:!confirmed,action:{type,key,confirmed}};
   }
   if (!["setText","scroll","invoke","toggle","select","expand","collapse"].includes(type)) return {ok:false,error:"action-not-allowed"};
     const targetName = typeof input.targetName === "string" ? input.targetName.trim().slice(0,120) : "";
@@ -84,7 +86,7 @@ function createWindowsUiaService({ platform, helperPath, execFile, existsSync = 
     if (!helperPath || !existsSync(helperPath)) return {ok:false,error:"native-helper-unavailable"};
     const checked = validateAction(input);
     if (!checked.ok) return checked;
-    if (checked.requiresConfirmation) return {ok:false,error:"confirmation-required",actionLabel:checked.action.targetName.slice(0,80)};
+    if (checked.requiresConfirmation) return {ok:false,error:"confirmation-required",actionLabel:String(checked.action.targetName || checked.action.appName || checked.action.key || "computer action").slice(0,80)};
     const title = typeof windowTitle === "string" ? windowTitle.trim() : "";
     const handle = Number(nativeWindowHandle);
     if (checked.action.type !== "openApp" && (!title || title.length > 180 || !Number.isSafeInteger(handle) || handle < 1 || handle > 2147483647)) return {ok:false,error:"invalid-window"};

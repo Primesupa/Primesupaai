@@ -14,6 +14,7 @@ try {
     if ($actionType -eq "openApp") {
       $allowedApps = @("notepad.exe","calc.exe","mspaint.exe","explorer.exe","msedge.exe","chrome.exe","firefox.exe")
       if ($allowedApps -notcontains [string]$action.appName) { Emit-Result @{ok=$false;error="app-not-allowed"} }
+      if (-not $action.confirmed) { Emit-Result @{ok=$false;error="confirmation-required"} }
       $process = Start-Process -FilePath ([string]$action.appName) -PassThru
       $windowHandle = 0
       $windowTitle = ""

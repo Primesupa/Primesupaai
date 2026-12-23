@@ -42,12 +42,13 @@ test("Windows helper never reads edit values or password contents",()=>{
  assert.match(script,/focusedCurrent\.IsPassword/);
  assert.match(script,/allowedApps/);
  assert.match(script,/msedge\.exe.*chrome\.exe.*firefox\.exe/);
- assert.match(script,/appName=\[string\]\$action\.appName/);assert.match(script,/Start-Process -FilePath \(\[string\]\$action\.appName\) -PassThru/);assert.match(script,/MainWindowHandle/);assert.match(script,/nativeWindowHandle=\$windowHandle/);assert.match(script,/confirmation-required/);
+ assert.match(script,/appName=\[string\]\$action\.appName/);assert.match(script,/if \(-not \$action\.confirmed\)/);assert.match(script,/Start-Process -FilePath \(\[string\]\$action\.appName\) -PassThru/);assert.match(script,/MainWindowHandle/);assert.match(script,/nativeWindowHandle=\$windowHandle/);assert.match(script,/confirmation-required/);
 });
 test("UIA action validator allowlists controls, applications and confirmation-sensitive actions",()=>{
  const {validateAction}=require("./windows-uia");
  assert.equal(validateAction({type:"openApp",appName:"notepad.exe"}).ok,true);
  assert.equal(validateAction({type:"openApp",appName:"notepad.exe"}).requiresConfirmation,true);
+ assert.equal(validateAction({type:"openApp",appName:"notepad.exe",confirmed:true}).requiresConfirmation,false);
  assert.equal(validateAction({type:"openApp",appName:"chrome.exe"}).ok,true);
  assert.equal(validateAction({type:"openApp",appName:"msedge.exe"}).ok,true);
  assert.equal(validateAction({type:"openApp",appName:"powershell.exe"}).error,"app-not-allowed");
@@ -64,6 +65,7 @@ test("UIA action validator allowlists controls, applications and confirmation-se
  for (const type of ["toggle","select","expand","collapse"]) assert.equal(validateAction({type,targetName:"Option"}).requiresConfirmation,true);
  assert.equal(validateAction({type:"invoke",targetName:"Send",confirmed:true}).requiresConfirmation,false);
  assert.equal(validateAction({type:"pressKey",key:"ENTER"}).requiresConfirmation,true);
+ assert.equal(validateAction({type:"pressKey",key:"ENTER",confirmed:true}).requiresConfirmation,false);
  assert.equal(validateAction({type:"pressKey",key:"CTRL+V"}).error,"action-not-allowed");
  assert.equal(validateAction({type:"pressKey",key:"DELETE"}).error,"action-not-allowed");
  assert.equal(validateAction({type:"pressKey",key:"CTRL+ALT+DELETE"}).error,"action-not-allowed");
