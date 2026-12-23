@@ -150,3 +150,14 @@ test("floating agent requests wait for the app renderer listener and survive fir
  assert.match(main,/pendingAgentRequest = null/);
  assert.match(main,/Primesupa could not open the workspace/);
 });
+
+test("floating agent cancellation and one-shot handoff release the active state",()=>{
+ const screen=read("desktop-screen.js"),main=fs.readFileSync(path.join(__dirname,"../desktop/main.js"),"utf8"),preload=fs.readFileSync(path.join(__dirname,"../desktop/app-preload.js"),"utf8");
+ assert.match(screen,/agentTaskPending&&!agentTaskStarted/);
+ assert.match(screen,/setRequestState\(false,"Task cancelled before starting\."/);
+ assert.match(screen,/setRequestState\(false,"Task sent to chat\."/);
+ assert.match(screen,/agentTaskStarted=true/);
+ assert.match(preload,/agent:request-state/);
+ assert.match(main,/ipcMain\.on\("agent:request-state"/);
+ assert.match(main,/message: "Live session ended\."/);
+});

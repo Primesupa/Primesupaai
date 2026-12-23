@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
     }),
     publishLiveMessage(message) { ipcRenderer.send("agent:live:message", String(message || "").slice(0, 3000)); },
     setLiveState(connected) { ipcRenderer.send("agent:live:state", Boolean(connected)); },
+    setRequestState(active, message) { ipcRenderer.send("agent:request-state", { active: Boolean(active), message: String(message || "").slice(0, 120) }); },
     onLiveText(fn) {
       if (typeof fn !== "function") return () => {};
       const listener = (_event, payload) => fn(payload);

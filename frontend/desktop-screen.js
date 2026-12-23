@@ -55,10 +55,12 @@
     const bridge=win&&win.primesupaDesktop&&win.primesupaDesktop.screen;
     if(!doc||!bridge)return;
     const form=doc.getElementById("chatForm"),input=doc.getElementById("message"),menu=doc.getElementById("attachMenu");
-    let skipNext=false,dialog=null,lastFocus=null,agentTaskPending=false,agentTaskMode="guide";
+    const agentBridge=win.primesupaDesktop&&win.primesupaDesktop.agent;
+    let skipNext=false,dialog=null,lastFocus=null,agentTaskPending=false,agentTaskStarted=false,agentTaskMode="guide";
 
     function close(){
-      agentTaskPending=false;
+      if(agentTaskPending&&!agentTaskStarted&&agentBridge&&typeof agentBridge.setRequestState==="function")agentBridge.setRequestState(false,"Task cancelled before starting.");
+      agentTaskPending=false;agentTaskStarted=false;
       if(!dialog)return;
       dialog.remove();dialog=null;
       doc.removeEventListener("keydown",onKey,true);
@@ -195,6 +197,7 @@
               includeMic:Boolean(includeMic&&includeMic.checked),
               onError:message=>notice("Live vision stopped: "+String(message||"connection ended").slice(0,180))
             });
+            agentTaskStarted=true;
             close();
             return;
           }
@@ -217,6 +220,8 @@
           const file=new win.File([blob],fileName(new Date()),{type:"image/jpeg"});
           if(typeof win.addPendingFiles!=="function")throw new Error("attach");
           await win.addPendingFiles([file]);
+          if(agentTaskPending&&agentBridge&&typeof agentBridge.setRequestState==="function")agentBridge.setRequestState(false,"Task sent to chat.");
+          agentTaskStarted=true;
           close();
           if(afterSend)afterSend();else if(input)input.focus();
         }catch(error){
@@ -394,7 +399,6 @@
     }
 
     // Guided inspection remains user-controlled: select, review and explicitly send the capture.
-    const agentBridge=win.primesupaDesktop&&win.primesupaDesktop.agent;
     if(agentBridge&&typeof agentBridge.onRequest==="function"){
       agentBridge.onRequest(payload=>{
         const task=String(payload&&payload.task||"").trim().slice(0,1000);
@@ -402,6 +406,7 @@
         const begin=()=>{
           agentTaskMode=payload.mode;
           agentTaskPending=true;
+          agentTaskStarted=false;
           input.value=task;
           input.dispatchEvent(new win.Event("input",{bubbles:true}));
           if(live){void stopLive().then(()=>open(()=>{skipNext=true;form.requestSubmit();}));return;}
@@ -410,9 +415,9 @@
         if(payload.mode==="control"){
           const permissionBridge=agentBridge.permissions;
           Promise.resolve(permissionBridge&&permissionBridge.status?permissionBridge.status():null).then(state=>{
-            if(!state||!state.permissions||!state.permissions.controlMode||!state.permissions.controlMode.ready){notice("Control Mode is not ready. Grant SCREEN, ACCESSIBILITY and CONTROL MODE in the floating agent bar first.");return;}
+            if(!state||!state.permissions||!state.permissions.controlMode||!state.permissions.controlMode.ready){if(agentBridge.setRequestState)agentBridge.setRequestState(false,"Control Mode permissions are not ready.");notice("Control Mode is not ready. Grant SCREEN, ACCESSIBILITY and CONTROL MODE in the floating agent bar first.");return;}
             begin();
-          }).catch(()=>notice("Control Mode permissions could not be checked. Please try again."));
+          }).catch(()=>{if(agentBridge.setRequestState)agentBridge.setRequestState(false,"Control Mode permissions could not be checked.");notice("Control Mode permissions could not be checked. Please try again.");});
           return;
         }
         begin();

@@ -326,9 +326,32 @@ function configureAgentBar() {
     agentRendererReady = true;
     dispatchPendingAgentRequest();
   });
+  ipcMain.on("agent:request-state", (event, payload) => {
+    if (!isAppSender(event) || !payload || payload.active !== false || agentLiveConnected) return;
+    agentActive = false;
+    agentLiveConnected = false;
+    pendingAgentRequest = null;
+    lastControlCursor = null;
+    cancelPendingControlConfirmations();
+    if (screenService) screenService.stop();
+    if (agentOverlay) agentOverlay.clear();
+    if (agentBarWindow && !agentBarWindow.isDestroyed()) {
+      agentBarWindow.webContents.send("agent:live:state", false);
+      agentBarWindow.webContents.send("agent:state", { active: false, message: String(payload.message || "Task cancelled before starting.").slice(0, 120) });
+    }
+  });
   ipcMain.on("agent:live:state", (event, connected) => {
     if (!isAppSender(event)) return;
     agentLiveConnected = Boolean(connected) && agentActive;
+    if (!agentLiveConnected && agentActive) {
+      agentActive = false;
+      pendingAgentRequest = null;
+      lastControlCursor = null;
+      cancelPendingControlConfirmations();
+      if (screenService) screenService.stop();
+      if (agentOverlay) agentOverlay.clear();
+      if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:state", { active: false, message: "Live session ended." });
+    }
     if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:live:state", agentLiveConnected);
   });
   let lastControlCursor = null;
