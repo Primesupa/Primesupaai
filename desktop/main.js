@@ -139,8 +139,8 @@ function configureScreenShare() {
   ipcMain.handle("agent:perception:inspect", event => {
     if (!isAppSender(event) || !agentActive || !["guide", "control"].includes(agentMode) || !agentPermissions.isGranted("screenRecording") || !agentPermissions.isGranted("accessibility")) return { ok: false, error: "permission-required" };
     const selected = screenService.status();
-    if (!selected || !selected.active || !selected.name) return { ok: false, error: "selected-window-required" };
-    return perceptionService.inspect(selected.name);
+    if (!selected || !selected.active || selected.kind !== "window" || !selected.name || !selected.processId) return { ok: false, error: "selected-window-required" };
+    return perceptionService.inspect(selected.name, selected.processId);
   });
   ipcMain.on("agent:control:decision", (event, payload) => {
     if (!isAgentBarSender(event) || !payload || typeof payload.id !== "string") return;
@@ -155,7 +155,7 @@ function configureScreenShare() {
     const permissions = agentPermissions.status().permissions;
     if (!permissions.screenRecording.ready || !permissions.accessibility.ready || !permissions.controlMode.ready) return { ok: false, error: "permission-required" };
     const selected = screenService.status();
-    if (!selected || !selected.active || !selected.name) return { ok: false, error: "selected-window-required" };
+    if (!selected || !selected.active || selected.kind !== "window" || !selected.name || !selected.processId) return { ok: false, error: "selected-window-required" };
     const checked = perceptionService.validateAction(action);
     if (!checked.ok) return checked;
     let approved = false;
@@ -171,7 +171,7 @@ function configureScreenShare() {
       approved = await decision;
       if (!approved || !agentActive || agentMode !== "control" || !agentLiveConnected) return { ok: false, error: "cancelled" };
     }
-    return perceptionService.execute(selected.name, { ...checked.action, confirmed: approved || checked.action.confirmed === true });
+    return perceptionService.execute(selected.name, { ...checked.action, confirmed: approved || checked.action.confirmed === true }, selected.processId);
   });
   const allowed = event => isAppSender(event) && agentPermissions && agentPermissions.isGranted("screenRecording");
   ipcMain.handle("screen:list", event => allowed(event) ? screenService.list() : { ok: false, error: isAppSender(event) ? "consent-required" : "denied" });

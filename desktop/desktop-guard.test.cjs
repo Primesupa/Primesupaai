@@ -184,3 +184,14 @@ test("desktop package includes the Windows UIA helper and authenticated generic 
  assert.equal(pkg.build.publish[0].provider,"generic");
  assert.equal(pkg.build.publish[0].url,"https://primesupa.onrender.com/api/desktop/updates/");
 });
+
+test("Control Mode binds UI Automation to the exact selected window process, not title alone",()=>{
+ const main=read("main.js"),capture=read("screen-capture.js"),uia=read("windows-uia.js"),script=read("windows-uia.ps1");
+ assert.match(capture,/processId = kind === "window" \? Number\(wanted\.split\(":"\)\[1\]\) : null/);
+ assert.match(main,/selected\.kind !== "window"/);
+ assert.match(main,/perceptionService\.inspect\(selected\.name, selected\.processId\)/);
+ assert.match(main,/perceptionService\.execute\(selected\.name,[\s\S]*selected\.processId\)/);
+ assert.match(uia,/window-identity-mismatch/);
+ assert.match(script,/ProcessIdProperty/);
+ assert.match(script,/AndCondition/);
+});

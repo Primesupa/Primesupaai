@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$WindowTitle,[string]$ActionJsonBase64="")
+param([Parameter(Mandatory=$true)][string]$WindowTitle,[int]$WindowProcessId=0,[string]$ActionJsonBase64="")
 $ErrorActionPreference = "Stop"
 function Emit-Result($value) {
   $value | ConvertTo-Json -Depth 6 -Compress
@@ -17,8 +17,11 @@ try {
       Start-Process -FilePath ([string]$action.appName) | Out-Null
       Emit-Result @{ok=$true;actionType=$actionType;appName=[string]$action.appName}
     }
+    if ($WindowProcessId -lt 1) { Emit-Result @{ok=$false;error="invalid-window-process"} }
     $desktop = [System.Windows.Automation.AutomationElement]::RootElement
-    $windowCondition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $WindowTitle)
+    $titleCondition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $WindowTitle)
+    $processCondition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $WindowProcessId)
+    $windowCondition = [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.Condition[]]@($titleCondition,$processCondition))
     $window = $desktop.FindFirst([System.Windows.Automation.TreeScope]::Children, $windowCondition)
     if ($null -eq $window) { Emit-Result @{ok=$false;error="selected-window-not-found"} }
     $target = $window
@@ -117,7 +120,10 @@ public static class PrimesupaNativeWindow {
   }
 
   $desktop = [System.Windows.Automation.AutomationElement]::RootElement
-  $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $WindowTitle)
+  if ($WindowProcessId -lt 1) { Emit-Result @{ok=$false;error="invalid-window-process"} }
+  $titleCondition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $WindowTitle)
+  $processCondition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $WindowProcessId)
+  $condition = [System.Windows.Automation.AndCondition]::new([System.Windows.Automation.Condition[]]@($titleCondition,$processCondition))
   $window = $desktop.FindFirst([System.Windows.Automation.TreeScope]::Children, $condition)
   if ($null -eq $window) { Emit-Result @{ ok = $false; error = "selected-window-not-found" } }
   $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
@@ -158,7 +164,7 @@ public static class PrimesupaNativeWindow {
       }
     } catch { }
   }
-  Emit-Result @{ ok = $true; processName = $processName; windowBounds = $windowBounds; elements = @($items.ToArray()) }
+  Emit-Result @{ ok = $true; processName = $processName; processId = [int]$window.Current.ProcessId; windowBounds = $windowBounds; elements = @($items.ToArray()) }
 } catch {
   Emit-Result @{ ok = $false; error = "accessibility-unavailable" }
 }
