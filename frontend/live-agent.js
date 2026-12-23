@@ -61,7 +61,7 @@
     onStatus:status=>{bridge.agent.setLiveState(status==="connected");if(status==="ended"||status==="offline")void stop();},
     onError:message=>{bridge.agent.publishLiveMessage("Live vision: "+String(message).slice(0,300));void stop();},
     onToolCall:async(name,args)=>{
-     if(name==="draw_guide_annotations")return bridge.agent.overlay.show(args);
+     if(name==="draw_guide_annotations")return bridge.agent.overlay.show({...args,displayId:options.source&&options.source.displayId});
      if(name==="clear_guide_annotations")return bridge.agent.overlay.clear();
      if(options.mode==="control"){
       if(name==="inspect_controls")return bridge.agent.perception.inspect(options.source.name);

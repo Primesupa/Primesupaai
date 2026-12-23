@@ -67,3 +67,8 @@ test("Control Mode requires a ready local permission grant and only accepts a se
  assert.match(read("live-agent.js"),/ensureActive\(\)/);
  assert.match(read("live-agent.js"),/get mode\(\)/);
 });
+
+test("Guide annotations are routed to the selected display when the source provides one",()=>{
+ const live=read("live-agent.js");
+ assert.match(live,/displayId:options\.source&&options\.source\.displayId/);
+});

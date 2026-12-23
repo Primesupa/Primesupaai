@@ -47,7 +47,7 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
       if (items.length >= MAX_SOURCES) break;
       if (!SOURCE_ID.test(String(source.id)) || !source.name || source.thumbnail.isEmpty()) continue;
       allowed.set(source.id, source.name);
-      items.push({ id: source.id, name: String(source.name).slice(0, 120), kind: source.id.startsWith("screen:") ? "screen" : "window", thumbnail: source.thumbnail.toDataURL() });
+      items.push({ id: source.id, name: String(source.name).slice(0, 120), kind: source.id.startsWith("screen:") ? "screen" : "window", displayId: source.display_id ? String(source.display_id) : null, thumbnail: source.thumbnail.toDataURL() });
     }
     return { ok: true, sources: items };
   }

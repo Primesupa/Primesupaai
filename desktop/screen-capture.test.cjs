@@ -17,14 +17,14 @@ function fakes(sources, extra = {}) {
 
 test("lists screens and windows with thumbnails and skips empty or oddly named sources", async () => {
   const { service } = fakes([
-    { id: "screen:0:0", name: "Entire screen", thumbnail: image() },
-    { id: "window:123:0", name: "Notes", thumbnail: image() },
+    { id: "screen:0:0", name: "Entire screen", display_id: "42", thumbnail: image() },
+    { id: "window:123:0", name: "Notes", display_id: "42", thumbnail: image() },
     { id: "window:9:0", name: "Minimised", thumbnail: image({}, true) },
     { id: "evil", name: "x", thumbnail: image() }
   ]);
   const result = await service.list();
   assert.equal(result.ok, true);
-  assert.deepEqual(result.sources.map(item => [item.id, item.kind]), [["screen:0:0", "screen"], ["window:123:0", "window"]]);
+  assert.deepEqual(result.sources.map(item => [item.id, item.kind, item.displayId]), [["screen:0:0", "screen", "42"], ["window:123:0", "window", "42"]]);
 });
 
 test("only a source from the latest list can be captured", async () => {
