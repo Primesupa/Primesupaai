@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Primesupa Agent</title><link rel="stylesheet" href="agent-bar.css"></head>
+<body><main id="bar" class="bar" aria-label="Primesupa desktop agent">
+  <button id="orb" class="orb" title="Activate Primesupa" aria-label="Activate Primesupa"><span></span></button>
+  <section id="panel" class="panel" hidden>
+    <div class="top"><strong>PRIMESUPA</strong><span id="state">READY</span><button id="min" title="Minimise">−</button><button id="close" title="Close">×</button></div>
+    <div class="controls"><button id="mode" class="mode" aria-pressed="false">GUIDE MODE</button><button id="mic" title="Voice input" disabled>MIC</button><input id="task" maxlength="1000" placeholder="Ask Primesupa to help…" autocomplete="off"><button id="send">↑</button></div>
+    <div class="foot"><span id="hint">Guide mode · No computer input</span><button id="stop" disabled>STOP</button></div>
+  </section>
+</main><script src="agent-bar.js"></script></body></html>
