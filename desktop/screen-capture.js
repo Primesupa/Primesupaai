@@ -3,7 +3,9 @@
 // Screen snapshots for "look at my screen". The page can only ever receive an image the user
 // picked from a list the app itself produced, and nothing here writes to disk.
 const LIST_TTL_MS = 2 * 60 * 1000;
-const MIN_GAP_MS = 1500;
+const MIN_GAP_MS = 1000;
+const MAX_LIVE_FRAME_BYTES = 46 * 1024;
+const LIVE_QUALITIES = [60, 45, 32, 22];
 const MAX_SOURCES = 30;
 const MAX_IMAGE_BYTES = 2_200_000; // stays under the website's 3 MB attachment limit
 const QUALITIES = [80, 66, 52, 40];
@@ -50,7 +52,7 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
     return { ok: true, sources: items };
   }
 
-  async function grab(id, name) {
+  async function grab(id, name, live = false) {
     if (now() - lastCaptureAt < MIN_GAP_MS) return { ok: false, error: "too-fast" };
     lastCaptureAt = now();
     if (permissionProblem()) return { ok: false, error: "permission" };
@@ -58,7 +60,8 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
     const types = id.startsWith("screen:") ? ["screen"] : ["window"];
     let sources;
     let failure = null;
-    for (const thumbnailSize of [{ width: 1920, height: 1200 }, { width: 1280, height: 800 }]) {
+    const thumbnailSizes = live ? [{ width: 640, height: 360 }] : [{ width: 1920, height: 1200 }, { width: 1280, height: 800 }];
+    for (const thumbnailSize of thumbnailSizes) {
       try {
         sources = await desktopCapturer.getSources({ types, thumbnailSize, fetchWindowIcons: false });
         failure = null;
@@ -71,11 +74,13 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
     const source = sources.find(item => item.id === id);
     if (!source || source.thumbnail.isEmpty()) return { ok: false, error: "gone" };
     const size = source.thumbnail.getSize();
-    for (const quality of QUALITIES) {
+    const qualities = live ? LIVE_QUALITIES : QUALITIES;
+    const maxBytes = live ? MAX_LIVE_FRAME_BYTES : MAX_IMAGE_BYTES;
+    for (const quality of qualities) {
       const jpeg = source.thumbnail.toJPEG(quality);
-      if (jpeg.length <= MAX_IMAGE_BYTES || quality === QUALITIES[QUALITIES.length - 1]) {
-        if (jpeg.length > MAX_IMAGE_BYTES) return { ok: false, error: "too-large" };
-        return { ok: true, name, width: size.width, height: size.height, dataUrl: "data:image/jpeg;base64," + jpeg.toString("base64") };
+      if (jpeg.length <= maxBytes || quality === qualities[qualities.length - 1]) {
+        if (jpeg.length > maxBytes) return { ok: false, error: "too-large" };
+        return { ok: true, name, width: size.width, height: size.height, dataUrl: "data:image/jpeg;base64," + jpeg.toString("base64"), ...(live ? { live: true } : {}) };
       }
     }
     return { ok: false, error: "too-large" };
@@ -87,8 +92,8 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
     return grab(wanted, allowed.get(wanted));
   }
 
-  // Live session: the user picks one screen or window, and the app then grabs a fresh image of just that
-  // source each time a message is sent. Nothing is captured in between, and nothing is written to disk.
+  // Live Vision captures only the explicitly selected source at 1 FPS with small JPEG frames.
+  // Frames remain in memory and are sent directly from the desktop client to the Live API.
   function start(id) {
     const wanted = String(id || "");
     if (!SOURCE_ID.test(wanted) || !allowed.has(wanted) || now() - allowedAt > LIST_TTL_MS) return { ok: false, error: "expired" };
@@ -113,7 +118,15 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
     return result;
   }
 
-  return { list, capture, start, stop, status, snapshot };
+  async function snapshotLive() {
+    if (!session) return { ok: false, error: "no-session" };
+    const current = session;
+    const result = await grab(current.id, current.name, true);
+    if (!result.ok && (result.error === "gone" || result.error === "permission")) session = null;
+    return result;
+  }
+
+  return { list, capture, start, stop, status, snapshot, snapshotLive };
 }
 
-module.exports = { createScreenService, SOURCE_ID, MAX_IMAGE_BYTES, LIST_TTL_MS, MIN_GAP_MS };
+module.exports = { createScreenService, SOURCE_ID, MAX_IMAGE_BYTES, MAX_LIVE_FRAME_BYTES, LIST_TTL_MS, MIN_GAP_MS };

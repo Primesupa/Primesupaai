@@ -393,9 +393,16 @@
         open(()=>{skipNext=true;form.requestSubmit();});
       });
     }
-    if(agentBridge&&typeof agentBridge.onStop==="function"){
-      agentBridge.onStop(()=>{stopLive();close();});
+    if(agentBridge&&typeof agentBridge.onLiveText==="function"){
+      agentBridge.onLiveText(payload=>{
+        const text=String(payload&&payload.text||"").trim();
+        if(text&&win.PrimesupaLiveAgent)win.PrimesupaLiveAgent.sendText(text).catch(()=>agentBridge.publishLiveMessage("The live session could not send that message."));
+      });
     }
+    if(agentBridge&&typeof agentBridge.onStop==="function"){
+      agentBridge.onStop(()=>{if(win.PrimesupaLiveAgent)win.PrimesupaLiveAgent.stop();stopLive();close();});
+    }
+    win.addEventListener("beforeunload",()=>{if(win.PrimesupaLiveAgent)win.PrimesupaLiveAgent.stop();},{once:true});
   }
 
   return {wantsScreen,describeError,fileName,SCREEN_REQUEST,init};
