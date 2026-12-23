@@ -144,12 +144,12 @@ test("desktop bridge is minimal and every call is checked against the app origin
   }
   assert.doesNotMatch(preload, /require\("(fs|child_process|node:fs|node:child_process)"\)|shell\.|(?:^|[^\w.])exec(?:File|Sync)?\s*\(/);
   assert.match(preload, /agent:control:execute/);
-  assert.match(main, /ipcMain\\.handle\\("agent:control:execute"/);
+  assert.match(main, /ipcMain\.handle\("agent:control:execute"/);
   assert.match(main, /agent:control:confirmation/);
   assert.match(main, /agent:control:decision/);
-  assert.match(main, /controlExecutorAvailable: process\\.platform === "win32"/);
-  assert.match(main, /agentMode = payload\\.mode/);
-  assert.match(main, /payload\\.mode !== agentMode/);
+  assert.match(main, /controlExecutorAvailable: process\.platform === "win32"/);
+  assert.match(main, /agentMode = payload\.mode/);
+  assert.match(main, /payload\.mode !== agentMode/);
   assert.match(main, /function isAppSender/);
   assert.match(main, /isAppSender\(event\)/);
   assert.match(main, /frame === event\.sender\.mainFrame/);
