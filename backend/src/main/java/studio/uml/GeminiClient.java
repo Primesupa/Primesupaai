@@ -404,20 +404,22 @@ public final class GeminiClient {
                 submit forms, change settings, or control the computer. Give safe, clear guidance only.
                 """);
         body.putObject("generation_config").put("thinking_level", "low");
+        body.put("system_instruction", body.path("system_instruction").asText()
+            + " When a visual step is easier to follow, call draw_guide_annotations with a small number of clear highlights. Clear them when no longer useful.");
         var tools = body.putArray("tools");
         var draw = tools.addObject();
         draw.put("type", "function").put("name", "draw_guide_annotations")
             .put("description", "Draw short-lived circles, arrows, and labels on the user's screen to explain the next safe step.");
         var parameters = draw.putObject("parameters");
-        parameters.put("type", "object");
+        parameters.put("type", "OBJECT");
         var properties = parameters.putObject("properties");
         var annotations = properties.putObject("annotations");
-        annotations.put("type", "array");
+        annotations.put("type", "ARRAY");
         var item = annotations.putObject("items");
-        item.put("type", "object");
+        item.put("type", "OBJECT");
         var itemProperties = item.putObject("properties");
-        itemProperties.putObject("type").put("type", "string").putArray("enum").add("circle").add("arrow").add("label");
-        itemProperties.putObject("x").put("type", "number");
+        itemProperties.putObject("type").put("type", "STRING").putArray("enum").add("circle").add("arrow").add("label");
+        itemProperties.putObject("x").put("type", "NUMBER");
         itemProperties.putObject("y").put("type", "number");
         itemProperties.putObject("x2").put("type", "number");
         itemProperties.putObject("y2").put("type", "number");
@@ -429,7 +431,7 @@ public final class GeminiClient {
         var clear = tools.addObject();
         clear.put("type", "function").put("name", "clear_guide_annotations")
             .put("description", "Clear all temporary Guide Mode screen annotations.");
-        clear.putObject("parameters").put("type", "object").putObject("properties");
+        clear.putObject("parameters").put("type", "OBJECT").putObject("properties");
         HttpRequest createRequest = HttpRequest.newBuilder(URI.create(apiRoot + "/interactions"))
             .timeout(Duration.ofSeconds(15))
             .header("x-goog-api-key", key)
