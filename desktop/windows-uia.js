@@ -2,7 +2,12 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const MAX_ELEMENTS = 120;
-const SAFE_TYPES = new Set(["Button","CheckBox","RadioButton","TabItem","MenuItem","Hyperlink","ListItem","ComboBox","TreeItem"]);
+const SAFE_TYPES = new Set(["Button","CheckBox","RadioButton","TabItem","MenuItem","Hyperlink","ListItem","ComboBox","TreeItem","Edit"]);
+const APP_ALLOWLIST = new Set(["notepad.exe","calc.exe","mspaint.exe","explorer.exe"]);
+const SENSITIVE_FIELD = /password|passcode|security code|verification code|one.?time|\\botp\\b|cvv|card number/i;
+const CONFIRM_ACTION = /delete|remove|send|submit|pay|purchase|buy|checkout|place order|confirm|save changes/i;
+const SCROLL_DIRECTIONS = new Set(["up","down","left","right"]);
+const SCROLL_AMOUNTS = new Set(["small","large"]);
 function cleanBounds(value) {
   if (!value || typeof value !== "object") return null;
   const numbers = [value.x,value.y,value.width,value.height];
@@ -27,13 +32,66 @@ function createWindowsUiaService({ platform, helperPath, execFile, existsSync = 
         for (const item of data.elements.slice(0,MAX_ELEMENTS)) {
           if (!item || typeof item.controlType !== "string" || !SAFE_TYPES.has(item.controlType)) continue;
           const name = typeof item.name === "string" ? item.name.slice(0,80) : "";
-          elements.push({controlType:item.controlType,name,enabled:item.enabled === true,offscreen:item.offscreen === true,bounds:cleanBounds(item.bounds)});
+          const automationId = typeof item.automationId === "string" ? item.automationId.slice(0,100) : "";
+          elements.push({controlType:item.controlType,name,automationId,enabled:item.enabled === true,offscreen:item.offscreen === true,bounds:cleanBounds(item.bounds)});
         }
         const processName = typeof data.processName === "string" ? data.processName.replace(/[^a-zA-Z0-9_.-]/g,"").slice(0,80) : "unknown";
         return resolve({ok:true,processName,windowBounds:cleanBounds(data.windowBounds),elements});
       });
     });
   }
-  return Object.freeze({inspect});
+  function validateAction(input) {
+    if (!input || typeof input !== "object" || Array.isArray(input)) return {ok:false,error:"invalid-action"};
+    const type = typeof input.type === "string" ? input.type : "";
+    if (type === "openApp") {
+      const appName = typeof input.appName === "string" ? input.appName.toLowerCase() : "";
+      return APP_ALLOWLIST.has(appName) ? {ok:true,action:{type,appName}} : {ok:false,error:"app-not-allowed"};
+    }
+    const targetName = typeof input.targetName === "string" ? input.targetName.trim().slice(0,120) : "";
+    const targetAutomationId = typeof input.targetAutomationId === "string" ? input.targetAutomationId.trim().slice(0,100) : "";
+    if (!targetName && !targetAutomationId && type !== "scroll") return {ok:false,error:"target-required"};
+    if (type === "setText") {
+      if (!targetName && !targetAutomationId) return {ok:false,error:"target-required"};
+      if (SENSITIVE_FIELD.test(targetName)) return {ok:false,error:"sensitive-field-blocked"};
+      if (typeof input.text !== "string" || input.text.length > 2000) return {ok:false,error:"invalid-text"};
+      return {ok:true,action:{type,targetName,targetAutomationId,text:input.text}};
+    }
+    if (type === "scroll") {
+      const direction = typeof input.direction === "string" ? input.direction.toLowerCase() : "";
+      const amount = typeof input.amount === "string" ? input.amount.toLowerCase() : "small";
+      if (!SCROLL_DIRECTIONS.has(direction) || !SCROLL_AMOUNTS.has(amount)) return {ok:false,error:"invalid-scroll"};
+      return {ok:true,action:{type,targetName,targetAutomationId,direction,amount}};
+    }
+    if (!["invoke","toggle","select","expand","collapse"].includes(type)) return {ok:false,error:"action-not-allowed"};
+    const controlType = typeof input.controlType === "string" ? input.controlType : "";
+    if (controlType && !SAFE_TYPES.has(controlType)) return {ok:false,error:"control-type-not-allowed"};
+    const requiresConfirmation = CONFIRM_ACTION.test(targetName);
+    const confirmed = input.confirmed === true;
+    return {ok:true,requiresConfirmation:requiresConfirmation&&!confirmed,action:{type,targetName,targetAutomationId,controlType,confirmed}};
+  }
+
+  async function execute(windowTitle, input) {
+    if (platform !== "win32") return {ok:false,error:"unsupported-platform"};
+    if (!helperPath || !existsSync(helperPath)) return {ok:false,error:"native-helper-unavailable"};
+    const checked = validateAction(input);
+    if (!checked.ok) return checked;
+    if (checked.requiresConfirmation) return {ok:false,error:"confirmation-required",actionLabel:checked.action.targetName.slice(0,80)};
+    const title = typeof windowTitle === "string" ? windowTitle.trim() : "";
+    if (checked.action.type !== "openApp" && (!title || title.length > 180)) return {ok:false,error:"invalid-window"};
+    const executable = systemRoot ? path.join(systemRoot,"System32","WindowsPowerShell","v1.0","powershell.exe") : "powershell.exe";
+    const encoded = Buffer.from(JSON.stringify(checked.action),"utf8").toString("base64");
+    const args = ["-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",helperPath,"-WindowTitle",title || "Desktop","-ActionJsonBase64",encoded];
+    return new Promise(resolve => {
+      execFile(executable,args,{windowsHide:true,timeout:5000,maxBuffer:64*1024,encoding:"utf8"},(error,stdout) => {
+        if (error || typeof stdout !== "string" || stdout.length > 64*1024) return resolve({ok:false,error:error && error.killed ? "timeout" : "action-failed"});
+        let data;
+        try { data = JSON.parse(stdout.replace(/^\\uFEFF/,"").trim()); } catch { return resolve({ok:false,error:"invalid-helper-response"}); }
+        if (!data || data.ok !== true) return resolve({ok:false,error:data && typeof data.error === "string" ? data.error : "action-failed"});
+        return resolve({ok:true,actionType:checked.action.type});
+      });
+    });
+  }
+
+  return Object.freeze({inspect,execute,validateAction});
 }
-module.exports = { createWindowsUiaService, cleanBounds, MAX_ELEMENTS, SAFE_TYPES };
+module.exports = { createWindowsUiaService, cleanBounds, validateAction: input => createWindowsUiaService({platform:"win32",helperPath:"x",execFile:()=>{},existsSync:()=>true}).validateAction(input), MAX_ELEMENTS, SAFE_TYPES, APP_ALLOWLIST };

@@ -16,9 +16,9 @@
  }
  function formatControls(tree){
   const rows=(Array.isArray(tree.elements)?tree.elements:[]).slice(0,60).map(item=>{
-   const label=item.name?" · "+String(item.name).slice(0,80):"",b=item.bounds;
+   const label=item.name?" · "+String(item.name).slice(0,80):"",id=item.automationId?" (id "+String(item.automationId).slice(0,80)+")":"",b=item.bounds;
    const bounds=b?" [x "+Math.round(b.x)+", y "+Math.round(b.y)+", w "+Math.round(b.width)+", h "+Math.round(b.height)+"]":"";
-   return "- "+String(item.controlType||"Control").slice(0,40)+label+bounds;
+   return "- "+String(item.controlType||"Control").slice(0,40)+label+id+bounds;
   });
   return "\n\n[Accessible UI map for the selected window. Control labels only; typed field values and password contents were not collected.]\nApplication: "+String(tree.processName||"unknown").slice(0,80)+"\n"+rows.join("\n");
  }
