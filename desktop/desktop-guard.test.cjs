@@ -215,3 +215,27 @@ test("all desktop emergency stop paths terminate a running native UI Automation 
  assert.match(stop,/agentOverlay\.clear\(\)/);
  assert.match(stop,/perceptionService\.stop\(\)/);
 });
+
+test("agent bar confirmations, Escape key and overlay stay wired correctly", () => {
+  const main = read("main.js");
+  // The Allow/Cancel handler runs outside configureAgentBar, so the sender check must live at module scope.
+  assert.match(main, /^function isAgentBarSender\(event\)/m);
+  assert.doesNotMatch(main, /const isAgentBarSender/);
+  // Escape may only be claimed while a session runs; a permanent global Escape breaks every other app.
+  assert.doesNotMatch(main, /globalShortcut\.register\("Escape", \(\) =>/);
+  assert.match(main, /globalShortcut\.unregister\("Escape"\)/);
+  // The bar grows with its content so the confirmation prompt can never be clipped.
+  assert.match(main, /ipcMain\.on\("agent:resize"/);
+  assert.match(read("agent-bar-preload.js"), /agent:resize/);
+  assert.match(read("agent-bar.js"), /agentBar\.resize\(/);
+  // Overlay is drawn in real pixels, so labels are readable and circles stay round.
+  const renderer = read("agent-overlay-renderer.js");
+  assert.match(renderer, /innerWidth/);
+  assert.doesNotMatch(read("agent-overlay.html"), /preserveAspectRatio="none"/);
+});
+
+test("page security policy lets the live session reach the model service", () => {
+  const server = fs.readFileSync(path.join(__dirname, "..", "backend", "src", "main", "java", "studio", "uml", "ChatServer.java"), "utf8");
+  const csp = server.match(/connect-src[^"]*/)[0];
+  assert.match(csp, /https:\/\/generativelanguage\.googleapis\.com/);
+});

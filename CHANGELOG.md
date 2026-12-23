@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.11.55 — 2026-12-23
+
+- Desktop agent: Control Mode's **Allow once / Cancel** buttons now work. A scoping mistake meant the approval never reached the app, so every action timed out as denied.
+- Desktop agent: the live session can now reach the model service. The page's content policy was blocking the connection.
+- Desktop agent: **Escape** is only claimed while an agent session is running. Before, it was taken away from every other app all the time.
+- Desktop agent: the floating bar grows to fit its content, so the confirmation prompt is never cut off when Access or the action log is open.
+- Desktop agent: Guide overlay labels are readable and circles stay round on widescreen displays (they were drawn on a stretched grid).
+- Desktop agent: square-edged bar with an orange accent, matching the rest of the app.
+
 ## 1.11.1 — 2026-12-23
 
 - Fixed: asking "What are you seeing on my screen?" no longer returns the standard "I'm Primesupa, powered by Fleurbyte Engine" answer. Only genuine identity questions such as "what are you?" or "what are you powered by?" get it.

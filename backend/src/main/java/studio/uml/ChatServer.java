@@ -3084,7 +3084,7 @@ public final class ChatServer {
             + "style-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/style https://fonts.googleapis.com 'unsafe-inline'; "
             + "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; worker-src 'self' blob:; "
             + "frame-src 'self' https://accounts.google.com/gsi/ https://challenges.cloudflare.com; object-src 'self'; "
-            + "connect-src 'self' https://accounts.google.com/gsi/ https://oauth2.googleapis.com; "
+            + "connect-src 'self' https://accounts.google.com/gsi/ https://oauth2.googleapis.com https://generativelanguage.googleapis.com wss://generativelanguage.googleapis.com; "
             + "img-src 'self' data: blob: https://*.googleusercontent.com");
         if ("HEAD".equalsIgnoreCase(x.getRequestMethod())) {
             x.getResponseHeaders().set("Content-Length", Integer.toString(bytes.length));

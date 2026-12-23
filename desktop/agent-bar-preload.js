@@ -1,7 +1,7 @@
 "use strict";
 const {contextBridge,ipcRenderer}=require("electron");
 contextBridge.exposeInMainWorld("agentBar",Object.freeze({
- expand:()=>ipcRenderer.send("agent:expand"),minimise:()=>ipcRenderer.send("agent:minimise"),
+ expand:()=>ipcRenderer.send("agent:expand"),resize:height=>ipcRenderer.send("agent:resize",Number(height)),minimise:()=>ipcRenderer.send("agent:minimise"),
  stop:()=>ipcRenderer.send("agent:stop"),submit:payload=>ipcRenderer.send("agent:submit",payload),
  permissions:Object.freeze({
   status:()=>ipcRenderer.invoke("agent:permissions:status"),

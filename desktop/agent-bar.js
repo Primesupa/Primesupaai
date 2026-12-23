@@ -37,6 +37,7 @@ function render() {
   $("mic-toggle").textContent = micEnabled ? "MUTE" : "MIC MUTED";
   $("mic-toggle").classList.toggle("is-on", micEnabled);
   $("stop").disabled = !active;
+  if (expanded) requestAnimationFrame(() => window.agentBar.resize($("panel").offsetHeight + 4));
 }
 
 function renderPermissions() {

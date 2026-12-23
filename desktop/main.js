@@ -131,6 +131,9 @@ function isAppSender(event) {
   }
 }
 
+function isAgentBarSender(event) {
+  return Boolean(agentBarWindow) && !agentBarWindow.isDestroyed() && event.sender === agentBarWindow.webContents;
+}
 function windowsUiaHelperPath() {
   return app.isPackaged ? path.join(process.resourcesPath, "windows-uia.ps1") : path.join(__dirname, "windows-uia.ps1");
 }
@@ -213,7 +216,7 @@ function configureScreenShare() {
 function createAgentBar() {
   const area = screen.getPrimaryDisplay().workArea;
   const win = new BrowserWindow({
-    width: 62, height: 62, minWidth: 62, minHeight: 62, maxWidth: 440, maxHeight: 270,
+    width: 62, height: 62, minWidth: 62, minHeight: 62, maxWidth: 440, maxHeight: 640,
     x: Math.max(12, area.x + area.width - 86), y: area.y + Math.round(area.height * 0.45),
     show: false, frame: false, transparent: true, backgroundColor: "#00000000",
     resizable: false, movable: true, alwaysOnTop: true, skipTaskbar: true,
@@ -230,7 +233,6 @@ function createAgentBar() {
 }
 function configureAgentBar() {
   const workspace = createLocalWorkspace({ root: path.join(app.getPath("userData"), "agent-workspace") });
-  const isAgentBarSender = event => Boolean(agentBarWindow) && event.sender === agentBarWindow.webContents;
   agentOverlay = createAgentOverlay({ BrowserWindow, screen, preloadPath: path.join(__dirname, "agent-overlay-preload.js"), htmlPath: path.join(__dirname, "agent-overlay.html") });
   ipcMain.handle("agent:overlay:show", (event, payload) => {
     if (!isAppSender(event) || !agentActive || agentMode !== "guide" || !agentPermissions.isGranted("screenRecording")) return { ok: false, error: "guide-session-required" };
@@ -317,6 +319,16 @@ function configureAgentBar() {
     if (!agentBarWindow || event.sender !== agentBarWindow.webContents) return;
     agentBarWindow.setResizable(true); agentBarWindow.setSize(420, 238); agentBarWindow.setResizable(false);
     agentBarWindow.show(); agentBarWindow.focus();
+  });
+  ipcMain.on("agent:resize", (event, height) => {
+    if (!agentBarWindow || agentBarWindow.isDestroyed() || event.sender !== agentBarWindow.webContents) return;
+    const h = Math.round(Number(height));
+    if (!Number.isFinite(h) || h < 120) return;
+    const [w, current] = agentBarWindow.getSize();
+    if (w < 200) return; // collapsed pill
+    const next = Math.min(640, h);
+    if (next === current) return;
+    agentBarWindow.setResizable(true); agentBarWindow.setSize(420, next); agentBarWindow.setResizable(false);
   });
   ipcMain.on("agent:minimise", event => {
     if (!agentBarWindow || event.sender !== agentBarWindow.webContents) return;
@@ -439,13 +451,20 @@ function configureAgentBar() {
     if (!agentBarWindow || agentBarWindow.isDestroyed()) return;
     agentBarWindow.webContents.send("agent:toggle"); agentBarWindow.show();
   });
-  globalShortcut.register("Escape", () => {
+  // Escape is only claimed while a session is running, so it keeps working normally in every other app.
+  const escapeStop = () => {
     if (!agentActive || !agentBarWindow || agentBarWindow.isDestroyed()) return;
     cancelPendingControlConfirmations(); agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; if (screenService) screenService.stop();
       if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop(); if (agentOverlay) agentOverlay.clear(); agentBarWindow.webContents.send("agent:live:state", false); agentBarWindow.webContents.send("agent:mic-state", { available: false, enabled: false }); if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:mic-disable"); agentBarWindow.webContents.send("agent:emergency-stop");
     agentBarWindow.webContents.send("agent:state", { active: false });
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
-  });
+  };
+  let escapeRegistered = false;
+  setInterval(() => {
+    const want = agentActive;
+    if (want && !escapeRegistered) { try { escapeRegistered = globalShortcut.register("Escape", escapeStop); } catch { escapeRegistered = false; } }
+    else if (!want && escapeRegistered) { try { globalShortcut.unregister("Escape"); } catch {} escapeRegistered = false; }
+  }, 200);
 }
 
 function configureWelcome() {
