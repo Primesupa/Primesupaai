@@ -63,6 +63,7 @@ try {
       $target = $scrollTarget
     }
     if ($null -eq $target) { Emit-Result @{ok=$false;error="control-not-found"} }
+    if ($actionType -in @("invoke","toggle","select","expand","collapse") -and -not $action.confirmed) { Emit-Result @{ok=$false;error="confirmation-required"} }
     $current = $target.Current
     if (-not $current.IsEnabled) { Emit-Result @{ok=$false;error="control-disabled"} }
     if ($current.IsOffscreen) { Emit-Result @{ok=$false;error="control-offscreen"} }

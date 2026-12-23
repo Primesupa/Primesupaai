@@ -68,6 +68,8 @@ class GeminiLiveSessionTest {
             JsonNode control = json.readTree(bodies.get(2));
             assertTrue(control.path("system_instruction").asText().contains("CONTROL MODE"));
             assertTrue(control.path("system_instruction").asText().contains("Never enter passwords"));
+            assertTrue(control.path("system_instruction").asText().contains("postActionInspection"));
+            assertTrue(control.path("system_instruction").asText().contains("result is unverified"));
             assertTrue(control.path("system_instruction").asText().contains("never guess coordinates"));
             assertEquals("inspect_controls", control.path("tools").get(2).path("name").asText());
             assertEquals("invoke_control", control.path("tools").get(3).path("name").asText());

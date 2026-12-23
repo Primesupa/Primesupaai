@@ -42,7 +42,7 @@ test("Windows helper never reads edit values or password contents",()=>{
  assert.match(script,/focusedCurrent\.IsPassword/);
  assert.match(script,/allowedApps/);
  assert.match(script,/msedge\.exe.*chrome\.exe.*firefox\.exe/);
- assert.match(script,/appName=\[string\]\$action\.appName/);assert.match(script,/if \(-not \$action\.confirmed\)/);assert.match(script,/Start-Process -FilePath \(\[string\]\$action\.appName\) -PassThru/);assert.match(script,/MainWindowHandle/);assert.match(script,/nativeWindowHandle=\$windowHandle/);assert.match(script,/confirmation-required/);
+ assert.match(script,/appName=\[string\]\$action\.appName/);assert.match(script,/if \(-not \$action\.confirmed\)/);assert.match(script,/Start-Process -FilePath \(\[string\]\$action\.appName\) -PassThru/);assert.match(script,/MainWindowHandle/);assert.match(script,/nativeWindowHandle=\$windowHandle/);assert.match(script,/confirmation-required/);assert.match(script,/\$actionType -in @\("invoke","toggle","select","expand","collapse"\)/);
 });
 test("UIA action validator allowlists controls, applications and confirmation-sensitive actions",()=>{
  const {validateAction}=require("./windows-uia");
