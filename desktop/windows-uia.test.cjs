@@ -28,6 +28,9 @@ test("Windows helper never reads edit values or password contents",()=>{
  assert.match(script,/AutomationElement/);assert.match(script,/safeNameTypes/);
  assert.match(script,/ValuePattern\]::Pattern/);assert.match(script,/\.SetValue\(/);
  assert.doesNotMatch(script,/\.Current\.Value|Invoke-Expression|ScriptBlock/);
+ assert.match(script,/control-type-not-allowed/);
+ assert.match(script,/account number\|routing number\|social security/);
+ assert.match(script,/\$invokeTypes/);
  assert.match(script,/allowedApps/);assert.match(script,/confirmation-required/);
 });
 test("UIA action validator allowlists controls, applications and confirmation-sensitive actions",()=>{
@@ -35,9 +38,13 @@ test("UIA action validator allowlists controls, applications and confirmation-se
  assert.equal(validateAction({type:"openApp",appName:"notepad.exe"}).ok,true);
  assert.equal(validateAction({type:"openApp",appName:"powershell.exe"}).error,"app-not-allowed");
  assert.equal(validateAction({type:"setText",targetName:"Password",text:"secret"}).error,"sensitive-field-blocked");
+ assert.equal(validateAction({type:"setText",targetName:"Account number",text:"123"}).error,"sensitive-field-blocked");
+ assert.equal(validateAction({type:"setText",targetName:"OTP",text:"123456"}).error,"sensitive-field-blocked");
+ assert.equal(validateAction({type:"setText",targetName:"SSN",text:"123"}).error,"sensitive-field-blocked");
  assert.equal(validateAction({type:"setText",targetName:"Search",text:"hello"}).ok,true);
  assert.equal(validateAction({type:"invoke",targetName:"Send"}).requiresConfirmation,true);
  assert.equal(validateAction({type:"invoke",targetName:"Save"}).requiresConfirmation,true);
+ for (const type of ["toggle","select","expand","collapse"]) assert.equal(validateAction({type,targetName:"Option"}).requiresConfirmation,true);
  assert.equal(validateAction({type:"invoke",targetName:"Send",confirmed:true}).requiresConfirmation,false);
  assert.equal(validateAction({type:"pressKey",key:"CTRL+ALT+DELETE"}).error,"action-not-allowed");
 });

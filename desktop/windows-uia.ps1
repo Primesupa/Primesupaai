@@ -36,23 +36,29 @@ try {
     $name = [string]$current.Name
     if ($actionType -eq "setText") {
       if ($current.ControlType -ne [System.Windows.Automation.ControlType]::Edit) { Emit-Result @{ok=$false;error="not-an-edit-control"} }
-      if ($current.IsPassword -or $name -match "(?i)password|passcode|security code|verification code|one.?time|\botp\b|cvv|card number") { Emit-Result @{ok=$false;error="sensitive-field-blocked"} }
+      if ($current.IsPassword -or $name -match "(?i)password|passcode|security code|verification code|one.?time|\botp\b|cvv|card number|account number|routing number|social security|\bssn\b|iban|sort code|security answer|recovery phrase|private key|secret") { Emit-Result @{ok=$false;error="sensitive-field-blocked"} }
       $pattern = $target.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
       $pattern.SetValue([string]$action.text)
     } elseif ($actionType -eq "invoke") {
+      $invokeTypes = @([System.Windows.Automation.ControlType]::Button,[System.Windows.Automation.ControlType]::MenuItem,[System.Windows.Automation.ControlType]::Hyperlink,[System.Windows.Automation.ControlType]::TabItem,[System.Windows.Automation.ControlType]::ListItem,[System.Windows.Automation.ControlType]::TreeItem)
+      if ($invokeTypes -notcontains $current.ControlType) { Emit-Result @{ok=$false;error="control-type-not-allowed"} }
       if ($name -match "(?i)delete|remove|send|submit|pay|purchase|buy|checkout|place order|confirm|save changes" -and -not $action.confirmed) { Emit-Result @{ok=$false;error="confirmation-required"} }
       $pattern = $target.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
       $pattern.Invoke()
     } elseif ($actionType -eq "toggle") {
+      if ($current.ControlType -notin @([System.Windows.Automation.ControlType]::CheckBox,[System.Windows.Automation.ControlType]::RadioButton,[System.Windows.Automation.ControlType]::Button)) { Emit-Result @{ok=$false;error="control-type-not-allowed"} }
       $pattern = $target.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
       $pattern.Toggle()
     } elseif ($actionType -eq "select") {
+      if ($current.ControlType -notin @([System.Windows.Automation.ControlType]::ListItem,[System.Windows.Automation.ControlType]::TreeItem,[System.Windows.Automation.ControlType]::TabItem)) { Emit-Result @{ok=$false;error="control-type-not-allowed"} }
       $pattern = $target.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
       $pattern.Select()
     } elseif ($actionType -eq "expand") {
+      if ($current.ControlType -notin @([System.Windows.Automation.ControlType]::TreeItem,[System.Windows.Automation.ControlType]::ComboBox,[System.Windows.Automation.ControlType]::MenuItem)) { Emit-Result @{ok=$false;error="control-type-not-allowed"} }
       $pattern = $target.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
       $pattern.Expand()
     } elseif ($actionType -eq "collapse") {
+      if ($current.ControlType -notin @([System.Windows.Automation.ControlType]::TreeItem,[System.Windows.Automation.ControlType]::ComboBox,[System.Windows.Automation.ControlType]::MenuItem)) { Emit-Result @{ok=$false;error="control-type-not-allowed"} }
       $pattern = $target.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
       $pattern.Collapse()
     } elseif ($actionType -eq "scroll") {
