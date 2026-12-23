@@ -17,8 +17,9 @@
  function formatControls(tree){
   const rows=(Array.isArray(tree.elements)?tree.elements:[]).slice(0,60).map(item=>{
    const label=item.name?" · "+String(item.name).slice(0,80):"",id=item.automationId?" (id "+String(item.automationId).slice(0,80)+")":"",b=item.bounds;
+   const state=item.toggleState?" {toggle "+item.toggleState+"}":item.selected===true?" {selected}":item.selected===false?" {not selected}":"";
    const bounds=b?" [x "+Math.round(b.x)+", y "+Math.round(b.y)+", w "+Math.round(b.width)+", h "+Math.round(b.height)+"]":"";
-   return "- "+String(item.controlType||"Control").slice(0,40)+label+id+bounds;
+   return "- "+String(item.controlType||"Control").slice(0,40)+label+id+state+bounds;
   });
   return "\n\n[Accessible UI map for the selected window. Control labels only; typed field values and password contents were not collected.]\nApplication: "+String(tree.processName||"unknown").slice(0,80)+"\n"+rows.join("\n");
  }
@@ -56,6 +57,22 @@
    if(!response.ok||!token.interactionId||!token.authToken)throw new Error(token.error||"Live vision could not start. Please try again.");
    ensureActive();
    audio=doc.createElement("audio");audio.autoplay=true;audio.playsInline=true;audio.setAttribute("aria-hidden","true");audio.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;bottom:-10px";doc.body.append(audio);session.audio=audio;
+   const inspectAfterAction=async result=>{
+    if(!result||result.ok!==true)return result;
+    try{
+     const tree=await bridge.agent.perception.inspect(options.source.name);
+     if(!tree||!tree.ok)return{...result,postActionInspection:{available:false,error:tree&&tree.error||"accessibility-unavailable"}};
+     const controls=(Array.isArray(tree.elements)?tree.elements:[]).slice(0,40).map(item=>({
+      controlType:String(item.controlType||"Control").slice(0,40),name:String(item.name||"").slice(0,80),
+      automationId:String(item.automationId||"").slice(0,100),enabled:item.enabled===true,offscreen:item.offscreen===true,
+      toggleState:["On","Off","Indeterminate"].includes(item.toggleState)?item.toggleState:null,
+      selected:typeof item.selected==="boolean"?item.selected:null,bounds:item.bounds||null
+     }));
+     return{...result,postActionInspection:{available:true,processName:String(tree.processName||"unknown").slice(0,80),controls},
+      ...(result.actionType==="setText"?{verificationNote:"The UI was re-inspected; field values were intentionally not read back."}:{})};
+    }catch{return{...result,postActionInspection:{available:false,error:"accessibility-unavailable"}};}
+   };
+   const executeControl=async action=>inspectAfterAction(await bridge.agent.control.execute(action));
    client=new win.PrimesupaLiveBundle.LiveVisionClient({
     onMessage:text=>bridge.agent.publishLiveMessage(text),
     onStatus:status=>{bridge.agent.setLiveState(status==="connected");if(status==="ended"||status==="offline")void stop();},
@@ -65,9 +82,9 @@
      if(name==="clear_guide_annotations")return bridge.agent.overlay.clear();
      if(options.mode==="control"){
       if(name==="inspect_controls")return bridge.agent.perception.inspect(options.source.name);
-      if(name==="invoke_control")return bridge.agent.control.execute({...args,type:"invoke"});
-      if(name==="set_text")return bridge.agent.control.execute({...args,type:"setText"});
-      if(name==="scroll_control")return bridge.agent.control.execute({...args,type:"scroll"});
+      if(name==="invoke_control")return executeControl({...args,type:"invoke"});
+      if(name==="set_text")return executeControl({...args,type:"setText"});
+      if(name==="scroll_control")return executeControl({...args,type:"scroll"});
       if(name==="open_application"){
        const opened=await bridge.agent.control.execute({type:"openApp",appName:args.appName});
        if(!opened||!opened.ok)return opened;
@@ -80,15 +97,15 @@
         const source=(Array.isArray(listed.sources)?listed.sources:[]).find(item=>item.kind==="window"&&Number(String(item.id||"").split(":")[1])===handle);
         if(!source)continue;
         const selected=await bridge.screen.start(source.id);
-        if(selected&&selected.ok){options.source=source;return{ok:true,opened:true,selected:true,windowName:source.name,nativeWindowHandle:handle};}
+        if(selected&&selected.ok){options.source=source;return inspectAfterAction({ok:true,opened:true,selected:true,actionType:"openApp",windowName:source.name,nativeWindowHandle:handle});}
        }
        return{ok:true,opened:true,selected:false,error:"new-window-not-found",windowTitle:opened.windowTitle||""};
       }
-      if(name==="toggle_control")return bridge.agent.control.execute({...args,type:"toggle"});
-      if(name==="select_control")return bridge.agent.control.execute({...args,type:"select"});
-      if(name==="expand_control")return bridge.agent.control.execute({...args,type:"expand"});
-      if(name==="collapse_control")return bridge.agent.control.execute({...args,type:"collapse"});
-      if(name==="press_key")return bridge.agent.control.execute({type:"pressKey",key:args.key});
+      if(name==="toggle_control")return executeControl({...args,type:"toggle"});
+      if(name==="select_control")return executeControl({...args,type:"select"});
+      if(name==="expand_control")return executeControl({...args,type:"expand"});
+      if(name==="collapse_control")return executeControl({...args,type:"collapse"});
+      if(name==="press_key")return executeControl({type:"pressKey",key:args.key});
       if(name==="workspace_list")return bridge.workspace.list();
       if(name==="workspace_read")return bridge.workspace.read(args.path);
       if(name==="workspace_search")return bridge.workspace.search(args.query);

@@ -36,7 +36,9 @@ function createWindowsUiaService({ platform, helperPath, execFile, existsSync = 
           if (!item || typeof item.controlType !== "string" || !SAFE_TYPES.has(item.controlType)) continue;
           const name = typeof item.name === "string" ? item.name.slice(0,80) : "";
           const automationId = typeof item.automationId === "string" ? item.automationId.slice(0,100) : "";
-          elements.push({controlType:item.controlType,name,automationId,enabled:item.enabled === true,offscreen:item.offscreen === true,bounds:cleanBounds(item.bounds)});
+          const toggleState = ["On","Off","Indeterminate"].includes(item.toggleState) ? item.toggleState : null;
+          const selected = typeof item.selected === "boolean" ? item.selected : null;
+          elements.push({controlType:item.controlType,name,automationId,enabled:item.enabled === true,offscreen:item.offscreen === true,toggleState,selected,bounds:cleanBounds(item.bounds)});
         }
         const processName = typeof data.processName === "string" ? data.processName.replace(/[^a-zA-Z0-9_.-]/g,"").slice(0,80) : "unknown";
         return resolve({ok:true,processName,nativeWindowHandle:handle,processId:Number.isSafeInteger(data.processId)?data.processId:null,windowBounds:cleanBounds(data.windowBounds),elements});

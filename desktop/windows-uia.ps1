@@ -184,7 +184,17 @@ public static class PrimesupaNativeWindow {
       if ($rect.Width -gt 0 -and $rect.Height -gt 0 -and $rect.Width -lt 10000 -and $rect.Height -lt 10000) {
         $bounds = [ordered]@{ x = [math]::Round($rect.X, 1); y = [math]::Round($rect.Y, 1); width = [math]::Round($rect.Width, 1); height = [math]::Round($rect.Height, 1) }
       }
-      $items.Add([ordered]@{ controlType = $type; name = $name; automationId = $automationId; enabled = [bool]$current.IsEnabled; offscreen = [bool]$current.IsOffscreen; bounds = $bounds })
+      $toggleState = $null
+      $selected = $null
+      try {
+        $togglePattern = $entry.element.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+        $toggleState = [string]$togglePattern.Current.ToggleState
+      } catch { }
+      try {
+        $selectionPattern = $entry.element.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+        $selected = [bool]$selectionPattern.Current.IsSelected
+      } catch { }
+      $items.Add([ordered]@{ controlType = $type; name = $name; automationId = $automationId; enabled = [bool]$current.IsEnabled; offscreen = [bool]$current.IsOffscreen; toggleState = $toggleState; selected = $selected; bounds = $bounds })
       if ($entry.depth -lt 5) {
         $child = $walker.GetFirstChild($entry.element)
         while ($null -ne $child -and $queue.Count -lt 500) {

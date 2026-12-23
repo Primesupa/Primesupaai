@@ -75,3 +75,14 @@ test("Guide annotations are routed to the selected display when the source provi
  const live=read("live-agent.js");
  assert.match(live,/displayId:options\.source&&options\.source\.displayId/);
 });
+
+test("Control Mode automatically inspects after every native action without reading field values",()=>{
+ const live=read("live-agent.js"),uia=fs.readFileSync(path.join(__dirname,"../desktop/windows-uia.js"),"utf8");
+ assert.match(live,/const inspectAfterAction=async result/);
+ assert.match(live,/postActionInspection/);
+ assert.match(live,/executeControl\(\{\.\.\.args,type:"invoke"\}\)/);
+ assert.match(live,/executeControl\(\{\.\.\.args,type:"setText"\}\)/);
+ assert.match(live,/Field values were intentionally not read back/);
+ assert.match(uia,/toggleState,selected/);
+ assert.doesNotMatch(live,/\.Current\.Value|\.ValuePattern/);
+});
