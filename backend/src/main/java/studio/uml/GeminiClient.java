@@ -495,7 +495,7 @@ public final class GeminiClient {
 
             var openApp = tools.addObject();
             openApp.put("type", "function").put("name", "open_application")
-                .put("description", "Open one of the approved desktop applications.");
+                .put("description", "Open one of the approved desktop applications. The desktop asks for approval, then attempts to select its window automatically; if selection fails, ask the user to select that window in a new session.");
             var openParams = openApp.putObject("parameters"); openParams.put("type", "OBJECT");
             openParams.putObject("properties").putObject("appName").put("type", "STRING")
                 .putArray("enum").add("notepad.exe").add("calc.exe").add("mspaint.exe").add("explorer.exe");

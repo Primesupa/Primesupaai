@@ -15,7 +15,7 @@ try {
       $allowedApps = @("notepad.exe","calc.exe","mspaint.exe","explorer.exe")
       if ($allowedApps -notcontains [string]$action.appName) { Emit-Result @{ok=$false;error="app-not-allowed"} }
       Start-Process -FilePath ([string]$action.appName) | Out-Null
-      Emit-Result @{ok=$true;actionType=$actionType}
+      Emit-Result @{ok=$true;actionType=$actionType;appName=[string]$action.appName}
     }
     $desktop = [System.Windows.Automation.AutomationElement]::RootElement
     $windowCondition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $WindowTitle)

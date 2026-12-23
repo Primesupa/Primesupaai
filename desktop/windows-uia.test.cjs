@@ -31,11 +31,13 @@ test("Windows helper never reads edit values or password contents",()=>{
  assert.match(script,/control-type-not-allowed/);
  assert.match(script,/account number\|routing number\|social security/);
  assert.match(script,/\$invokeTypes/);
- assert.match(script,/allowedApps/);assert.match(script,/confirmation-required/);
+ assert.match(script,/allowedApps/);
+ assert.match(script,/appName=\[string\]\$action\.appName/);assert.match(script,/confirmation-required/);
 });
 test("UIA action validator allowlists controls, applications and confirmation-sensitive actions",()=>{
  const {validateAction}=require("./windows-uia");
  assert.equal(validateAction({type:"openApp",appName:"notepad.exe"}).ok,true);
+ assert.equal(validateAction({type:"openApp",appName:"notepad.exe"}).requiresConfirmation,true);
  assert.equal(validateAction({type:"openApp",appName:"powershell.exe"}).error,"app-not-allowed");
  assert.equal(validateAction({type:"setText",targetName:"Password",text:"secret"}).error,"sensitive-field-blocked");
  assert.equal(validateAction({type:"setText",targetName:"Account number",text:"123"}).error,"sensitive-field-blocked");

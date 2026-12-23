@@ -68,7 +68,23 @@
       if(name==="invoke_control")return bridge.agent.control.execute({...args,type:"invoke"});
       if(name==="set_text")return bridge.agent.control.execute({...args,type:"setText"});
       if(name==="scroll_control")return bridge.agent.control.execute({...args,type:"scroll"});
-      if(name==="open_application")return bridge.agent.control.execute({type:"openApp",appName:args.appName});
+      if(name==="open_application"){
+       const opened=await bridge.agent.control.execute({type:"openApp",appName:args.appName});
+       if(!opened||!opened.ok)return opened;
+       const matchers={"notepad.exe":/notepad/i,"calc.exe":/calculator|calc/i,"mspaint.exe":/paint/i,"explorer.exe":/file explorer|explorer/i};
+       const matcher=matchers[opened.appName||args.appName];
+       if(!matcher)return{ok:true,opened:true,selected:false,error:"new-window-not-found"};
+       for(let attempt=0;attempt<2;attempt++){
+        if(attempt)await wait(700);
+        const listed=await bridge.screen.list();
+        if(!listed||!listed.ok)continue;
+        const source=(Array.isArray(listed.sources)?listed.sources:[]).find(item=>item.kind==="window"&&matcher.test(String(item.name||"")));
+        if(!source)continue;
+        const selected=await bridge.screen.start(source.id);
+        if(selected&&selected.ok){options.source=source;return{ok:true,opened:true,selected:true,windowName:source.name};}
+       }
+       return{ok:true,opened:true,selected:false,error:"new-window-not-found"};
+      }
       if(name==="toggle_control")return bridge.agent.control.execute({...args,type:"toggle"});
       if(name==="select_control")return bridge.agent.control.execute({...args,type:"select"});
       if(name==="expand_control")return bridge.agent.control.execute({...args,type:"expand"});

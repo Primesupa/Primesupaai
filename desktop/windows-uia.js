@@ -45,7 +45,7 @@ function createWindowsUiaService({ platform, helperPath, execFile, existsSync = 
     const type = typeof input.type === "string" ? input.type : "";
     if (type === "openApp") {
       const appName = typeof input.appName === "string" ? input.appName.toLowerCase() : "";
-      return APP_ALLOWLIST.has(appName) ? {ok:true,action:{type,appName}} : {ok:false,error:"app-not-allowed"};
+      return APP_ALLOWLIST.has(appName) ? {ok:true,requiresConfirmation:true,action:{type,appName}} : {ok:false,error:"app-not-allowed"};
     }
     if (!["setText","scroll","invoke","toggle","select","expand","collapse"].includes(type)) return {ok:false,error:"action-not-allowed"};
     const targetName = typeof input.targetName === "string" ? input.targetName.trim().slice(0,120) : "";
@@ -88,7 +88,7 @@ function createWindowsUiaService({ platform, helperPath, execFile, existsSync = 
         let data;
         try { data = JSON.parse(stdout.replace(/^\\uFEFF/,"").trim()); } catch { return resolve({ok:false,error:"invalid-helper-response"}); }
         if (!data || data.ok !== true) return resolve({ok:false,error:data && typeof data.error === "string" ? data.error : "action-failed"});
-        return resolve({ok:true,actionType:checked.action.type});
+        return resolve({ok:true,actionType:checked.action.type,...(checked.action.appName?{appName:checked.action.appName}:{})});
       });
     });
   }
