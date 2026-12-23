@@ -29,3 +29,15 @@ test("floating bar exposes a visible, permission-gated microphone toggle",()=>{
  assert.match(preload,/agent:mic-toggle/);
  assert.match(preload,/agent:mic-state/);
 });
+
+test("floating agent exposes a per-action Control Mode confirmation and cancellation surface",()=>{
+ const html=read("agent-bar.html"),js=read("agent-bar.js"),preload=read("agent-bar-preload.js");
+ assert.match(html,/id="control-confirm"/);
+ assert.match(html,/id="control-allow"/);
+ assert.match(html,/id="control-cancel"/);
+ assert.match(js,/onControlConfirmation/);
+ assert.match(js,/Stop the current session before changing modes/);
+ assert.match(js,/decideControl\(pendingConfirmation\.id,true\)/);
+ assert.match(js,/decideControl\(pendingConfirmation\.id,false\)/);
+ assert.match(preload,/agent:control:decision/);
+});

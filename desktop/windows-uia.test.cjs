@@ -37,6 +37,7 @@ test("UIA action validator allowlists controls, applications and confirmation-se
  assert.equal(validateAction({type:"setText",targetName:"Password",text:"secret"}).error,"sensitive-field-blocked");
  assert.equal(validateAction({type:"setText",targetName:"Search",text:"hello"}).ok,true);
  assert.equal(validateAction({type:"invoke",targetName:"Send"}).requiresConfirmation,true);
+ assert.equal(validateAction({type:"invoke",targetName:"Save"}).requiresConfirmation,true);
  assert.equal(validateAction({type:"invoke",targetName:"Send",confirmed:true}).requiresConfirmation,false);
  assert.equal(validateAction({type:"pressKey",key:"CTRL+ALT+DELETE"}).error,"action-not-allowed");
 });

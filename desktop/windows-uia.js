@@ -66,7 +66,7 @@ function createWindowsUiaService({ platform, helperPath, execFile, existsSync = 
     if (!["invoke","toggle","select","expand","collapse"].includes(type)) return {ok:false,error:"action-not-allowed"};
     const controlType = typeof input.controlType === "string" ? input.controlType : "";
     if (controlType && !SAFE_TYPES.has(controlType)) return {ok:false,error:"control-type-not-allowed"};
-    const requiresConfirmation = CONFIRM_ACTION.test(targetName);
+    const requiresConfirmation = type === "invoke" || CONFIRM_ACTION.test(targetName);
     const confirmed = input.confirmed === true;
     return {ok:true,requiresConfirmation:requiresConfirmation&&!confirmed,action:{type,targetName,targetAutomationId,controlType,confirmed}};
   }

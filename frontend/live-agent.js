@@ -29,11 +29,12 @@
   if(!win.PrimesupaLiveBundle||!win.PrimesupaLiveBundle.LiveVisionClient)throw new Error("Live vision is not included in this build.");
   let screenStarted=false,audio=null,client=null,micStream=null;
   const canvas=doc.createElement("canvas");canvas.width=640;canvas.height=360;
-  const session={active:true,client:null,bridge,audio,canvas,win,micStream:null,micAvailable:false,micEnabled:false};active=session;
+  const session={active:true,client:null,bridge,audio,canvas,win,mode:options.mode==="control"?"control":"guide",micStream:null,micAvailable:false,micEnabled:false};active=session;
+  const ensureActive=()=>{if(!session.active||active!==session)throw new Error("Live session stopped.");};
   try{
    const started=await bridge.screen.start(options.source.id);
    if(!started||!started.ok)throw new Error("Screen access could not be started. Check the screen permission and try again.");
-   screenStarted=true;
+   screenStarted=true;ensureActive();
    let task=String(options.task||"").trim().slice(0,1000);
    if(options.includeControls){
     const tree=await bridge.agent.perception.inspect(options.source.name);
@@ -49,10 +50,11 @@
    }
    const first=await bridge.screen.snapshotLive();
    if(!first||!first.ok||!first.dataUrl)throw new Error("The first live screen frame could not be captured.");
-   await drawFrame(win,canvas,first.dataUrl);
+   ensureActive();await drawFrame(win,canvas,first.dataUrl);ensureActive();
    const response=await win.fetch("/api/desktop/agent/live-session",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken()},body:JSON.stringify({mode:options.mode==="control"?"control":"guide"})});
    const token=await response.json().catch(()=>({}));
    if(!response.ok||!token.interactionId||!token.authToken)throw new Error(token.error||"Live vision could not start. Please try again.");
+   ensureActive();
    audio=doc.createElement("audio");audio.autoplay=true;audio.playsInline=true;audio.setAttribute("aria-hidden","true");audio.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;bottom:-10px";doc.body.append(audio);session.audio=audio;
    client=new win.PrimesupaLiveBundle.LiveVisionClient({
     onMessage:text=>bridge.agent.publishLiveMessage(text),
@@ -73,6 +75,7 @@
    });
    session.client=client;
    await client.connect({interactionId:token.interactionId,authToken:token.authToken,canvas,audioElement:audio,audioStream:micStream});
+   ensureActive();
    bridge.agent.setMicState(Boolean(micStream),Boolean(micStream));
    await client.sendText(task);
    bridge.agent.setLiveState(true);
@@ -116,5 +119,5 @@
   active.micStream=null;active.micAvailable=false;active.micEnabled=false;
   active.bridge.agent.setMicState(false,false);return true;
  }
- window.PrimesupaLiveAgent=Object.freeze({start,stop,sendText,toggleMic,disableMic,get connected(){return Boolean(active&&active.client);}});
+ window.PrimesupaLiveAgent=Object.freeze({start,stop,sendText,toggleMic,disableMic,get connected(){return Boolean(active&&active.client);},get mode(){return active?active.mode:"";}});
 })();

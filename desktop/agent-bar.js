@@ -8,11 +8,13 @@ let micAvailable = false;
 let micEnabled = false;
 let permissionsOpen = false;
 let permissionState = null;
+let pendingConfirmation = null;
 
 function render() {
   $("orb").hidden = expanded;
   $("panel").hidden = !expanded;
   $("permissions").hidden = !permissionsOpen;
+  $("control-confirm").hidden = !pendingConfirmation;
   $("access").setAttribute("aria-expanded", String(permissionsOpen));
   $("mode").textContent = mode === "guide" ? "GUIDE MODE" : "CONTROL MODE";
   $("mode").setAttribute("aria-pressed", String(mode === "control"));
@@ -50,7 +52,7 @@ function renderPermissions() {
       ? "Grant Screen Recording and Accessibility before enabling computer control."
       : control.ready
         ? "Permissions are active. You can revoke any permission here or press STOP at any time."
-        : "Accessibility is ready for screen understanding. Control Mode remains locked until a native input executor ships.";
+        : "Windows UI Automation is available. Control Mode asks before each click or consequential action.";
 }
 
 async function refreshPermissions() {
@@ -70,6 +72,7 @@ $("min").addEventListener("click", () => { expanded = false; window.agentBar.min
 $("close").addEventListener("click", () => { active = false; window.agentBar.stop(); expanded = false; window.agentBar.minimise(); render(); });
 $("access").addEventListener("click", () => { permissionsOpen = !permissionsOpen; render(); if (permissionsOpen) refreshPermissions(); });
 $("mode").addEventListener("click", () => {
+  if (active) { $("hint").textContent = "Stop the current session before changing modes."; return; }
   if (mode === "guide" && !permissionState?.controlMode?.ready) {
     permissionsOpen = true;
     render();
@@ -101,7 +104,10 @@ document.querySelectorAll("[data-permission]").forEach(button => button.addEvent
   } catch { $("permission-note").textContent = "Permission update failed. Please try again."; }
   finally { await refreshPermissions(); button.disabled = false; }
 }));
-$("stop").addEventListener("click", () => { active = false; window.agentBar.stop(); render(); });
+$("stop").addEventListener("click", () => { active = false; if(pendingConfirmation)window.agentBar.decideControl(pendingConfirmation.id,false); pendingConfirmation=null; window.agentBar.stop(); render(); });
+$("control-cancel").addEventListener("click",()=>{if(pendingConfirmation)window.agentBar.decideControl(pendingConfirmation.id,false);pendingConfirmation=null;render();});
+$("control-allow").addEventListener("click",()=>{if(pendingConfirmation)window.agentBar.decideControl(pendingConfirmation.id,true);pendingConfirmation=null;render();});
+window.agentBar.onControlConfirmation(payload=>{if(!payload||typeof payload.id!=="string")return;pendingConfirmation=payload;expanded=true;window.agentBar.expand();$("control-confirm-note").textContent="Allow Primesupa to "+String(payload.action||"interact with")+" “"+String(payload.target||"selected control").slice(0,100)+"” in the selected window? This approval applies to this action only.";render();$("control-allow").focus();});
 $("send").addEventListener("click", () => {
   const task = $("task").value.trim();
   if (!task) return;
@@ -118,7 +124,7 @@ window.agentBar.onLiveState(connected => { liveConnected = Boolean(connected); r
 window.agentBar.onLiveMessage(message => { $("live-output").textContent = String(message || "").slice(0, 3000); render(); });
 window.agentBar.onMicState(state => { micAvailable = Boolean(state.available); micEnabled = Boolean(state.enabled); render(); });
 $("mic-toggle").addEventListener("click", () => window.agentBar.toggleMic());
-window.agentBar.onEmergencyStop(() => { active = false; render(); });
+window.agentBar.onEmergencyStop(() => { active = false; if(pendingConfirmation)window.agentBar.decideControl(pendingConfirmation.id,false); pendingConfirmation=null; render(); });
 window.agentBar.permissions.onState(state => { if (state && state.permissions) { permissionState = state.permissions; if (!permissionState.controlMode.ready) mode = "guide"; renderPermissions(); render(); } });
 refreshPermissions();
 render();

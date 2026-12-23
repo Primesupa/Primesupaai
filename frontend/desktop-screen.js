@@ -55,7 +55,7 @@
     const bridge=win&&win.primesupaDesktop&&win.primesupaDesktop.screen;
     if(!doc||!bridge)return;
     const form=doc.getElementById("chatForm"),input=doc.getElementById("message"),menu=doc.getElementById("attachMenu");
-    let skipNext=false,dialog=null,lastFocus=null,agentTaskPending=false;
+    let skipNext=false,dialog=null,lastFocus=null,agentTaskPending=false,agentTaskMode="guide";
 
     function close(){
       agentTaskPending=false;
@@ -128,7 +128,7 @@
     }
 
     async function preview(source,afterSend){
-      const parts=shell("Review before sending");
+      const parts=shell(agentTaskPending&&agentTaskMode==="control"?"Confirm Control Mode window":"Review before sending");
       const status=el(doc,"p","dsc-note","Capturing…");status.setAttribute("role","status");
       parts.card.append(status);
       mount(parts);
@@ -140,7 +140,8 @@
       const frame=el(doc,"div","dsc-preview");
       const img=doc.createElement("img");img.src=result.dataUrl;img.alt="Preview of "+source.name;
       frame.append(img);
-      const note=el(doc,"p","dsc-note","Only this image is sent, once, to answer your question. It is not saved on this computer. If it shows passwords, banking or other private details, go back and choose a different window.");
+      const note=el(doc,"p","dsc-note",agentTaskPending&&agentTaskMode==="control"?"Control Mode can interact only with this selected window using Windows Accessibility. Each click requires your approval. Passwords and authentication codes are blocked. STOP or Escape ends the session.":"Only this image is sent, once, to answer your question. It is not saved on this computer. If it shows passwords, banking or other private details, go back and choose a different window.");
+      if(agentTaskPending&&agentTaskMode==="control"&&source.kind!=="window"){showMessage("Control Mode needs one selected application window. Choose a window rather than an entire screen.",()=>pick(afterSend));return;}
       const options=el(doc,"div","dsc-options");
       let includeControls=null,liveVision=null,includeMic=null;
       const perception=win.primesupaDesktop&&win.primesupaDesktop.agent&&win.primesupaDesktop.agent.perception;
@@ -161,7 +162,9 @@
       if(agentTaskPending&&win.PrimesupaLiveAgent&&win.PrimesupaLiveBundle&&win.PrimesupaLiveBundle.LiveVisionClient&&desktopBridge&&desktopBridge.screen&&typeof desktopBridge.screen.snapshotLive==="function"){
         const liveOption=el(doc,"label","dsc-note");
         liveVision=doc.createElement("input");liveVision.type="checkbox";
-        liveOption.append(liveVision,el(doc,"span",""," Start Live Vision · stream this selected screen at about 1 frame/second until you press STOP. Frames are not saved."));
+        if(agentTaskPending){liveVision.checked=true;}
+        if(agentTaskPending&&agentTaskMode==="control"){liveVision.disabled=true;}
+        liveOption.append(liveVision,el(doc,"span","",agentTaskPending&&agentTaskMode==="control"?" Start Control Mode · live view of this window. Primesupa can use safe UI controls, with your confirmation before every click.":" Start Live Vision · stream this selected screen at about 1 frame/second until you press STOP. Frames are not saved."));
         options.append(liveOption);
         if(desktopBridge.agent.permissions&&typeof desktopBridge.agent.permissions.status==="function"){
           let permissionState=null;try{permissionState=await desktopBridge.agent.permissions.status();}catch{}
@@ -187,7 +190,7 @@
           if(liveVision&&liveVision.checked){
             send.textContent="Starting Live Vision…";
             await win.PrimesupaLiveAgent.start({
-              window:win,document:doc,bridge:win.primesupaDesktop,source,task:originalText,
+              window:win,document:doc,bridge:win.primesupaDesktop,source,task:originalText,mode:agentTaskMode,
               includeControls:Boolean(includeControls&&includeControls.checked),
               includeMic:Boolean(includeMic&&includeMic.checked),
               onError:message=>notice("Live vision stopped: "+String(message||"connection ended").slice(0,180))
@@ -395,16 +398,24 @@
     if(agentBridge&&typeof agentBridge.onRequest==="function"){
       agentBridge.onRequest(payload=>{
         const task=String(payload&&payload.task||"").trim().slice(0,1000);
-        if(!task||!form||!input)return;
-        if(!payload||payload.mode!=="guide"){
-          notice("Control Mode is not available yet. Switch to Guide Mode to continue safely.");
+        if(!task||!form||!input||!payload||!["guide","control"].includes(payload.mode))return;
+        const begin=()=>{
+          agentTaskMode=payload.mode;
+          agentTaskPending=true;
+          input.value=task;
+          input.dispatchEvent(new win.Event("input",{bubbles:true}));
+          if(live){void stopLive().then(()=>open(()=>{skipNext=true;form.requestSubmit();}));return;}
+          open(()=>{skipNext=true;form.requestSubmit();});
+        };
+        if(payload.mode==="control"){
+          const permissionBridge=agentBridge.permissions;
+          Promise.resolve(permissionBridge&&permissionBridge.status?permissionBridge.status():null).then(state=>{
+            if(!state||!state.permissions||!state.permissions.controlMode||!state.permissions.controlMode.ready){notice("Control Mode is not ready. Grant SCREEN, ACCESSIBILITY and CONTROL MODE in the floating agent bar first.");return;}
+            begin();
+          }).catch(()=>notice("Control Mode permissions could not be checked. Please try again."));
           return;
         }
-        agentTaskPending=true;
-        input.value=task;
-        input.dispatchEvent(new win.Event("input",{bubbles:true}));
-        if(live){agentTaskPending=false;form.requestSubmit();return;}
-        open(()=>{skipNext=true;form.requestSubmit();});
+        begin();
       });
     }
     if(agentBridge&&typeof agentBridge.onLiveText==="function"){

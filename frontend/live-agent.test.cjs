@@ -46,3 +46,16 @@ test("Live Vision forwards the selected mode and dispatches only declared Contro
  assert.match(live,/name==="open_application"/);
  assert.match(preload,/agent:control:execute/);
 });
+
+test("Control Mode requires a ready local permission grant and only accepts a selected application window",()=>{
+ const screen=read("desktop-screen.js"),main=fs.readFileSync(path.join(__dirname,"../desktop/main.js"),"utf8");
+ assert.match(screen,/payload\.mode==="control"/);
+ assert.match(screen,/permissions\.controlMode\.ready/);
+ assert.match(screen,/source\.kind!==\"window\"/);
+ assert.match(screen,/mode:agentTaskMode/);
+ assert.match(main,/screenService\.status\(\)/);
+ assert.match(main,/checked\.action\.type === \"invoke\"/);
+ assert.match(main,/pendingControlConfirmations/);
+ assert.match(read("live-agent.js"),/ensureActive\(\)/);
+ assert.match(read("live-agent.js"),/get mode\(\)/);
+});
