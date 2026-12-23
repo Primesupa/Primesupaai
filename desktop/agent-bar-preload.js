@@ -3,6 +3,7 @@ const {contextBridge,ipcRenderer}=require("electron");
 contextBridge.exposeInMainWorld("agentBar",Object.freeze({
  expand:()=>ipcRenderer.send("agent:expand"),minimise:()=>ipcRenderer.send("agent:minimise"),
  stop:()=>ipcRenderer.send("agent:stop"),submit:payload=>ipcRenderer.send("agent:submit",payload),
+ workspace:Object.freeze({list:()=>ipcRenderer.invoke("agent:workspace:list"),read:relativePath=>ipcRenderer.invoke("agent:workspace:read",String(relativePath)),write:(relativePath,content)=>ipcRenderer.invoke("agent:workspace:write",String(relativePath),String(content)),search:query=>ipcRenderer.invoke("agent:workspace:search",String(query))}),
  onToggle:fn=>ipcRenderer.on("agent:toggle",()=>fn()),
  onState:fn=>ipcRenderer.on("agent:state",(_e,s)=>fn(s)),
  onEmergencyStop:fn=>ipcRenderer.on("agent:emergency-stop",()=>fn())

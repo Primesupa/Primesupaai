@@ -85,10 +85,11 @@ jobs:
           node --check desktop/update-preload.js
           node --check desktop/update-ui.js
           node --check desktop/screen-capture.js
+          node --check desktop/local-workspace.js
           node --check desktop/app-preload.js
           node --check desktop/agent-bar-preload.js
           node --check desktop/agent-bar.js
-          node --test desktop/screen-capture.test.cjs
+          node --test desktop/screen-capture.test.cjs desktop/local-workspace.test.cjs
           node --test desktop/url-policy.test.cjs desktop/desktop-guard.test.cjs desktop/agent-bar.test.cjs frontend/brand-mark.test.cjs
       - name: Sign-in startup smoke test
         run: node --test frontend/startup.test.cjs

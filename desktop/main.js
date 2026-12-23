@@ -10,6 +10,7 @@ const { Readable, Transform } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const policy = require("./url-policy");
 const { createScreenService } = require("./screen-capture");
+const { createLocalWorkspace } = require("./local-workspace");
 
 const APP_URL = policy.resolveAppUrl(process.env.PRIMESUPA_URL);
 const APP_ORIGIN = new URL(APP_URL).origin;
@@ -131,6 +132,12 @@ function createAgentBar() {
   win.loadFile(path.join(__dirname, "agent-bar.html")).catch(() => win.destroy());
 }
 function configureAgentBar() {
+  const workspace = createLocalWorkspace({ root: path.join(app.getPath("userData"), "agent-workspace") });
+  const isAgentBarSender = event => Boolean(agentBarWindow) && event.sender === agentBarWindow.webContents;
+  ipcMain.handle("agent:workspace:list", event => isAgentBarSender(event) ? workspace.list() : { ok: false, error: "denied" });
+  ipcMain.handle("agent:workspace:read", (event, relativePath) => isAgentBarSender(event) ? workspace.read(relativePath) : { ok: false, error: "denied" });
+  ipcMain.handle("agent:workspace:write", (event, relativePath, content) => isAgentBarSender(event) ? workspace.write(relativePath, content) : { ok: false, error: "denied" });
+  ipcMain.handle("agent:workspace:search", (event, query) => isAgentBarSender(event) ? workspace.search(query) : { ok: false, error: "denied" });
   ipcMain.on("agent:expand", event => {
     if (!agentBarWindow || event.sender !== agentBarWindow.webContents) return;
     agentBarWindow.setResizable(true); agentBarWindow.setSize(420, 132); agentBarWindow.setResizable(false);
