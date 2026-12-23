@@ -54,7 +54,7 @@ Primesupa is built by the **Fleurbyte** team and was founded by **Supacactus**.
 | 🎨 | **Image generation** | Generate images through Cloudflare Workers AI when configured. |
 | 📄 | **PDF workflows** | Attach PDFs for analysis and create downloadable PDF documents. |
 | 🔎 | **Web research** | Search the public web and work with source links and citations. |
-| 🖥️ | **Screen sharing** *(desktop)* | Share a screen or window once, or keep a live session that sends a fresh picture with each message. |
+| 🖥️ | **Computer-use agent** *(desktop)* | A floating assistant with live screen vision, Guide Mode annotations and permission-gated Windows Control Mode. |
 | 🔐 | **Sign-in** | Email and password, plus Google, GitHub and Discord when enabled, with verified-email account linking. |
 | ⚙️ | **Personal workspace** | Manage conversations, appearance (dark and light), sessions, usage and data controls. |
 
@@ -93,7 +93,12 @@ The desktop app opens the same workspace in its own native window for **Windows*
 
 - **Frameless glass window** with theme-aware window controls and a first-launch welcome screen.
 - **Sign in through your normal browser**, in the same layout as the website, with one-click Google, GitHub and Discord options. A short-lived, single-use code hands the session back to the app (PKCE-style); the app never sees your provider password.
-- **Screen sharing:** pick a screen or window and review a preview before anything is sent, or switch on a live session with the button next to the microphone. In a live session a fresh picture of only the chosen screen or window is attached to each message you send. Nothing is captured between messages and nothing is saved on your computer.
+- **Live Vision:** explicitly choose a screen or window and confirm before starting a live session. The selected source is streamed at about one frame per second while the session is active; stop the session to end capture.
+- **Floating computer-use agent:** press **Ctrl + /** to show the compact always-on-top assistant. Send a task by text or optional voice, then choose Guide or Control Mode.
+- **Guide Mode:** the model can draw temporary circles, arrows and labels on a transparent click-through overlay. It never clicks or types for you.
+- **Control Mode (Windows):** with separate screen, Accessibility and Control Mode consent, the agent can inspect Windows UI Automation controls in the selected window, open an allowlisted app/browser, fill ordinary fields, scroll, toggle/select controls and press a restricted single key. Clicks, state changes, key presses, app launches and local file writes require a one-time approval. Password-like fields and arbitrary key combinations are blocked.
+- **Emergency stop:** press STOP or Escape, or move the mouse to take control. Control Mode is currently Windows-only; on macOS and Linux, use Guide Mode.
+- **Private local workspace:** the agent can list, search and read supported text files in its app-local workspace. Creating or overwriting a file requires approval. It cannot browse arbitrary folders or delete files; Markdown, text, JSON, CSV, YAML, PlantUML and Mermaid sources are supported.
 - **Automatic updates** with a release-notes window, an explicit **Update now**, progress, and **Restart and install** (Windows and Linux).
 - **One-click installer** for Windows, with checksums (`SHA256SUMS.txt`) attached to every release.
 
@@ -111,7 +116,7 @@ Older versions are on the [Releases](https://github.com/Primesupa/Primesupaai/re
 
 **First launch.** The installers are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper show a warning the first time. On Windows choose **More info → Run anyway**. On macOS open the app with **right-click → Open**. Verify a download against `SHA256SUMS.txt` if you want to be sure it is untouched.
 
-**Design.** The desktop app is a thin, sandboxed shell around the hosted service. It contains no server code and no secrets and needs an internet connection. The hosted page gets only one small, frozen bridge (screen sharing), and every call is re-checked against the app origin in the main process. Details: [`desktop/`](desktop/README.md).
+**Design.** The desktop app is a thin, sandboxed shell around the hosted service. It contains no server code and no secrets and needs an internet connection. Its narrow preload bridges expose only approved screen, permission, UI Automation and local-workspace operations; the main process re-checks sender, session state and permissions before acting. Details: [`desktop/`](desktop/README.md) and the [Desktop agent guide](docs/DESKTOP_AGENT.md).
 
 ## How it works
 
