@@ -25,12 +25,18 @@ function createLocalWorkspace({ root }) {
     return target;
   }
 
+  function isInside(candidate) {
+    // path.relative is case-insensitive on Windows and ignores short/long spelling of separators.
+    const rel = path.relative(workspaceRoot, candidate);
+    return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  }
+
   async function ensureInside(target, allowMissing = false) {
     const parent = allowMissing ? path.dirname(target) : target;
     let real;
     try { real = await fs.promises.realpath(parent); }
     catch (error) { if (allowMissing && error.code === "ENOENT") return; throw error; }
-    if (real !== workspaceRoot && !real.startsWith(workspaceRoot + path.sep)) throw new Error("invalid-path");
+    if (!isInside(real)) throw new Error("invalid-path");
   }
 
   async function list() {
