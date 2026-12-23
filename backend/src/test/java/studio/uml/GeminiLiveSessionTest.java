@@ -77,6 +77,8 @@ class GeminiLiveSessionTest {
             assertEquals("select_control", control.path("tools").get(8).path("name").asText());
             assertEquals("expand_control", control.path("tools").get(9).path("name").asText());
             assertEquals("collapse_control", control.path("tools").get(10).path("name").asText());
+            assertEquals("press_key", control.path("tools").get(11).path("name").asText());
+            assertTrue(control.path("tools").get(11).path("parameters").path("properties").path("key").path("enum").isArray());
             assertEquals("NUMBER", control.path("tools").get(0).path("parameters").path("properties").path("annotations").path("items").path("properties").path("x2").path("type").asText());
             assertEquals("STRING", control.path("tools").get(4).path("parameters").path("properties").path("text").path("type").asText());
             assertEquals("{}", bodies.get(3));

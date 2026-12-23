@@ -61,6 +61,42 @@ try {
       if ($current.ControlType -notin @([System.Windows.Automation.ControlType]::TreeItem,[System.Windows.Automation.ControlType]::ComboBox,[System.Windows.Automation.ControlType]::MenuItem)) { Emit-Result @{ok=$false;error="control-type-not-allowed"} }
       $pattern = $target.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
       $pattern.Collapse()
+    } elseif ($actionType -eq "pressKey") {
+      if (-not $action.confirmed) { Emit-Result @{ok=$false;error="confirmation-required"} }
+      if ($current.IsPassword -or $name -match "(?i)password|passcode|security code|verification code|one.?time|\botp\b|cvv|card number|account number|routing number|social security|\bssn\b|iban|sort code|security answer|recovery phrase|private key|secret") { Emit-Result @{ok=$false;error="sensitive-field-blocked"} }
+      $keyMap = @{
+        "ENTER"="{ENTER}"; "TAB"="{TAB}"; "ESC"="{ESC}"; "BACKSPACE"="{BACKSPACE}"; "SPACE"=" ";
+        "UP"="{UP}"; "DOWN"="{DOWN}"; "LEFT"="{LEFT}"; "RIGHT"="{RIGHT}";
+        "HOME"="{HOME}"; "END"="{END}"; "PAGEUP"="{PGUP}"; "PAGEDOWN"="{PGDN}"
+      }
+      $key = [string]$action.key
+      if (-not $keyMap.ContainsKey($key)) { Emit-Result @{ok=$false;error="action-not-allowed"} }
+      Add-Type -AssemblyName System.Windows.Forms
+      Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class PrimesupaNativeWindow {
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr handle);
+}
+"@
+      $windowHandle = [IntPtr]$window.Current.NativeWindowHandle
+      if ($windowHandle -eq [IntPtr]::Zero) { Emit-Result @{ok=$false;error="window-handle-unavailable"} }
+      [void][PrimesupaNativeWindow]::SetForegroundWindow($windowHandle)
+      Start-Sleep -Milliseconds 80
+      if ([PrimesupaNativeWindow]::GetForegroundWindow() -ne $windowHandle) { Emit-Result @{ok=$false;error="selected-window-not-foreground"} }
+      $target.SetFocus()
+      Start-Sleep -Milliseconds 50
+      $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+      if ($null -eq $focused) { Emit-Result @{ok=$false;error="focus-target-unavailable"} }
+      $focusedCurrent = $focused.Current
+      $focusedName = [string]$focusedCurrent.Name
+      if ($focusedCurrent.ProcessId -ne $window.Current.ProcessId) { Emit-Result @{ok=$false;error="focus-outside-selected-window"} }
+      $focusedRect = $focusedCurrent.BoundingRectangle
+      $selectedRect = $window.Current.BoundingRectangle
+      if ($focusedRect.Width -le 0 -or $focusedRect.Height -le 0 -or $focusedRect.X -lt $selectedRect.X -or $focusedRect.Y -lt $selectedRect.Y -or ($focusedRect.X + $focusedRect.Width) -gt ($selectedRect.X + $selectedRect.Width) -or ($focusedRect.Y + $focusedRect.Height) -gt ($selectedRect.Y + $selectedRect.Height)) { Emit-Result @{ok=$false;error="focus-outside-selected-window"} }
+      if ($focusedCurrent.IsPassword -or $focusedName -match "(?i)password|passcode|security code|verification code|one.?time|\botp\b|cvv|card number|account number|routing number|social security|\bssn\b|iban|sort code|security answer|recovery phrase|private key|secret") { Emit-Result @{ok=$false;error="sensitive-field-blocked"} }
+      [System.Windows.Forms.SendKeys]::SendWait($keyMap[$key])
     } elseif ($actionType -eq "scroll") {
       $pattern = $target.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
       $horizontal = [System.Windows.Automation.ScrollAmount]::NoAmount

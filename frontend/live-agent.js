@@ -89,6 +89,7 @@
       if(name==="select_control")return bridge.agent.control.execute({...args,type:"select"});
       if(name==="expand_control")return bridge.agent.control.execute({...args,type:"expand"});
       if(name==="collapse_control")return bridge.agent.control.execute({...args,type:"collapse"});
+      if(name==="press_key")return bridge.agent.control.execute({type:"pressKey",key:args.key});
      }
      return{ok:false,error:"Tool unavailable in this mode."};
     }

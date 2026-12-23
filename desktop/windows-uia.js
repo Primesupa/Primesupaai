@@ -8,6 +8,7 @@ const SENSITIVE_FIELD = /password|passcode|security code|verification code|one.?
 const CONFIRM_ACTION = /delete|remove|send|submit|pay|purchase|buy|checkout|place order|confirm|save changes/i;
 const SCROLL_DIRECTIONS = new Set(["up","down","left","right"]);
 const SCROLL_AMOUNTS = new Set(["small","large"]);
+const KEY_ALLOWLIST = new Set(["ENTER","TAB","ESC","BACKSPACE","SPACE","UP","DOWN","LEFT","RIGHT","HOME","END","PAGEUP","PAGEDOWN"]);
 function cleanBounds(value) {
   if (!value || typeof value !== "object") return null;
   const numbers = [value.x,value.y,value.width,value.height];
@@ -47,7 +48,12 @@ function createWindowsUiaService({ platform, helperPath, execFile, existsSync = 
       const appName = typeof input.appName === "string" ? input.appName.toLowerCase() : "";
       return APP_ALLOWLIST.has(appName) ? {ok:true,requiresConfirmation:true,action:{type,appName}} : {ok:false,error:"app-not-allowed"};
     }
-    if (!["setText","scroll","invoke","toggle","select","expand","collapse"].includes(type)) return {ok:false,error:"action-not-allowed"};
+    if (type === "pressKey") {
+    const key = typeof input.key === "string" ? input.key.toUpperCase() : "";
+    if (!KEY_ALLOWLIST.has(key)) return {ok:false,error:"action-not-allowed"};
+    return {ok:true,requiresConfirmation:true,action:{type,key}};
+  }
+  if (!["setText","scroll","invoke","toggle","select","expand","collapse"].includes(type)) return {ok:false,error:"action-not-allowed"};
     const targetName = typeof input.targetName === "string" ? input.targetName.trim().slice(0,120) : "";
     const targetAutomationId = typeof input.targetAutomationId === "string" ? input.targetAutomationId.trim().slice(0,100) : "";
     if (!targetName && !targetAutomationId && type !== "scroll") return {ok:false,error:"target-required"};

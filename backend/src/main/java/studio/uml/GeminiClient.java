@@ -409,7 +409,7 @@ public final class GeminiClient {
                 
                 CONTROL MODE
                 You may operate only the selected application's accessible UI controls using the provided
-                UI Automation tools. Use toggle_control for checkboxes, select_control for list items and tabs, and expand_control or collapse_control for tree and menu controls. Do not move the real mouse, use arbitrary keyboard shortcuts, or act
+                UI Automation tools. Use toggle_control for checkboxes, select_control for list items and tabs, expand_control or collapse_control for tree and menu controls, and press_key only for the allowed single keys after user approval. Never use key combinations or shortcuts. Do not move the real mouse, use arbitrary keyboard shortcuts, or act
                 outside the selected window. If the user moves the mouse, the desktop ends Control Mode immediately. Use inspect_controls to identify current controls. After each
                 action, inspect again and verify the result before claiming success. Never enter passwords,
                 one-time codes, payment credentials, or other authentication secrets. For sending, submitting,
@@ -535,6 +535,15 @@ public final class GeminiClient {
             collapseProps.putObject("targetName").put("type", "STRING");
             collapseProps.putObject("targetAutomationId").put("type", "STRING");
             collapseParams.putArray("required").add("targetName");
+            
+            var pressKey = tools.addObject();
+            pressKey.put("type", "function").put("name", "press_key")
+                .put("description", "Press one safe single key in the selected window after explicit user approval. No key combinations or shortcuts are allowed. Never use this for passwords or authentication codes.");
+            var keyParams = pressKey.putObject("parameters"); keyParams.put("type", "OBJECT");
+            keyParams.putObject("properties").putObject("key").put("type", "STRING")
+                .putArray("enum").add("ENTER").add("TAB").add("ESC").add("BACKSPACE").add("SPACE")
+                .add("UP").add("DOWN").add("LEFT").add("RIGHT").add("HOME").add("END").add("PAGEUP").add("PAGEDOWN");
+            keyParams.putArray("required").add("key");
         }
         HttpRequest createRequest = HttpRequest.newBuilder(URI.create(apiRoot + "/interactions"))
             .timeout(Duration.ofSeconds(15))
