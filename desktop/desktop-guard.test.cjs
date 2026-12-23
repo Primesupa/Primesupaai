@@ -142,7 +142,8 @@ test("desktop bridge is minimal and every call is checked against the app origin
     assert.match(preload, new RegExp(channel));
     assert.match(main, new RegExp('ipcMain\\.handle\\("' + channel + '", [^\\n]*isAppSender\\(event\\)'));
   }
-  assert.doesNotMatch(preload, /require\("(fs|child_process|node:fs|node:child_process)"\)|shell\.|exec/);
+  assert.doesNotMatch(preload, /require\("(fs|child_process|node:fs|node:child_process)"\)|shell\.|(?:^|[^\w.])exec(?:File|Sync)?\s*\(/);
+  assert.match(preload, /agent:control:execute/);
   assert.match(main, /function isAppSender/);
   assert.match(main, /isAppSender\(event\)/);
   assert.match(main, /frame === event\.sender\.mainFrame/);
