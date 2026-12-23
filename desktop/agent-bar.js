@@ -19,7 +19,7 @@ function render() {
   $("mode").textContent = mode === "guide" ? "GUIDE MODE" : "CONTROL MODE";
   $("mode").setAttribute("aria-pressed", String(mode === "control"));
   $("state").textContent = liveConnected ? "LIVE · 1 FPS" : active ? "SESSION ACTIVE" : "READY";
-  $("hint").textContent = liveConnected ? "Live vision · selected window only" : mode === "guide" ? "Guide mode · No computer input" : "Control mode · Permission gated";
+  $("hint").textContent = liveConnected ? (mode === "control" ? "Control mode · Move mouse or STOP to take over" : "Live vision · selected window only") : mode === "guide" ? "Guide mode · No computer input" : "Control mode · Permission gated";
   $("live-output").hidden = !liveConnected && !$("live-output").textContent;
   $("mic-toggle").disabled = !liveConnected || !micAvailable;
   $("mic-toggle").textContent = micEnabled ? "MUTE" : "MIC MUTED";

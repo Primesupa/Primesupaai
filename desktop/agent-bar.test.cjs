@@ -37,6 +37,7 @@ test("floating agent exposes a per-action Control Mode confirmation and cancella
  assert.match(html,/id="control-cancel"/);
  assert.match(js,/onControlConfirmation/);
  assert.match(js,/Stop the current session before changing modes/);
+ assert.match(js,/Move mouse or STOP to take over/);
  assert.match(js,/decideControl\(pendingConfirmation\.id,true\)/);
  assert.match(js,/decideControl\(pendingConfirmation\.id,false\)/);
  assert.match(preload,/agent:control:decision/);

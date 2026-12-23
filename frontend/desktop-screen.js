@@ -140,7 +140,7 @@
       const frame=el(doc,"div","dsc-preview");
       const img=doc.createElement("img");img.src=result.dataUrl;img.alt="Preview of "+source.name;
       frame.append(img);
-      const note=el(doc,"p","dsc-note",agentTaskPending&&agentTaskMode==="control"?"Control Mode can interact only with this selected window using Windows Accessibility. Each click requires your approval. Passwords and authentication codes are blocked. STOP or Escape ends the session.":"Only this image is sent, once, to answer your question. It is not saved on this computer. If it shows passwords, banking or other private details, go back and choose a different window.");
+      const note=el(doc,"p","dsc-note",agentTaskPending&&agentTaskMode==="control"?"Control Mode can interact only with this selected window using Windows Accessibility. Each click requires your approval. Passwords and authentication codes are blocked. Move the mouse, press STOP or Escape to take control.":"Only this image is sent, once, to answer your question. It is not saved on this computer. If it shows passwords, banking or other private details, go back and choose a different window.");
       if(agentTaskPending&&agentTaskMode==="control"&&source.kind!=="window"){showMessage("Control Mode needs one selected application window. Choose a window rather than an entire screen.",()=>pick(afterSend));return;}
       const options=el(doc,"div","dsc-options");
       let includeControls=null,liveVision=null,includeMic=null;

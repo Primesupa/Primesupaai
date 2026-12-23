@@ -268,6 +268,29 @@ function configureAgentBar() {
     agentLiveConnected = Boolean(connected) && agentActive;
     if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:live:state", agentLiveConnected);
   });
+  let lastControlCursor = null;
+  setInterval(() => {
+    if (!agentActive || agentMode !== "control" || !agentLiveConnected) { lastControlCursor = null; return; }
+    let cursor;
+    try { cursor = screen.getCursorScreenPoint(); } catch { return; }
+    if (!cursor || !Number.isFinite(cursor.x) || !Number.isFinite(cursor.y)) return;
+    if (pendingControlConfirmations.size > 0) { lastControlCursor = cursor; return; }
+    if (!lastControlCursor) { lastControlCursor = cursor; return; }
+    const dx = cursor.x - lastControlCursor.x, dy = cursor.y - lastControlCursor.y;
+    lastControlCursor = cursor;
+    if (dx * dx + dy * dy <= 196) return;
+    cancelPendingControlConfirmations();
+    agentActive = false; agentLiveConnected = false; lastControlCursor = null;
+    if (screenService) screenService.stop();
+    if (agentOverlay) agentOverlay.clear();
+    if (agentBarWindow && !agentBarWindow.isDestroyed()) {
+      agentBarWindow.webContents.send("agent:live:state", false);
+      agentBarWindow.webContents.send("agent:state", { active: false });
+      agentBarWindow.webContents.send("agent:live:message", "Control Mode stopped because the mouse moved. Start a new session when you're ready.");
+      agentBarWindow.webContents.send("agent:emergency-stop");
+    }
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
+  }, 150);
   ipcMain.on("agent:mic-state", (event, state) => {
     if (!isAppSender(event) || !agentActive || !agentBarWindow || agentBarWindow.isDestroyed()) return;
     const available = Boolean(state && state.available), enabled = available && Boolean(state && state.enabled);

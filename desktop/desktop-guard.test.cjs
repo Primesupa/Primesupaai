@@ -150,6 +150,9 @@ test("desktop bridge is minimal and every call is checked against the app origin
   assert.match(main, /controlExecutorAvailable: process\.platform === "win32"/);
   assert.match(main, /agentMode = payload\.mode/);
   assert.match(main, /payload\.mode !== agentMode/);
+  assert.match(main, /screen\.getCursorScreenPoint\(\)/);
+  assert.match(main, /pendingControlConfirmations\.size > 0/);
+  assert.match(main, /Control Mode stopped because the mouse moved/);
   assert.match(main, /function isAppSender/);
   assert.match(main, /isAppSender\(event\)/);
   assert.match(main, /frame === event\.sender\.mainFrame/);

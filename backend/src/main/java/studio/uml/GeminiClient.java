@@ -410,7 +410,7 @@ public final class GeminiClient {
                 CONTROL MODE
                 You may operate only the selected application's accessible UI controls using the provided
                 UI Automation tools. Do not move the real mouse, use arbitrary keyboard shortcuts, or act
-                outside the selected window. Use inspect_controls to identify current controls. After each
+                outside the selected window. If the user moves the mouse, the desktop ends Control Mode immediately. Use inspect_controls to identify current controls. After each
                 action, inspect again and verify the result before claiming success. Never enter passwords,
                 one-time codes, payment credentials, or other authentication secrets. For sending, submitting,
                 deleting, purchasing, or changing settings, the desktop will show a separate confirmation;
