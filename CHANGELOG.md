@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.56 — 2026-12-23
+
+- Desktop agent: the private agent workspace works on Windows folders whose real path differs from the stored one (short 8.3 names, symlinks, drive-letter case). Reads and writes were rejected as "invalid path" there.
+
 ## 1.11.55 — 2026-12-23
 
 - Desktop agent: Control Mode's **Allow once / Cancel** buttons now work. A scoping mistake meant the approval never reached the app, so every action timed out as denied.

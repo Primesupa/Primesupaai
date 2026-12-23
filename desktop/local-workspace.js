@@ -9,8 +9,10 @@ const ALLOWED_EXTENSIONS = new Set([".md", ".txt", ".json", ".csv", ".yaml", ".y
 const BLOCKED_NAMES = new Set([".git", "node_modules", ".ssh", ".aws", ".azure"]);
 
 function createLocalWorkspace({ root }) {
-  const workspaceRoot = path.resolve(root);
-  fs.mkdirSync(workspaceRoot, { recursive: true, mode: 0o700 });
+  const requestedRoot = path.resolve(root);
+  fs.mkdirSync(requestedRoot, { recursive: true, mode: 0o700 });
+  // Use the real path (Windows 8.3 short names, symlinked temp folders, drive-letter case) so the containment checks compare like with like.
+  const workspaceRoot = fs.realpathSync(requestedRoot);
 
   function resolveRelative(relativePath) {
     if (typeof relativePath !== "string" || !relativePath.trim() || relativePath.length > 500) throw new Error("invalid-path");
