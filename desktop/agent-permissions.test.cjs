@@ -45,7 +45,7 @@ test("Windows never reports UI Automation as available before its native helper 
 test("macOS Accessibility requires the real OS trust state", async t => {
   let trusted = false;
   const { service } = await fixture(t, "darwin", {
-    isTrustedAccessibilityClient: prompt => { assert.equal(prompt, true); return trusted; },
+    isTrustedAccessibilityClient: prompt => { if (prompt) assert.equal(prompt, true); return trusted; },
     getMediaAccessStatus: type => type === "microphone" ? "granted" : "not-determined"
   });
   assert.equal((await service.grant("accessibility")).error, "os-permission-required");

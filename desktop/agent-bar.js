@@ -16,7 +16,6 @@ function render() {
   $("state").textContent = active ? "SESSION ACTIVE" : "READY";
   $("hint").textContent = mode === "guide" ? "Guide mode · No computer input" : "Control mode · Permission gated";
   $("stop").disabled = !active;
-  $("mode").disabled = mode === "guide" && !(permissionState?.controlMode?.ready);
 }
 
 function renderPermissions() {
@@ -30,8 +29,7 @@ function renderPermissions() {
   for (const [key, label] of Object.entries(labels)) {
     const state = permissionState[key];
     const button = document.querySelector('[data-permission="' + key + '"]');
-    button.disabled = !state.supported && key !== "accessibility";
-    if (key === "accessibility" && !state.supported) button.disabled = true;
+    button.disabled = !state.supported || (key === "controlMode" && !permissionState.accessibility.ready);
     const value = state.ready ? "ON" : state.consented && state.os !== "granted" && state.os !== "managed-by-app" ? "OS SETUP" : "OFF";
     button.textContent = label + " · " + value;
     button.setAttribute("aria-pressed", String(state.consented));
@@ -46,7 +44,6 @@ function renderPermissions() {
       : control.ready
         ? "Permissions are active. You can revoke any permission here or press STOP at any time."
         : "Accessibility is ready. Grant Control Mode separately before any real input is allowed.";
-  $("mode").disabled = !control.ready;
 }
 
 async function refreshPermissions() {
@@ -54,6 +51,7 @@ async function refreshPermissions() {
     const result = await window.agentBar.permissions.status();
     if (result && result.ok) {
       permissionState = result.permissions;
+      if (!permissionState.controlMode.ready) mode = "guide";
       renderPermissions();
       render();
     }
@@ -110,6 +108,6 @@ $("task").addEventListener("keydown", event => { if (event.key === "Enter" && !e
 window.agentBar.onToggle(() => { expanded = !expanded; if (expanded) window.agentBar.expand(); else window.agentBar.minimise(); render(); });
 window.agentBar.onState(state => { active = Boolean(state.active); render(); });
 window.agentBar.onEmergencyStop(() => { active = false; render(); });
-window.agentBar.permissions.onState(state => { if (state && state.permissions) { permissionState = state.permissions; renderPermissions(); render(); } });
+window.agentBar.permissions.onState(state => { if (state && state.permissions) { permissionState = state.permissions; if (!permissionState.controlMode.ready) mode = "guide"; renderPermissions(); render(); } });
 refreshPermissions();
 render();

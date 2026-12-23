@@ -154,11 +154,10 @@ function configureAgentBar() {
   ipcMain.handle("agent:permissions:grant", async (event, key) => {
     if (!isAgentBarSender(event)) return { ok: false, error: "denied" };
     const result = await agentPermissions.grant(String(key || ""));
-    if (result.needsOsPermission && process.platform === "darwin") {
-      shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture").catch(() => {});
-    }
-    if (key === "screenRecording" && !result.ok && result.error === "os-permission-required" && process.platform === "darwin") {
-      shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture").catch(() => {});
+    if (process.platform === "darwin" && (result.needsOsPermission || result.error === "os-permission-required" || result.error === "os-permission-denied")) {
+      const privacyPane = key === "accessibility" ? "Privacy_Accessibility"
+        : key === "microphone" ? "Privacy_Microphone" : "Privacy_ScreenCapture";
+      shell.openExternal("x-apple.systempreferences:com.apple.preference.security?" + privacyPane).catch(() => {});
     }
     if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:permissions:state", agentPermissions.status());
     return { ...result, permissions: agentPermissions.status().permissions };
