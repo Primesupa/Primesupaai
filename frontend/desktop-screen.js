@@ -58,10 +58,10 @@
     let skipNext=false,dialog=null,lastFocus=null,agentTaskPending=false;
 
     function close(){
+      agentTaskPending=false;
       if(!dialog)return;
       dialog.remove();dialog=null;
       doc.removeEventListener("keydown",onKey,true);
-      agentTaskPending=false;
       if(lastFocus&&lastFocus.focus)lastFocus.focus();
     }
     function onKey(event){if(event.key==="Escape"){event.stopPropagation();close();}}
@@ -372,7 +372,7 @@
         agentTaskPending=true;
         input.value=task;
         input.dispatchEvent(new win.Event("input",{bubbles:true}));
-        if(live){form.requestSubmit();return;}
+        if(live){agentTaskPending=false;form.requestSubmit();return;}
         open(()=>{skipNext=true;form.requestSubmit();});
       });
     }

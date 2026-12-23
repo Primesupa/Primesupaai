@@ -22,3 +22,11 @@ test("Windows UIA bounds malformed helper output and handles timeouts",async()=>
  const timeout=createWindowsUiaService({platform:"win32",helperPath:"x",existsSync:()=>true,execFile:(e,a,o,cb)=>{const err=new Error("timeout");err.killed=true;cb(err,"","");}});
  assert.equal((await timeout.inspect("Window")).error,"timeout");
 });
+
+test("Windows helper never reads edit values or password contents",()=>{
+ const fs=require("node:fs"),path=require("node:path");
+ const script=fs.readFileSync(path.join(__dirname,"windows-uia.ps1"),"utf8");
+ assert.match(script,/AutomationElement/);
+ assert.match(script,/safeNameTypes/);
+ assert.doesNotMatch(script,/ValuePattern|\.Current\.Value|GetCurrentPattern/);
+});

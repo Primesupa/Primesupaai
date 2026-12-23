@@ -4,7 +4,7 @@ try {
   Add-Type -AssemblyName UIAutomationClient
   Add-Type -AssemblyName UIAutomationTypes
   $desktop = [System.Windows.Automation.AutomationElement]::RootElement
-  $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $WindowTitle)
+  $condition = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $WindowTitle)
   $window = $desktop.FindFirst([System.Windows.Automation.TreeScope]::Children, $condition)
   if ($null -eq $window) {
     [ordered]@{ ok = $false; error = "selected-window-not-found" } | ConvertTo-Json -Compress
