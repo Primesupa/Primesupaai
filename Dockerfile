@@ -1,8 +1,8 @@
 FROM node:22-bookworm-slim AS live-sdk-build
 WORKDIR /build
 COPY frontend/live-agent-entry.mjs ./live-agent-entry.mjs
-RUN npm install --prefix /tmp/primesupa-live-sdk --no-save --no-audit --no-fund @google/genai@3.7.0 esbuild@0.25.0 \
-    && /tmp/primesupa-live-sdk/node_modules/.bin/esbuild ./live-agent-entry.mjs --bundle --platform=browser --format=iife --global-name=PrimesupaLiveBundle --target=es2022 --outfile=./gemini-live.bundle.js
+RUN npm install --prefix /build --no-save --no-audit --no-fund @google/genai@3.7.0 esbuild@0.25.0 \
+    && /build/node_modules/.bin/esbuild ./live-agent-entry.mjs --bundle --platform=browser --format=iife --global-name=PrimesupaLiveBundle --target=es2022 --outfile=./gemini-live.bundle.js
 
 FROM maven:3.9.9-eclipse-temurin-17
 WORKDIR /app

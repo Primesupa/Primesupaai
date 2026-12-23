@@ -26,8 +26,8 @@ jobs:
           cache: maven
       - name: Build pinned Gemini Live WebRTC browser bundle
         run: |
-          npm install --prefix /tmp/primesupa-live-sdk --no-save --no-audit --no-fund @google/genai@3.7.0 esbuild@0.25.0
-          /tmp/primesupa-live-sdk/node_modules/.bin/esbuild frontend/live-agent-entry.mjs --bundle --platform=browser --format=iife --global-name=PrimesupaLiveBundle --target=es2022 --outfile=frontend/gemini-live.bundle.js
+          npm install --prefix frontend --no-save --no-audit --no-fund @google/genai@3.7.0 esbuild@0.25.0
+          frontend/node_modules/.bin/esbuild frontend/live-agent-entry.mjs --bundle --platform=browser --format=iife --global-name=PrimesupaLiveBundle --target=es2022 --outfile=frontend/gemini-live.bundle.js
       - name: Test VERSION bump guard
         run: node --test scripts/check-version-bump.test.cjs
       - name: Enforce VERSION bump on main pushes
