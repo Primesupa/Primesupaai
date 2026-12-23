@@ -24,6 +24,10 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
       const listener = () => fn();
       ipcRenderer.on("desktop-agent:stop", listener);
       return () => ipcRenderer.removeListener("desktop-agent:stop", listener);
-    }
+    },
+    overlay: Object.freeze({
+      show(payload) { return ipcRenderer.invoke("agent:overlay:show", payload); },
+      clear() { return ipcRenderer.invoke("agent:overlay:clear"); }
+    })
   })
 }));

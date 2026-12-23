@@ -12,6 +12,7 @@ const policy = require("./url-policy");
 const { createScreenService } = require("./screen-capture");
 const { createLocalWorkspace } = require("./local-workspace");
 const { createAgentPermissionService } = require("./agent-permissions");
+const { createAgentOverlay } = require("./agent-overlay");
 
 const APP_URL = policy.resolveAppUrl(process.env.PRIMESUPA_URL);
 const APP_ORIGIN = new URL(APP_URL).origin;
@@ -28,6 +29,8 @@ let updateWindow = null;
 let welcomeWindow = null;
 let agentBarWindow = null;
 let agentPermissions = null;
+let agentOverlay = null;
+let agentMode = "guide";
 let screenService = null;
 let agentActive = false;
 let updateCheckInProgress = false;
@@ -146,6 +149,12 @@ function createAgentBar() {
 function configureAgentBar() {
   const workspace = createLocalWorkspace({ root: path.join(app.getPath("userData"), "agent-workspace") });
   const isAgentBarSender = event => Boolean(agentBarWindow) && event.sender === agentBarWindow.webContents;
+  agentOverlay = createAgentOverlay({ BrowserWindow, screen, preloadPath: path.join(__dirname, "agent-overlay-preload.js"), htmlPath: path.join(__dirname, "agent-overlay.html") });
+  ipcMain.handle("agent:overlay:show", (event, payload) => {
+    if (!isAppSender(event) || !agentActive || agentMode !== "guide" || !agentPermissions.isGranted("screenRecording")) return { ok: false, error: "guide-session-required" };
+    return agentOverlay.show(payload || {});
+  });
+  ipcMain.handle("agent:overlay:clear", event => isAppSender(event) ? agentOverlay.clear() : { ok: false, error: "denied" });
   ipcMain.handle("agent:workspace:list", event => isAgentBarSender(event) ? workspace.list() : { ok: false, error: "denied" });
   ipcMain.handle("agent:workspace:read", (event, relativePath) => isAgentBarSender(event) ? workspace.read(relativePath) : { ok: false, error: "denied" });
   ipcMain.handle("agent:workspace:write", (event, relativePath, content) => isAgentBarSender(event) ? workspace.write(relativePath, content) : { ok: false, error: "denied" });
@@ -166,6 +175,7 @@ function configureAgentBar() {
     if (!isAgentBarSender(event)) return { ok: false, error: "denied" };
     const result = agentPermissions.revoke(String(key || ""));
     if (key === "screenRecording" && screenService) screenService.stop();
+    if (key === "screenRecording") { agentActive = false; if (agentOverlay) agentOverlay.clear(); }
     if (key === "controlMode") agentActive = false;
     if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:permissions:state", agentPermissions.status());
     return { ...result, permissions: agentPermissions.status().permissions };
@@ -183,6 +193,7 @@ function configureAgentBar() {
   ipcMain.on("agent:stop", event => {
     if (!agentBarWindow || event.sender !== agentBarWindow.webContents) return;
     agentActive = false;
+    if (agentOverlay) agentOverlay.clear();
     agentBarWindow.webContents.send("agent:state", { active: false });
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
   });
@@ -197,6 +208,7 @@ function configureAgentBar() {
     }
     if (mainWindow && !mainWindow.isDestroyed()) {
       agentActive = true;
+      agentMode = "guide";
       agentBarWindow.webContents.send("agent:state", { active: true });
       mainWindow.webContents.send("desktop-agent:request", { task, mode: "guide" });
     }
@@ -207,7 +219,7 @@ function configureAgentBar() {
   });
   globalShortcut.register("Escape", () => {
     if (!agentActive || !agentBarWindow || agentBarWindow.isDestroyed()) return;
-    agentActive = false; agentBarWindow.webContents.send("agent:emergency-stop");
+    agentActive = false; if (agentOverlay) agentOverlay.clear(); agentBarWindow.webContents.send("agent:emergency-stop");
     agentBarWindow.webContents.send("agent:state", { active: false });
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
   });

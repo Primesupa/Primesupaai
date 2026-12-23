@@ -90,6 +90,10 @@ jobs:
           node --check desktop/app-preload.js
           node --check desktop/agent-bar-preload.js
           node --check desktop/agent-bar.js
+          node --check desktop/agent-overlay.js
+          node --check desktop/agent-overlay-preload.js
+          node --check desktop/agent-overlay-renderer.js
+          node --test desktop/agent-overlay.test.cjs
           node --test desktop/screen-capture.test.cjs desktop/local-workspace.test.cjs desktop/agent-permissions.test.cjs
           node --test desktop/url-policy.test.cjs desktop/desktop-guard.test.cjs desktop/agent-bar.test.cjs frontend/brand-mark.test.cjs
       - name: Sign-in startup smoke test

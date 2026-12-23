@@ -1,6 +1,6 @@
 {
   "name": "primesupa-desktop",
-  "version": "1.6.7",
+  "version": "1.6.8",
   "private": true,
   "description": "Primesupa desktop app",
   "author": "Primesupa",
@@ -46,7 +46,12 @@
       "agent-bar.html",
       "agent-bar.css",
       "agent-bar.js",
-      "agent-bar-preload.js"
+      "agent-bar-preload.js",
+      "agent-overlay.js",
+      "agent-overlay-preload.js",
+      "agent-overlay.html",
+      "agent-overlay.css",
+      "agent-overlay-renderer.js"
     ],
     "publish": [
       {

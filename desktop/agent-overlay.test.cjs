@@ -1,0 +1,6 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const{validateAnnotations,MAX_ANNOTATIONS}=require("./agent-overlay");
+test("Guide overlay accepts bounded circles, arrows and plain-text labels",()=>{const r=validateAnnotations([{type:"circle",x:.5,y:.4,radius:.08},{type:"arrow",x:.1,y:.2,x2:.7,y2:.8,color:"#e8c67b"},{type:"label",x:.5,y:.5,text:"Open settings"}]);assert.equal(r.ok,true);assert.equal(r.annotations.length,3);assert.equal(r.annotations[2].text,"Open settings");});
+test("overlay rejects invalid geometry, markup-like types and oversized batches",()=>{for(const a of [[{type:"circle",x:2,y:.5,radius:.1}],[{type:"arrow",x:0,y:0,x2:NaN,y2:1}],[{type:"label",x:.2,y:.2,text:""}],[{type:"label",x:.2,y:.2,text:"x".repeat(101)}],[{type:"script",x:.2,y:.2}]])assert.equal(validateAnnotations(a).ok,false);assert.equal(validateAnnotations(Array.from({length:MAX_ANNOTATIONS+1},()=>({type:"label",x:.5,y:.5,text:"x"}))).ok,false);});
+test("overlay renderer uses textContent and never parses annotation strings as markup",()=>{const s=fs.readFileSync(path.join(__dirname,"agent-overlay-renderer.js"),"utf8");assert.match(s,/label\.textContent=item\.text/);assert.doesNotMatch(s,/innerHTML|outerHTML|insertAdjacentHTML|eval\(|new Function/);});
