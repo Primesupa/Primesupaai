@@ -73,6 +73,8 @@ class GeminiLiveSessionTest {
             assertEquals("set_text", control.path("tools").get(4).path("name").asText());
             assertEquals("scroll_control", control.path("tools").get(5).path("name").asText());
             assertEquals("open_application", control.path("tools").get(6).path("name").asText());
+            assertTrue(control.path("tools").get(6).path("parameters").path("properties").path("appName").path("enum").toString().contains("chrome.exe"));
+            assertTrue(control.path("tools").get(6).path("parameters").path("properties").path("appName").path("enum").toString().contains("firefox.exe"));
             assertEquals("toggle_control", control.path("tools").get(7).path("name").asText());
             assertEquals("select_control", control.path("tools").get(8).path("name").asText());
             assertEquals("expand_control", control.path("tools").get(9).path("name").asText());

@@ -71,7 +71,7 @@
       if(name==="open_application"){
        const opened=await bridge.agent.control.execute({type:"openApp",appName:args.appName});
        if(!opened||!opened.ok)return opened;
-       const matchers={"notepad.exe":/notepad/i,"calc.exe":/calculator|calc/i,"mspaint.exe":/paint/i,"explorer.exe":/file explorer|explorer/i};
+       const matchers={"notepad.exe":/notepad/i,"calc.exe":/calculator|calc/i,"mspaint.exe":/paint/i,"explorer.exe":/file explorer|explorer/i,"msedge.exe":/edge/i,"chrome.exe":/chrome/i,"firefox.exe":/firefox/i};
        const matcher=matchers[opened.appName||args.appName];
        if(!matcher)return{ok:true,opened:true,selected:false,error:"new-window-not-found"};
        for(let attempt=0;attempt<2;attempt++){

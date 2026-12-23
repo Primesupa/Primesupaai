@@ -38,12 +38,16 @@ test("Windows helper never reads edit values or password contents",()=>{
  assert.match(script,/focus-outside-selected-window/);
  assert.match(script,/focusedCurrent\.IsPassword/);
  assert.match(script,/allowedApps/);
+ assert.match(script,/msedge\.exe.*chrome\.exe.*firefox\.exe/);
  assert.match(script,/appName=\[string\]\$action\.appName/);assert.match(script,/confirmation-required/);
 });
 test("UIA action validator allowlists controls, applications and confirmation-sensitive actions",()=>{
  const {validateAction}=require("./windows-uia");
  assert.equal(validateAction({type:"openApp",appName:"notepad.exe"}).ok,true);
  assert.equal(validateAction({type:"openApp",appName:"notepad.exe"}).requiresConfirmation,true);
+ assert.equal(validateAction({type:"openApp",appName:"chrome.exe"}).ok,true);
+ assert.equal(validateAction({type:"openApp",appName:"msedge.exe"}).ok,true);
+ assert.equal(validateAction({type:"openApp",appName:"powershell.exe"}).error,"app-not-allowed");
  assert.equal(validateAction({type:"openApp",appName:"powershell.exe"}).error,"app-not-allowed");
  assert.equal(validateAction({type:"setText",targetName:"Password",text:"secret"}).error,"sensitive-field-blocked");
  assert.equal(validateAction({type:"setText",targetName:"Account number",text:"123"}).error,"sensitive-field-blocked");

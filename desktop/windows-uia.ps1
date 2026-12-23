@@ -12,7 +12,7 @@ try {
     $action = $json | ConvertFrom-Json
     $actionType = [string]$action.type
     if ($actionType -eq "openApp") {
-      $allowedApps = @("notepad.exe","calc.exe","mspaint.exe","explorer.exe")
+      $allowedApps = @("notepad.exe","calc.exe","mspaint.exe","explorer.exe","msedge.exe","chrome.exe","firefox.exe")
       if ($allowedApps -notcontains [string]$action.appName) { Emit-Result @{ok=$false;error="app-not-allowed"} }
       Start-Process -FilePath ([string]$action.appName) | Out-Null
       Emit-Result @{ok=$true;actionType=$actionType;appName=[string]$action.appName}
