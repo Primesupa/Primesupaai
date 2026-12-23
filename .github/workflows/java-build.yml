@@ -127,3 +127,21 @@ jobs:
             $errors | ForEach-Object { Write-Error $_.Message }
             exit 1
           }
+
+  desktop-windows-package-smoke:
+    name: Windows desktop installer package smoke
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install desktop dependencies
+        run: npm install --prefix desktop --no-audit --no-fund
+      - name: Build Windows NSIS installer without publishing
+        run: npm run dist --prefix desktop -- --win nsis --x64
+      - name: Verify installer and native UI Automation helper are packaged
+        shell: powershell
+        run: |
+          if (!(Test-Path "desktop\dist\Primesupa-win-x64.exe")) { throw "Windows installer missing" }
+          if (!(Test-Path "desktop\dist\win-unpacked\resources\windows-uia.ps1")) { throw "Windows UI Automation helper missing from package" }

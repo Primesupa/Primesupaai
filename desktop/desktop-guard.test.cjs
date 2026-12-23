@@ -175,3 +175,12 @@ test("microphone access works on every platform: macOS asks once, checks without
   assert.match(main, /needsMicrophoneConsent = permission === "media"/);
   assert.match(pkg.build.mac.extendInfo.NSMicrophoneUsageDescription, /microphone/i);
 });
+
+test("desktop package includes the Windows UIA helper and authenticated generic update feed",()=>{
+ const pkg=JSON.parse(fs.readFileSync(path.join(__dirname,"package.json"),"utf8"));
+ assert.ok(pkg.build.files.includes("windows-uia.js"));
+ assert.ok(pkg.build.files.includes("local-workspace.js"));
+ assert.ok(pkg.build.extraResources.some(item=>item.from==="windows-uia.ps1"&&item.to==="windows-uia.ps1"));
+ assert.equal(pkg.build.publish[0].provider,"generic");
+ assert.equal(pkg.build.publish[0].url,"https://primesupa.onrender.com/api/desktop/updates/");
+});
