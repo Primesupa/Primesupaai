@@ -16,6 +16,27 @@ function cleanBounds(value) {
   return { x:value.x, y:value.y, width:value.width, height:value.height };
 }
 function createWindowsUiaService({ platform, helperPath, execFile, existsSync = fs.existsSync, systemRoot = process.env.SystemRoot || "" }) {
+  const activeChildren = new Set();
+  function runHelper(executable, args, options) {
+    return new Promise(resolve => {
+      let child = null, settled = false;
+      const done = (error, stdout) => {
+        if (settled) return;
+        settled = true;
+        if (child) activeChildren.delete(child);
+        resolve({ error, stdout });
+      };
+      try {
+        child = execFile(executable, args, options, done);
+        if (child && typeof child.kill === "function" && !settled) activeChildren.add(child);
+      } catch (error) { done(error, ""); }
+    });
+  }
+  function stop() {
+    for (const child of activeChildren) { try { child.kill(); } catch { } }
+    activeChildren.clear();
+    return { ok: true };
+  }
   async function inspect(windowTitle, nativeWindowHandle) {
     const title = typeof windowTitle === "string" ? windowTitle.trim() : "";
     const handle = Number(nativeWindowHandle);
@@ -24,27 +45,25 @@ function createWindowsUiaService({ platform, helperPath, execFile, existsSync = 
     if (!title || title.length > 180 || !Number.isSafeInteger(handle) || handle < 1 || handle > 2147483647) return { ok:false, error:"invalid-window" };
     const executable = systemRoot ? path.join(systemRoot,"System32","WindowsPowerShell","v1.0","powershell.exe") : "powershell.exe";
     const args = ["-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",helperPath,"-WindowTitle",title,"-WindowHandle",String(handle)];
-    return new Promise(resolve => {
-      execFile(executable,args,{windowsHide:true,timeout:5000,maxBuffer:256*1024,encoding:"utf8"},(error,stdout) => {
-        if (error || typeof stdout !== "string" || stdout.length > 256*1024) return resolve({ok:false,error:error && error.killed ? "timeout" : "accessibility-unavailable"});
-        let data;
-        try { data = JSON.parse(stdout.replace(/^\uFEFF/,"").trim()); } catch { return resolve({ok:false,error:"invalid-helper-response"}); }
-        if (!data || data.ok !== true || !Array.isArray(data.elements)) return resolve({ok:false,error:data && data.error === "selected-window-not-found" ? data.error : "accessibility-unavailable"});
-        if (data.nativeWindowHandle !== handle) return resolve({ok:false,error:"window-identity-mismatch"});
-        const elements = [];
-        for (const item of data.elements.slice(0,MAX_ELEMENTS)) {
-          if (!item || typeof item.controlType !== "string" || !SAFE_TYPES.has(item.controlType)) continue;
-          const name = typeof item.name === "string" ? item.name.slice(0,80) : "";
-          const automationId = typeof item.automationId === "string" ? item.automationId.slice(0,100) : "";
-          const toggleState = ["On","Off","Indeterminate"].includes(item.toggleState) ? item.toggleState : null;
-          const selected = typeof item.selected === "boolean" ? item.selected : null;
-          elements.push({controlType:item.controlType,name,automationId,enabled:item.enabled === true,offscreen:item.offscreen === true,toggleState,selected,bounds:cleanBounds(item.bounds)});
-        }
-        const processName = typeof data.processName === "string" ? data.processName.replace(/[^a-zA-Z0-9_.-]/g,"").slice(0,80) : "unknown";
-        return resolve({ok:true,processName,nativeWindowHandle:handle,processId:Number.isSafeInteger(data.processId)?data.processId:null,windowBounds:cleanBounds(data.windowBounds),elements});
-      });
-    });
+    const { error, stdout } = await runHelper(executable,args,{windowsHide:true,timeout:5000,maxBuffer:256*1024,encoding:"utf8"});
+    if (error || typeof stdout !== "string" || stdout.length > 256*1024) return {ok:false,error:error && error.killed ? "timeout" : "accessibility-unavailable"};
+    let data;
+    try { data = JSON.parse(stdout.replace(/^\uFEFF/,"").trim()); } catch { return {ok:false,error:"invalid-helper-response"}; }
+    if (!data || data.ok !== true || !Array.isArray(data.elements)) return {ok:false,error:data && data.error === "selected-window-not-found" ? data.error : "accessibility-unavailable"};
+    if (data.nativeWindowHandle !== handle) return {ok:false,error:"window-identity-mismatch"};
+    const elements = [];
+    for (const item of data.elements.slice(0,MAX_ELEMENTS)) {
+      if (!item || typeof item.controlType !== "string" || !SAFE_TYPES.has(item.controlType)) continue;
+      const name = typeof item.name === "string" ? item.name.slice(0,80) : "";
+      const automationId = typeof item.automationId === "string" ? item.automationId.slice(0,100) : "";
+      const toggleState = ["On","Off","Indeterminate"].includes(item.toggleState) ? item.toggleState : null;
+      const selected = typeof item.selected === "boolean" ? item.selected : null;
+      elements.push({controlType:item.controlType,name,automationId,enabled:item.enabled === true,offscreen:item.offscreen === true,toggleState,selected,bounds:cleanBounds(item.bounds)});
+    }
+    const processName = typeof data.processName === "string" ? data.processName.replace(/[^a-zA-Z0-9_.-]/g,"").slice(0,80) : "unknown";
+    return {ok:true,processName,nativeWindowHandle:handle,processId:Number.isSafeInteger(data.processId)?data.processId:null,windowBounds:cleanBounds(data.windowBounds),elements};
   }
+
   function validateAction(input) {
     if (!input || typeof input !== "object" || Array.isArray(input)) return {ok:false,error:"invalid-action"};
     const type = typeof input.type === "string" ? input.type : "";
@@ -97,17 +116,14 @@ function createWindowsUiaService({ platform, helperPath, execFile, existsSync = 
     const args = ["-NoLogo","-NoProfile","-NonInteractive","-ExecutionPolicy","Bypass","-File",helperPath,"-WindowTitle",title || "Desktop"];
     if (checked.action.type !== "openApp") args.push("-WindowHandle",String(handle));
     args.push("-ActionJsonBase64",encoded);
-    return new Promise(resolve => {
-      execFile(executable,args,{windowsHide:true,timeout:5000,maxBuffer:64*1024,encoding:"utf8"},(error,stdout) => {
-        if (error || typeof stdout !== "string" || stdout.length > 64*1024) return resolve({ok:false,error:error && error.killed ? "timeout" : "action-failed"});
-        let data;
-        try { data = JSON.parse(stdout.replace(/^\\uFEFF/,"").trim()); } catch { return resolve({ok:false,error:"invalid-helper-response"}); }
-        if (!data || data.ok !== true) return resolve({ok:false,error:data && typeof data.error === "string" ? data.error : "action-failed"});
-        return resolve({ok:true,actionType:checked.action.type,...(checked.action.appName?{appName:checked.action.appName}:{}),...(checked.action.type==="openApp"?{processId:Number.isSafeInteger(data.processId)?data.processId:null,nativeWindowHandle:Number.isSafeInteger(data.nativeWindowHandle)?data.nativeWindowHandle:null,windowTitle:typeof data.windowTitle==="string"?data.windowTitle.slice(0,120):""}:{})});
-      });
-    });
+    const { error, stdout } = await runHelper(executable,args,{windowsHide:true,timeout:5000,maxBuffer:64*1024,encoding:"utf8"});
+    if (error || typeof stdout !== "string" || stdout.length > 64*1024) return {ok:false,error:error && error.killed ? "timeout" : "action-failed"};
+    let data;
+    try { data = JSON.parse(stdout.replace(/^\uFEFF/,"").trim()); } catch { return {ok:false,error:"invalid-helper-response"}; }
+    if (!data || data.ok !== true) return {ok:false,error:data && typeof data.error === "string" ? data.error : "action-failed"};
+    return {ok:true,actionType:checked.action.type,...(checked.action.appName?{appName:checked.action.appName}:{}),...(checked.action.type==="openApp"?{processId:Number.isSafeInteger(data.processId)?data.processId:null,nativeWindowHandle:Number.isSafeInteger(data.nativeWindowHandle)?data.nativeWindowHandle:null,windowTitle:typeof data.windowTitle==="string"?data.windowTitle.slice(0,120):""}:{})};
   }
 
-  return Object.freeze({inspect,execute,validateAction});
+  return Object.freeze({inspect,execute,validateAction,stop});
 }
 module.exports = { createWindowsUiaService, cleanBounds, validateAction: input => createWindowsUiaService({platform:"win32",helperPath:"x",execFile:()=>{},existsSync:()=>true}).validateAction(input), MAX_ELEMENTS, SAFE_TYPES, APP_ALLOWLIST };

@@ -86,3 +86,12 @@ test("opening an approved app returns its exact native window handle for safe li
  const result=await service.execute("Current",{type:"openApp",appName:"notepad.exe",confirmed:true},123);
  assert.equal(result.ok,true);assert.equal(result.processId,42);assert.equal(result.nativeWindowHandle,123);assert.equal(result.windowTitle,"Untitled - Notepad");
 });
+
+test("emergency stop kills an in-flight Windows UI Automation helper",async()=>{
+ let callback=null,killed=false;
+ const service=createWindowsUiaService({platform:"win32",helperPath:"C:/app/windows-uia.ps1",existsSync:()=>true,execFile:(exe,args,options,done)=>{callback=done;return{kill(){killed=true;done(Object.assign(new Error("terminated"),{killed:true}),"");}};}});
+ const pending=service.inspect("Notepad",123);
+ assert.equal(service.stop().ok,true);
+ assert.equal(killed,true);
+ assert.equal((await pending).error,"timeout");
+});

@@ -204,3 +204,14 @@ test("desktop agent request bridge queues tasks until the hosted app renderer re
  assert.match(main,/ipcMain\.on\("agent:ready"/);
  assert.match(preload,/ipcRenderer\.send\("agent:ready"\)/);
 });
+
+test("all desktop emergency stop paths terminate a running native UI Automation child",()=>{
+ const main=read("main.js"),uia=read("windows-uia.js");
+ assert.match(uia,/function stop\(\)/);
+ assert.match(uia,/child\.kill\(\)/);
+ assert.match(uia,/return Object\.freeze\(\{inspect,execute,validateAction,stop\}\)/);
+ assert.match(main,/perceptionService && typeof perceptionService\.stop === "function"/);
+ const stop=main.slice(main.indexOf('ipcMain.on("agent:stop"'),main.indexOf('globalShortcut.register("CommandOrControl+/")'));
+ assert.match(stop,/agentOverlay\.clear\(\)/);
+ assert.match(stop,/perceptionService\.stop\(\)/);
+});

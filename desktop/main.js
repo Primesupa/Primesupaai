@@ -298,6 +298,7 @@ function configureAgentBar() {
       agentActive = false; agentLiveConnected = false; pendingAgentRequest = null;
       if (agentOverlay) agentOverlay.clear();
       if (screenService) screenService.stop();
+      if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
       if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:live:state", false);
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
     }
@@ -305,6 +306,7 @@ function configureAgentBar() {
       cancelPendingControlConfirmations();
       agentActive = false; agentLiveConnected = false; pendingAgentRequest = null;
       if (screenService) screenService.stop();
+      if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
       if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:live:state", false);
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
     }
@@ -334,6 +336,7 @@ function configureAgentBar() {
     lastControlCursor = null;
     cancelPendingControlConfirmations();
     if (screenService) screenService.stop();
+      if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
     if (agentOverlay) agentOverlay.clear();
     if (agentBarWindow && !agentBarWindow.isDestroyed()) {
       agentBarWindow.webContents.send("agent:live:state", false);
@@ -349,6 +352,7 @@ function configureAgentBar() {
       lastControlCursor = null;
       cancelPendingControlConfirmations();
       if (screenService) screenService.stop();
+      if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
       if (agentOverlay) agentOverlay.clear();
       if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:state", { active: false, message: "Live session ended." });
     }
@@ -368,6 +372,7 @@ function configureAgentBar() {
     cancelPendingControlConfirmations();
     agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; lastControlCursor = null;
     if (screenService) screenService.stop();
+      if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
     if (agentOverlay) agentOverlay.clear();
     if (agentBarWindow && !agentBarWindow.isDestroyed()) {
       agentBarWindow.webContents.send("agent:live:state", false);
@@ -398,6 +403,8 @@ function configureAgentBar() {
     agentLiveConnected = false;
     pendingAgentRequest = null;
     if (screenService) screenService.stop();
+      if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
+    if (agentOverlay) agentOverlay.clear();
     agentBarWindow.webContents.send("agent:live:state", false);
     agentBarWindow.webContents.send("agent:mic-state", { available: false, enabled: false });
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:mic-disable");
@@ -434,7 +441,8 @@ function configureAgentBar() {
   });
   globalShortcut.register("Escape", () => {
     if (!agentActive || !agentBarWindow || agentBarWindow.isDestroyed()) return;
-    cancelPendingControlConfirmations(); agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; pendingAgentRequest = null; if (screenService) screenService.stop(); if (agentOverlay) agentOverlay.clear(); agentBarWindow.webContents.send("agent:live:state", false); agentBarWindow.webContents.send("agent:mic-state", { available: false, enabled: false }); if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:mic-disable"); agentBarWindow.webContents.send("agent:emergency-stop");
+    cancelPendingControlConfirmations(); agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; if (screenService) screenService.stop();
+      if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop(); if (agentOverlay) agentOverlay.clear(); agentBarWindow.webContents.send("agent:live:state", false); agentBarWindow.webContents.send("agent:mic-state", { available: false, enabled: false }); if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:mic-disable"); agentBarWindow.webContents.send("agent:emergency-stop");
     agentBarWindow.webContents.send("agent:state", { active: false });
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
   });
