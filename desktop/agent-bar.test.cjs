@@ -1,0 +1,10 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const read=f=>fs.readFileSync(path.join(__dirname,f),"utf8");
+test("agent bar is a compact local-only interface with distinct Guide and Control modes",()=>{
+ const html=read("agent-bar.html"),js=read("agent-bar.js"),css=read("agent-bar.css"),preload=read("agent-bar-preload.js");
+ assert.match(html,/GUIDE MODE|agent-bar.js/);assert.match(js,/mode==="guide"\?"control":"guide"/);
+ assert.match(js,/window\.agentBar\.stop/);assert.match(js,/onEmergencyStop/);assert.match(css,/backdrop-filter/);
+ assert.match(html,/Content-Security-Policy/);assert.doesNotMatch(html,/https?:\/\//);
+ assert.match(preload,/contextBridge\.exposeInMainWorld/);assert.doesNotMatch(preload,/child_process|node:fs|shell\./);
+});
