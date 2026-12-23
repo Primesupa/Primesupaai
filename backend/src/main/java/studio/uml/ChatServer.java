@@ -236,6 +236,7 @@ public final class ChatServer {
     private static final java.util.concurrent.ConcurrentHashMap<String, java.util.ArrayDeque<Long>> FEEDBACK_WINDOWS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final ThreadLocal<Boolean> HTTP_OVERLOADED = new ThreadLocal<>();
     private final ChatRequestLimiter chatRequestLimiter = new ChatRequestLimiter();
+    private final ChatRequestLimiter liveSessionLimiter = new ChatRequestLimiter();
     private final ShapeSketchRateLimiter shapeSketchRateLimiter = new ShapeSketchRateLimiter();
     private final ShapeSketchService shapeSketchService;
     interface FeedbackRepository {
@@ -592,6 +593,7 @@ public final class ChatServer {
         registerContext(server,"/api/auth/account", this::deleteAccount);
         registerContext(server,"/api/auth/sessions", this::authSessions);
         registerContext(server,"/api/desktop/updates/", desktopUpdateService::handle);
+        registerContext(server,"/api/desktop/agent/live-session", this::desktopAgentLiveSession);
         registerContext(server,"/api/chat", this::chat);
         registerContext(server,"/api/shape-sketch", this::shapeSketch);
         registerContext(server,"/api/images", this::getImage);
@@ -1118,6 +1120,56 @@ public final class ChatServer {
             : ua.contains("android") ? "Android" : ua.contains("mac os") || ua.contains("macintosh") ? "macOS"
             : ua.contains("linux") ? "Linux" : "Unknown device";
         return os.equals("Unknown device") ? os : browser + " on " + os;
+    }
+
+
+    private void desktopAgentLiveSession(HttpExchange x) throws IOException {
+        if (!"POST".equalsIgnoreCase(x.getRequestMethod())) {
+            send(x, 405, JSON.writeValueAsString(JSON.createObjectNode().put("error", "POST required")), "application/json");
+            return;
+        }
+        if (!sameOrigin(x) || !validCsrf(x)) {
+            send(x, 403, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Request verification failed. Refresh and try again.")), "application/json");
+            return;
+        }
+        if (authService == null || !database.isSchemaReady()) {
+            send(x, 503, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Live desktop sessions are temporarily unavailable.")), "application/json");
+            return;
+        }
+        AuthService.User user;
+        try { user = authService.authenticate(cookie(x, "primesupa_session")); }
+        catch (Exception unavailable) {
+            send(x, 503, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Account service is temporarily unavailable.")), "application/json");
+            return;
+        }
+        if (user == null) {
+            send(x, 401, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Please sign in to start a live desktop session.")), "application/json");
+            return;
+        }
+        ChatRequestLimiter.Attempt attempt = liveSessionLimiter.acquire(user.id(), System.currentTimeMillis());
+        if (!attempt.allowed()) {
+            x.getResponseHeaders().set("Retry-After", Long.toString(attempt.retryAfterSeconds()));
+            send(x, 429, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Please wait before starting another live desktop session.")), "application/json");
+            return;
+        }
+        try {
+            if (llm == null || !llm.isConfigured()) {
+                send(x, 503, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Live desktop vision is not configured.")), "application/json");
+                return;
+            }
+            GeminiClient.LiveSessionCredentials session = llm.createDesktopLiveSession();
+            ObjectNode result = JSON.createObjectNode().put("ok", true)
+                .put("interactionId", session.interactionId())
+                .put("authToken", session.authToken())
+                .put("expiresAt", session.expiresAt())
+                .put("model", "gemini-live-1");
+            send(x, 200, JSON.writeValueAsString(result), "application/json");
+        } catch (Exception failure) {
+            System.err.println("Desktop live session provisioning failed (" + failure.getClass().getSimpleName() + ").");
+            send(x, 503, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Live desktop vision is temporarily unavailable. Please try again.")), "application/json");
+        } finally {
+            attempt.permit().close();
+        }
     }
 
     private void authMe(HttpExchange x) throws IOException {

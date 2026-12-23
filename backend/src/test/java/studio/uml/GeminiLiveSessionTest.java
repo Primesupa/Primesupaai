@@ -1,0 +1,66 @@
+package studio.uml;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class GeminiLiveSessionTest {
+    @Test
+    void createsNonPersistedInteractionAndReturnsOnlyShortLivedClientToken() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        ObjectMapper json = new ObjectMapper();
+        List<String> paths = new ArrayList<>();
+        List<String> bodies = new ArrayList<>();
+        List<String> keys = new ArrayList<>();
+        server.createContext("/v1beta/interactions/v1_test123/auth_tokens", exchange -> {
+            paths.add(exchange.getRequestURI().getPath());
+            bodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            keys.add(exchange.getRequestHeaders().getFirst("x-goog-api-key"));
+            byte[] response = """
+                {"auth_token":"auth_tokens/0123456789abcdef0123456789abcdef","expires_at":"2026-12-23T18:45:00Z"}
+                """.strip().getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        server.createContext("/v1beta/interactions", exchange -> {
+            paths.add(exchange.getRequestURI().getPath());
+            bodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            keys.add(exchange.getRequestHeaders().getFirst("x-goog-api-key"));
+            byte[] response = """
+                {"id":"v1_test123","status":"in_progress"}
+                """.strip().getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1beta/models/";
+            GeminiClient client = new GeminiClient("server-only-key", "unused-model", HttpClient.newHttpClient(), endpoint);
+            GeminiClient.LiveSessionCredentials result = client.createDesktopLiveSession();
+            assertEquals("v1_test123", result.interactionId());
+            assertEquals("auth_tokens/0123456789abcdef0123456789abcdef", result.authToken());
+            assertEquals("2026-12-23T18:45:00Z", result.expiresAt());
+            assertEquals(List.of("/v1beta/interactions", "/v1beta/interactions/v1_test123/auth_tokens"), paths);
+            assertEquals(List.of("server-only-key", "server-only-key"), keys);
+            JsonNode create = json.readTree(bodies.get(0));
+            assertEquals("gemini-live-1", create.path("model").asText());
+            assertFalse(create.path("store").asBoolean(true));
+            assertFalse(create.has("input"));
+            assertTrue(create.path("system_instruction").asText().contains("You are Primesupa"));
+            assertEquals("{}", bodies.get(1));
+        } finally {
+            server.stop(0);
+        }
+    }
+}
