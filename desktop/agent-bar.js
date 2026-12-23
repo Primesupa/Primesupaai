@@ -30,7 +30,7 @@ function renderPermissions() {
     const state = permissionState[key];
     const button = document.querySelector('[data-permission="' + key + '"]');
     button.disabled = !state.supported || (key === "controlMode" && !permissionState.accessibility.ready);
-    const value = state.ready ? "ON" : state.consented && state.os !== "granted" && state.os !== "managed-by-app" ? "OS SETUP" : "OFF";
+    const value = state.ready ? "ON" : key === "controlMode" && state.consented ? "NOT READY" : state.consented && state.os !== "granted" && state.os !== "managed-by-app" ? "OS SETUP" : "OFF";
     button.textContent = label + " · " + value;
     button.setAttribute("aria-pressed", String(state.consented));
     button.title = state.ready ? "Revoke " + label.toLowerCase() : "Grant " + label.toLowerCase();

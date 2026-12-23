@@ -39,7 +39,8 @@ test("Windows never reports UI Automation as available before its native helper 
   const { service } = await fixture(t, "win32");
   assert.equal(service.status().permissions.accessibility.supported, false);
   assert.equal((await service.grant("accessibility")).error, "native-helper-unavailable");
-  assert.equal((await service.grant("controlMode")).error, "accessibility-required");
+  assert.equal((await service.grant("controlMode")).ok, true);
+  assert.equal(service.status().permissions.controlMode.ready, false);
 });
 
 test("macOS Accessibility requires the real OS trust state", async t => {
@@ -53,7 +54,8 @@ test("macOS Accessibility requires the real OS trust state", async t => {
   assert.equal((await service.grant("accessibility")).ok, true);
   assert.equal((await service.grant("controlMode")).ok, true);
   service.revoke("accessibility");
-  assert.equal(service.isGranted("controlMode"), false);
+  assert.equal(service.isGranted("controlMode"), true, "Control Mode consent is separate from OS permission");
+  assert.equal(service.status().permissions.controlMode.ready, false);
 });
 
 test("macOS microphone grant must be accepted by the OS", async t => {
@@ -74,3 +76,5 @@ test("screen recording consent is explicit and reports the separate macOS OS gat
   assert.equal(result.needsOsPermission, true);
   assert.equal(service.status().permissions.screenRecording.ready, false);
 });
+
+test("Control Mode consent alone never authorizes native input without an executor", async t => { const { service } = await fixture(t, "win32"); assert.equal((await service.grant("controlMode")).ok, true); assert.equal(service.status().permissions.controlMode.consented, true); assert.equal(service.status().permissions.controlMode.ready, false); });

@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const KEYS = Object.freeze(["screenRecording", "accessibility", "microphone", "controlMode"]);
 
-function createAgentPermissionService({ platform, systemPreferences = {}, filePath, now = Date.now }) {
+function createAgentPermissionService({ platform, systemPreferences = {}, filePath, now = Date.now, controlExecutorAvailable = false }) {
   let records = Object.create(null);
 
   function load() {
@@ -51,7 +51,9 @@ function createAgentPermissionService({ platform, systemPreferences = {}, filePa
       const consented = isGranted(key);
       const osReady = key === "accessibility" ? os === "granted"
         : (platform !== "darwin" || os === "granted");
-      const ready = supported && consented && osReady && (key !== "controlMode" || permissions.accessibility?.ready === true);
+      const ready = key === "controlMode"
+        ? consented && Boolean(permissions.accessibility?.ready) && Boolean(permissions.screenRecording?.ready) && controlExecutorAvailable
+        : supported && consented && osReady;
       permissions[key] = { consented, os, supported, ready, consentedAt: records[key]?.consentedAt || null };
     }
     return { ok: true, permissions };
@@ -65,9 +67,6 @@ function createAgentPermissionService({ platform, systemPreferences = {}, filePa
       let trusted = false;
       try { trusted = Boolean(systemPreferences.isTrustedAccessibilityClient(true)); } catch { /* OS API unavailable */ }
       if (!trusted) return { ok: false, error: "os-permission-required" };
-    }
-    if (key === "controlMode" && !status().permissions.accessibility.ready) {
-      return { ok: false, error: "accessibility-required" };
     }
     if (key === "microphone" && platform === "darwin") {
       let allowed = false;
@@ -83,8 +82,6 @@ function createAgentPermissionService({ platform, systemPreferences = {}, filePa
   function revoke(key) {
     if (!KEYS.includes(key)) return { ok: false, error: "unknown-permission" };
     delete records[key];
-    if (key === "accessibility") delete records.controlMode;
-    if (key === "screenRecording") delete records.controlMode;
     persist();
     return { ok: true, permissions: status().permissions };
   }
