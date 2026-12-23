@@ -91,3 +91,18 @@ test("chat requests never re-send old attachment data, and talk mode is wired en
   assert.match(screen, /primesupaVoice/);
   assert.match(screen, /live-screen-talk/);
 });
+
+test("floating agent bar routes Guide tasks through the reviewed screen picker and STOP bridge",()=>{
+  const screen=read("desktop-screen.js");
+  const preload=fs.readFileSync(path.join(__dirname,"../desktop/app-preload.js"),"utf8");
+  const main=fs.readFileSync(path.join(__dirname,"../desktop/main.js"),"utf8");
+  assert.match(preload,/onRequest\(fn\)/);
+  assert.match(preload,/ipcRenderer\.on\("desktop-agent:request"/);
+  assert.match(preload,/onStop\(fn\)/);
+  assert.match(main,/payload\.mode === "control"/);
+  assert.match(main,/agentActive = true/);
+  assert.match(screen,/agentBridge\.onRequest/);
+  assert.match(screen,/payload\.mode!=="guide"/);
+  assert.match(screen,/open\(\(\)=>\{skipNext=true;form\.requestSubmit\(\);\}\)/);
+  assert.match(screen,/agentBridge\.onStop/);
+});

@@ -190,8 +190,16 @@ function configureAgentBar() {
     if (!agentBarWindow || event.sender !== agentBarWindow.webContents || !payload || typeof payload.task !== "string") return;
     const task = payload.task.trim().slice(0, 1000);
     if (!task || !["guide", "control"].includes(payload.mode)) return;
-    // Safe foundation only: task planning and computer input are not wired up yet.
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:request", { task, mode: payload.mode });
+    // Guide requests are routed to the signed-in app; Control remains unavailable until a native executor ships.
+    if (payload.mode === "control") {
+      if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:state", { active: false, message: "Control Mode is not available in this release." });
+      return;
+    }
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      agentActive = true;
+      agentBarWindow.webContents.send("agent:state", { active: true });
+      mainWindow.webContents.send("desktop-agent:request", { task, mode: "guide" });
+    }
   });
   globalShortcut.register("CommandOrControl+/", () => {
     if (!agentBarWindow || agentBarWindow.isDestroyed()) return;

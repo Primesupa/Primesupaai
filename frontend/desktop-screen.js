@@ -323,6 +323,26 @@
         open(()=>{skipNext=true;form.requestSubmit();});
       },true);
     }
+
+    // Guided inspection remains user-controlled: select, review and explicitly send the capture.
+    const agentBridge=win.primesupaDesktop&&win.primesupaDesktop.agent;
+    if(agentBridge&&typeof agentBridge.onRequest==="function"){
+      agentBridge.onRequest(payload=>{
+        const task=String(payload&&payload.task||"").trim().slice(0,1000);
+        if(!task||!form||!input)return;
+        if(!payload||payload.mode!=="guide"){
+          notice("Control Mode is not available yet. Switch to Guide Mode to continue safely.");
+          return;
+        }
+        input.value=task;
+        input.dispatchEvent(new win.Event("input",{bubbles:true}));
+        if(live){form.requestSubmit();return;}
+        open(()=>{skipNext=true;form.requestSubmit();});
+      });
+    }
+    if(agentBridge&&typeof agentBridge.onStop==="function"){
+      agentBridge.onStop(()=>{stopLive();close();});
+    }
   }
 
   return {wantsScreen,describeError,fileName,SCREEN_REQUEST,init};
