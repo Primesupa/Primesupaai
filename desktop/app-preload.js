@@ -41,6 +41,22 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
       const listener = (_event, payload) => fn(payload);
       ipcRenderer.on("desktop-agent:live-text", listener);
       return () => ipcRenderer.removeListener("desktop-agent:live-text", listener);
+    },
+    permissions: Object.freeze({
+      status() { return ipcRenderer.invoke("agent:permissions:status"); }
+    }),
+    setMicState(available, enabled) { ipcRenderer.send("agent:mic-state", { available: Boolean(available), enabled: Boolean(enabled) }); },
+    onMicToggle(fn) {
+      if (typeof fn !== "function") return () => {};
+      const listener = () => fn();
+      ipcRenderer.on("desktop-agent:mic-toggle", listener);
+      return () => ipcRenderer.removeListener("desktop-agent:mic-toggle", listener);
+    },
+    onMicDisable(fn) {
+      if (typeof fn !== "function") return () => {};
+      const listener = () => fn();
+      ipcRenderer.on("desktop-agent:mic-disable", listener);
+      return () => ipcRenderer.removeListener("desktop-agent:mic-disable", listener);
     }
   })
 }));

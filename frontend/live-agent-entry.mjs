@@ -5,9 +5,10 @@ export class LiveVisionClient {
     this.onMessage=onMessage;this.onStatus=onStatus;this.onError=onError;this.onToolCall=onToolCall;
     this.session=null;this.transport=null;this.mediaStream=null;this.closing=false;this.currentText="";
   }
-  async connect({interactionId,authToken,canvas,audioElement}) {
+  async connect({interactionId,authToken,canvas,audioElement,audioStream}) {
     if(!interactionId||!authToken||!canvas||typeof canvas.captureStream!=="function")throw new Error("Live vision setup is incomplete.");
     this.closing=false;this.mediaStream=canvas.captureStream(1);
+    if(audioStream&&typeof audioStream.getAudioTracks==="function")for(const track of audioStream.getAudioTracks())this.mediaStream.addTrack(track);
     const ai=new GoogleGenAI({apiKey:authToken,apiVersion:"v1beta"});
     this.transport=new InteractionWebRTCTransport({mediaStream:this.mediaStream,audioElement});
     try{
@@ -16,6 +17,10 @@ export class LiveVisionClient {
     }catch(error){this.releaseMedia();this.onStatus("offline");throw error;}
   }
   async sendText(text){const value=String(text||"").trim();if(!value||!this.session||this.closing)return false;await this.session.send(value);return true;}
+  setMicEnabled(enabled){
+    if(!this.transport||typeof this.transport.setAudioEnabled!=="function")return false;
+    return this.transport.setAudioEnabled(Boolean(enabled));
+  }
   async receiveLoop(){
     try{
       for await(const raw of this.session.receive()){

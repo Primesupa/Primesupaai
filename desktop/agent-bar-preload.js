@@ -14,5 +14,7 @@ contextBridge.exposeInMainWorld("agentBar",Object.freeze({
  onState:fn=>ipcRenderer.on("agent:state",(_e,s)=>fn(s)),
  onEmergencyStop:fn=>ipcRenderer.on("agent:emergency-stop",()=>fn()),
  onLiveMessage:fn=>ipcRenderer.on("agent:live:message",(_e,text)=>fn(text)),
- onLiveState:fn=>ipcRenderer.on("agent:live:state",(_e,connected)=>fn(Boolean(connected)))
+ onLiveState:fn=>ipcRenderer.on("agent:live:state",(_e,connected)=>fn(Boolean(connected))),
+ toggleMic:()=>ipcRenderer.send("agent:mic-toggle"),
+ onMicState:fn=>ipcRenderer.on("agent:mic-state",(_e,state)=>fn(state||{}))
 }));

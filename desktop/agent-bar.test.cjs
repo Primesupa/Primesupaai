@@ -19,3 +19,12 @@ test("floating bar renders live session state and model captions through narrow 
  assert.match(preload,/agent:live:message/);
  assert.match(preload,/agent:live:state/);
 });
+
+test("floating bar exposes a visible, permission-gated microphone toggle",()=>{
+ const html=read("agent-bar.html"),js=read("agent-bar.js"),preload=read("agent-bar-preload.js");
+ assert.match(html,/id="mic-toggle"/);
+ assert.match(js,/MIC ON/);
+ assert.match(js,/micAvailable/);
+ assert.match(preload,/agent:mic-toggle/);
+ assert.match(preload,/agent:mic-state/);
+});

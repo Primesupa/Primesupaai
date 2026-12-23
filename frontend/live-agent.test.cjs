@@ -25,3 +25,13 @@ test("Live WebRTC client sends user text and returns function results without ar
  assert.match(source,/event_type:"function_result"/);
  assert.doesNotMatch(source,/eval\(|new Function|child_process|exec\(/);
 });
+test("optional microphone input is consent-gated and can be muted without renegotiating",()=>{
+ const live=read("live-agent.js");
+ const client=read("live-agent-entry.mjs");
+ assert.match(live,/options\.includeMic/);
+ assert.match(live,/permissions\.microphone\.ready/);
+ assert.match(live,/getUserMedia\(\{audio:/);
+ assert.match(live,/toggleMic/);
+ assert.match(live,/disableMic/);
+ assert.match(client,/setAudioEnabled\(Boolean\(enabled\)\)/);
+});

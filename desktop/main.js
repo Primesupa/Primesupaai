@@ -177,7 +177,7 @@ function configureAgentBar() {
   ipcMain.handle("agent:workspace:read", (event, relativePath) => isAgentBarSender(event) ? workspace.read(relativePath) : { ok: false, error: "denied" });
   ipcMain.handle("agent:workspace:write", (event, relativePath, content) => isAgentBarSender(event) ? workspace.write(relativePath, content) : { ok: false, error: "denied" });
   ipcMain.handle("agent:workspace:search", (event, query) => isAgentBarSender(event) ? workspace.search(query) : { ok: false, error: "denied" });
-  ipcMain.handle("agent:permissions:status", event => isAgentBarSender(event) ? agentPermissions.status() : { ok: false, error: "denied" });
+  ipcMain.handle("agent:permissions:status", event => isAgentBarSender(event) || isAppSender(event) ? agentPermissions.status() : { ok: false, error: "denied" });
   ipcMain.handle("agent:permissions:grant", async (event, key) => {
     if (!isAgentBarSender(event)) return { ok: false, error: "denied" };
     const result = await agentPermissions.grant(String(key || ""));
@@ -193,6 +193,10 @@ function configureAgentBar() {
     if (!isAgentBarSender(event)) return { ok: false, error: "denied" };
     const result = agentPermissions.revoke(String(key || ""));
     if (key === "screenRecording" && screenService) screenService.stop();
+    if (key === "microphone") {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:mic-disable");
+      if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:mic-state", { available: false, enabled: false });
+    }
     if (key === "screenRecording") {
       agentActive = false; agentLiveConnected = false;
       if (agentOverlay) agentOverlay.clear();
@@ -219,6 +223,15 @@ function configureAgentBar() {
     agentLiveConnected = Boolean(connected) && agentActive;
     if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:live:state", agentLiveConnected);
   });
+  ipcMain.on("agent:mic-state", (event, state) => {
+    if (!isAppSender(event) || !agentActive || !agentBarWindow || agentBarWindow.isDestroyed()) return;
+    const available = Boolean(state && state.available), enabled = available && Boolean(state && state.enabled);
+    agentBarWindow.webContents.send("agent:mic-state", { available, enabled });
+  });
+  ipcMain.on("agent:mic-toggle", event => {
+    if (!agentBarWindow || event.sender !== agentBarWindow.webContents || !agentActive || !agentLiveConnected || !mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents.send("desktop-agent:mic-toggle");
+  });
   ipcMain.on("agent:live:message", (event, message) => {
     if (!isAppSender(event) || !agentActive || !agentBarWindow || agentBarWindow.isDestroyed()) return;
     const safeMessage = typeof message === "string" ? message.slice(0, 3000) : "";
@@ -230,6 +243,8 @@ function configureAgentBar() {
     agentLiveConnected = false;
     if (screenService) screenService.stop();
     agentBarWindow.webContents.send("agent:live:state", false);
+    agentBarWindow.webContents.send("agent:mic-state", { available: false, enabled: false });
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:mic-disable");
     if (agentOverlay) agentOverlay.clear();
     agentBarWindow.webContents.send("agent:state", { active: false });
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
@@ -260,7 +275,7 @@ function configureAgentBar() {
   });
   globalShortcut.register("Escape", () => {
     if (!agentActive || !agentBarWindow || agentBarWindow.isDestroyed()) return;
-    agentActive = false; agentLiveConnected = false; if (screenService) screenService.stop(); if (agentOverlay) agentOverlay.clear(); agentBarWindow.webContents.send("agent:live:state", false); agentBarWindow.webContents.send("agent:emergency-stop");
+    agentActive = false; agentLiveConnected = false; if (screenService) screenService.stop(); if (agentOverlay) agentOverlay.clear(); agentBarWindow.webContents.send("agent:live:state", false); agentBarWindow.webContents.send("agent:mic-state", { available: false, enabled: false }); if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:mic-disable"); agentBarWindow.webContents.send("agent:emergency-stop");
     agentBarWindow.webContents.send("agent:state", { active: false });
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
   });

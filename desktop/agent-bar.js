@@ -4,6 +4,8 @@ let expanded = false;
 let mode = "guide";
 let active = false;
 let liveConnected = false;
+let micAvailable = false;
+let micEnabled = false;
 let permissionsOpen = false;
 let permissionState = null;
 
@@ -17,6 +19,9 @@ function render() {
   $("state").textContent = liveConnected ? "LIVE · 1 FPS" : active ? "SESSION ACTIVE" : "READY";
   $("hint").textContent = liveConnected ? "Live vision · selected window only" : mode === "guide" ? "Guide mode · No computer input" : "Control mode · Permission gated";
   $("live-output").hidden = !liveConnected && !$("live-output").textContent;
+  $("mic-toggle").disabled = !liveConnected || !micAvailable;
+  $("mic-toggle").textContent = micEnabled ? "MIC ON" : "MIC OFF";
+  $("mic-toggle").classList.toggle("is-on", micEnabled);
   $("stop").disabled = !active;
 }
 
@@ -108,9 +113,11 @@ $("send").addEventListener("click", () => {
 });
 $("task").addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("send").click(); } });
 window.agentBar.onToggle(() => { expanded = !expanded; if (expanded) window.agentBar.expand(); else window.agentBar.minimise(); render(); });
-window.agentBar.onState(state => { active = Boolean(state.active); if (!active) { liveConnected = false; $("live-output").textContent = ""; } render(); });
+window.agentBar.onState(state => { active = Boolean(state.active); if (!active) { liveConnected = false; micAvailable = false; micEnabled = false; $("live-output").textContent = ""; } render(); });
 window.agentBar.onLiveState(connected => { liveConnected = Boolean(connected); render(); });
 window.agentBar.onLiveMessage(message => { $("live-output").textContent = String(message || "").slice(0, 3000); render(); });
+window.agentBar.onMicState(state => { micAvailable = Boolean(state.available); micEnabled = Boolean(state.enabled); render(); });
+$("mic-toggle").addEventListener("click", () => window.agentBar.toggleMic());
 window.agentBar.onEmergencyStop(() => { active = false; render(); });
 window.agentBar.permissions.onState(state => { if (state && state.permissions) { permissionState = state.permissions; if (!permissionState.controlMode.ready) mode = "guide"; renderPermissions(); render(); } });
 refreshPermissions();

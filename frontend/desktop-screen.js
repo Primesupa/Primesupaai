@@ -93,6 +93,18 @@
         liveVision=doc.createElement("input");liveVision.type="checkbox";
         option.append(liveVision,el(doc,"span",""," Start Live Vision · stream this selected screen at about 1 frame/second until you press STOP. Frames are not saved."));
         parts.card.append(option);
+        if(bridge.agent.permissions&&typeof bridge.agent.permissions.status==="function"){
+          let permissionState=null;try{permissionState=await bridge.agent.permissions.status();}catch{}
+          if(dialog!==parts.overlay)return;
+          if(permissionState&&permissionState.permissions&&permissionState.permissions.microphone&&permissionState.permissions.microphone.ready){
+            const micOption=el(doc,"label","dsc-note");
+            includeMic=doc.createElement("input");includeMic.type="checkbox";
+            micOption.append(includeMic,el(doc,"span",""," Include microphone input (optional). You can mute it with MIC OFF."));
+            parts.card.append(micOption);
+          }else{
+            parts.card.append(el(doc,"p","dsc-note","To enable voice input, grant MICROPHONE in the floating agent Access panel first."));
+          }
+        }
       }
       const actions=el(doc,"div","dsc-actions");
       const closeButton=el(doc,"button","dsc-secondary","Close");closeButton.type="button";closeButton.addEventListener("click",close);
@@ -148,7 +160,7 @@
       const img=doc.createElement("img");img.src=result.dataUrl;img.alt="Preview of "+source.name;
       frame.append(img);
       const note=el(doc,"p","dsc-note","Only this image is sent, once, to answer your question. It is not saved on this computer. If it shows passwords, banking or other private details, go back and choose a different window.");
-      let includeControls=null,liveVision=null;
+      let includeControls=null,liveVision=null,includeMic=null;
       const perception=win.primesupaDesktop&&win.primesupaDesktop.agent&&win.primesupaDesktop.agent.perception;
       if(agentTaskPending&&source.kind==="window"&&input&&perception&&typeof perception.status==="function"&&typeof perception.inspect==="function"){
         let accessState=null;
@@ -176,6 +188,7 @@
             await win.PrimesupaLiveAgent.start({
               window:win,document:doc,bridge:win.primesupaDesktop,source,task:originalText,
               includeControls:Boolean(includeControls&&includeControls.checked),
+              includeMic:Boolean(includeMic&&includeMic.checked),
               onError:message=>notice("Live vision stopped: "+String(message||"connection ended").slice(0,180))
             });
             close();
@@ -398,6 +411,12 @@
         const text=String(payload&&payload.text||"").trim();
         if(text&&win.PrimesupaLiveAgent)win.PrimesupaLiveAgent.sendText(text).catch(()=>agentBridge.publishLiveMessage("The live session could not send that message."));
       });
+    }
+    if(agentBridge&&typeof agentBridge.onMicToggle==="function"){
+      agentBridge.onMicToggle(()=>{if(win.PrimesupaLiveAgent)win.PrimesupaLiveAgent.toggleMic();});
+    }
+    if(agentBridge&&typeof agentBridge.onMicDisable==="function"){
+      agentBridge.onMicDisable(()=>{if(win.PrimesupaLiveAgent)win.PrimesupaLiveAgent.disableMic();});
     }
     if(agentBridge&&typeof agentBridge.onStop==="function"){
       agentBridge.onStop(()=>{if(win.PrimesupaLiveAgent)win.PrimesupaLiveAgent.stop();stopLive();close();});

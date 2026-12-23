@@ -125,3 +125,12 @@ test("Live Vision is explicit opt-in and starts only the selected source",()=>{
   assert.match(js,/agentBridge\.onLiveText/);
   assert.match(js,/agentBridge\.onStop/);
 });
+
+test("microphone input is optional, permission-gated, and can be muted from the floating bar",()=>{
+ const js=read("desktop-screen.js");
+ assert.match(js,/permissions\.microphone\.ready/);
+ assert.match(js,/Include microphone input \(optional\)/);
+ assert.match(js,/includeMic:Boolean\(includeMic&&includeMic\.checked\)/);
+ assert.match(js,/agentBridge\.onMicToggle/);
+ assert.match(js,/agentBridge\.onMicDisable/);
+});

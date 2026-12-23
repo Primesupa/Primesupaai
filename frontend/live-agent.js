@@ -27,9 +27,9 @@
   const win=options.window||window,doc=options.document||document,bridge=options.bridge;
   if(!bridge||!bridge.screen||!bridge.agent)throw new Error("Desktop bridge is unavailable.");
   if(!win.PrimesupaLiveBundle||!win.PrimesupaLiveBundle.LiveVisionClient)throw new Error("Live vision is not included in this build.");
-  let screenStarted=false,audio=null,client=null;
+  let screenStarted=false,audio=null,client=null,micStream=null;
   const canvas=doc.createElement("canvas");canvas.width=640;canvas.height=360;
-  const session={active:true,client:null,bridge,audio,canvas,win};active=session;
+  const session={active:true,client:null,bridge,audio,canvas,win,micStream:null,micAvailable:false,micEnabled:false};active=session;
   try{
    const started=await bridge.screen.start(options.source.id);
    if(!started||!started.ok)throw new Error("Screen access could not be started. Check the screen permission and try again.");
@@ -39,6 +39,13 @@
     const tree=await bridge.agent.perception.inspect(options.source.name);
     if(!tree||!tree.ok)throw new Error("The selected window's accessible controls could not be read.");
     task+=formatControls(tree);
+   }
+   if(options.includeMic){
+    const permissionState=await bridge.agent.permissions.status();
+    if(!permissionState||!permissionState.permissions||!permissionState.permissions.microphone||!permissionState.permissions.microphone.ready)throw new Error("Grant MICROPHONE in the floating agent Access panel before enabling voice input.");
+    if(!win.navigator.mediaDevices||typeof win.navigator.mediaDevices.getUserMedia!=="function")throw new Error("Microphone capture is unavailable in this environment.");
+    micStream=await win.navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+    session.micStream=micStream;session.micAvailable=true;session.micEnabled=true;
    }
    const first=await bridge.screen.snapshotLive();
    if(!first||!first.ok||!first.dataUrl)throw new Error("The first live screen frame could not be captured.");
@@ -58,7 +65,8 @@
     }
    });
    session.client=client;
-   await client.connect({interactionId:token.interactionId,authToken:token.authToken,canvas,audioElement:audio});
+   await client.connect({interactionId:token.interactionId,authToken:token.authToken,canvas,audioElement:audio,audioStream:micStream});
+   bridge.agent.setMicState(Boolean(micStream),Boolean(micStream));
    await client.sendText(task);
    bridge.agent.setLiveState(true);
    session.pump=(async()=>{
@@ -74,7 +82,7 @@
   }catch(error){
    session.active=false;if(client)await client.stop();if(screenStarted)await bridge.screen.stop();
    if(bridge.agent.overlay)await bridge.agent.overlay.clear();if(audio&&audio.parentNode)audio.remove();
-   if(active===session)active=null;bridge.agent.setLiveState(false);throw error;
+   if(active===session)active=null;bridge.agent.setLiveState(false);bridge.agent.setMicState(false,false);throw error;
   }
  }
  async function stop(){
@@ -82,9 +90,24 @@
   try{if(session.client)await session.client.stop();}catch{}
   try{await session.bridge.screen.stop();}catch{}
   try{await session.bridge.agent.overlay.clear();}catch{}
-  try{session.bridge.agent.setLiveState(false);}catch{}
+  try{session.bridge.agent.setLiveState(false);session.bridge.agent.setMicState(false,false);}catch{}
+  if(session.micStream)for(const track of session.micStream.getTracks())track.stop();
   if(session.audio&&session.audio.parentNode)session.audio.remove();
  }
  async function sendText(text){if(!active||!active.client)return false;return active.client.sendText(text);}
- window.PrimesupaLiveAgent=Object.freeze({start,stop,sendText,get connected(){return Boolean(active&&active.client);}});
+ function toggleMic(){
+  if(!active||!active.client||!active.micAvailable)return false;
+  const enabled=!active.micEnabled;
+  const changed=active.client.setMicEnabled(enabled);
+  if(changed===false)return false;
+  active.micEnabled=enabled;active.bridge.agent.setMicState(true,enabled);return enabled;
+ }
+ function disableMic(){
+  if(!active)return false;
+  if(active.client)active.client.setMicEnabled(false);
+  if(active.micStream)for(const track of active.micStream.getTracks())track.stop();
+  active.micStream=null;active.micAvailable=false;active.micEnabled=false;
+  active.bridge.agent.setMicState(false,false);return true;
+ }
+ window.PrimesupaLiveAgent=Object.freeze({start,stop,sendText,toggleMic,disableMic,get connected(){return Boolean(active&&active.client);}});
 })();
