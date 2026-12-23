@@ -37,9 +37,17 @@ let agentMode = "guide";
 let screenService = null;
 let agentActive = false;
 let agentLiveConnected = false;
+let agentRendererReady = false;
+let pendingAgentRequest = null;
 const pendingControlConfirmations = new Map();
 function cancelPendingControlConfirmations() {
   for (const [id, pending] of pendingControlConfirmations) { clearTimeout(pending.timer); pending.resolve(false); pendingControlConfirmations.delete(id); }
+}
+function dispatchPendingAgentRequest() {
+  if (!pendingAgentRequest || !agentRendererReady || !mainWindow || mainWindow.isDestroyed()) return false;
+  mainWindow.webContents.send("desktop-agent:request", pendingAgentRequest);
+  pendingAgentRequest = null;
+  return true;
 }
 function publishControlResult(action, result) {
   if (!agentBarWindow || agentBarWindow.isDestroyed()) return;
@@ -287,7 +295,7 @@ function configureAgentBar() {
     }
     if (key === "screenRecording") {
       cancelPendingControlConfirmations();
-      agentActive = false; agentLiveConnected = false;
+      agentActive = false; agentLiveConnected = false; pendingAgentRequest = null;
       if (agentOverlay) agentOverlay.clear();
       if (screenService) screenService.stop();
       if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:live:state", false);
@@ -295,7 +303,7 @@ function configureAgentBar() {
     }
     if (key === "controlMode" || key === "accessibility") {
       cancelPendingControlConfirmations();
-      agentActive = false; agentLiveConnected = false;
+      agentActive = false; agentLiveConnected = false; pendingAgentRequest = null;
       if (screenService) screenService.stop();
       if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:live:state", false);
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
@@ -312,6 +320,11 @@ function configureAgentBar() {
     if (!agentBarWindow || event.sender !== agentBarWindow.webContents) return;
     agentBarWindow.setResizable(true); agentBarWindow.setSize(62, 62); agentBarWindow.setResizable(false);
     agentBarWindow.showInactive();
+  });
+  ipcMain.on("agent:ready", event => {
+    if (!isAppSender(event)) return;
+    agentRendererReady = true;
+    dispatchPendingAgentRequest();
   });
   ipcMain.on("agent:live:state", (event, connected) => {
     if (!isAppSender(event)) return;
@@ -330,7 +343,7 @@ function configureAgentBar() {
     lastControlCursor = cursor;
     if (dx * dx + dy * dy <= 196) return;
     cancelPendingControlConfirmations();
-    agentActive = false; agentLiveConnected = false; lastControlCursor = null;
+    agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; lastControlCursor = null;
     if (screenService) screenService.stop();
     if (agentOverlay) agentOverlay.clear();
     if (agentBarWindow && !agentBarWindow.isDestroyed()) {
@@ -360,6 +373,7 @@ function configureAgentBar() {
     cancelPendingControlConfirmations();
     agentActive = false;
     agentLiveConnected = false;
+    pendingAgentRequest = null;
     if (screenService) screenService.stop();
     agentBarWindow.webContents.send("agent:live:state", false);
     agentBarWindow.webContents.send("agent:mic-state", { available: false, enabled: false });
@@ -376,20 +390,20 @@ function configureAgentBar() {
       if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:state", { active: false, message: "Grant the required local permissions before starting Control Mode." });
       return;
     }
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (agentLiveConnected) {
+    if (agentLiveConnected && mainWindow && !mainWindow.isDestroyed()) {
         if (payload.mode !== agentMode) {
           agentBarWindow.webContents.send("agent:state", { active: true, message: "Stop the current session before changing modes." });
           return;
         }
-        mainWindow.webContents.send("desktop-agent:live-text", { text: task });
+        if (agentRendererReady) mainWindow.webContents.send("desktop-agent:live-text", { text: task });
+        else agentBarWindow.webContents.send("agent:state", { active: true, message: "The app is reconnecting. Please try that message again in a moment." });
         return;
-      }
-      agentActive = true;
-      agentMode = payload.mode;
-      agentBarWindow.webContents.send("agent:state", { active: true });
-      mainWindow.webContents.send("desktop-agent:request", { task, mode: payload.mode });
     }
+    agentActive = true;
+    agentMode = payload.mode;
+    pendingAgentRequest = { task, mode: payload.mode };
+    agentBarWindow.webContents.send("agent:state", { active: true });
+    dispatchPendingAgentRequest();
   });
   globalShortcut.register("CommandOrControl+/", () => {
     if (!agentBarWindow || agentBarWindow.isDestroyed()) return;
@@ -397,7 +411,7 @@ function configureAgentBar() {
   });
   globalShortcut.register("Escape", () => {
     if (!agentActive || !agentBarWindow || agentBarWindow.isDestroyed()) return;
-    cancelPendingControlConfirmations(); agentActive = false; agentLiveConnected = false; if (screenService) screenService.stop(); if (agentOverlay) agentOverlay.clear(); agentBarWindow.webContents.send("agent:live:state", false); agentBarWindow.webContents.send("agent:mic-state", { available: false, enabled: false }); if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:mic-disable"); agentBarWindow.webContents.send("agent:emergency-stop");
+    cancelPendingControlConfirmations(); agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; pendingAgentRequest = null; if (screenService) screenService.stop(); if (agentOverlay) agentOverlay.clear(); agentBarWindow.webContents.send("agent:live:state", false); agentBarWindow.webContents.send("agent:mic-state", { available: false, enabled: false }); if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:mic-disable"); agentBarWindow.webContents.send("agent:emergency-stop");
     agentBarWindow.webContents.send("agent:state", { active: false });
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
   });
@@ -453,13 +467,21 @@ function createWindow() {
     webPreferences: { ...SAFE_PREFS, preload: path.join(__dirname, "app-preload.js") }
   });
   mainWindow = win;
+  agentRendererReady = false;
+  win.webContents.on("did-start-loading", () => { if (mainWindow === win) agentRendererReady = false; });
   keepOverlayInSyncWithTheme(win);
   if (state.maximized) win.maximize();
   win.once("ready-to-show", () => win.show());
   win.on("close", () => saveState(win));
-  win.on("closed", () => { mainWindow = null; });
+  win.on("closed", () => { mainWindow = null; agentRendererReady = false; });
   win.webContents.on("did-fail-load", (_event, code, _description, failedUrl, isMainFrame) => {
     if (!isMainFrame || code === -3 || failedUrl.startsWith("file:")) return;
+    if (pendingAgentRequest) {
+      pendingAgentRequest = null;
+      agentActive = false;
+      agentLiveConnected = false;
+      if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:state", { active: false, message: "Primesupa could not open the workspace. Reconnect and try again." });
+    }
     win.loadFile(path.join(__dirname, "offline.html"), { query: { u: APP_URL } }).catch(() => {});
   });
   loadApp(win);

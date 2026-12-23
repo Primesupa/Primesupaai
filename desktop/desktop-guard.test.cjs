@@ -195,3 +195,12 @@ test("Control Mode binds UI Automation to the exact selected native window handl
  assert.match(script,/NativeWindowHandleProperty/);
  assert.match(script,/AndCondition/);
 });
+
+test("desktop agent request bridge queues tasks until the hosted app renderer registers its listener",()=>{
+ const main=read("main.js"),preload=read("app-preload.js");
+ assert.match(main,/agentRendererReady/);
+ assert.match(main,/pendingAgentRequest/);
+ assert.match(main,/dispatchPendingAgentRequest/);
+ assert.match(main,/ipcMain\.on\("agent:ready"/);
+ assert.match(preload,/ipcRenderer\.send\("agent:ready"\)/);
+});

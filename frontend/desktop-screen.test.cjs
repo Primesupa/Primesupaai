@@ -137,3 +137,16 @@ test("microphone input is optional, permission-gated, and can be muted from the 
  assert.match(js,/agentBridge\.onMicToggle/);
  assert.match(js,/agentBridge\.onMicDisable/);
 });
+
+test("floating agent requests wait for the app renderer listener and survive first-launch welcome",()=>{
+ const main=read("../desktop/main.js"),preload=fs.readFileSync(path.join(__dirname,"../desktop/app-preload.js"),"utf8");
+ assert.match(preload,/ipcRenderer\.send\("agent:ready"\)/);
+ assert.match(main,/let agentRendererReady = false/);
+ assert.match(main,/let pendingAgentRequest = null/);
+ assert.match(main,/function dispatchPendingAgentRequest\(\)/);
+ assert.match(main,/ipcMain\.on\("agent:ready"/);
+ assert.match(main,/dispatchPendingAgentRequest\(\)/);
+ assert.match(main,/pendingAgentRequest = \{ task, mode: payload\.mode \}/);
+ assert.match(main,/pendingAgentRequest = null/);
+ assert.match(main,/Primesupa could not open the workspace/);
+});

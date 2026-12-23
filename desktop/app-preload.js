@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
       if (typeof fn !== "function") return () => {};
       const listener = (_event, payload) => fn(payload);
       ipcRenderer.on("desktop-agent:request", listener);
+      ipcRenderer.send("agent:ready");
       return () => ipcRenderer.removeListener("desktop-agent:request", listener);
     },
     onStop(fn) {
