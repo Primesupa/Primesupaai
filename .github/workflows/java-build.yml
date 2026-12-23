@@ -137,9 +137,11 @@ jobs:
         with:
           node-version: '22'
       - name: Install desktop dependencies
-        run: npm install --prefix desktop --no-audit --no-fund
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
       - name: Build Windows NSIS installer without publishing
-        run: npm run dist --prefix desktop -- --win nsis --x64
+        working-directory: desktop
+        run: npm run dist -- --win nsis --x64
       - name: Verify installer and native UI Automation helper are packaged
         shell: powershell
         run: |
