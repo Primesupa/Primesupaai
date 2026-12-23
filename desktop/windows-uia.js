@@ -47,6 +47,7 @@ function createWindowsUiaService({ platform, helperPath, execFile, existsSync = 
       const appName = typeof input.appName === "string" ? input.appName.toLowerCase() : "";
       return APP_ALLOWLIST.has(appName) ? {ok:true,action:{type,appName}} : {ok:false,error:"app-not-allowed"};
     }
+    if (!["setText","scroll","invoke","toggle","select","expand","collapse"].includes(type)) return {ok:false,error:"action-not-allowed"};
     const targetName = typeof input.targetName === "string" ? input.targetName.trim().slice(0,120) : "";
     const targetAutomationId = typeof input.targetAutomationId === "string" ? input.targetAutomationId.trim().slice(0,100) : "";
     if (!targetName && !targetAutomationId && type !== "scroll") return {ok:false,error:"target-required"};
