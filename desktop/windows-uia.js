@@ -5,7 +5,8 @@ const MAX_ELEMENTS = 120;
 const SAFE_TYPES = new Set(["Button","CheckBox","RadioButton","TabItem","MenuItem","Hyperlink","ListItem","ComboBox","TreeItem","Edit"]);
 const APP_ALLOWLIST = new Set(["notepad.exe","calc.exe","mspaint.exe","explorer.exe","msedge.exe","chrome.exe","firefox.exe"]);
 const SENSITIVE_FIELD = /password|passcode|security code|verification code|one.?time|\botp\b|cvv|card number|account number|routing number|social security|\bssn\b|iban|sort code|security answer|recovery phrase|private key|secret/i;
-const CONFIRM_ACTION = /delete|remove|send|submit|pay|purchase|buy|checkout|place order|confirm|\bsave\b|discard|close without|log ?out|sign ?out|uninstall|install|reply|post|publish/i;
+// Only destructive or financial controls ask on screen. Sending a message is confirmed by voice instead.
+const CONFIRM_ACTION = /delete|remove|pay|purchase|buy|checkout|place order|discard|uninstall|erase|format/i;
 const SCROLL_DIRECTIONS = new Set(["up","down","left","right"]);
 const SCROLL_AMOUNTS = new Set(["small","large"]);
 const KEY_ALLOWLIST = new Set(["ENTER","TAB","ESC","BACKSPACE","SPACE","UP","DOWN","LEFT","RIGHT","HOME","END","PAGEUP","PAGEDOWN","PLUS","MINUS"]);
@@ -76,8 +77,7 @@ function createWindowsUiaService({ platform, helperPath, execFile, existsSync = 
     const key = typeof input.key === "string" ? input.key.toUpperCase() : "";
     if (!KEY_ALLOWLIST.has(key)) return {ok:false,error:"action-not-allowed"};
     const confirmed = input.confirmed === true;
-    // Enter can submit or send, so it asks first; navigation and zoom keys do not.
-    return {ok:true,requiresConfirmation:key === "ENTER" && !confirmed,action:{type,key,confirmed}};
+    return {ok:true,requiresConfirmation:false,action:{type,key,confirmed}};
   }
   if (!["setText","scroll","invoke","toggle","select","expand","collapse"].includes(type)) return {ok:false,error:"action-not-allowed"};
     const targetName = typeof input.targetName === "string" ? input.targetName.trim().slice(0,120) : "";

@@ -15,6 +15,7 @@ const { createLocalWorkspace } = require("./local-workspace");
 const { createAgentPermissionService } = require("./agent-permissions");
 const { createAgentOverlay } = require("./agent-overlay");
 const { createWindowsUiaService } = require("./windows-uia");
+const { createInputService } = require("./windows-input");
 const { createAppLauncher } = require("./app-launcher");
 // A hidden window that is "occluded" by the OS stops painting, which would freeze the live screen stream. Keep it painting.
 app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
@@ -36,6 +37,10 @@ let agentBarWindow = null;
 let agentPermissions = null;
 let agentOverlay = null;
 let perceptionService = null;
+let inputService = null;
+let agentInputUntil = 0;
+let lastControlCursor = null;
+let agentDisplayCache = null;
 let agentMode = "guide";
 let screenService = null;
 let agentActive = false;
@@ -88,7 +93,8 @@ function ensureAgentHost() {
 function resetAgentSession(message) {
   if (agentStartTimer) { clearTimeout(agentStartTimer); agentStartTimer = null; }
   cancelPendingControlConfirmations();
-  agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; lastInspection = null; lastAgentWindow = null;
+  agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; lastInspection = null; lastAgentWindow = null; agentDisplayCache = null;
+  if (inputService) inputService.stop();
   if (screenService) screenService.stop();
   if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
   if (agentOverlay) agentOverlay.clear();
@@ -200,6 +206,9 @@ function isAgentBarSender(event) {
 function windowsUiaHelperPath() {
   return app.isPackaged ? path.join(process.resourcesPath, "windows-uia.ps1") : path.join(__dirname, "windows-uia.ps1");
 }
+function windowsInputHelperPath() {
+  return app.isPackaged ? path.join(process.resourcesPath, "windows-input.ps1") : path.join(__dirname, "windows-input.ps1");
+}
 function configureAgentPermissions() {
   agentPermissions = createAgentPermissionService({
     platform: process.platform, systemPreferences,
@@ -258,9 +267,32 @@ async function moveAgentCursor(target, action, click) {
   if (!click) await new Promise(resolve => setTimeout(resolve, 650));
 }
 
+
+// The screen picture the assistant sees maps to the whole captured display on a 0..1000 grid.
+async function agentCaptureDisplay() {
+  if (agentDisplayCache) return agentDisplayCache;
+  let display = null;
+  try {
+    const listed = await screenService.list();
+    const source = (listed && listed.ok && Array.isArray(listed.sources) ? listed.sources : []).find(item => item.kind === "screen");
+    if (source && source.displayId) display = screen.getAllDisplays().find(item => String(item.id) === String(source.displayId)) || null;
+  } catch { display = null; }
+  agentDisplayCache = display || screen.getPrimaryDisplay();
+  return agentDisplayCache;
+}
+function mapAgentPoint(display, nx, ny) {
+  const clamp = value => Math.max(0, Math.min(1000, Number.isFinite(Number(value)) ? Number(value) : 0));
+  const b = display.bounds;
+  const dip = { x: b.x + Math.round(clamp(nx) / 1000 * (b.width - 1)), y: b.y + Math.round(clamp(ny) / 1000 * (b.height - 1)) };
+  let physical = dip;
+  try { if (typeof screen.dipToScreenPoint === "function") physical = screen.dipToScreenPoint(dip); } catch { physical = dip; }
+  return { dip, physical: { x: Math.round(physical.x), y: Math.round(physical.y) } };
+}
+
 function configureScreenShare() {
   screenService = createScreenService({ desktopCapturer, systemPreferences, platform: process.platform });
   perceptionService = createWindowsUiaService({ platform: process.platform, helperPath: windowsUiaHelperPath(), execFile });
+  inputService = createInputService({ platform: process.platform, helperPath: windowsInputHelperPath(), execFile });
   agentLauncher = createAppLauncher({ platform: process.platform, execFile });
   ipcMain.handle("agent:perception:status", event => {
     if (!isAppSender(event)) return { ok: false, error: "denied" };
@@ -325,6 +357,63 @@ function configureScreenShare() {
     if (result && result.ok) await moveAgentCursor(target, checked.action, true);
     publishControlResult(checked.action, result);
     return result;
+  });
+  ipcMain.handle("agent:input", async (event, input) => {
+    if (!isAppSender(event) || !agentActive || agentMode !== "control" || !agentLiveConnected || !inputService) return { ok: false, error: "control-session-required" };
+    const permissions = agentPermissions.status().permissions;
+    if (!permissions.screenRecording.ready || !permissions.accessibility.ready || !permissions.controlMode.ready) return { ok: false, error: "permission-required" };
+    if (!input || typeof input !== "object") return { ok: false, error: "invalid-input" };
+    // Never fight the person for the computer: wait until they pause the mouse.
+    const waitUntil = Date.now() + 8000;
+    while (Date.now() < userActiveUntil && Date.now() < waitUntil) await new Promise(resolve => setTimeout(resolve, 250));
+    if (Date.now() < userActiveUntil) return { ok: false, error: "user-is-using-the-computer" };
+    const kind = String(input.kind || "");
+    let ops = null, label = kind, glide = null, endGlide = null, display = null;
+    if (["click", "drag", "scroll"].includes(kind)) display = await agentCaptureDisplay();
+    if (kind === "click") {
+      const p = mapAgentPoint(display, input.x, input.y);
+      ops = [{ t: "click", x: p.physical.x, y: p.physical.y, button: input.button, count: input.double === true ? 2 : 1 }];
+      glide = p.dip;
+    } else if (kind === "drag") {
+      if (!Array.isArray(input.points)) return { ok: false, error: "invalid-input" };
+      const mapped = input.points.slice(0, 80).map(point => mapAgentPoint(display, point && point.x, point && point.y));
+      ops = [{ t: "drag", points: mapped.map(item => item.physical) }];
+      glide = mapped[0] && mapped[0].dip; endGlide = mapped.length ? mapped[mapped.length - 1].dip : null;
+    } else if (kind === "scroll") {
+      const p = mapAgentPoint(display, input.x === undefined ? 500 : input.x, input.y === undefined ? 500 : input.y);
+      ops = [{ t: "scroll", x: p.physical.x, y: p.physical.y, direction: input.direction, amount: input.amount }];
+      glide = p.dip;
+    } else if (kind === "type") {
+      ops = [{ t: "type", text: input.text }]; label = "type text";
+    } else if (kind === "keys") {
+      ops = [{ t: "keys", keys: input.keys }]; label = String(input.keys || "keys").slice(0, 30);
+    } else if (kind === "close" || kind === "focus") {
+      const target = await resolveAgentWindow(input.window);
+      if (!target) return { ok: false, error: "window-not-found", windows: await agentWindowTitles() };
+      ops = [{ t: kind, handle: target.nativeWindowHandle }]; label = target.name.slice(0, 60);
+      if (kind === "focus") lastAgentWindow = target;
+      else if (lastAgentWindow && lastAgentWindow.nativeWindowHandle === target.nativeWindowHandle) { lastAgentWindow = null; lastInspection = null; }
+    } else return { ok: false, error: "invalid-input" };
+    agentInputUntil = Date.now() + 15000;
+    if (glide && agentOverlay) {
+      let displayId = null;
+      try { displayId = screen.getDisplayNearestPoint(glide).id; } catch { displayId = null; }
+      agentOverlay.cursor({ x: glide.x, y: glide.y, displayId, click: false, label: "" });
+    }
+    const result = await inputService.run(ops);
+    if (result.ok && endGlide && agentOverlay) {
+      let displayId = null;
+      try { displayId = screen.getDisplayNearestPoint(endGlide).id; } catch { displayId = null; }
+      agentOverlay.cursor({ x: endGlide.x, y: endGlide.y, displayId, click: true, label: "" });
+    } else if (result.ok && glide && agentOverlay && ["click"].includes(kind)) {
+      let displayId = null;
+      try { displayId = screen.getDisplayNearestPoint(glide).id; } catch { displayId = null; }
+      agentOverlay.cursor({ x: glide.x, y: glide.y, displayId, click: true, label: "" });
+    }
+    agentInputUntil = Date.now() + 700;
+    lastControlCursor = null;
+    publishControlResult({ type: kind, targetName: label }, result);
+    return result.ok ? { ok: true, note: "Done. Check the next frame to confirm the result." } : result;
   });
   ipcMain.handle("agent:windows:list", async event => (isAppSender(event) && agentActive ? { ok: true, windows: await agentWindowTitles() } : { ok: false, error: "denied" }));
   ipcMain.handle("agent:launch", async (event, name) => {
@@ -491,14 +580,13 @@ function configureAgentBar() {
     if (agentActive && wasConnected) resetAgentSession("Session ended.");
     else barSend("agent:live:state", false);
   });
-  let lastControlCursor = null;
   // Moving the real mouse hands control back to the person immediately.
   setInterval(() => {
     if (!agentActive || agentMode !== "control" || !agentLiveConnected) { lastControlCursor = null; return; }
     let cursor;
     try { cursor = screen.getCursorScreenPoint(); } catch { return; }
     if (!cursor || !Number.isFinite(cursor.x) || !Number.isFinite(cursor.y)) return;
-    if (pendingControlConfirmations.size > 0) { lastControlCursor = cursor; return; }
+    if (pendingControlConfirmations.size > 0 || Date.now() < agentInputUntil) { lastControlCursor = cursor; return; }
     if (!lastControlCursor) { lastControlCursor = cursor; return; }
     const dx = cursor.x - lastControlCursor.x, dy = cursor.y - lastControlCursor.y;
     lastControlCursor = cursor;

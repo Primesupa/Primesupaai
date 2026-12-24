@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.1 — 2026-12-25
+
+- Desktop agent: it now really clicks, drags, scrolls, types and presses shortcuts, so it works in browsers, YouTube, Discord and Paint instead of only highlighting things.
+- Desktop agent: it can close and focus apps by name.
+- Desktop agent: ordinary actions no longer ask for confirmation. Only deleting, paying and uninstalling ask on screen, and messages are confirmed by voice before they are sent.
+- Desktop agent: the Mute button now really mutes the microphone.
+- Desktop agent: the toolbar rectangle is gone. The Primesupa orb stays in the same place and a slim input appears under it.
+
 ## 1.12.0 — 2026-12-24
 
 - Desktop agent: a new small orb at the top-centre of the screen replaces the big toolbar. Click it or press Ctrl + 0 to talk or type.

@@ -58,6 +58,17 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
     }),
     windows: Object.freeze({ list() { return ipcRenderer.invoke("agent:windows:list"); } }),
     launch(name) { return ipcRenderer.invoke("agent:launch", String(name || "").slice(0, 60)); },
+    input(payload) {
+      const p = payload && typeof payload === "object" ? payload : {};
+      const num = value => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
+      const clean = {
+        kind: String(p.kind || "").slice(0, 12), x: num(p.x), y: num(p.y), button: String(p.button || "left").slice(0, 8), double: p.double === true,
+        direction: String(p.direction || "").slice(0, 6), amount: num(p.amount), text: typeof p.text === "string" ? p.text.slice(0, 1000) : undefined,
+        keys: String(p.keys || "").slice(0, 40), window: String(p.window || "").slice(0, 120),
+        points: Array.isArray(p.points) ? p.points.slice(0, 80).map(point => ({ x: num(point && point.x), y: num(point && point.y) })) : undefined
+      };
+      return ipcRenderer.invoke("agent:input", clean);
+    },
     openWebsite(url) { return ipcRenderer.invoke("agent:open-website", String(url || "").slice(0, 500)); },
     setMicState(available, enabled) { ipcRenderer.send("agent:mic-state", { available: Boolean(available), enabled: Boolean(enabled) }); },
     onMicToggle(fn) {

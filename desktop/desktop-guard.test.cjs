@@ -262,3 +262,16 @@ test("every release ships readable What's new notes in the updater feed", () => 
   assert.match(read("update-ui.js"), /className = "tag"/);
   assert.match(read("update-window.html"), /class="planet"/);
 });
+
+test("real mouse and keyboard input is gated by the live Control session and ships its fixed helper", () => {
+  const main = read("main.js"), preload = read("app-preload.js");
+  const pkg = JSON.parse(read("package.json"));
+  assert.match(main, /ipcMain\.handle\("agent:input"[\s\S]{0,400}agentMode !== "control" \|\| !agentLiveConnected/);
+  assert.match(main, /agentInputUntil/);
+  assert.match(main, /dipToScreenPoint/);
+  assert.match(preload, /agent:input/);
+  assert.ok(pkg.build.files.includes("windows-input.js"));
+  assert.ok(pkg.build.files.includes("app-launcher.js"));
+  assert.ok(pkg.build.files.includes("agent-bar-orb.js"));
+  assert.ok(pkg.build.extraResources.some(item => item.from === "windows-input.ps1" && item.to === "windows-input.ps1"));
+});

@@ -33,7 +33,6 @@ function orbState() {
   return "idle";
 }
 function render() {
-  $("orb").hidden = expanded;
   $("panel").hidden = !expanded;
   $("bar").dataset.state = orbState();
   $("permissions").hidden = !permissionsOpen;
@@ -51,7 +50,7 @@ function render() {
   $("mic").classList.toggle("on", liveConnected && micEnabled);
   $("stop").hidden = !active;
   $("send").hidden = active && !$("task").value.trim();
-  if (expanded) requestAnimationFrame(() => window.agentBar.resize($("panel").offsetHeight + 10));
+  if (expanded) requestAnimationFrame(() => window.agentBar.resize($("panel").offsetHeight + 80));
 }
 
 function renderPermissions() {
@@ -109,8 +108,7 @@ function submitTask(task, voice) {
 function expand() { expanded = true; window.agentBar.expand(); render(); $("task").focus(); }
 function collapse() { expanded = false; permissionsOpen = false; window.agentBar.minimise(); render(); }
 
-$("orb").addEventListener("click", expand);
-$("min").addEventListener("click", collapse);
+$("orb").addEventListener("click", () => { if (expanded) collapse(); else expand(); });
 $("access").addEventListener("click", () => { permissionsOpen = !permissionsOpen; render(); if (permissionsOpen) refreshPermissions(); });
 document.querySelectorAll("[data-permission]").forEach(button => button.addEventListener("click", async () => {
   const key = button.dataset.permission;

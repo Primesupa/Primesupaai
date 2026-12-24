@@ -87,6 +87,13 @@
       if(name==="set_text")return executeControl({...args,type:"setText"});
       if(name==="scroll_control")return executeControl({...args,type:"scroll"});
       if(name==="open_application")return bridge.agent.launch(String(args.appName||""));
+      if(name==="mouse_click")return bridge.agent.input({kind:"click",x:args.x,y:args.y,button:args.button,double:args.double===true});
+      if(name==="mouse_drag")return bridge.agent.input({kind:"drag",points:args.points});
+      if(name==="mouse_scroll")return bridge.agent.input({kind:"scroll",x:args.x,y:args.y,direction:args.direction,amount:args.amount});
+      if(name==="type_text")return bridge.agent.input({kind:"type",text:String(args.text||"")});
+      if(name==="press_keys")return bridge.agent.input({kind:"keys",keys:String(args.keys||"")});
+      if(name==="close_application")return bridge.agent.input({kind:"close",window:String(args.window||"")});
+      if(name==="focus_window")return bridge.agent.input({kind:"focus",window:String(args.window||"")});
       if(name==="open_website")return bridge.agent.openWebsite(String(args.url||""));
       if(name==="toggle_control")return executeControl({...args,type:"toggle"});
       if(name==="select_control")return executeControl({...args,type:"select"});
@@ -136,8 +143,9 @@
  function toggleMic(){
   if(!active||!active.client||!active.micAvailable)return false;
   const enabled=!active.micEnabled;
-  const changed=active.client.setMicEnabled(enabled);
-  if(changed===false)return false;
+  try{active.client.setMicEnabled(enabled);}catch{}
+  // Mute at the source as well, so the button works even if the transport has no switch of its own.
+  if(active.micStream)for(const track of active.micStream.getAudioTracks())track.enabled=enabled;
   active.micEnabled=enabled;active.bridge.agent.setMicState(true,enabled);return enabled;
  }
  function disableMic(){

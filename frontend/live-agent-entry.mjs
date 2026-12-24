@@ -18,7 +18,8 @@ export class LiveVisionClient {
   }
   async sendText(text){const value=String(text||"").trim();if(!value||!this.session||this.closing)return false;await this.session.send(value);return true;}
   setMicEnabled(enabled){
-    if(!this.transport||typeof this.transport.setAudioEnabled!=="function")return false;
+    if(this.mediaStream)for(const track of this.mediaStream.getAudioTracks())track.enabled=Boolean(enabled);
+    if(!this.transport||typeof this.transport.setAudioEnabled!=="function")return Boolean(this.mediaStream);
     return this.transport.setAudioEnabled(Boolean(enabled));
   }
   async receiveLoop(){

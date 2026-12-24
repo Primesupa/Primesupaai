@@ -1,10 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Primesupa Agent</title><link rel="stylesheet" href="agent-bar.css"></head>
 <body><main id="bar" class="bar" data-state="idle" aria-label="Primesupa desktop agent">
-  <button id="orb" class="orb" title="Open Primesupa (Ctrl+0)" aria-label="Open Primesupa"><i class="glow"></i><i class="core"></i></button>
+  <button id="orb" class="orb" title="Primesupa (Ctrl+0)" aria-label="Open or close Primesupa"><canvas id="orb-canvas" width="64" height="64"></canvas></button>
   <section id="panel" class="panel" hidden>
     <div class="pill">
-      <button id="min" class="orb mini" title="Collapse (Esc)" aria-label="Collapse"><i class="glow"></i><i class="core"></i></button>
       <input id="task" maxlength="1000" placeholder="Ask Primesupa to do anything…" autocomplete="off" aria-label="Ask Primesupa">
       <button id="mic" class="round" type="button" title="Talk to Primesupa" aria-label="Talk to Primesupa">Mic</button>
       <button id="send" class="round go" type="button" aria-label="Send">&uarr;</button>
@@ -19,4 +18,4 @@
     <section id="action-log" class="action-log" hidden aria-label="Recent computer actions"><ol id="action-log-list"></ol></section>
     <div class="foot"><span id="hint">Ctrl+0 to reopen · Esc twice to stop</span><button id="mic-toggle" class="mic-toggle" type="button" hidden disabled>Mic muted</button></div>
   </section>
-</main><script src="agent-bar.js"></script></body></html>
+</main><script src="agent-bar-orb.js"></script><script src="agent-bar.js"></script></body></html>

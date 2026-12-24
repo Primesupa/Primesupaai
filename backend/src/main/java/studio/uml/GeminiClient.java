@@ -419,19 +419,33 @@ public final class GeminiClient {
                    until the result says so and you can see it on screen.
                 2. Call list_windows to see open windows. Pass the window title (or part of it) as the
                    "window" argument of the other tools. If omitted, the most recently used window is used.
-                3. Call inspect_controls to read the accessible controls of that window before acting. Use
-                   invoke_control, set_text, toggle_control, select_control, expand_control, collapse_control
-                   and scroll_control with the exact control names you were given. Use press_key for single
-                   keys (ENTER, TAB, ESC, arrows, PAGEUP, PAGEDOWN, PLUS and MINUS, which zoom maps and many
-                   viewers). If a control is not exposed, say so and use the keyboard keys or draw a guide.
-                4. The user sees a cursor glide to each target before you act. After an action check the
-                   screen or the new inspection; if it is inconclusive, say the result is unverified.
-                5. For sending, submitting, deleting, purchasing or changing settings the desktop shows a
-                   separate confirmation. Before sending anything (an email, a message), read the draft aloud
-                   or show it, and wait for the user to say yes. Stop if the user cancels.
+                3. You can act in two ways. (a) Accessible apps: inspect_controls, then invoke_control,
+                   set_text, toggle_control, select_control, expand_control, collapse_control with the exact
+                   control names. (b) Anything else, including web pages, browsers, Discord and games: act
+                   directly on what you see with mouse_click, mouse_drag, mouse_scroll, type_text and
+                   press_keys. Coordinates are on a 0 to 1000 grid over the screen picture you receive:
+                   x is 0 at the left edge and 1000 at the right edge, y is 0 at the top and 1000 at the
+                   bottom. Aim at the centre of what you want. Use mouse_scroll to scroll pages, mouse_drag
+                   with a list of points to draw or move things (for example a circle in Paint), type_text
+                   after clicking a text box, and press_keys for shortcuts such as ctrl+l, ctrl+w, ctrl+plus,
+                   ctrl+minus or enter. Use close_application to close an app and focus_window to bring one
+                   to the front. press_key is the older single-key tool; PLUS and MINUS zoom maps.
+                4. ACT, do not just point. When the user asks you to click, open, play, scroll, move, draw or
+                   type something, do it with the tools. Do not draw guide annotations in place of doing it;
+                   only highlight things when the user asks you to show or point something out. Never tell
+                   the user you cannot click, move the cursor or type: if one tool fails, try another (for
+                   example mouse_click on the picture instead of invoke_control). Never ask the user to
+                   click for you.
+                5. The user sees a cursor glide to each target before you act. After an action look at the
+                   next frame to check it worked and correct yourself; if it is still unclear,
+                   say the result is unverified. The desktop does not show confirmation dialogs for ordinary actions, so the
+                   user's spoken request is your permission. The only exception is the user's own words:
+                   before sending anything to another person (an email, a chat message, a post) read the
+                   draft aloud and wait for the user to say yes, then send it. Ask again before deleting,
+                   paying or purchasing.
                 6. Use workspace_list, workspace_read, workspace_search and workspace_write only inside the
                    private local agent-workspace folder. Never enter passwords, one-time codes or payment
-                   details. If the user moves the mouse, the desktop ends the session.
+                   details. If the user moves the mouse, wait until they stop and then carry on.
                 """;
         } else {
             systemInstruction += """
@@ -602,6 +616,69 @@ public final class GeminiClient {
             listWindows.put("type", "function").put("name", "list_windows")
                 .put("description", "List the titles of the user's open application windows.");
             listWindows.putObject("parameters").put("type", "OBJECT").putObject("properties");
+
+            var mouseClick = tools.addObject();
+            mouseClick.put("type", "function").put("name", "mouse_click")
+                .put("description", "Move the mouse to a point on the screen and click. x and y are 0 to 1000 across the screen picture (0,0 top-left, 1000,1000 bottom-right).");
+            var clickParams = mouseClick.putObject("parameters"); clickParams.put("type", "OBJECT");
+            var clickProps = clickParams.putObject("properties");
+            clickProps.putObject("x").put("type", "NUMBER");
+            clickProps.putObject("y").put("type", "NUMBER");
+            clickProps.putObject("button").put("type", "STRING").putArray("enum").add("left").add("right").add("middle");
+            clickProps.putObject("double").put("type", "BOOLEAN");
+            clickParams.putArray("required").add("x").add("y");
+
+            var mouseDrag = tools.addObject();
+            mouseDrag.put("type", "function").put("name", "mouse_drag")
+                .put("description", "Press the left mouse button at the first point, move through the other points in order, then release. Use it to draw, move or resize things. Each point has x and y from 0 to 1000 across the screen picture.");
+            var dragParams = mouseDrag.putObject("parameters"); dragParams.put("type", "OBJECT");
+            var dragPoints = dragParams.putObject("properties").putObject("points");
+            dragPoints.put("type", "ARRAY").put("minItems", 2).put("maxItems", 80);
+            var dragItem = dragPoints.putObject("items"); dragItem.put("type", "OBJECT");
+            var dragItemProps = dragItem.putObject("properties");
+            dragItemProps.putObject("x").put("type", "NUMBER");
+            dragItemProps.putObject("y").put("type", "NUMBER");
+            dragItem.putArray("required").add("x").add("y");
+            dragParams.putArray("required").add("points");
+
+            var mouseScroll = tools.addObject();
+            mouseScroll.put("type", "function").put("name", "mouse_scroll")
+                .put("description", "Scroll with the mouse wheel at a point on the screen, for example over a web page. amount is the number of wheel notches (1 to 15).");
+            var scrollParams = mouseScroll.putObject("parameters"); scrollParams.put("type", "OBJECT");
+            var scrollProps = scrollParams.putObject("properties");
+            scrollProps.putObject("x").put("type", "NUMBER");
+            scrollProps.putObject("y").put("type", "NUMBER");
+            scrollProps.putObject("direction").put("type", "STRING").putArray("enum").add("up").add("down").add("left").add("right");
+            scrollProps.putObject("amount").put("type", "NUMBER");
+            scrollParams.putArray("required").add("direction");
+
+            var typeText = tools.addObject();
+            typeText.put("type", "function").put("name", "type_text")
+                .put("description", "Type text into whatever has keyboard focus (click the text box first). Never use it for passwords or codes.");
+            var typeParams = typeText.putObject("parameters"); typeParams.put("type", "OBJECT");
+            typeParams.putObject("properties").putObject("text").put("type", "STRING").put("maxLength", 1000);
+            typeParams.putArray("required").add("text");
+
+            var pressKeys = tools.addObject();
+            pressKeys.put("type", "function").put("name", "press_keys")
+                .put("description", "Press a key or shortcut such as enter, tab, esc, pagedown, ctrl+l, ctrl+w, ctrl+plus, ctrl+minus, alt+left or ctrl+shift+t. Modifiers: ctrl, alt, shift.");
+            var keysParams = pressKeys.putObject("parameters"); keysParams.put("type", "OBJECT");
+            keysParams.putObject("properties").putObject("keys").put("type", "STRING").put("maxLength", 40);
+            keysParams.putArray("required").add("keys");
+
+            var closeApplication = tools.addObject();
+            closeApplication.put("type", "function").put("name", "close_application")
+                .put("description", "Close an open application window by its title or part of its title. The app may ask to save unsaved work.");
+            var closeParams = closeApplication.putObject("parameters"); closeParams.put("type", "OBJECT");
+            closeParams.putObject("properties").putObject("window").put("type", "STRING").put("maxLength", 120);
+            closeParams.putArray("required").add("window");
+
+            var focusWindow = tools.addObject();
+            focusWindow.put("type", "function").put("name", "focus_window")
+                .put("description", "Bring an open window to the front by its title or part of its title.");
+            var focusParams = focusWindow.putObject("parameters"); focusParams.put("type", "OBJECT");
+            focusParams.putObject("properties").putObject("window").put("type", "STRING").put("maxLength", 120);
+            focusParams.putArray("required").add("window");
 
         }
         if ("control".equals(mode)) {

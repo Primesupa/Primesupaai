@@ -60,14 +60,16 @@ test("UIA action validator allowlists controls, applications and confirmation-se
  assert.equal(validateAction({type:"setText",targetName:"Search",text:"hello"}).ok,true);
  assert.equal(validateAction({type:"scroll",direction:"down",amount:"small"}).ok,true);
  assert.equal(validateAction({type:"scroll",direction:"diagonal",amount:"small"}).error,"invalid-scroll");
- assert.equal(validateAction({type:"invoke",targetName:"Send"}).requiresConfirmation,true);
- assert.equal(validateAction({type:"invoke",targetName:"Save"}).requiresConfirmation,true);
+ assert.equal(validateAction({type:"invoke",targetName:"Send"}).requiresConfirmation,false);
+ assert.equal(validateAction({type:"invoke",targetName:"Save"}).requiresConfirmation,false);
+ assert.equal(validateAction({type:"invoke",targetName:"Send"}).requiresConfirmation,false);
+ assert.equal(validateAction({type:"invoke",targetName:"Pay now"}).requiresConfirmation,true);
  for (const type of ["toggle","select","expand","collapse","invoke"]) assert.equal(validateAction({type,targetName:"Option"}).requiresConfirmation,false);
  assert.equal(validateAction({type:"toggle",targetName:"Delete all history"}).requiresConfirmation,true);
  assert.equal(validateAction({type:"pressKey",key:"PLUS"}).requiresConfirmation,false);
  assert.equal(validateAction({type:"pressKey",key:"MINUS"}).ok,true);
- assert.equal(validateAction({type:"invoke",targetName:"Send",confirmed:true}).requiresConfirmation,false);
- assert.equal(validateAction({type:"pressKey",key:"ENTER"}).requiresConfirmation,true);
+ assert.equal(validateAction({type:"invoke",targetName:"Delete",confirmed:true}).requiresConfirmation,false);
+ assert.equal(validateAction({type:"pressKey",key:"ENTER"}).requiresConfirmation,false);
  assert.equal(validateAction({type:"pressKey",key:"ENTER",confirmed:true}).requiresConfirmation,false);
  assert.equal(validateAction({type:"pressKey",key:"CTRL+V"}).error,"action-not-allowed");
  assert.equal(validateAction({type:"pressKey",key:"DELETE"}).error,"action-not-allowed");
@@ -76,7 +78,7 @@ test("UIA action validator allowlists controls, applications and confirmation-se
 test("UIA executor sends only base64 allowlisted actions to PowerShell",async()=>{
  let call;
  const service=createWindowsUiaService({platform:"win32",helperPath:"C:/app/windows-uia.ps1",existsSync:()=>true,systemRoot:"C:/Windows",execFile:(exe,args,options,callback)=>{call={exe,args,options};callback(null,'{"ok":true,"actionType":"invoke"}',"");}});
- const result=await service.execute("Notepad",{type:"invoke",targetName:"Save",confirmed:true},123);
+ const result=await service.execute("Notepad",{type:"invoke",targetName:"Delete",confirmed:true},123);
  assert.equal(result.ok,true);assert.ok(call.args.includes("-ActionJsonBase64"));
  const encoded=call.args[call.args.indexOf("-ActionJsonBase64")+1];
  const action=JSON.parse(Buffer.from(encoded,"base64").toString("utf8"));

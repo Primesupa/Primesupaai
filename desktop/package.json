@@ -1,6 +1,6 @@
 {
   "name": "primesupa-desktop",
-  "version": "1.8.33",
+  "version": "1.8.34",
   "private": true,
   "description": "Primesupa desktop app",
   "author": "Primesupa",
@@ -47,13 +47,15 @@
       "agent-bar.html",
       "agent-bar.css",
       "agent-bar.js",
+      "agent-bar-orb.js",
       "agent-bar-preload.js",
       "agent-overlay.js",
       "agent-overlay-preload.js",
       "agent-overlay.html",
       "agent-overlay.css",
       "agent-overlay-renderer.js",
-      "windows-uia.js"
+      "windows-uia.js",
+      "windows-input.js"
     ],
     "publish": [
       {
@@ -132,6 +134,10 @@
       {
         "from": "windows-uia.ps1",
         "to": "windows-uia.ps1"
+      },
+      {
+        "from": "windows-input.ps1",
+        "to": "windows-input.ps1"
       }
     ],
     "releaseInfo": {
