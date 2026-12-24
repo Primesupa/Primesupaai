@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.2 — 2026-12-25
+
+- Fix the live desktop agent tool list so the new click, type and scroll tools build and deploy.
+
 ## 1.12.1 — 2026-12-25
 
 - Desktop agent: it now really clicks, drags, scrolls, types and presses shortcuts, so it works in browsers, YouTube, Discord and Paint instead of only highlighting things.

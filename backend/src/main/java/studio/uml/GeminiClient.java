@@ -644,13 +644,13 @@ public final class GeminiClient {
             var mouseScroll = tools.addObject();
             mouseScroll.put("type", "function").put("name", "mouse_scroll")
                 .put("description", "Scroll with the mouse wheel at a point on the screen, for example over a web page. amount is the number of wheel notches (1 to 15).");
-            var scrollParams = mouseScroll.putObject("parameters"); scrollParams.put("type", "OBJECT");
-            var scrollProps = scrollParams.putObject("properties");
-            scrollProps.putObject("x").put("type", "NUMBER");
-            scrollProps.putObject("y").put("type", "NUMBER");
-            scrollProps.putObject("direction").put("type", "STRING").putArray("enum").add("up").add("down").add("left").add("right");
-            scrollProps.putObject("amount").put("type", "NUMBER");
-            scrollParams.putArray("required").add("direction");
+            var wheelParams = mouseScroll.putObject("parameters"); wheelParams.put("type", "OBJECT");
+            var wheelProps = wheelParams.putObject("properties");
+            wheelProps.putObject("x").put("type", "NUMBER");
+            wheelProps.putObject("y").put("type", "NUMBER");
+            wheelProps.putObject("direction").put("type", "STRING").putArray("enum").add("up").add("down").add("left").add("right");
+            wheelProps.putObject("amount").put("type", "NUMBER");
+            wheelParams.putArray("required").add("direction");
 
             var typeText = tools.addObject();
             typeText.put("type", "function").put("name", "type_text")
