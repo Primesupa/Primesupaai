@@ -15,6 +15,9 @@ const { createLocalWorkspace } = require("./local-workspace");
 const { createAgentPermissionService } = require("./agent-permissions");
 const { createAgentOverlay } = require("./agent-overlay");
 const { createWindowsUiaService } = require("./windows-uia");
+const { createAppLauncher } = require("./app-launcher");
+// A hidden window that is "occluded" by the OS stops painting, which would freeze the live screen stream. Keep it painting.
+app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
 
 const APP_URL = policy.resolveAppUrl(process.env.PRIMESUPA_URL);
 const APP_ORIGIN = new URL(APP_URL).origin;
@@ -38,16 +41,62 @@ let screenService = null;
 let agentActive = false;
 let agentLiveConnected = false;
 let agentRendererReady = false;
+let agentHostWindow = null;
+let agentLauncher = null;
+let lastAgentWindow = null;
+let lastInspection = null;
+let agentStartTimer = null;
+let lastEscape = 0;
+let userActiveUntil = 0;
 let pendingAgentRequest = null;
 const pendingControlConfirmations = new Map();
 function cancelPendingControlConfirmations() {
   for (const [id, pending] of pendingControlConfirmations) { clearTimeout(pending.timer); pending.resolve(false); pendingControlConfirmations.delete(id); }
 }
+function hostSend(channel, payload) {
+  if (!agentHostWindow || agentHostWindow.isDestroyed()) return false;
+  agentHostWindow.webContents.send(channel, payload);
+  return true;
+}
+function barSend(channel, payload) {
+  if (!agentBarWindow || agentBarWindow.isDestroyed()) return false;
+  agentBarWindow.webContents.send(channel, payload);
+  return true;
+}
 function dispatchPendingAgentRequest() {
-  if (!pendingAgentRequest || !agentRendererReady || !mainWindow || mainWindow.isDestroyed()) return false;
-  mainWindow.webContents.send("desktop-agent:request", pendingAgentRequest);
+  if (!pendingAgentRequest || !agentRendererReady) return false;
+  if (!hostSend("desktop-agent:request", pendingAgentRequest)) return false;
   pendingAgentRequest = null;
   return true;
+}
+// The live session runs in this hidden page (our own site, same preload as the app) so it never needs the main window.
+function ensureAgentHost() {
+  if (agentHostWindow && !agentHostWindow.isDestroyed()) return agentHostWindow;
+  const win = new BrowserWindow({
+    width: 360, height: 220, x: -32000, y: -32000, show: false, frame: false, skipTaskbar: true, focusable: false,
+    backgroundColor: "#000000", title: "Primesupa Agent Host",
+    webPreferences: { ...SAFE_PREFS, preload: path.join(__dirname, "app-preload.js"), backgroundThrottling: false, autoplayPolicy: "no-user-gesture-required" }
+  });
+  agentHostWindow = win;
+  agentRendererReady = false;
+  win.webContents.on("did-start-loading", () => { if (agentHostWindow === win) agentRendererReady = false; });
+  win.once("ready-to-show", () => { if (!win.isDestroyed()) win.showInactive(); });
+  win.on("closed", () => { if (agentHostWindow === win) { agentHostWindow = null; agentRendererReady = false; } });
+  win.loadURL(APP_ORIGIN + "/agent-host.html").catch(() => {});
+  return win;
+}
+function resetAgentSession(message) {
+  if (agentStartTimer) { clearTimeout(agentStartTimer); agentStartTimer = null; }
+  cancelPendingControlConfirmations();
+  agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; lastInspection = null; lastAgentWindow = null;
+  if (screenService) screenService.stop();
+  if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
+  if (agentOverlay) agentOverlay.clear();
+  barSend("agent:live:state", false);
+  barSend("agent:mic-state", { available: false, enabled: false });
+  barSend("agent:state", { active: false, message: message || "" });
+  hostSend("desktop-agent:mic-disable");
+  hostSend("desktop-agent:stop");
 }
 function publishControlResult(action, result) {
   if (!agentBarWindow || agentBarWindow.isDestroyed()) return;
@@ -131,16 +180,16 @@ function isAppSender(event) {
   }
 }
 
-// Resize the bar but keep it fully visible: it grows leftwards/upwards from the edge instead of running off the screen.
-function resizeAgentBar(width, height, keepRightEdge) {
+// Resize the bar around its centre and keep it fully visible on screen.
+function resizeAgentBar(width, height) {
   const win = agentBarWindow;
   if (!win || win.isDestroyed()) return;
   const before = win.getBounds();
   const area = screen.getDisplayMatching(before).workArea;
-  let x = keepRightEdge ? before.x + before.width - width : before.x;
+  let x = before.x + Math.round((before.width - width) / 2);
   let y = before.y;
   x = Math.max(area.x + 8, Math.min(x, area.x + area.width - width - 8));
-  y = Math.max(area.y + 8, Math.min(y, area.y + area.height - height - 8));
+  y = Math.max(area.y + 4, Math.min(y, area.y + area.height - height - 8));
   win.setResizable(true);
   win.setBounds({ x: Math.round(x), y: Math.round(y), width, height });
   win.setResizable(false);
@@ -160,19 +209,72 @@ function configureAgentPermissions() {
   });
 }
 
+const OWN_WINDOW = /^Primesupa Agent/i;
+async function agentWindowSources() {
+  if (!screenService) return [];
+  try {
+    const listed = await screenService.list();
+    return (listed && listed.ok && Array.isArray(listed.sources) ? listed.sources : []).filter(item => item && item.kind === "window" && typeof item.name === "string" && item.name.trim() && !OWN_WINDOW.test(item.name));
+  } catch { return []; }
+}
+async function agentWindowTitles() { return (await agentWindowSources()).map(item => item.name.slice(0, 120)).slice(0, 30); }
+async function waitForNewWindow(before, timeoutMs) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const fresh = (await agentWindowSources()).find(item => !before.has(item.id));
+    if (fresh) return fresh;
+  }
+  return null;
+}
+// Picks the window a tool should act on: by (part of) its title, else the last one used, else the top-most.
+async function resolveAgentWindow(title) {
+  const sources = await agentWindowSources();
+  const wanted = typeof title === "string" ? title.trim().toLowerCase().slice(0, 180) : "";
+  let match = null;
+  if (wanted) match = sources.find(item => item.name.toLowerCase() === wanted) || sources.find(item => item.name.toLowerCase().includes(wanted));
+  else if (lastAgentWindow) match = sources.find(item => Number(String(item.id).split(":")[1]) === lastAgentWindow.nativeWindowHandle);
+  if (!match && !wanted) match = sources[0];
+  if (!match) return null;
+  const handle = Number(String(match.id).split(":")[1]);
+  return Number.isSafeInteger(handle) && handle > 0 ? { name: match.name, nativeWindowHandle: handle } : null;
+}
+function findInspectedElement(handle, action) {
+  if (!lastInspection || lastInspection.handle !== handle) return null;
+  const id = String(action.targetAutomationId || ""), name = String(action.targetName || "").toLowerCase();
+  const list = lastInspection.elements.filter(item => item && item.bounds && !item.offscreen);
+  return (id && list.find(item => item.automationId === id)) || (name && (list.find(item => item.name.toLowerCase() === name) || list.find(item => item.name.toLowerCase().includes(name)))) || null;
+}
+async function moveAgentCursor(target, action, click) {
+  if (!agentOverlay || !["invoke", "toggle", "select", "expand", "collapse", "setText", "scroll"].includes(action.type)) return;
+  const element = findInspectedElement(target.nativeWindowHandle, action);
+  if (!element) return;
+  const physical = { x: Math.round(element.bounds.x + element.bounds.width / 2), y: Math.round(element.bounds.y + element.bounds.height / 2) };
+  let dip = physical;
+  try { if (typeof screen.screenToDipPoint === "function") dip = screen.screenToDipPoint(physical); } catch { dip = physical; }
+  let display = null;
+  try { display = screen.getDisplayNearestPoint(dip); } catch { display = null; }
+  agentOverlay.cursor({ x: dip.x, y: dip.y, displayId: display && display.id, click, label: click ? "" : String(action.targetName || "").slice(0, 30) });
+  if (!click) await new Promise(resolve => setTimeout(resolve, 650));
+}
+
 function configureScreenShare() {
   screenService = createScreenService({ desktopCapturer, systemPreferences, platform: process.platform });
   perceptionService = createWindowsUiaService({ platform: process.platform, helperPath: windowsUiaHelperPath(), execFile });
+  agentLauncher = createAppLauncher({ platform: process.platform, execFile });
   ipcMain.handle("agent:perception:status", event => {
     if (!isAppSender(event)) return { ok: false, error: "denied" };
     const permissions = agentPermissions.status().permissions;
     return { ok: true, supported: process.platform === "win32" && permissions.accessibility.supported, ready: process.platform === "win32" && permissions.accessibility.ready };
   });
-  ipcMain.handle("agent:perception:inspect", event => {
+  ipcMain.handle("agent:perception:inspect", async (event, windowTitle) => {
     if (!isAppSender(event) || !agentActive || !["guide", "control"].includes(agentMode) || !agentPermissions.isGranted("screenRecording") || !agentPermissions.isGranted("accessibility")) return { ok: false, error: "permission-required" };
-    const selected = screenService.status();
-    if (!selected || !selected.active || selected.kind !== "window" || !selected.name || !selected.nativeWindowHandle) return { ok: false, error: "selected-window-required" };
-    return perceptionService.inspect(selected.name, selected.nativeWindowHandle);
+    const target = await resolveAgentWindow(windowTitle);
+    if (!target) return { ok: false, error: "window-not-found", windows: await agentWindowTitles() };
+    lastAgentWindow = target;
+    const result = await perceptionService.inspect(target.name, target.nativeWindowHandle);
+    if (result && result.ok) lastInspection = { handle: target.nativeWindowHandle, elements: Array.isArray(result.elements) ? result.elements : [] };
+    return result && result.ok ? { ...result, window: target.name } : result;
   });
   ipcMain.on("agent:control:decision", (event, payload) => {
     if (!isAgentBarSender(event) || !payload || typeof payload.id !== "string") return;
@@ -186,20 +288,27 @@ function configureScreenShare() {
     if (!isAppSender(event) || !agentActive || agentMode !== "control" || !agentLiveConnected) return { ok: false, error: "control-session-required" };
     const permissions = agentPermissions.status().permissions;
     if (!permissions.screenRecording.ready || !permissions.accessibility.ready || !permissions.controlMode.ready) return { ok: false, error: "permission-required" };
-    const selected = screenService.status();
-    if (!selected || !selected.active || selected.kind !== "window" || !selected.name || !selected.nativeWindowHandle) return { ok: false, error: "selected-window-required" };
+    const target = await resolveAgentWindow(action && action.window);
+    if (!target) return { ok: false, error: "window-not-found", windows: await agentWindowTitles() };
+    lastAgentWindow = target;
+    // Never fight the person for the computer: wait until they pause the mouse.
+    const waitUntil = Date.now() + 8000;
+    while (Date.now() < userActiveUntil && Date.now() < waitUntil) await new Promise(resolve => setTimeout(resolve, 250));
+    if (Date.now() < userActiveUntil) return { ok: false, error: "user-is-using-the-computer" };
     const checked = perceptionService.validateAction(action);
     if (!checked.ok) return checked;
+    // Glide the visible cursor to the control first, so the person can see what is about to happen.
+    await moveAgentCursor(target, checked.action, false);
     let approved = false;
-    if (checked.requiresConfirmation || checked.action.type === "invoke") {
+    if (checked.requiresConfirmation) {
       if (!agentBarWindow || agentBarWindow.isDestroyed()) return { ok: false, error: "confirmation-unavailable" };
       const id = crypto.randomUUID();
-      const target = String(checked.action.targetName || checked.action.appName || "selected control").slice(0, 100);
+      const label = String(checked.action.targetName || checked.action.appName || checked.action.key || "selected control").slice(0, 100);
       const decision = new Promise(resolve => {
         const timer = setTimeout(() => { pendingControlConfirmations.delete(id); resolve(false); }, 30000);
         pendingControlConfirmations.set(id, { resolve, timer });
       });
-      agentBarWindow.webContents.send("agent:control:confirmation", { id, action: checked.action.type, target });
+      barSend("agent:control:confirmation", { id, action: checked.action.type, target: label });
       approved = await decision;
       if (!approved || !agentActive || agentMode !== "control" || !agentLiveConnected) {
         const cancelled = { ok: false, error: "cancelled" };
@@ -209,12 +318,36 @@ function configureScreenShare() {
     }
     let result;
     try {
-      result = await perceptionService.execute(selected.name, { ...checked.action, confirmed: approved || checked.action.confirmed === true }, selected.nativeWindowHandle);
+      result = await perceptionService.execute(target.name, { ...checked.action, confirmed: approved || checked.action.confirmed === true }, target.nativeWindowHandle);
     } catch {
       result = { ok: false, error: "action-failed" };
     }
+    if (result && result.ok) await moveAgentCursor(target, checked.action, true);
     publishControlResult(checked.action, result);
     return result;
+  });
+  ipcMain.handle("agent:windows:list", async event => (isAppSender(event) && agentActive ? { ok: true, windows: await agentWindowTitles() } : { ok: false, error: "denied" }));
+  ipcMain.handle("agent:launch", async (event, name) => {
+    if (!isAppSender(event) || !agentActive || agentMode !== "control" || !agentLiveConnected || !agentPermissions.status().permissions.controlMode.ready) return { ok: false, error: "control-session-required" };
+    const before = new Set((await agentWindowSources()).map(item => item.id));
+    const result = await agentLauncher.launch(name);
+    publishControlResult({ type: "open", targetName: String(name || "app") }, result);
+    if (!result.ok) return result;
+    const fresh = await waitForNewWindow(before, 6000);
+    if (fresh) lastAgentWindow = { name: fresh.name, nativeWindowHandle: Number(String(fresh.id).split(":")[1]) };
+    return { ok: true, appName: result.appName, newWindow: fresh ? fresh.name : null, windows: await agentWindowTitles() };
+  });
+  ipcMain.handle("agent:open-website", async (event, url) => {
+    if (!isAppSender(event) || !agentActive || agentMode !== "control" || !agentLiveConnected || !agentPermissions.status().permissions.controlMode.ready) return { ok: false, error: "control-session-required" };
+    let parsed;
+    try { parsed = new URL(String(url || "")); } catch { return { ok: false, error: "invalid-url" }; }
+    if (!["https:", "http:"].includes(parsed.protocol) || !parsed.hostname || parsed.username || parsed.password || parsed.href.length > 500) return { ok: false, error: "invalid-url" };
+    const before = new Set((await agentWindowSources()).map(item => item.id));
+    try { await shell.openExternal(parsed.href); } catch { publishControlResult({ type: "open", targetName: parsed.hostname }, { ok: false, error: "open-failed" }); return { ok: false, error: "open-failed" }; }
+    publishControlResult({ type: "open", targetName: parsed.hostname }, { ok: true });
+    const fresh = await waitForNewWindow(before, 4000);
+    if (fresh) lastAgentWindow = { name: fresh.name, nativeWindowHandle: Number(String(fresh.id).split(":")[1]) };
+    return { ok: true, opened: parsed.hostname, newWindow: fresh ? fresh.name : null, windows: await agentWindowTitles() };
   });
   const allowed = event => isAppSender(event) && agentPermissions && agentPermissions.isGranted("screenRecording");
   ipcMain.handle("screen:list", event => allowed(event) ? screenService.list() : { ok: false, error: isAppSender(event) ? "consent-required" : "denied" });
@@ -230,11 +363,12 @@ function configureScreenShare() {
 function createAgentBar() {
   const area = screen.getPrimaryDisplay().workArea;
   const win = new BrowserWindow({
-    width: 62, height: 62, minWidth: 62, minHeight: 62, maxWidth: 440, maxHeight: 640,
-    x: Math.max(12, area.x + area.width - 86), y: area.y + Math.round(area.height * 0.45),
+    width: 84, height: 84, minWidth: 84, minHeight: 84, maxWidth: 520, maxHeight: 640,
+    x: Math.round(area.x + (area.width - 84) / 2), y: area.y + 8,
     show: false, frame: false, transparent: true, backgroundColor: "#00000000",
-    resizable: false, movable: true, alwaysOnTop: true, skipTaskbar: true,
-    hasShadow: false, autoHideMenuBar: true,
+    resizable: false, movable: true, alwaysOnTop: true, skipTaskbar: false,
+    hasShadow: false, autoHideMenuBar: true, title: "Primesupa Agent",
+    icon: path.join(__dirname, "build", "icon.png"),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true,
       preload: path.join(__dirname, "agent-bar-preload.js") }
   });
@@ -249,7 +383,7 @@ function configureAgentBar() {
   const workspace = createLocalWorkspace({ root: path.join(app.getPath("userData"), "agent-workspace") });
   agentOverlay = createAgentOverlay({ BrowserWindow, screen, preloadPath: path.join(__dirname, "agent-overlay-preload.js"), htmlPath: path.join(__dirname, "agent-overlay.html") });
   ipcMain.handle("agent:overlay:show", (event, payload) => {
-    if (!isAppSender(event) || !agentActive || agentMode !== "guide" || !agentPermissions.isGranted("screenRecording")) return { ok: false, error: "guide-session-required" };
+    if (!isAppSender(event) || !agentActive || !agentPermissions.isGranted("screenRecording")) return { ok: false, error: "guide-session-required" };
     return agentOverlay.show(payload || {});
   });
   ipcMain.handle("agent:overlay:clear", event => isAppSender(event) ? agentOverlay.clear() : { ok: false, error: "denied" });
@@ -306,85 +440,59 @@ function configureAgentBar() {
     const result = agentPermissions.revoke(String(key || ""));
     if (key === "screenRecording" && screenService) screenService.stop();
     if (key === "microphone") {
-      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:mic-disable");
+      hostSend("desktop-agent:mic-disable");
       if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:mic-state", { available: false, enabled: false });
     }
-    if (key === "screenRecording") {
-      cancelPendingControlConfirmations();
-      agentActive = false; agentLiveConnected = false; pendingAgentRequest = null;
-      if (agentOverlay) agentOverlay.clear();
-      if (screenService) screenService.stop();
-      if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
-      if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:live:state", false);
-      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
-    }
-    if (key === "controlMode" || key === "accessibility") {
-      cancelPendingControlConfirmations();
-      agentActive = false; agentLiveConnected = false; pendingAgentRequest = null;
-      if (screenService) screenService.stop();
-      if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
-      if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:live:state", false);
-      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
-    }
+    if (["screenRecording", "controlMode", "accessibility"].includes(key) && agentActive) resetAgentSession("Permission turned off, so Primesupa stopped.");
     if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:permissions:state", agentPermissions.status());
     return { ...result, permissions: agentPermissions.status().permissions };
   });
+  const fromBar = event => Boolean(agentBarWindow) && !agentBarWindow.isDestroyed() && event.sender === agentBarWindow.webContents;
+  const fromHost = event => Boolean(agentHostWindow) && !agentHostWindow.isDestroyed() && event.sender === agentHostWindow.webContents;
   ipcMain.on("agent:expand", event => {
-    if (!agentBarWindow || event.sender !== agentBarWindow.webContents) return;
-    resizeAgentBar(420, 238, true);
+    if (!fromBar(event)) return;
+    resizeAgentBar(480, 150);
     agentBarWindow.show(); agentBarWindow.focus();
   });
   ipcMain.on("agent:resize", (event, height) => {
-    if (!agentBarWindow || agentBarWindow.isDestroyed() || event.sender !== agentBarWindow.webContents) return;
+    if (!fromBar(event)) return;
     const h = Math.round(Number(height));
-    if (!Number.isFinite(h) || h < 120) return;
+    if (!Number.isFinite(h) || h < 100) return;
     const [w, current] = agentBarWindow.getSize();
-    if (w < 200) return; // collapsed pill
+    if (w < 200) return; // collapsed orb
     const next = Math.min(640, h);
     if (next === current) return;
-    resizeAgentBar(420, next, true);
+    resizeAgentBar(480, next);
   });
   ipcMain.on("agent:minimise", event => {
-    if (!agentBarWindow || event.sender !== agentBarWindow.webContents) return;
-    resizeAgentBar(62, 62, true);
+    if (!fromBar(event)) return;
+    resizeAgentBar(84, 84);
     agentBarWindow.showInactive();
   });
   ipcMain.on("agent:ready", event => {
-    if (!isAppSender(event)) return;
+    if (!fromHost(event)) return;
     agentRendererReady = true;
     dispatchPendingAgentRequest();
   });
   ipcMain.on("agent:request-state", (event, payload) => {
-    if (!isAppSender(event) || !payload || payload.active !== false || agentLiveConnected) return;
-    agentActive = false;
-    agentLiveConnected = false;
-    pendingAgentRequest = null;
-    lastControlCursor = null;
-    cancelPendingControlConfirmations();
-    if (screenService) screenService.stop();
-      if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
-    if (agentOverlay) agentOverlay.clear();
-    if (agentBarWindow && !agentBarWindow.isDestroyed()) {
-      agentBarWindow.webContents.send("agent:live:state", false);
-      agentBarWindow.webContents.send("agent:state", { active: false, message: String(payload.message || "Task cancelled before starting.").slice(0, 120) });
-    }
+    if (!fromHost(event) || !payload || payload.active !== false) return;
+    resetAgentSession(String(payload.message || "Primesupa couldn't start. Please try again.").slice(0, 160));
   });
   ipcMain.on("agent:live:state", (event, connected) => {
-    if (!isAppSender(event)) return;
+    if (!fromHost(event)) return;
+    const wasConnected = agentLiveConnected;
     agentLiveConnected = Boolean(connected) && agentActive;
-    if (!agentLiveConnected && agentActive) {
-      agentActive = false;
-      pendingAgentRequest = null;
-      lastControlCursor = null;
-      cancelPendingControlConfirmations();
-      if (screenService) screenService.stop();
-      if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
-      if (agentOverlay) agentOverlay.clear();
-      if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:state", { active: false, message: "Live session ended." });
+    if (agentLiveConnected) {
+      if (agentStartTimer) { clearTimeout(agentStartTimer); agentStartTimer = null; }
+      barSend("agent:live:state", true);
+      barSend("agent:state", { active: true, message: "" });
+      return;
     }
-    if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:live:state", agentLiveConnected);
+    if (agentActive && wasConnected) resetAgentSession("Session ended.");
+    else barSend("agent:live:state", false);
   });
   let lastControlCursor = null;
+  // Moving the real mouse hands control back to the person immediately.
   setInterval(() => {
     if (!agentActive || agentMode !== "control" || !agentLiveConnected) { lastControlCursor = null; return; }
     let cursor;
@@ -394,90 +502,70 @@ function configureAgentBar() {
     if (!lastControlCursor) { lastControlCursor = cursor; return; }
     const dx = cursor.x - lastControlCursor.x, dy = cursor.y - lastControlCursor.y;
     lastControlCursor = cursor;
-    if (dx * dx + dy * dy <= 196) return;
-    cancelPendingControlConfirmations();
-    agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; lastControlCursor = null;
-    if (screenService) screenService.stop();
-      if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
-    if (agentOverlay) agentOverlay.clear();
-    if (agentBarWindow && !agentBarWindow.isDestroyed()) {
-      agentBarWindow.webContents.send("agent:live:state", false);
-      agentBarWindow.webContents.send("agent:state", { active: false });
-      agentBarWindow.webContents.send("agent:live:message", "Control Mode stopped because the mouse moved. Start a new session when you're ready.");
-      agentBarWindow.webContents.send("agent:emergency-stop");
-    }
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
+    if (dx * dx + dy * dy <= 400) return;
+    // The person is using the mouse: hold off any action until they pause, then carry on.
+    userActiveUntil = Date.now() + 2500;
   }, 150);
   ipcMain.on("agent:mic-state", (event, state) => {
-    if (!isAppSender(event) || !agentActive || !agentBarWindow || agentBarWindow.isDestroyed()) return;
+    if (!fromHost(event) || !agentActive) return;
     const available = Boolean(state && state.available), enabled = available && Boolean(state && state.enabled);
-    agentBarWindow.webContents.send("agent:mic-state", { available, enabled });
+    barSend("agent:mic-state", { available, enabled });
   });
   ipcMain.on("agent:mic-toggle", event => {
-    if (!agentBarWindow || event.sender !== agentBarWindow.webContents || !agentActive || !agentLiveConnected || !mainWindow || mainWindow.isDestroyed()) return;
-    mainWindow.webContents.send("desktop-agent:mic-toggle");
+    if (!fromBar(event) || !agentActive || !agentLiveConnected) return;
+    hostSend("desktop-agent:mic-toggle");
   });
   ipcMain.on("agent:live:message", (event, message) => {
-    if (!isAppSender(event) || !agentActive || !agentBarWindow || agentBarWindow.isDestroyed()) return;
+    if (!fromHost(event) || !agentActive) return;
     const safeMessage = typeof message === "string" ? message.slice(0, 3000) : "";
-    if (safeMessage) agentBarWindow.webContents.send("agent:live:message", safeMessage);
+    if (safeMessage) barSend("agent:live:message", safeMessage);
   });
   ipcMain.on("agent:stop", event => {
-    if (!agentBarWindow || event.sender !== agentBarWindow.webContents) return;
-    cancelPendingControlConfirmations();
-    agentActive = false;
-    agentLiveConnected = false;
-    pendingAgentRequest = null;
-    if (screenService) screenService.stop();
-      if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
-    if (agentOverlay) agentOverlay.clear();
-    agentBarWindow.webContents.send("agent:live:state", false);
-    agentBarWindow.webContents.send("agent:mic-state", { available: false, enabled: false });
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:mic-disable");
-    if (agentOverlay) agentOverlay.clear();
-    agentBarWindow.webContents.send("agent:state", { active: false });
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
+    if (!fromBar(event)) return;
+    resetAgentSession("");
   });
   ipcMain.on("agent:submit", (event, payload) => {
-    if (!agentBarWindow || event.sender !== agentBarWindow.webContents || !payload || typeof payload.task !== "string") return;
-    const task = payload.task.trim().slice(0, 1000);
-    if (!task || !["guide", "control"].includes(payload.mode)) return;
-    if (payload.mode === "control" && !agentPermissions.status().permissions.controlMode.ready) {
-      if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:state", { active: false, message: "Grant the required local permissions before starting Control Mode." });
+    if (!fromBar(event) || !payload || typeof payload.task !== "string") return;
+    let task = payload.task.trim().slice(0, 1000);
+    const voice = payload.voice === true;
+    if (!task && voice) task = "The user will talk to you by voice. Stay quiet until they speak, then help them.";
+    if (!task) return;
+    const permissions = agentPermissions.status().permissions;
+    if (!permissions.screenRecording.ready) {
+      barSend("agent:state", { active: false, needsSetup: true, pendingTask: task, voice, message: "Allow screen access so Primesupa can see what you see." });
       return;
     }
-    if (agentLiveConnected && mainWindow && !mainWindow.isDestroyed()) {
-        if (payload.mode !== agentMode) {
-          agentBarWindow.webContents.send("agent:state", { active: true, message: "Stop the current session before changing modes." });
-          return;
-        }
-        if (agentRendererReady) mainWindow.webContents.send("desktop-agent:live-text", { text: task });
-        else agentBarWindow.webContents.send("agent:state", { active: true, message: "The app is reconnecting. Please try that message again in a moment." });
-        return;
+    if (agentLiveConnected) {
+      // Typing while it works: steer the running session instead of starting a new one.
+      if (voice) { hostSend("desktop-agent:mic-toggle"); return; }
+      hostSend("desktop-agent:live-text", { text: task });
+      return;
     }
+    if (agentActive) { barSend("agent:state", { active: true, message: "Still starting. One moment…" }); return; }
     agentActive = true;
-    agentMode = payload.mode;
-    pendingAgentRequest = { task, mode: payload.mode };
-    // The window picker opens inside the main Primesupa window, so bring it forward; otherwise the task looks like it did nothing.
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.show();
-      mainWindow.focus();
-    }
-    agentBarWindow.webContents.send("agent:state", { active: true, message: payload.mode === "control" ? "Choose the window to control in the Primesupa app, then confirm to start." : "Choose the window to look at in the Primesupa app, then confirm to start." });
+    agentMode = permissions.controlMode.ready ? "control" : "guide";
+    pendingAgentRequest = { task, mode: agentMode, voice };
+    ensureAgentHost();
+    barSend("agent:state", { active: true, message: "Starting…" });
     dispatchPendingAgentRequest();
+    if (!agentRendererReady) { try { agentHostWindow.webContents.reloadIgnoringCache(); } catch { /* it will load on its own */ } }
+    if (agentStartTimer) clearTimeout(agentStartTimer);
+    agentStartTimer = setTimeout(() => {
+      agentStartTimer = null;
+      if (agentActive && !agentLiveConnected) resetAgentSession("Primesupa couldn't connect. Check your internet connection and try again.");
+    }, 25000);
   });
   globalShortcut.register("CommandOrControl+0", () => {
     if (!agentBarWindow || agentBarWindow.isDestroyed()) return;
     agentBarWindow.webContents.send("agent:toggle"); agentBarWindow.show();
   });
-  // Escape is only claimed while a session is running, so it keeps working normally in every other app.
+  // Escape is only claimed while a session is running, and it takes two presses within a second so a stray key can't stop work.
   const escapeStop = () => {
-    if (!agentActive || !agentBarWindow || agentBarWindow.isDestroyed()) return;
-    cancelPendingControlConfirmations(); agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; if (screenService) screenService.stop();
-      if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop(); if (agentOverlay) agentOverlay.clear(); agentBarWindow.webContents.send("agent:live:state", false); agentBarWindow.webContents.send("agent:mic-state", { available: false, enabled: false }); if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:mic-disable"); agentBarWindow.webContents.send("agent:emergency-stop");
-    agentBarWindow.webContents.send("agent:state", { active: false });
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("desktop-agent:stop");
+    if (!agentActive) return;
+    const now = Date.now();
+    if (now - lastEscape <= 1000) { lastEscape = 0; resetAgentSession("Stopped."); return; }
+    lastEscape = now;
+    barSend("agent:state", { active: true, message: "Press Esc again to stop." });
   };
   let escapeRegistered = false;
   setInterval(() => {
@@ -537,13 +625,11 @@ function createWindow() {
     webPreferences: { ...SAFE_PREFS, preload: path.join(__dirname, "app-preload.js") }
   });
   mainWindow = win;
-  agentRendererReady = false;
-  win.webContents.on("did-start-loading", () => { if (mainWindow === win) agentRendererReady = false; });
   keepOverlayInSyncWithTheme(win);
   if (state.maximized) win.maximize();
   win.once("ready-to-show", () => win.show());
   win.on("close", () => saveState(win));
-  win.on("closed", () => { mainWindow = null; agentRendererReady = false; });
+  win.on("closed", () => { mainWindow = null; });
   win.webContents.on("did-fail-load", (_event, code, _description, failedUrl, isMainFrame) => {
     if (!isMainFrame || code === -3 || failedUrl.startsWith("file:")) return;
     if (pendingAgentRequest) {

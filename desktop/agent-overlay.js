@@ -22,10 +22,10 @@ function validateAnnotations(input){
  return{ok:true,annotations};
 }
 function createAgentOverlay({BrowserWindow,screen,preloadPath,htmlPath,setTimer=setTimeout,clearTimer=clearTimeout}){
- let win=null,timer=null,pending=null;
+ let win=null,timer=null,pending=null,pendingCursor=null;
  function clear(){
-  if(timer)clearTimer(timer);timer=null;pending=null;
-  if(win&&!win.isDestroyed()){win.webContents.send("agent-overlay:clear");win.hide();}
+  if(timer)clearTimer(timer);timer=null;pending=null;pendingCursor=null;
+  if(win&&!win.isDestroyed()){win.webContents.send("agent-overlay:clear");win.webContents.send("agent-overlay:cursor",{hidden:true});win.hide();}
   return{ok:true};
  }
  function ensureWindow(display){
@@ -35,7 +35,7 @@ function createAgentOverlay({BrowserWindow,screen,preloadPath,htmlPath,setTimer=
   try{current.setAlwaysOnTop(true,"screen-saver");}catch{current.setAlwaysOnTop(true,"floating");}
   if(typeof current.setVisibleOnAllWorkspaces==="function")current.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
   current.on("closed",()=>{if(win===current)win=null;});
-  current.webContents.on("did-finish-load",()=>{if(pending&&win===current&&!current.isDestroyed())current.webContents.send("agent-overlay:annotations",pending);});
+  current.webContents.on("did-finish-load",()=>{if(win!==current||current.isDestroyed())return;if(pending)current.webContents.send("agent-overlay:annotations",pending);if(pendingCursor)current.webContents.send("agent-overlay:cursor",pendingCursor);});
   current.loadFile(htmlPath).catch(()=>{if(!current.isDestroyed())current.destroy();});
   return current;
  }
@@ -49,6 +49,20 @@ function createAgentOverlay({BrowserWindow,screen,preloadPath,htmlPath,setTimer=
   if(timer)clearTimer(timer);timer=setTimer(clear,duration);
   return{ok:true,count:pending.length,displayId:String(display.id),durationMs:duration};
  }
- return Object.freeze({show,clear});
+ // Moves the visible AI cursor. x/y are device-independent pixels inside the display's bounds.
+ function cursor(payload){
+  const p=payload&&typeof payload==="object"?payload:{};
+  if(![p.x,p.y].every(n=>typeof n==="number"&&Number.isFinite(n)))return{ok:false,error:"invalid-cursor"};
+  const displays=screen.getAllDisplays(),display=displays.find(d=>String(d.id)===String(p.displayId))||screen.getPrimaryDisplay();
+  if(!display||!display.bounds)return{ok:false,error:"display-unavailable"};
+  const b=display.bounds,x=Math.max(0,Math.min(b.width,p.x-b.x)),y=Math.max(0,Math.min(b.height,p.y-b.y));
+  const label=typeof p.label==="string"?p.label.replace(/[\r\n\t]+/g," ").slice(0,40):"";
+  pendingCursor={x,y,click:p.click===true,label};
+  const current=ensureWindow(display);
+  if(!current.isDestroyed()){current.setBounds(display.bounds);current.showInactive();current.webContents.send("agent-overlay:cursor",pendingCursor);}
+  if(timer)clearTimer(timer);timer=setTimer(clear,12000);
+  return{ok:true,displayId:String(display.id)};
+ }
+ return Object.freeze({show,clear,cursor});
 }
 module.exports={createAgentOverlay,validateAnnotations,MAX_ANNOTATIONS,MAX_DURATION_MS};

@@ -29,7 +29,7 @@
   if(!bridge||!bridge.screen||!bridge.agent)throw new Error("Desktop bridge is unavailable.");
   if(!win.PrimesupaLiveBundle||!win.PrimesupaLiveBundle.LiveVisionClient)throw new Error("Live vision is not included in this build.");
   let screenStarted=false,audio=null,client=null,micStream=null;
-  const canvas=doc.createElement("canvas");canvas.width=640;canvas.height=360;
+  const canvas=doc.createElement("canvas");canvas.width=1024;canvas.height=576;
   const session={active:true,client:null,bridge,audio,canvas,win,mode:options.mode==="control"?"control":"guide",micStream:null,micAvailable:false,micEnabled:false};active=session;
   const ensureActive=()=>{if(!session.active||active!==session)throw new Error("Live session stopped.");};
   try{
@@ -57,10 +57,10 @@
    if(!response.ok||!token.interactionId||!token.authToken)throw new Error(token.error||"Live vision could not start. Please try again.");
    ensureActive();
    audio=doc.createElement("audio");audio.autoplay=true;audio.playsInline=true;audio.setAttribute("aria-hidden","true");audio.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;bottom:-10px";doc.body.append(audio);session.audio=audio;
-   const inspectAfterAction=async result=>{
+   const inspectAfterAction=async (result,windowTitle)=>{
     if(!result||result.ok!==true)return result;
     try{
-     const tree=await bridge.agent.perception.inspect(options.source.name);
+     const tree=await bridge.agent.perception.inspect(windowTitle||"");
      if(!tree||!tree.ok)return{...result,postActionInspection:{available:false,error:tree&&tree.error||"accessibility-unavailable"}};
      const controls=(Array.isArray(tree.elements)?tree.elements:[]).slice(0,40).map(item=>({
       controlType:String(item.controlType||"Control").slice(0,40),name:String(item.name||"").slice(0,80),
@@ -72,7 +72,7 @@
       ...(result.actionType==="setText"?{verificationNote:"The UI was re-inspected; field values were intentionally not read back."}:{})};
     }catch{return{...result,postActionInspection:{available:false,error:"accessibility-unavailable"}};}
    };
-   const executeControl=async action=>inspectAfterAction(await bridge.agent.control.execute(action));
+   const executeControl=async action=>inspectAfterAction(await bridge.agent.control.execute(action),action.window);
    client=new win.PrimesupaLiveBundle.LiveVisionClient({
     onMessage:text=>bridge.agent.publishLiveMessage(text),
     onStatus:status=>{bridge.agent.setLiveState(status==="connected");if(status==="ended"||status==="offline")void stop();},
@@ -81,31 +81,18 @@
      if(name==="draw_guide_annotations")return bridge.agent.overlay.show({...args,displayId:options.source&&options.source.displayId});
      if(name==="clear_guide_annotations")return bridge.agent.overlay.clear();
      if(options.mode==="control"){
-      if(name==="inspect_controls")return bridge.agent.perception.inspect(options.source.name);
+      if(name==="list_windows")return bridge.agent.windows.list();
+      if(name==="inspect_controls")return bridge.agent.perception.inspect(args.window||"");
       if(name==="invoke_control")return executeControl({...args,type:"invoke"});
       if(name==="set_text")return executeControl({...args,type:"setText"});
       if(name==="scroll_control")return executeControl({...args,type:"scroll"});
-      if(name==="open_application"){
-       const opened=await bridge.agent.control.execute({type:"openApp",appName:args.appName});
-       if(!opened||!opened.ok)return opened;
-       const handle=Number(opened.nativeWindowHandle);
-       if(!Number.isSafeInteger(handle)||handle<1)return{ok:true,opened:true,selected:false,error:"new-window-not-found"};
-       for(let attempt=0;attempt<3;attempt++){
-        if(attempt)await wait(500);
-        const listed=await bridge.screen.list();
-        if(!listed||!listed.ok)continue;
-        const source=(Array.isArray(listed.sources)?listed.sources:[]).find(item=>item.kind==="window"&&Number(String(item.id||"").split(":")[1])===handle);
-        if(!source)continue;
-        const selected=await bridge.screen.start(source.id);
-        if(selected&&selected.ok){options.source=source;return inspectAfterAction({ok:true,opened:true,selected:true,actionType:"openApp",windowName:source.name,nativeWindowHandle:handle});}
-       }
-       return{ok:true,opened:true,selected:false,error:"new-window-not-found",windowTitle:opened.windowTitle||""};
-      }
+      if(name==="open_application")return bridge.agent.launch(String(args.appName||""));
+      if(name==="open_website")return bridge.agent.openWebsite(String(args.url||""));
       if(name==="toggle_control")return executeControl({...args,type:"toggle"});
       if(name==="select_control")return executeControl({...args,type:"select"});
       if(name==="expand_control")return executeControl({...args,type:"expand"});
       if(name==="collapse_control")return executeControl({...args,type:"collapse"});
-      if(name==="press_key")return executeControl({type:"pressKey",key:args.key});
+      if(name==="press_key")return executeControl({type:"pressKey",key:args.key,window:args.window});
       if(name==="workspace_list")return bridge.workspace.list();
       if(name==="workspace_read")return bridge.workspace.read(args.path);
       if(name==="workspace_search")return bridge.workspace.search(args.query);

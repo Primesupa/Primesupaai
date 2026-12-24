@@ -62,7 +62,10 @@ test("UIA action validator allowlists controls, applications and confirmation-se
  assert.equal(validateAction({type:"scroll",direction:"diagonal",amount:"small"}).error,"invalid-scroll");
  assert.equal(validateAction({type:"invoke",targetName:"Send"}).requiresConfirmation,true);
  assert.equal(validateAction({type:"invoke",targetName:"Save"}).requiresConfirmation,true);
- for (const type of ["toggle","select","expand","collapse"]) assert.equal(validateAction({type,targetName:"Option"}).requiresConfirmation,true);
+ for (const type of ["toggle","select","expand","collapse","invoke"]) assert.equal(validateAction({type,targetName:"Option"}).requiresConfirmation,false);
+ assert.equal(validateAction({type:"toggle",targetName:"Delete all history"}).requiresConfirmation,true);
+ assert.equal(validateAction({type:"pressKey",key:"PLUS"}).requiresConfirmation,false);
+ assert.equal(validateAction({type:"pressKey",key:"MINUS"}).ok,true);
  assert.equal(validateAction({type:"invoke",targetName:"Send",confirmed:true}).requiresConfirmation,false);
  assert.equal(validateAction({type:"pressKey",key:"ENTER"}).requiresConfirmation,true);
  assert.equal(validateAction({type:"pressKey",key:"ENTER",confirmed:true}).requiresConfirmation,false);

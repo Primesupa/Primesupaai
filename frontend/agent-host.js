@@ -1,0 +1,59 @@
+"use strict";
+// Runs the Primesupa desktop agent's live session in an invisible page. It receives a request from the floating
+// orb, picks the whole screen automatically, connects voice + vision, and reports problems back to the orb.
+(() => {
+  const desktop = window.primesupaDesktop;
+  const agent = desktop && desktop.agent;
+  if (!agent || !window.PrimesupaLiveAgent) return;
+  let starting = false;
+  const fail = message => { try { agent.setRequestState(false, message); } catch { /* the orb times out on its own */ } };
+
+  function friendly(error) {
+    const text = error && error.message ? String(error.message) : "";
+    if (/permission|consent/i.test(text)) return "Primesupa can't see your screen yet. Allow screen access and try again.";
+    if (/Live vision could not start|busy|limit/i.test(text)) return text.slice(0, 140);
+    if (/sign|401|403|session/i.test(text)) return "Please sign in to Primesupa in the main window, then try again.";
+    return text ? text.slice(0, 140) : "Primesupa couldn't start. Please try again.";
+  }
+
+  async function begin(payload) {
+    if (starting || !payload || typeof payload.task !== "string") return;
+    starting = true;
+    try {
+      const listed = await desktop.screen.list();
+      if (!listed || !listed.ok) throw new Error(listed && listed.error === "permission" ? "permission" : "Primesupa couldn't read your screen.");
+      const source = (Array.isArray(listed.sources) ? listed.sources : []).find(item => item.kind === "screen");
+      if (!source) throw new Error("Primesupa couldn't find a screen to look at.");
+      const state = await agent.permissions.status().catch(() => null);
+      const micReady = Boolean(state && state.permissions && state.permissions.microphone && state.permissions.microphone.ready);
+      const options = {
+        window, document, bridge: desktop, source, task: payload.task, mode: payload.mode === "control" ? "control" : "guide",
+        includeControls: false, includeMic: micReady,
+        onError: error => { agent.publishLiveMessage(friendly(error)); }
+      };
+      try {
+        await window.PrimesupaLiveAgent.start(options);
+      } catch (error) {
+        // A missing or blocked microphone should never stop typing: retry without voice.
+        if (micReady && /microphone|audio|getUserMedia|NotAllowed|NotFound|Permission/i.test(String(error && error.message))) {
+          await window.PrimesupaLiveAgent.start({ ...options, includeMic: false });
+          agent.publishLiveMessage("Your microphone isn't available, so you can type to me instead.");
+        } else throw error;
+      }
+    } catch (error) {
+      fail(friendly(error));
+    } finally {
+      starting = false;
+    }
+  }
+
+  agent.onRequest(begin);
+  agent.onStop(() => { void window.PrimesupaLiveAgent.stop(); });
+  agent.onLiveText(payload => {
+    const text = payload && typeof payload.text === "string" ? payload.text : "";
+    if (text) window.PrimesupaLiveAgent.sendText(text).catch(() => agent.publishLiveMessage("I couldn't send that message. Please try again."));
+  });
+  agent.onMicToggle(() => { window.PrimesupaLiveAgent.toggleMic(); });
+  agent.onMicDisable(() => { window.PrimesupaLiveAgent.disableMic(); });
+  window.addEventListener("beforeunload", () => { void window.PrimesupaLiveAgent.stop(); }, { once: true });
+})();

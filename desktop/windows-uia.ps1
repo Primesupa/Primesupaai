@@ -101,7 +101,7 @@ try {
       $keyMap = @{
         "ENTER"="{ENTER}"; "TAB"="{TAB}"; "ESC"="{ESC}"; "BACKSPACE"="{BACKSPACE}"; "SPACE"=" ";
         "UP"="{UP}"; "DOWN"="{DOWN}"; "LEFT"="{LEFT}"; "RIGHT"="{RIGHT}";
-        "HOME"="{HOME}"; "END"="{END}"; "PAGEUP"="{PGUP}"; "PAGEDOWN"="{PGDN}"
+        "HOME"="{HOME}"; "END"="{END}"; "PAGEUP"="{PGUP}"; "PAGEDOWN"="{PGDN}"; "PLUS"="{ADD}"; "MINUS"="{SUBTRACT}"
       }
       $key = [string]$action.key
       if (-not $keyMap.ContainsKey($key)) { Emit-Result @{ok=$false;error="action-not-allowed"} }

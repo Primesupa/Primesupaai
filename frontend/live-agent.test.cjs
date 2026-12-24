@@ -39,34 +39,24 @@ test("optional microphone input is consent-gated and can be muted without renego
 test("Live Vision forwards the selected mode and dispatches only declared Control tools through the narrow bridge",()=>{
  const live=read("live-agent.js"),preload=fs.readFileSync(path.join(__dirname,"../desktop/app-preload.js"),"utf8");
  assert.match(live,/mode:options\.mode==="control"\?"control":"guide"/);
- assert.match(live,/name==="inspect_controls"/);
- assert.match(live,/name==="invoke_control"/);
- assert.match(live,/name==="set_text"/);
- assert.match(live,/name==="scroll_control"/);
- assert.match(live,/name==="open_application"/);
- assert.match(live,/name==="press_key"/);
+ for (const name of ["list_windows","inspect_controls","invoke_control","set_text","scroll_control","open_application","open_website","press_key","toggle_control","select_control","expand_control","collapse_control"]) assert.ok(live.includes('name==="'+name+'"'),name+" dispatch missing");
  for (const name of ["workspace_list","workspace_read","workspace_search","workspace_write"]) assert.ok(live.includes('name==="'+name+'"'),name+" dispatch missing");
- assert.match(live,/bridge\.screen\.list\(\)/);
- assert.match(live,/bridge\.screen\.start\(source\.id\)/);
- assert.match(live,/Number\(String\(item\.id\|\|""\)\.split\(":"\)\[1\]\)===handle/);
- assert.match(live,/opened\.nativeWindowHandle/);
- assert.match(live,/options\.source=source/);
- assert.match(live,/new-window-not-found/);
- assert.match(live,/opened\.nativeWindowHandle/);
+ assert.match(live,/bridge\.screen\.start\(options\.source\.id\)/);
+ assert.match(live,/bridge\.agent\.launch\(String\(args\.appName/);
+ assert.match(live,/bridge\.agent\.openWebsite\(String\(args\.url/);
+ assert.match(live,/perception\.inspect\(args\.window/);
  assert.doesNotMatch(live,/matchers=|matcher\.test/);
- for (const name of ["toggle_control","select_control","expand_control","collapse_control"]) assert.ok(live.includes('name==="'+name+'"'),name+" dispatch missing");
- assert.match(preload,/agent:control:execute/);
+ for (const channel of ["agent:control:execute","agent:launch","agent:open-website","agent:windows:list"]) assert.ok(preload.includes(channel),channel+" missing from preload");
 });
 
-test("Control Mode requires a ready local permission grant and only accepts a selected application window",()=>{
- const screen=read("desktop-screen.js"),main=fs.readFileSync(path.join(__dirname,"../desktop/main.js"),"utf8");
- assert.match(screen,/payload\.mode==="control"/);
- assert.match(screen,/permissions\.controlMode\.ready/);
- assert.match(screen,/source\.kind!==\"window\"/);
- assert.match(screen,/mode:agentTaskMode/);
- assert.match(main,/screenService\.status\(\)/);
- assert.match(main,/checked\.action\.type === \"invoke\"/);
+test("Control Mode requires a ready local permission grant and targets windows by title",()=>{
+ const main=fs.readFileSync(path.join(__dirname,"../desktop/main.js"),"utf8");
+ assert.match(main,/controlMode/);
  assert.match(main,/pendingControlConfirmations/);
+ assert.match(main,/requiresConfirmation/);
+ assert.match(main,/resolveAgentWindow/);
+ assert.match(main,/user-is-using-the-computer/);
+ assert.match(main,/\^https\?:|http:|https:/);
  assert.match(read("live-agent.js"),/ensureActive\(\)/);
  assert.match(read("live-agent.js"),/get mode\(\)/);
 });
@@ -78,8 +68,7 @@ test("Guide annotations are routed to the selected display when the source provi
 
 test("Control Mode automatically inspects after every native action without reading field values",()=>{
  const live=read("live-agent.js"),uia=fs.readFileSync(path.join(__dirname,"../desktop/windows-uia.js"),"utf8");
- assert.match(live,/const inspectAfterAction=async result/);
- assert.match(live,/postActionInspection/);
+ assert.match(live,/const inspectAfterAction=async \(result,windowTitle\)/);
  assert.match(live,/executeControl\(\{\.\.\.args,type:"invoke"\}\)/);
  assert.match(live,/executeControl\(\{\.\.\.args,type:"setText"\}\)/);
  assert.match(live,/field values were intentionally not read back/i);

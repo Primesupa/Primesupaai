@@ -56,6 +56,9 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
     control: Object.freeze({
       execute(action) { return ipcRenderer.invoke("agent:control:execute", action); }
     }),
+    windows: Object.freeze({ list() { return ipcRenderer.invoke("agent:windows:list"); } }),
+    launch(name) { return ipcRenderer.invoke("agent:launch", String(name || "").slice(0, 60)); },
+    openWebsite(url) { return ipcRenderer.invoke("agent:open-website", String(url || "").slice(0, 500)); },
     setMicState(available, enabled) { ipcRenderer.send("agent:mic-state", { available: Boolean(available), enabled: Boolean(enabled) }); },
     onMicToggle(fn) {
       if (typeof fn !== "function") return () => {};

@@ -20,3 +20,18 @@ function draw(items){
  }
 }
 window.agentOverlay.onAnnotations(draw);window.agentOverlay.onClear(clear);
+
+// Visible AI cursor: glides to each target before an action so the person can follow what Primesupa is doing.
+const cursorEl=document.getElementById("cursor"),cursorTag=document.getElementById("cursor-tag");
+let cursorPlaced=false;
+function moveCursor(data){
+ if(!cursorEl||!data)return;
+ if(data.hidden){cursorEl.hidden=true;cursorPlaced=false;return;}
+ const x=Math.round(Number(data.x)||0),y=Math.round(Number(data.y)||0);
+ if(!cursorPlaced){cursorEl.style.transition="none";cursorEl.style.transform="translate("+Math.round(window.innerWidth/2)+"px,"+Math.round(window.innerHeight/3)+"px)";void cursorEl.offsetWidth;cursorEl.style.transition="";}
+ cursorEl.hidden=false;cursorPlaced=true;
+ cursorEl.style.transform="translate("+x+"px,"+y+"px)";
+ if(data.label){cursorTag.textContent=data.label;cursorTag.hidden=false;}else cursorTag.hidden=true;
+ if(data.click){cursorEl.classList.remove("click");void cursorEl.offsetWidth;cursorEl.classList.add("click");}
+}
+window.agentOverlay.onCursor(moveCursor);

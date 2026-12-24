@@ -5,10 +5,10 @@ const MAX_ELEMENTS = 120;
 const SAFE_TYPES = new Set(["Button","CheckBox","RadioButton","TabItem","MenuItem","Hyperlink","ListItem","ComboBox","TreeItem","Edit"]);
 const APP_ALLOWLIST = new Set(["notepad.exe","calc.exe","mspaint.exe","explorer.exe","msedge.exe","chrome.exe","firefox.exe"]);
 const SENSITIVE_FIELD = /password|passcode|security code|verification code|one.?time|\botp\b|cvv|card number|account number|routing number|social security|\bssn\b|iban|sort code|security answer|recovery phrase|private key|secret/i;
-const CONFIRM_ACTION = /delete|remove|send|submit|pay|purchase|buy|checkout|place order|confirm|save changes/i;
+const CONFIRM_ACTION = /delete|remove|send|submit|pay|purchase|buy|checkout|place order|confirm|\bsave\b|discard|close without|log ?out|sign ?out|uninstall|install|reply|post|publish/i;
 const SCROLL_DIRECTIONS = new Set(["up","down","left","right"]);
 const SCROLL_AMOUNTS = new Set(["small","large"]);
-const KEY_ALLOWLIST = new Set(["ENTER","TAB","ESC","BACKSPACE","SPACE","UP","DOWN","LEFT","RIGHT","HOME","END","PAGEUP","PAGEDOWN"]);
+const KEY_ALLOWLIST = new Set(["ENTER","TAB","ESC","BACKSPACE","SPACE","UP","DOWN","LEFT","RIGHT","HOME","END","PAGEUP","PAGEDOWN","PLUS","MINUS"]);
 function cleanBounds(value) {
   if (!value || typeof value !== "object") return null;
   const numbers = [value.x,value.y,value.width,value.height];
@@ -76,7 +76,8 @@ function createWindowsUiaService({ platform, helperPath, execFile, existsSync = 
     const key = typeof input.key === "string" ? input.key.toUpperCase() : "";
     if (!KEY_ALLOWLIST.has(key)) return {ok:false,error:"action-not-allowed"};
     const confirmed = input.confirmed === true;
-    return {ok:true,requiresConfirmation:!confirmed,action:{type,key,confirmed}};
+    // Enter can submit or send, so it asks first; navigation and zoom keys do not.
+    return {ok:true,requiresConfirmation:key === "ENTER" && !confirmed,action:{type,key,confirmed}};
   }
   if (!["setText","scroll","invoke","toggle","select","expand","collapse"].includes(type)) return {ok:false,error:"action-not-allowed"};
     const targetName = typeof input.targetName === "string" ? input.targetName.trim().slice(0,120) : "";
@@ -97,7 +98,8 @@ function createWindowsUiaService({ platform, helperPath, execFile, existsSync = 
     if (!["invoke","toggle","select","expand","collapse"].includes(type)) return {ok:false,error:"action-not-allowed"};
     const controlType = typeof input.controlType === "string" ? input.controlType : "";
     if (controlType && !SAFE_TYPES.has(controlType)) return {ok:false,error:"control-type-not-allowed"};
-    const requiresConfirmation = ["invoke","toggle","select","expand","collapse"].includes(type) || CONFIRM_ACTION.test(targetName);
+    // Ordinary clicks run straight away (the user asked for them and sees the cursor); risky wording asks first.
+    const requiresConfirmation = CONFIRM_ACTION.test(targetName);
     const confirmed = input.confirmed === true;
     return {ok:true,requiresConfirmation:requiresConfirmation&&!confirmed,action:{type,targetName,targetAutomationId,controlType,confirmed}};
   }

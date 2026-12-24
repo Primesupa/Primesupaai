@@ -1,22 +1,19 @@
-## Meet the Primesupa desktop agent
-Primesupa now lives on your desktop as a small floating bar. Press Ctrl + 0 anywhere, point it at a window, and it can see what you see, talk you through it, and (on Windows) help operate it.
+## The Primesupa orb
+Primesupa now sits at the top of your screen as a small animated orb. Talk or type, and watch it work across your apps with its own cursor.
 
 ### New
-- **Floating agent bar** — Press Ctrl + 0 to show or hide a compact, always-on-top bar. It never opens a big window over your work.
-- **Guide Mode** — Primesupa draws circles, arrows and labels on a transparent overlay that you can click straight through. Nothing is clicked for you.
-- **Control Mode (Windows)** — Primesupa can operate the one window you choose through Windows accessibility. Every click, key press and change asks for your approval first.
-- **Live Vision and voice** — The selected window is shared at about one frame a second, and you can talk to it with the optional microphone. Press STOP, press Esc, or move the mouse to take over instantly.
-- **Private agent workspace** — A local folder where the agent can read and save notes, JSON, CSV and diagram sources. It cannot touch the rest of your disk.
-- **Permission centre** — Turn Screen, Accessibility, Microphone and Control Mode on or off at any time from the bar.
+- **Orb interface** — A small orb replaces the big toolbar. Click it or press Ctrl + 0 to expand it into a pill where you can type or tap the mic.
+- **Open any app** — Say "open Paint" or "open Discord" and Primesupa finds the app on your PC and opens it. If you don't have it, it opens the website in your default browser.
+- **Visible AI cursor** — A Primesupa cursor glides to each control before it acts, so you can follow every step.
+- **Always in control** — Move your mouse and it pauses until you stop. Press Esc twice within a second, or Stop, to cancel.
+- **One-step setup** — A single Allow button turns on screen, microphone and computer access.
 
 ### Improved
-- **Screen sharing** — The picker is grouped into screens and windows, and the screenshot reliably reaches the assistant.
-- **Talk mode** — Speak, pause, and Primesupa answers out loud and keeps listening.
-- **Updates** — This window now shows exactly what changed in each release.
+- **Whole-screen vision** — Primesupa sees your full screen at a higher quality and can switch between windows.
+- **Steer while it works** — Type follow-up instructions at any time, even if you started with voice.
+- **Safer actions** — Sending, deleting, paying and similar actions always ask first, and it reads you a draft before sending.
 
 ### Fixed
-- Control Mode's Allow once button now registers your choice.
-- Esc keeps working normally in other apps when no agent session is running.
-- The bar stays fully on screen and grows to fit its prompts.
-- Guide labels are readable and circles stay round on wide screens.
-- The agent workspace saves files correctly on every Windows folder layout.
+- Typing a request no longer makes your text vanish or pulls the main app to the front.
+- The microphone now starts reliably, with a clear message if it isn't available.
+- The "Allow screen access" prompt no longer hides its text.

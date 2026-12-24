@@ -1,6 +1,6 @@
 {
   "name": "primesupa-desktop",
-  "version": "1.8.32",
+  "version": "1.8.33",
   "private": true,
   "description": "Primesupa desktop app",
   "author": "Primesupa",
@@ -39,6 +39,7 @@
       "screen-capture.js",
       "local-workspace.js",
       "agent-permissions.js",
+      "app-launcher.js",
       "welcome-mark.svg",
       "update-ui.js",
       "update-preload.js",

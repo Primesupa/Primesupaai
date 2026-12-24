@@ -1,14 +1,22 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Primesupa Agent</title><link rel="stylesheet" href="agent-bar.css"></head>
-<body><main id="bar" class="bar" aria-label="Primesupa desktop agent">
-  <button id="orb" class="orb" title="Activate Primesupa (Ctrl+0)" aria-label="Activate Primesupa"><span></span></button>
+<body><main id="bar" class="bar" data-state="idle" aria-label="Primesupa desktop agent">
+  <button id="orb" class="orb" title="Open Primesupa (Ctrl+0)" aria-label="Open Primesupa"><i class="glow"></i><i class="core"></i></button>
   <section id="panel" class="panel" hidden>
-    <div class="top"><span class="dot" aria-hidden="true"></span><strong>Primesupa</strong><span id="state">Ready</span><button id="access" class="access" type="button" aria-expanded="false">Access</button><button id="min" title="Minimise" aria-label="Minimise">&minus;</button><button id="close" title="Close" aria-label="Close">&times;</button></div>
-    <div class="controls"><input id="task" maxlength="1000" placeholder="Ask Primesupa to help…" autocomplete="off" aria-label="Ask Primesupa"><button id="mic" title="Voice input" aria-label="Voice input" disabled>Mic</button><button id="send" aria-label="Send">&uarr;</button></div>
-    <section id="control-confirm" class="control-confirm" hidden role="alertdialog" aria-modal="true" aria-labelledby="control-confirm-title"><strong id="control-confirm-title">Confirm computer action</strong><p id="control-confirm-note">Primesupa wants to interact with this control.</p><div><button id="control-cancel" type="button">Cancel</button><button id="control-allow" type="button">Allow once</button></div></section>
-    <section id="permissions" class="permissions" hidden aria-label="Agent permissions"><p>Local permissions</p><div class="permission-grid"><button type="button" data-permission="screenRecording">Screen · Off</button><button type="button" data-permission="accessibility">Accessibility · Off</button><button type="button" data-permission="microphone">Microphone · Off</button><button type="button" data-permission="controlMode">Control mode · Off</button></div><small id="permission-note">Nothing is captured or controlled until you grant access.</small></section>
+    <div class="pill">
+      <button id="min" class="orb mini" title="Collapse (Esc)" aria-label="Collapse"><i class="glow"></i><i class="core"></i></button>
+      <input id="task" maxlength="1000" placeholder="Ask Primesupa to do anything…" autocomplete="off" aria-label="Ask Primesupa">
+      <button id="mic" class="round" type="button" title="Talk to Primesupa" aria-label="Talk to Primesupa">Mic</button>
+      <button id="send" class="round go" type="button" aria-label="Send">&uarr;</button>
+      <button id="stop" class="round stop" type="button" title="Stop" aria-label="Stop" hidden>Stop</button>
+      <button id="access" class="round" type="button" title="Access" aria-label="Access" aria-expanded="false">&#9881;</button>
+    </div>
+    <div id="state" class="state" aria-live="polite">Ready</div>
     <div id="live-output" class="live-output" hidden aria-live="polite"></div>
-    <section id="action-log" class="action-log" hidden aria-label="Recent computer actions"><p>Recent actions</p><ol id="action-log-list"></ol></section>
-    <div class="foot"><button id="mode" class="mode" aria-pressed="false">Guide mode</button><span id="hint">Guide mode · No computer input</span><button id="mic-toggle" class="mic-toggle" type="button" disabled>Mic muted</button><button id="stop" disabled>Stop</button></div>
+    <section id="setup" class="card" hidden aria-label="Set up Primesupa"><strong>Let Primesupa see and help</strong><p>Allow screen, microphone and computer access once. You can turn any of them off in Access, and you stay in control: move your mouse or press Esc twice to take over.</p><div class="row"><button id="setup-allow" type="button" class="primary">Allow</button><button id="setup-later" type="button">Not now</button></div></section>
+    <section id="control-confirm" class="card warn" hidden role="alertdialog" aria-modal="true" aria-labelledby="control-confirm-title"><strong id="control-confirm-title">Confirm computer action</strong><p id="control-confirm-note">Primesupa wants to interact with this control.</p><div class="row"><button id="control-cancel" type="button">Cancel</button><button id="control-allow" type="button" class="primary">Allow once</button></div></section>
+    <section id="permissions" class="card" hidden aria-label="Agent permissions"><p class="label">Access</p><div class="permission-grid"><button type="button" data-permission="screenRecording">Screen · Off</button><button type="button" data-permission="accessibility">Accessibility · Off</button><button type="button" data-permission="microphone">Microphone · Off</button><button type="button" data-permission="controlMode">Control mode · Off</button></div><small id="permission-note">Nothing is captured or controlled until you grant access.</small></section>
+    <section id="action-log" class="action-log" hidden aria-label="Recent computer actions"><ol id="action-log-list"></ol></section>
+    <div class="foot"><span id="hint">Ctrl+0 to reopen · Esc twice to stop</span><button id="mic-toggle" class="mic-toggle" type="button" hidden disabled>Mic muted</button></div>
   </section>
 </main><script src="agent-bar.js"></script></body></html>

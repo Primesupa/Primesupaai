@@ -152,11 +152,12 @@ test("desktop bridge is minimal and every call is checked against the app origin
   assert.match(main, /agent:control:confirmation/);
   assert.match(main, /agent:control:decision/);
   assert.match(main, /controlExecutorAvailable: process\.platform === "win32"/);
-  assert.match(main, /agentMode = payload\.mode/);
-  assert.match(main, /payload\.mode !== agentMode/);
+  assert.match(main, /agentMode = permissions\.controlMode\.ready \? "control" : "guide"/);
+  assert.match(main, /agentMode !== "control" \|\| !agentLiveConnected/);
   assert.match(main, /screen\.getCursorScreenPoint\(\)/);
   assert.match(main, /pendingControlConfirmations\.size > 0/);
-  assert.match(main, /Control Mode stopped because the mouse moved/);
+  assert.match(main, /userActiveUntil = Date\.now\(\) \+ 2500/);
+  assert.match(main, /user-is-using-the-computer/);
   assert.match(main, /function isAppSender/);
   assert.match(main, /isAppSender\(event\)/);
   assert.match(main, /frame === event\.sender\.mainFrame/);
@@ -185,12 +186,13 @@ test("desktop package includes the Windows UIA helper and authenticated generic 
  assert.equal(pkg.build.publish[0].url,"https://primesupa.onrender.com/api/desktop/updates/");
 });
 
-test("Control Mode binds UI Automation to the exact selected native window handle, not title alone",()=>{
+test("Control Mode binds UI Automation to an exact native window handle resolved from a title, never title alone",()=>{
  const main=read("main.js"),capture=read("screen-capture.js"),uia=read("windows-uia.js"),script=read("windows-uia.ps1");
  assert.match(capture,/nativeWindowHandle = kind === "window" \? Number\(wanted\.split\(":"\)\[1\]\) : null/);
- assert.match(main,/selected\.kind !== "window"/);
- assert.match(main,/perceptionService\.inspect\(selected\.name, selected\.nativeWindowHandle\)/);
- assert.match(main,/perceptionService\.execute\(selected\.name,[\s\S]*selected\.nativeWindowHandle\)/);
+ assert.match(main,/async function resolveAgentWindow\(title\)/);
+ assert.match(main,/OWN_WINDOW/);
+ assert.match(main,/perceptionService\.inspect\(target\.name, target\.nativeWindowHandle\)/);
+ assert.match(main,/perceptionService\.execute\(target\.name,[\s\S]*target\.nativeWindowHandle\)/);
  assert.match(uia,/window-identity-mismatch/);
  assert.match(script,/NativeWindowHandleProperty/);
  assert.match(script,/AndCondition/);
@@ -211,9 +213,10 @@ test("all desktop emergency stop paths terminate a running native UI Automation 
  assert.match(uia,/child\.kill\(\)/);
  assert.match(uia,/return Object\.freeze\(\{inspect,execute,validateAction,stop\}\)/);
  assert.match(main,/perceptionService && typeof perceptionService\.stop === "function"/);
- const stop=main.slice(main.indexOf('ipcMain.on("agent:stop"'),main.indexOf('globalShortcut.register("CommandOrControl+0")'));
- assert.match(stop,/agentOverlay\.clear\(\)/);
- assert.match(stop,/perceptionService\.stop\(\)/);
+ const reset=main.slice(main.indexOf("function resetAgentSession"),main.indexOf("function resetAgentSession")+900);
+ assert.match(reset,/agentOverlay\.clear\(\)/);
+ assert.match(reset,/perceptionService\.stop\(\)/);
+ assert.match(main,/ipcMain\.on\("agent:stop"[\s\S]{0,200}resetAgentSession/);
 });
 
 test("agent bar confirmations, Escape key and overlay stay wired correctly", () => {

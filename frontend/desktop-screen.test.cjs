@@ -92,22 +92,22 @@ test("chat requests never re-send old attachment data, and talk mode is wired en
   assert.match(screen, /live-screen-talk/);
 });
 
-test("floating agent bar routes Guide tasks through the reviewed screen picker and STOP bridge",()=>{
-  const screen=read("desktop-screen.js");
+test("floating agent bar starts the live session in a hidden host window and keeps STOP wired",()=>{
   const preload=fs.readFileSync(path.join(__dirname,"../desktop/app-preload.js"),"utf8");
   const main=fs.readFileSync(path.join(__dirname,"../desktop/main.js"),"utf8");
+  const host=read("agent-host.js"),hostHtml=read("agent-host.html");
   assert.match(preload,/onRequest\(fn\)/);
   assert.match(preload,/ipcRenderer\.on\("desktop-agent:request"/);
   assert.match(preload,/onStop\(fn\)/);
-  assert.match(main,/payload\.mode === "control"/);
+  assert.match(main,/function ensureAgentHost\(\)/);
+  assert.match(main,/"\/agent-host\.html"/);
   assert.match(main,/agentActive = true/);
-  assert.match(screen,/agentBridge\.onRequest/);
-  assert.match(screen,/!\["guide","control"\]\.includes\(payload\.mode\)/);
-  assert.match(screen,/agentTaskMode=payload\.mode/);
-  assert.match(screen,/mode:agentTaskMode/);
-  assert.match(screen,/Move the mouse, press STOP or Escape to take control/);
-  assert.match(screen,/open\(\(\)=>\{skipNext=true;form\.requestSubmit\(\);\}\)/);
-  assert.match(screen,/agentBridge\.onStop/);
+  assert.match(main,/focusable: false/);
+  assert.doesNotMatch(main.slice(main.indexOf('ipcMain.on("agent:submit"'),main.indexOf('globalShortcut.register("CommandOrControl+0"')),/mainWindow/);
+  assert.match(host,/onRequest/);
+  assert.match(host,/onStop/);
+  assert.match(host,/includeControls:\s*false/);
+  assert.match(hostHtml,/live-agent\.js\?v=/);
 });
 
 test("Guide screen review offers optional Windows UIA context only with explicit checkbox consent",()=>{
@@ -146,18 +146,15 @@ test("floating agent requests wait for the app renderer listener and survive fir
  assert.match(main,/function dispatchPendingAgentRequest\(\)/);
  assert.match(main,/ipcMain\.on\("agent:ready"/);
  assert.match(main,/dispatchPendingAgentRequest\(\)/);
- assert.match(main,/pendingAgentRequest = \{ task, mode: payload\.mode \}/);
+ assert.match(main,/pendingAgentRequest = \{ task, mode: agentMode, voice \}/);
  assert.match(main,/pendingAgentRequest = null/);
  assert.match(main,/Primesupa could not open the workspace/);
 });
 
-test("floating agent cancellation and one-shot handoff release the active state",()=>{
- const screen=read("desktop-screen.js"),main=fs.readFileSync(path.join(__dirname,"../desktop/main.js"),"utf8"),preload=fs.readFileSync(path.join(__dirname,"../desktop/app-preload.js"),"utf8");
- assert.match(screen,/agentTaskPending&&!agentTaskStarted/);
- assert.match(screen,/setRequestState\(false,"Task cancelled before starting\."/);
- assert.match(screen,/setRequestState\(false,"Task sent to chat\."/);
- assert.match(screen,/agentTaskStarted=true/);
+test("floating agent cancellation releases the active state and the hidden host reports failures",()=>{
+ const host=read("agent-host.js"),main=fs.readFileSync(path.join(__dirname,"../desktop/main.js"),"utf8"),preload=fs.readFileSync(path.join(__dirname,"../desktop/app-preload.js"),"utf8");
+ assert.match(host,/setRequestState\(false,/);
  assert.match(preload,/agent:request-state/);
  assert.match(main,/ipcMain\.on\("agent:request-state"/);
- assert.match(main,/message: "Live session ended\."/);
+ assert.match(main,/resetAgentSession\("Session ended\."\)/);
 });

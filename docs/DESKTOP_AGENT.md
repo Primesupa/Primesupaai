@@ -54,3 +54,12 @@ Supported text formats include Markdown, plain text, JSON, CSV, YAML, PlantUML (
 - Control Mode uses Windows UI Automation; it does not yet provide arbitrary coordinate clicking, drag-and-drop, unrestricted keyboard shortcuts, or access to elevated/system-protected windows.
 - Some browser pages and custom-rendered apps expose incomplete accessibility trees. Use Guide Mode for those surfaces.
 - The app needs an internet connection and a signed-in Primesupa account. The hosted model is not bundled locally.
+
+## Orb interface (1.12.0)
+
+The agent is a small orb at the top-centre of the screen. Click it or press Ctrl+0 to expand it; type or tap the mic. The live session runs in a hidden window, so the main app is never brought forward.
+
+- **Open apps**: the launcher picks from the apps Windows reports as installed and starts the match. Model text is never passed to a shell. If no app matches, the assistant opens a website in the default browser.
+- **Visible cursor**: an overlay cursor glides to each control before the action. Actions use Windows UI Automation, so your real mouse stays free.
+- **Taking over**: moving the mouse pauses actions until you stop. Stop, or Esc twice within one second, cancels.
+- **Limits**: Windows first. Apps without accessible controls can only be driven with keyboard keys. macOS and Linux get Guide mode only. Typing in another app does not pause the agent; use Stop or Esc twice.

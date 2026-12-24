@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.12.0 — 2026-12-24
+
+- Desktop agent: a new small orb at the top-centre of the screen replaces the big toolbar. Click it or press Ctrl + 0 to talk or type.
+- Desktop agent: the assistant runs in the background, so typing a request no longer pulls the main app to the front or loses your text.
+- Desktop agent: say "open Paint" or "open Discord" and Primesupa finds the installed app and opens it. If it isn't installed, it opens the website in your browser instead.
+- Desktop agent: a visible Primesupa cursor glides to each control before it acts. Moving your mouse pauses it until you stop.
+- Desktop agent: the whole screen is shared at a higher quality, and it can work across several windows, including zooming Maps with the + and - keys.
+- Desktop agent: Esc twice within a second stops it. Sending a reply or message asks you first.
+- Desktop agent: one Allow button sets up screen, microphone and computer access.
+
 ## 1.11.59 — 2026-12-24
 
 - Desktop agent: the floating bar no longer opens partly off the right edge of the screen; it grows leftwards and stays fully visible.

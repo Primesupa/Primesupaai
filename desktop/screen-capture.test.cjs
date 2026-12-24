@@ -133,14 +133,14 @@ test("one unreadable window does not break listing or capturing, and failures ca
   assert.equal(failed.detail, "Could not start capture for this display");
 });
 
-test("Live Vision snapshots are capped at 46 KiB, use a 640x360 thumbnail and enforce one frame per second",async()=>{
+test("Live Vision snapshots are capped at 90 KiB, use a 1024x576 thumbnail and enforce one frame per second",async()=>{
  const sources=[{id:"window:7:0",name:"Notes",thumbnail:image({60:MAX_LIVE_FRAME_BYTES+100,45:40_000})}];
  const {service,calls,advance}=fakes(sources);
  await service.list();service.start("window:7:0");
  const first=await service.snapshotLive();
  assert.equal(first.ok,true);assert.equal(first.live,true);
  assert.ok(Buffer.from(first.dataUrl.split(",")[1],"base64").length<=MAX_LIVE_FRAME_BYTES);
- assert.deepEqual(calls.at(-1).thumbnailSize,{width:640,height:360});
+ assert.deepEqual(calls.at(-1).thumbnailSize,{width:1024,height:576});
  assert.equal((await service.snapshotLive()).error,"too-fast");
  advance(1000);
  assert.equal((await service.snapshotLive()).ok,true);
