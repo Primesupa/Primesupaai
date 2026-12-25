@@ -41,6 +41,7 @@ let inputService = null;
 let agentInputUntil = 0;
 let lastControlCursor = null;
 let agentDisplayCache = null;
+const listedScreenDisplays = new Map();
 let agentMode = "guide";
 let screenService = null;
 let agentActive = false;
@@ -220,10 +221,10 @@ function configureAgentPermissions() {
 
 const OWN_WINDOW = /^Primesupa Agent/i;
 async function agentWindowSources() {
-  if (!screenService) return [];
   try {
-    const listed = await screenService.list();
-    return (listed && listed.ok && Array.isArray(listed.sources) ? listed.sources : []).filter(item => item && item.kind === "window" && typeof item.name === "string" && item.name.trim() && !OWN_WINDOW.test(item.name));
+    // Names and ids only (no thumbnails), so this takes milliseconds instead of seconds.
+    const sources = await desktopCapturer.getSources({ types: ["window"], thumbnailSize: { width: 0, height: 0 }, fetchWindowIcons: false });
+    return sources.map(source => ({ id: String(source.id), name: String(source.name || "").slice(0, 120), kind: "window" })).filter(item => item && item.kind === "window" && typeof item.name === "string" && item.name.trim() && !OWN_WINDOW.test(item.name));
   } catch { return []; }
 }
 async function agentWindowTitles() { return (await agentWindowSources()).map(item => item.name.slice(0, 120)).slice(0, 30); }
@@ -323,14 +324,8 @@ async function agentFiles(input) {
 
 // The screen picture the assistant sees maps to the whole captured display on a 0..1000 grid.
 async function agentCaptureDisplay() {
-  if (agentDisplayCache) return agentDisplayCache;
-  let display = null;
-  try {
-    const listed = await screenService.list();
-    const source = (listed && listed.ok && Array.isArray(listed.sources) ? listed.sources : []).find(item => item.kind === "screen");
-    if (source && source.displayId) display = screen.getAllDisplays().find(item => String(item.id) === String(source.displayId)) || null;
-  } catch { display = null; }
-  agentDisplayCache = display || screen.getPrimaryDisplay();
+  // Remembered when the screen was chosen; the primary display is the safe default.
+  if (!agentDisplayCache) agentDisplayCache = screen.getPrimaryDisplay();
   return agentDisplayCache;
 }
 function mapAgentPoint(display, nx, ny) {
@@ -473,7 +468,8 @@ function configureScreenShare() {
       try { displayId = screen.getDisplayNearestPoint(glide).id; } catch { displayId = null; }
       agentOverlay.cursor({ x: glide.x, y: glide.y, displayId, click: false, label: "" });
     }
-    const result = await inputService.run(ops);
+    let result;
+    try { result = await inputService.run(ops); } catch { result = { ok: false, error: "input-exception" }; }
     if (result.ok && endGlide && agentOverlay) {
       let displayId = null;
       try { displayId = screen.getDisplayNearestPoint(endGlide).id; } catch { displayId = null; }
@@ -512,9 +508,22 @@ function configureScreenShare() {
     return { ok: true, opened: parsed.hostname, newWindow: fresh ? fresh.name : null, windows: await agentWindowTitles() };
   });
   const allowed = event => isAppSender(event) && agentPermissions && agentPermissions.isGranted("screenRecording");
-  ipcMain.handle("screen:list", event => allowed(event) ? screenService.list() : { ok: false, error: isAppSender(event) ? "consent-required" : "denied" });
+  ipcMain.handle("screen:list", async event => {
+    if (!allowed(event)) return { ok: false, error: isAppSender(event) ? "consent-required" : "denied" };
+    const listed = await screenService.list();
+    if (listed && listed.ok && Array.isArray(listed.sources)) for (const item of listed.sources) if (item.kind === "screen") listedScreenDisplays.set(item.id, item.displayId);
+    return listed;
+  });
   ipcMain.handle("screen:capture", (event, id) => allowed(event) ? screenService.capture(id) : { ok: false, error: isAppSender(event) ? "consent-required" : "denied" });
-  ipcMain.handle("screen:start", (event, id) => allowed(event) ? screenService.start(id) : { ok: false, error: isAppSender(event) ? "consent-required" : "denied" });
+  const startScreen = async id => {
+    const started = await screenService.start(id);
+    if (started && started.ok !== false && listedScreenDisplays.has(id)) {
+      const match = screen.getAllDisplays().find(item => String(item.id) === String(listedScreenDisplays.get(id)));
+      if (match) agentDisplayCache = match;
+    }
+    return started;
+  };
+  ipcMain.handle("screen:start", (event, id) => allowed(event) ? startScreen(id) : { ok: false, error: isAppSender(event) ? "consent-required" : "denied" });
   ipcMain.handle("screen:stop", event => (isAppSender(event) ? screenService.stop() : { ok: false, error: "denied" }));
   ipcMain.handle("screen:status", event => (isAppSender(event) ? screenService.status() : { ok: false, error: "denied" }));
   ipcMain.handle("screen:snapshot", event => allowed(event) ? screenService.snapshot() : { ok: false, error: isAppSender(event) ? "consent-required" : "denied" });

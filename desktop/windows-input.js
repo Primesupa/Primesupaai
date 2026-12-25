@@ -84,7 +84,7 @@ function validate(op) {
 
 function createInputService({ platform, helperPath, execFile, spawn, existsSync = fs.existsSync, systemRoot = process.env.SystemRoot || "" }) {
   const children = new Set();
-  let worker = null, nextId = 1, buffer = "";
+  let worker = null, nextId = 1, buffer = "", workerBroken = false;
   const pending = new Map();
   const executable = () => (systemRoot ? path.join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : "powershell.exe");
   const baseArgs = ["-STA", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"];
@@ -110,7 +110,7 @@ function createInputService({ platform, helperPath, execFile, spawn, existsSync 
         let data = null;
         try { data = JSON.parse(line); } catch { continue; }
         if (data.ready) { state.ready = true; continue; }
-        if (data.fatal) { failAll("input-failed"); continue; }
+        if (data.fatal) { workerBroken = true; failAll("worker-failed"); continue; }
         const entry = pending.get(data.id);
         if (!entry) continue;
         pending.delete(data.id);
@@ -119,7 +119,7 @@ function createInputService({ platform, helperPath, execFile, spawn, existsSync 
         entry.resolve(result && result.ok === true ? { ok: true } : { ok: false, error: result && typeof result.error === "string" ? result.error.slice(0, 40) : "input-failed" });
       }
     });
-    const gone = () => { if (worker === state) worker = null; failAll("input-failed"); };
+    const gone = () => { if (worker === state) worker = null; if (!state.ready) workerBroken = true; failAll("worker-failed"); };
     child.on("exit", gone);
     child.on("error", gone);
     return state;
@@ -148,15 +148,18 @@ function createInputService({ platform, helperPath, execFile, spawn, existsSync 
     const ops = prepare(rawOps);
     if (!ops) return { ok: false, error: "invalid-input" };
     const encoded = Buffer.from(JSON.stringify(ops), "utf8").toString("base64");
-    if (typeof spawn === "function") {
-      return new Promise(resolve => {
+    if (typeof spawn === "function" && !workerBroken) {
+      const viaWorker = await new Promise(resolve => {
         let state;
-        try { state = startWorker(); } catch { return resolve({ ok: false, error: "input-failed" }); }
+        try { state = startWorker(); } catch { workerBroken = true; return resolve({ ok: false, error: "worker-failed" }); }
         const id = nextId++;
-        const timer = setTimeout(() => { pending.delete(id); try { state.child.kill(); } catch { /* ignore */ } worker = null; resolve({ ok: false, error: "timeout" }); }, 30000);
+        // The first request also waits for the helper to compile; if it never answers, fall back to one process per action.
+        const limit = state.ready ? 20000 : 15000;
+        const timer = setTimeout(() => { pending.delete(id); workerBroken = true; try { state.child.kill(); } catch { /* ignore */ } worker = null; resolve({ ok: false, error: "worker-failed" }); }, limit);
         pending.set(id, { resolve, timer });
-        try { state.child.stdin.write(JSON.stringify({ id, ops: encoded }) + "\n"); } catch { pending.delete(id); clearTimeout(timer); resolve({ ok: false, error: "input-failed" }); }
+        try { state.child.stdin.write(JSON.stringify({ id, ops: encoded }) + "\n"); } catch { pending.delete(id); clearTimeout(timer); workerBroken = true; resolve({ ok: false, error: "worker-failed" }); }
       });
+      if (viaWorker.error !== "worker-failed") return viaWorker;
     }
     const args = [...baseArgs, helperPath, "-OpsJsonBase64", encoded];
     return new Promise(resolve => {

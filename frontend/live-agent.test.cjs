@@ -78,6 +78,6 @@ test("Control Mode automatically inspects after every native action without read
 
 test("tool calls run one at a time and a failing tool reports an error instead of ending the session",()=>{
  const live=read("live-agent.js");
- assert.match(live,/toolQueue\.then\(\(\)=>runTool\(name,args\|\|\{\}\)\)/);
+ assert.match(live,/toolQueue\.then\(\(\)=>Promise\.race\(\[runTool\(name,args\|\|\{\}\)/);
  assert.match(live,/run\.catch\(error=>\(\{ok:false/);
 });

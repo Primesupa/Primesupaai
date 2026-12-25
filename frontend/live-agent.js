@@ -80,7 +80,7 @@
     onError:message=>{bridge.agent.publishLiveMessage("Live vision: "+String(message).slice(0,300));void stop();},
     onToolCall:(name,args)=>{
      // One tool at a time, in the order the model asked for them, so two requests never fight over the mouse.
-     const run=toolQueue.then(()=>runTool(name,args||{}));
+     const run=toolQueue.then(()=>Promise.race([runTool(name,args||{}),new Promise(resolve=>setTimeout(()=>resolve({ok:false,error:"timed-out"}),30000))]));
      toolQueue=run.catch(()=>{});
      return run.catch(error=>({ok:false,error:error instanceof Error?error.message.slice(0,120):"tool-failed"}));
     }

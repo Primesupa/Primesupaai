@@ -70,3 +70,14 @@ test("the helper script keeps one PowerShell process alive instead of starting o
   assert.match(script, /ScanKey/);
   assert.doesNotMatch(script, /\$home\b/i);
 });
+
+test("if the persistent helper never answers, actions fall back to one process per action", async () => {
+  const { EventEmitter } = require("node:events");
+  const spawnBroken = () => { const child = new EventEmitter(); child.stdout = new EventEmitter(); child.stdout.setEncoding = () => {}; child.stdin = { write() {} }; child.kill = () => { child.killed = true; setImmediate(() => child.emit("exit")); }; setImmediate(() => child.emit("exit")); return child; };
+  let oneShot = 0;
+  const exec = (file, args, options, cb) => { oneShot++; cb(null, '{"ok":true}'); return { kill() {} }; };
+  const win = createInputService({ platform: "win32", helperPath: "C:\\h.ps1", execFile: exec, spawn: spawnBroken, existsSync: () => true, systemRoot: "C:\\Windows" });
+  assert.equal((await win.run([{ t: "wait", ms: 1 }])).ok, true);
+  assert.equal((await win.run([{ t: "wait", ms: 1 }])).ok, true);
+  assert.equal(oneShot, 2);
+});

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.4 — 2026-12-25
+
+- Desktop agent: opening apps and websites is much faster because it no longer takes a screenshot of every window to find the new one.
+- Desktop agent: if the fast input helper does not respond, it automatically falls back to the slower one-action-at-a-time helper instead of failing and retrying forever.
+- Desktop agent: a stuck action can no longer block the actions after it (30 second limit), and errors always show in the recent-actions list.
+
 ## 1.12.3 — 2026-12-25
 
 - Desktop agent: it finishes the whole request (for example type a search, press Enter and read the results) instead of waiting for you to say "keep going".
