@@ -1,16 +1,18 @@
-## Primesupa now acts for you
-Primesupa now really clicks, scrolls, types and draws on your screen, and the rectangle toolbar is replaced by the orb.
+## Faster, more accurate, and it finishes the job
+Primesupa now completes whole requests, draws real shapes, types without dropping letters and manages files on your desktop.
 
 ### New
-- **Real mouse and keyboard** — Primesupa clicks, drags (for example to draw in Paint), scrolls with the wheel, types and uses shortcuts, so it works in your browser, YouTube, Discord and more.
-- **Close and switch apps** — Ask it to close Paint or bring Discord to the front.
-- **Particle orb** — The Primesupa orb stays in the same spot at the top of your screen. Click it for a slim input box.
+- **Draw shapes** — Ask for a circle, star or heart in Paint and it holds the mouse and traces the whole outline.
+- **Desktop files** — Create a note, rename a file, or open one from your Desktop, Documents or Downloads. It never deletes anything.
+- **Hold keys** — Games work: it can hold W to move forward for as long as needed.
 
 ### Improved
-- **No more confirmation pop-ups** — Your request is the permission. Only deleting, paying and uninstalling ask first, and it reads you a message before sending it.
-- **Smoother cursor** — The real pointer glides to each target, and your own mouse movement still pauses it.
+- **Finishes the task** — "Search for it on YouTube" now types, presses Enter and reads the results without waiting for you.
+- **Much faster** — Scrolling, clicking and typing start instantly, and the Primesupa cursor glides quicker.
+- **Your pointer stays yours** — After each click or scroll your own pointer returns to where it was.
+- **Accurate typing** — Longer text is pasted in one go, so no letters go missing.
+- **Knows who made it** — It can tell you about Primesupa and the Fleurbyte team.
 
 ### Fixed
-- The Mute button now mutes and unmutes the microphone.
-- Scrolling web pages no longer fails with "scroll control not found".
-- Pressing Enter no longer gets blocked.
+- Creating a note no longer crashes or times out.
+- Giving two instructions at once no longer makes the agent stop.

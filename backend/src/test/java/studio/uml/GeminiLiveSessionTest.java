@@ -79,8 +79,9 @@ class GeminiLiveSessionTest {
             assertFalse(control.path("tools").get(6).path("parameters").path("properties").path("appName").has("enum"));
             assertEquals("open_website", control.path("tools").get(16).path("name").asText());
             assertEquals("list_windows", control.path("tools").get(17).path("name").asText());
-            String[] inputTools = {"mouse_click", "mouse_drag", "mouse_scroll", "type_text", "press_keys", "close_application", "focus_window"};
+            String[] inputTools = {"mouse_click", "mouse_drag", "mouse_scroll", "type_text", "press_keys", "close_application", "draw_shape", "hold_key", "desktop_files", "focus_window"};
             for (int i = 0; i < inputTools.length; i++) assertEquals(inputTools[i], control.path("tools").get(18 + i).path("name").asText());
+            assertTrue(control.path("tools").get(21).path("parameters").path("properties").has("submit"));
             assertEquals("ARRAY", control.path("tools").get(19).path("parameters").path("properties").path("points").path("type").asText());
             assertEquals("STRING", control.path("tools").get(3).path("parameters").path("properties").path("window").path("type").asText());
             assertEquals("toggle_control", control.path("tools").get(7).path("name").asText());

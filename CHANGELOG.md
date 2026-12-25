@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.12.3 — 2026-12-25
+
+- Desktop agent: it finishes the whole request (for example type a search, press Enter and read the results) instead of waiting for you to say "keep going".
+- Desktop agent: shapes are drawn properly. A new draw-shape action holds the mouse and traces circles, squares, stars and more.
+- Desktop agent: long text is pasted instead of typed key by key, so letters are no longer dropped.
+- Desktop agent: actions are much faster because one helper stays running, and your own pointer returns to where it was after a click or scroll.
+- Desktop agent: it can create, rename, open and list files on the Desktop, Documents and Downloads folders, and notes no longer time out waiting for a confirmation.
+- Desktop agent: it can hold keys down for games, and it runs one action at a time so two requests cannot crash each other.
+- Desktop agent: it now knows who built it and answers questions about Primesupa and the Fleurbyte team.
+
 ## 1.12.2 — 2026-12-25
 
 - Fix the live desktop agent tool list so the new click, type and scroll tools build and deploy.

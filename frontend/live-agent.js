@@ -73,11 +73,19 @@
     }catch{return{...result,postActionInspection:{available:false,error:"accessibility-unavailable"}};}
    };
    const executeControl=async action=>inspectAfterAction(await bridge.agent.control.execute(action),action.window);
+   let toolQueue=Promise.resolve();
    client=new win.PrimesupaLiveBundle.LiveVisionClient({
     onMessage:text=>bridge.agent.publishLiveMessage(text),
     onStatus:status=>{bridge.agent.setLiveState(status==="connected");if(status==="ended"||status==="offline")void stop();},
     onError:message=>{bridge.agent.publishLiveMessage("Live vision: "+String(message).slice(0,300));void stop();},
-    onToolCall:async(name,args)=>{
+    onToolCall:(name,args)=>{
+     // One tool at a time, in the order the model asked for them, so two requests never fight over the mouse.
+     const run=toolQueue.then(()=>runTool(name,args||{}));
+     toolQueue=run.catch(()=>{});
+     return run.catch(error=>({ok:false,error:error instanceof Error?error.message.slice(0,120):"tool-failed"}));
+    }
+   });
+   const runTool=async(name,args)=>{
      if(name==="draw_guide_annotations")return bridge.agent.overlay.show({...args,displayId:options.source&&options.source.displayId});
      if(name==="clear_guide_annotations")return bridge.agent.overlay.clear();
      if(options.mode==="control"){
@@ -90,7 +98,10 @@
       if(name==="mouse_click")return bridge.agent.input({kind:"click",x:args.x,y:args.y,button:args.button,double:args.double===true});
       if(name==="mouse_drag")return bridge.agent.input({kind:"drag",points:args.points});
       if(name==="mouse_scroll")return bridge.agent.input({kind:"scroll",x:args.x,y:args.y,direction:args.direction,amount:args.amount});
-      if(name==="type_text")return bridge.agent.input({kind:"type",text:String(args.text||"")});
+      if(name==="type_text")return bridge.agent.input({kind:"type",text:String(args.text||""),submit:args.submit===true});
+      if(name==="draw_shape")return bridge.agent.input({kind:"shape",shape:String(args.shape||""),x:args.x,y:args.y,width:args.width,height:args.height});
+      if(name==="hold_key")return bridge.agent.input({kind:"hold",keys:String(args.key||""),amount:args.milliseconds});
+      if(name==="desktop_files")return bridge.agent.files({action:String(args.action||""),folder:String(args.folder||"desktop"),name:String(args.name||""),newName:String(args.newName||""),content:typeof args.content==="string"?args.content:undefined,open:args.open===true});
       if(name==="press_keys")return bridge.agent.input({kind:"keys",keys:String(args.keys||"")});
       if(name==="close_application")return bridge.agent.input({kind:"close",window:String(args.window||"")});
       if(name==="focus_window")return bridge.agent.input({kind:"focus",window:String(args.window||"")});
@@ -106,8 +117,7 @@
       if(name==="workspace_write")return bridge.workspace.write(args.path,args.content);
      }
      return{ok:false,error:"Tool unavailable in this mode."};
-    }
-   });
+   };
    session.client=client;
    await client.connect({interactionId:token.interactionId,authToken:token.authToken,canvas,audioElement:audio,audioStream:micStream});
    ensureActive();

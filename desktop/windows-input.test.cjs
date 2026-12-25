@@ -1,9 +1,9 @@
 "use strict";
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
-const { createInputService, validate, parseKeys } = require("./windows-input");
+const { createInputService, validate, parseKeys, shapePoints, densify } = require("./windows-input");
 
 test("input validation accepts only well-formed mouse, keyboard and window operations", () => {
-  assert.deepEqual(validate({ t: "click", x: 10.4, y: 20, button: "right", count: 2 }), { t: "click", x: 10, y: 20, button: "right", count: 2 });
+  assert.deepEqual(validate({ t: "click", x: 10.4, y: 20, button: "right", count: 2 }), { t: "click", x: 10, y: 20, button: "right", count: 2, restore: false });
   assert.equal(validate({ t: "click", x: "1", y: 2 }), null);
   assert.equal(validate({ t: "drag", points: [{ x: 1, y: 1 }] }), null);
   assert.equal(validate({ t: "drag", points: Array.from({ length: 81 }, () => ({ x: 1, y: 1 })) }), null);
@@ -42,4 +42,31 @@ test("the helper script is fixed, blocks password fields and uses no dynamic eva
   assert.match(script, /IsPassword/);
   assert.match(script, /SetProcessDPIAware/);
   assert.doesNotMatch(script, /Invoke-Expression|\biex\b|Start-Process/i);
+});
+
+test("shapes are drawn as dense closed outlines, long text is pasted, and keys can be held", async () => {
+  const circle = shapePoints("circle", 500, 500, 200, 200);
+  assert.ok(circle.length >= 60 && circle.length <= 80);
+  assert.deepEqual(circle[0], circle[circle.length - 1]);
+  assert.ok(circle.every(point => point.x >= 0 && point.x <= 1000 && point.y >= 0 && point.y <= 1000));
+  assert.equal(shapePoints("blob", 1, 1, 1, 1), null);
+  assert.ok(shapePoints("star", 500, 500, 200, 200).length > 20);
+  assert.ok(densify([{ x: 0, y: 0 }, { x: 400, y: 0 }]).length > 4);
+  assert.equal(validate({ t: "hold", key: "w", ms: 99999 }).ms, 5000);
+  assert.equal(validate({ t: "hold", key: "ctrl+w", ms: 100 }), null);
+  const sent = [];
+  const exec = (file, args, options, cb) => { sent.push(args[args.indexOf("-OpsJsonBase64") + 1]); cb(null, '{"ok":true}'); return { kill() {} }; };
+  const win = createInputService({ platform: "win32", helperPath: "C:\\h.ps1", execFile: exec, existsSync: () => true, systemRoot: "C:\\Windows" });
+  await win.run([{ t: "type", text: "print('hello world')" }]);
+  await win.run([{ t: "type", text: "ab" }]);
+  assert.equal(JSON.parse(Buffer.from(sent[0], "base64").toString())[0].t, "paste");
+  assert.equal(JSON.parse(Buffer.from(sent[1], "base64").toString())[0].t, "type");
+});
+
+test("the helper script keeps one PowerShell process alive instead of starting one per action", () => {
+  const script = fs.readFileSync(path.join(__dirname, "windows-input.ps1"), "utf8");
+  assert.match(script, /\[switch\]\$Server/);
+  assert.match(script, /ReadLine\(\)/);
+  assert.match(script, /ScanKey/);
+  assert.doesNotMatch(script, /\$home\b/i);
 });

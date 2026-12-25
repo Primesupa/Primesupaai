@@ -6,6 +6,7 @@ const path = require("node:path");
 
 const MODIFIERS = { ctrl: 0x11, control: 0x11, alt: 0x12, shift: 0x10 };
 const NAMED_KEYS = {
+  shift: 0x10, ctrl: 0x11,
   enter: 0x0d, return: 0x0d, tab: 0x09, esc: 0x1b, escape: 0x1b, backspace: 0x08, delete: 0x2e, del: 0x2e, space: 0x20,
   up: 0x26, down: 0x28, left: 0x25, right: 0x27, home: 0x24, end: 0x23, pageup: 0x21, pagedown: 0x22,
   plus: 0xbb, minus: 0xbd, equals: 0xbb, f4: 0x73
@@ -37,7 +38,7 @@ function validate(op) {
     case "click": {
       const x = num(op.x), y = num(op.y);
       if (x === null || y === null) return null;
-      return { t: "click", x, y, button: BUTTONS.has(op.button) ? op.button : "left", count: op.count === 2 ? 2 : 1 };
+      return { t: "click", x, y, button: BUTTONS.has(op.button) ? op.button : "left", count: op.count === 2 ? 2 : 1, restore: op.restore === true };
     }
     case "drag": {
       if (!Array.isArray(op.points) || op.points.length < 2 || op.points.length > 80) return null;
@@ -52,7 +53,7 @@ function validate(op) {
     case "scroll": {
       const x = num(op.x), y = num(op.y);
       if (x === null || y === null || !DIRECTIONS.has(op.direction)) return null;
-      return { t: "scroll", x, y, direction: op.direction, amount: Math.max(1, Math.min(15, num(op.amount) || 3)) };
+      return { t: "scroll", x, y, direction: op.direction, amount: Math.max(1, Math.min(15, num(op.amount) || 3)), restore: op.restore === true };
     }
     case "type": {
       if (typeof op.text !== "string" || !op.text || op.text.length > 1000) return null;
@@ -61,6 +62,17 @@ function validate(op) {
       return { t: "type", text: op.text };
     }
     case "keys": return parseKeys(op.keys);
+    case "paste": {
+      if (typeof op.text !== "string" || !op.text || op.text.length > 1000) return null;
+      if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(op.text)) return null;
+      return { t: "paste", text: op.text };
+    }
+    case "hold": {
+      const parsed = parseKeys(op.key);
+      const ms = num(op.ms);
+      if (!parsed || parsed.mods.length || ms === null) return null;
+      return { t: "hold", vk: parsed.vk, ms: Math.max(50, Math.min(5000, ms)) };
+    }
     case "close": case "focus": {
       const handle = num(op.handle);
       return handle !== null && handle > 0 && handle <= 2147483647 ? { t: op.t, handle } : null;
@@ -70,26 +82,83 @@ function validate(op) {
   }
 }
 
-function createInputService({ platform, helperPath, execFile, existsSync = fs.existsSync, systemRoot = process.env.SystemRoot || "" }) {
+function createInputService({ platform, helperPath, execFile, spawn, existsSync = fs.existsSync, systemRoot = process.env.SystemRoot || "" }) {
   const children = new Set();
+  let worker = null, nextId = 1, buffer = "";
+  const pending = new Map();
+  const executable = () => (systemRoot ? path.join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : "powershell.exe");
+  const baseArgs = ["-STA", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"];
+
+  function failAll(error) {
+    for (const [, entry] of pending) { clearTimeout(entry.timer); entry.resolve({ ok: false, error }); }
+    pending.clear();
+  }
+  function startWorker() {
+    if (worker && !worker.child.killed) return worker;
+    const child = spawn(executable(), [...baseArgs, helperPath, "-Server"], { windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
+    const state = { child, ready: false };
+    worker = state;
+    buffer = "";
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", chunk => {
+      buffer += chunk;
+      let index;
+      while ((index = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, index).replace(/^\uFEFF/, "").trim();
+        buffer = buffer.slice(index + 1);
+        if (!line) continue;
+        let data = null;
+        try { data = JSON.parse(line); } catch { continue; }
+        if (data.ready) { state.ready = true; continue; }
+        if (data.fatal) { failAll("input-failed"); continue; }
+        const entry = pending.get(data.id);
+        if (!entry) continue;
+        pending.delete(data.id);
+        clearTimeout(entry.timer);
+        const result = data.result;
+        entry.resolve(result && result.ok === true ? { ok: true } : { ok: false, error: result && typeof result.error === "string" ? result.error.slice(0, 40) : "input-failed" });
+      }
+    });
+    const gone = () => { if (worker === state) worker = null; failAll("input-failed"); };
+    child.on("exit", gone);
+    child.on("error", gone);
+    return state;
+  }
   function stop() {
     for (const child of children) { try { child.kill(); } catch { /* already gone */ } }
     children.clear();
+    if (worker) { try { worker.child.kill(); } catch { /* already gone */ } worker = null; }
+    failAll("cancelled");
     return { ok: true };
+  }
+  function prepare(rawOps) {
+    const ops = [];
+    for (const raw of Array.isArray(rawOps) ? rawOps : []) {
+      // Short text is typed key by key; longer text is pasted, which cannot drop letters.
+      const source = raw && raw.t === "type" && typeof raw.text === "string" && (raw.text.length > 6 || /\n/.test(raw.text)) ? { ...raw, t: "paste" } : raw;
+      const checked = validate(source);
+      if (!checked) return null;
+      ops.push(checked);
+    }
+    return ops.length && ops.length <= 8 ? ops : null;
   }
   async function run(rawOps) {
     if (platform !== "win32") return { ok: false, error: "unsupported-platform" };
     if (!helperPath || !existsSync(helperPath)) return { ok: false, error: "native-helper-unavailable" };
-    const ops = [];
-    for (const raw of Array.isArray(rawOps) ? rawOps : []) {
-      const checked = validate(raw);
-      if (!checked) return { ok: false, error: "invalid-input" };
-      ops.push(checked);
-    }
-    if (!ops.length || ops.length > 8) return { ok: false, error: "invalid-input" };
-    const executable = systemRoot ? path.join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : "powershell.exe";
+    const ops = prepare(rawOps);
+    if (!ops) return { ok: false, error: "invalid-input" };
     const encoded = Buffer.from(JSON.stringify(ops), "utf8").toString("base64");
-    const args = ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", helperPath, "-OpsJsonBase64", encoded];
+    if (typeof spawn === "function") {
+      return new Promise(resolve => {
+        let state;
+        try { state = startWorker(); } catch { return resolve({ ok: false, error: "input-failed" }); }
+        const id = nextId++;
+        const timer = setTimeout(() => { pending.delete(id); try { state.child.kill(); } catch { /* ignore */ } worker = null; resolve({ ok: false, error: "timeout" }); }, 30000);
+        pending.set(id, { resolve, timer });
+        try { state.child.stdin.write(JSON.stringify({ id, ops: encoded }) + "\n"); } catch { pending.delete(id); clearTimeout(timer); resolve({ ok: false, error: "input-failed" }); }
+      });
+    }
+    const args = [...baseArgs, helperPath, "-OpsJsonBase64", encoded];
     return new Promise(resolve => {
       let child = null, settled = false;
       const done = (error, stdout) => {
@@ -103,7 +172,7 @@ function createInputService({ platform, helperPath, execFile, existsSync = fs.ex
         } catch { resolve({ ok: false, error: "input-failed" }); }
       };
       try {
-        child = execFile(executable, args, { windowsHide: true, timeout: 20000, maxBuffer: 16 * 1024, encoding: "utf8" }, done);
+        child = execFile(executable(), args, { windowsHide: true, timeout: 20000, maxBuffer: 16 * 1024, encoding: "utf8" }, done);
         if (child && !settled) children.add(child);
       } catch (error) { done(error, ""); }
     });
@@ -111,4 +180,55 @@ function createInputService({ platform, helperPath, execFile, existsSync = fs.ex
   return Object.freeze({ run, stop });
 }
 
-module.exports = { createInputService, validate, parseKeys };
+// Evenly spaced outline of a shape on the 0..1000 screen grid, so a drag draws the real shape.
+function shapePoints(shape, cx, cy, w, h) {
+  const clamp = value => Math.max(0, Math.min(1000, value));
+  const rx = Math.max(10, Math.min(500, Number(w) || 120)) / 2, ry = Math.max(10, Math.min(500, Number(h) || Number(w) || 120)) / 2;
+  const x0 = Number.isFinite(Number(cx)) ? Number(cx) : 500, y0 = Number.isFinite(Number(cy)) ? Number(cy) : 500;
+  const out = [];
+  const poly = (corners, closed = true) => {
+    const list = closed ? [...corners, corners[0]] : corners;
+    for (let i = 0; i < list.length - 1; i++) {
+      for (let step = 0; step < 8; step++) out.push({ x: list[i].x + (list[i + 1].x - list[i].x) * step / 8, y: list[i].y + (list[i + 1].y - list[i].y) * step / 8 });
+    }
+    out.push(list[list.length - 1]);
+  };
+  switch (shape) {
+    case "circle": case "ellipse": case "oval":
+      for (let i = 0; i <= 72; i++) { const a = -Math.PI / 2 + (i / 72) * Math.PI * 2; out.push({ x: x0 + Math.cos(a) * rx, y: y0 + Math.sin(a) * ry }); }
+      break;
+    case "square": case "rectangle":
+      poly([{ x: x0 - rx, y: y0 - ry }, { x: x0 + rx, y: y0 - ry }, { x: x0 + rx, y: y0 + ry }, { x: x0 - rx, y: y0 + ry }]);
+      break;
+    case "triangle": poly([{ x: x0, y: y0 - ry }, { x: x0 + rx, y: y0 + ry }, { x: x0 - rx, y: y0 + ry }]); break;
+    case "diamond": poly([{ x: x0, y: y0 - ry }, { x: x0 + rx, y: y0 }, { x: x0, y: y0 + ry }, { x: x0 - rx, y: y0 }]); break;
+    case "star": {
+      const corners = [];
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 === 0 ? 1 : 0.42; corners.push({ x: x0 + Math.cos(a) * rx * r, y: y0 + Math.sin(a) * ry * r }); }
+      poly(corners);
+      break;
+    }
+    case "heart":
+      for (let i = 0; i <= 80; i++) { const t = (i / 80) * Math.PI * 2; out.push({ x: x0 + (16 * Math.sin(t) ** 3) / 16 * rx, y: y0 - ((13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16) * ry }); }
+      break;
+    case "line": poly([{ x: x0 - rx, y: y0 }, { x: x0 + rx, y: y0 }], false); break;
+    default: return null;
+  }
+  return out.map(point => ({ x: Math.round(clamp(point.x)), y: Math.round(clamp(point.y)) })).slice(0, 80);
+}
+
+// Fill in extra points on long straight segments so a hand-drawn path stays smooth.
+function densify(points) {
+  const out = [];
+  for (let i = 0; i < points.length; i++) {
+    out.push(points[i]);
+    const next = points[i + 1];
+    if (!next) break;
+    const distance = Math.hypot(next.x - points[i].x, next.y - points[i].y);
+    const extra = Math.min(6, Math.floor(distance / 40));
+    for (let step = 1; step <= extra; step++) out.push({ x: points[i].x + (next.x - points[i].x) * step / (extra + 1), y: points[i].y + (next.y - points[i].y) * step / (extra + 1) });
+  }
+  return out.slice(0, 80);
+}
+
+module.exports = { createInputService, validate, parseKeys, shapePoints, densify };

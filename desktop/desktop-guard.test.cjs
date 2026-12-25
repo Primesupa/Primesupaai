@@ -275,3 +275,14 @@ test("real mouse and keyboard input is gated by the live Control session and shi
   assert.ok(pkg.build.files.includes("agent-bar-orb.js"));
   assert.ok(pkg.build.extraResources.some(item => item.from === "windows-input.ps1" && item.to === "windows-input.ps1"));
 });
+
+test("desktop files are limited to three folders, never overwrite or delete, and the workspace needs no approval prompt", () => {
+  const main = read("main.js");
+  assert.match(main, /const FILE_FOLDERS = \{ desktop: "desktop", documents: "documents", downloads: "downloads" \}/);
+  assert.match(main, /flag: "wx"/);
+  assert.match(main, /BLOCKED_EXTENSIONS/);
+  assert.doesNotMatch(main.slice(main.indexOf("async function agentFiles"), main.indexOf("// The screen picture")), /unlink|rm\(|rmdir/);
+  assert.match(main, /ipcMain\.handle\("agent:files"[\s\S]{0,300}agentMode !== "control"/);
+  const write = main.slice(main.indexOf('"agent:workspace:agent-write"'), main.indexOf('"agent:workspace:agent-write"') + 900);
+  assert.doesNotMatch(write, /confirmation/);
+});

@@ -65,9 +65,17 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
         kind: String(p.kind || "").slice(0, 12), x: num(p.x), y: num(p.y), button: String(p.button || "left").slice(0, 8), double: p.double === true,
         direction: String(p.direction || "").slice(0, 6), amount: num(p.amount), text: typeof p.text === "string" ? p.text.slice(0, 1000) : undefined,
         keys: String(p.keys || "").slice(0, 40), window: String(p.window || "").slice(0, 120),
+        shape: String(p.shape || "").slice(0, 16), width: num(p.width), height: num(p.height), submit: p.submit === true,
         points: Array.isArray(p.points) ? p.points.slice(0, 80).map(point => ({ x: num(point && point.x), y: num(point && point.y) })) : undefined
       };
       return ipcRenderer.invoke("agent:input", clean);
+    },
+    files(payload) {
+      const p = payload && typeof payload === "object" ? payload : {};
+      return ipcRenderer.invoke("agent:files", {
+        action: String(p.action || "").slice(0, 10), folder: String(p.folder || "desktop").slice(0, 10), name: String(p.name || "").slice(0, 120),
+        newName: String(p.newName || "").slice(0, 120), content: typeof p.content === "string" ? p.content.slice(0, 262144) : undefined, open: p.open === true
+      });
     },
     openWebsite(url) { return ipcRenderer.invoke("agent:open-website", String(url || "").slice(0, 500)); },
     setMicState(available, enabled) { ipcRenderer.send("agent:mic-state", { available: Boolean(available), enabled: Boolean(enabled) }); },

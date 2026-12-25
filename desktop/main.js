@@ -8,14 +8,14 @@ const path = require("node:path");
 const { fileURLToPath } = require("node:url");
 const { Readable, Transform } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
-const { execFile } = require("node:child_process");
+const { execFile, spawn } = require("node:child_process");
 const policy = require("./url-policy");
 const { createScreenService } = require("./screen-capture");
 const { createLocalWorkspace } = require("./local-workspace");
 const { createAgentPermissionService } = require("./agent-permissions");
 const { createAgentOverlay } = require("./agent-overlay");
 const { createWindowsUiaService } = require("./windows-uia");
-const { createInputService } = require("./windows-input");
+const { createInputService, shapePoints, densify } = require("./windows-input");
 const { createAppLauncher } = require("./app-launcher");
 // A hidden window that is "occluded" by the OS stops painting, which would freeze the live screen stream. Keep it painting.
 app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
@@ -264,9 +264,62 @@ async function moveAgentCursor(target, action, click) {
   let display = null;
   try { display = screen.getDisplayNearestPoint(dip); } catch { display = null; }
   agentOverlay.cursor({ x: dip.x, y: dip.y, displayId: display && display.id, click, label: click ? "" : String(action.targetName || "").slice(0, 30) });
-  if (!click) await new Promise(resolve => setTimeout(resolve, 650));
+  if (!click) await new Promise(resolve => setTimeout(resolve, 260));
 }
 
+
+const FILE_FOLDERS = { desktop: "desktop", documents: "documents", downloads: "downloads" };
+const FILE_NAME = /^[^\\/:*?"<>|\u0000-\u001f]{1,100}$/;
+const BLOCKED_EXTENSIONS = new Set([".exe", ".bat", ".cmd", ".com", ".msi", ".ps1", ".vbs", ".scr", ".lnk", ".dll", ".jar", ".reg", ".js", ".mjs", ".hta", ".wsf", ".appref-ms", ".url"]);
+const TEXT_EXTENSIONS = new Set([".txt", ".md", ".json", ".csv", ".html", ".css", ".py", ".log", ".xml", ".yml", ".yaml", ".sql", ".java", ".c", ".cpp", ".ts"]);
+function safeFileName(name, fallbackExtension) {
+  const value = String(name || "").trim();
+  if (!FILE_NAME.test(value) || value.startsWith(".") || /[. ]$/.test(value) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(value)) return null;
+  const extension = path.extname(value).toLowerCase();
+  if (BLOCKED_EXTENSIONS.has(extension)) return null;
+  return extension || !fallbackExtension ? value : value + fallbackExtension;
+}
+async function agentFiles(input) {
+  const folderKey = FILE_FOLDERS[String(input.folder || "desktop")];
+  if (!folderKey) return { ok: false, error: "invalid-folder" };
+  const folder = app.getPath(folderKey);
+  const inside = name => path.join(folder, name);
+  const action = String(input.action || "");
+  try {
+    if (action === "list") {
+      const entries = await fs.promises.readdir(folder, { withFileTypes: true });
+      return { ok: true, folder: folderKey, items: entries.filter(entry => !entry.name.startsWith(".") && entry.name.toLowerCase() !== "desktop.ini").slice(0, 80).map(entry => ({ name: entry.name, type: entry.isDirectory() ? "folder" : "file" })) };
+    }
+    if (action === "create") {
+      const name = safeFileName(input.name, ".txt");
+      const content = typeof input.content === "string" ? input.content : "";
+      if (!name || !TEXT_EXTENSIONS.has(path.extname(name).toLowerCase()) || Buffer.byteLength(content, "utf8") > 262144) return { ok: false, error: "invalid-file" };
+      const base = path.basename(name, path.extname(name)), extension = path.extname(name);
+      for (let attempt = 0; attempt < 50; attempt++) {
+        const candidate = attempt === 0 ? name : base + " (" + (attempt + 1) + ")" + extension;
+        try { await fs.promises.writeFile(inside(candidate), content, { encoding: "utf8", flag: "wx" }); if (input.open === true) await shell.openPath(inside(candidate)); return { ok: true, name: candidate, folder: folderKey }; }
+        catch (error) { if (!error || error.code !== "EEXIST") throw error; }
+      }
+      return { ok: false, error: "name-taken" };
+    }
+    if (action === "rename") {
+      const from = safeFileName(input.name), stat0 = from ? await fs.promises.lstat(inside(from)).catch(() => null) : null;
+      if (!from || !stat0 || !stat0.isFile() || stat0.isSymbolicLink()) return { ok: false, error: "file-not-found" };
+      let to = safeFileName(input.newName, path.extname(from));
+      if (!to) return { ok: false, error: "invalid-file" };
+      if (await fs.promises.lstat(inside(to)).then(() => true, () => false)) return { ok: false, error: "name-taken" };
+      await fs.promises.rename(inside(from), inside(to));
+      return { ok: true, name: to, folder: folderKey };
+    }
+    if (action === "open") {
+      const name = safeFileName(input.name), stat = name ? await fs.promises.lstat(inside(name)).catch(() => null) : null;
+      if (!name || !stat || stat.isSymbolicLink() || (!stat.isFile() && !stat.isDirectory())) return { ok: false, error: "file-not-found" };
+      const failure = await shell.openPath(inside(name));
+      return failure ? { ok: false, error: "open-failed" } : { ok: true, name };
+    }
+  } catch { return { ok: false, error: "file-operation-failed" }; }
+  return { ok: false, error: "invalid-input" };
+}
 
 // The screen picture the assistant sees maps to the whole captured display on a 0..1000 grid.
 async function agentCaptureDisplay() {
@@ -292,7 +345,7 @@ function mapAgentPoint(display, nx, ny) {
 function configureScreenShare() {
   screenService = createScreenService({ desktopCapturer, systemPreferences, platform: process.platform });
   perceptionService = createWindowsUiaService({ platform: process.platform, helperPath: windowsUiaHelperPath(), execFile });
-  inputService = createInputService({ platform: process.platform, helperPath: windowsInputHelperPath(), execFile });
+  inputService = createInputService({ platform: process.platform, helperPath: windowsInputHelperPath(), execFile, spawn });
   agentLauncher = createAppLauncher({ platform: process.platform, execFile });
   ipcMain.handle("agent:perception:status", event => {
     if (!isAppSender(event)) return { ok: false, error: "denied" };
@@ -358,6 +411,15 @@ function configureScreenShare() {
     publishControlResult(checked.action, result);
     return result;
   });
+  ipcMain.handle("agent:files", async (event, input) => {
+    if (!isAppSender(event) || !agentActive || agentMode !== "control" || !agentLiveConnected) return { ok: false, error: "control-session-required" };
+    const permissions = agentPermissions.status().permissions;
+    if (!permissions.controlMode.ready) return { ok: false, error: "permission-required" };
+    if (!input || typeof input !== "object") return { ok: false, error: "invalid-input" };
+    const result = await agentFiles(input);
+    publishControlResult({ type: String(input.action || "file").slice(0, 12), targetName: String(input.name || input.folder || "files").slice(0, 60) }, result);
+    return result;
+  });
   ipcMain.handle("agent:input", async (event, input) => {
     if (!isAppSender(event) || !agentActive || agentMode !== "control" || !agentLiveConnected || !inputService) return { ok: false, error: "control-session-required" };
     const permissions = agentPermissions.status().permissions;
@@ -369,22 +431,33 @@ function configureScreenShare() {
     if (Date.now() < userActiveUntil) return { ok: false, error: "user-is-using-the-computer" };
     const kind = String(input.kind || "");
     let ops = null, label = kind, glide = null, endGlide = null, display = null;
-    if (["click", "drag", "scroll"].includes(kind)) display = await agentCaptureDisplay();
+    if (["click", "drag", "scroll", "shape"].includes(kind)) display = await agentCaptureDisplay();
     if (kind === "click") {
       const p = mapAgentPoint(display, input.x, input.y);
-      ops = [{ t: "click", x: p.physical.x, y: p.physical.y, button: input.button, count: input.double === true ? 2 : 1 }];
+      ops = [{ t: "click", x: p.physical.x, y: p.physical.y, button: input.button, count: input.double === true ? 2 : 1, restore: true }];
       glide = p.dip;
     } else if (kind === "drag") {
       if (!Array.isArray(input.points)) return { ok: false, error: "invalid-input" };
-      const mapped = input.points.slice(0, 80).map(point => mapAgentPoint(display, point && point.x, point && point.y));
+      const clean = input.points.slice(0, 80).filter(point => point && Number.isFinite(point.x) && Number.isFinite(point.y));
+      if (clean.length < 2) return { ok: false, error: "invalid-input" };
+      const mapped = densify(clean).map(point => mapAgentPoint(display, point.x, point.y));
       ops = [{ t: "drag", points: mapped.map(item => item.physical) }];
       glide = mapped[0] && mapped[0].dip; endGlide = mapped.length ? mapped[mapped.length - 1].dip : null;
+    } else if (kind === "shape") {
+      const outline = shapePoints(String(input.shape || ""), input.x, input.y, input.width, input.height);
+      if (!outline) return { ok: false, error: "unknown-shape" };
+      const mapped = outline.map(point => mapAgentPoint(display, point.x, point.y));
+      ops = [{ t: "drag", points: mapped.map(item => item.physical) }];
+      glide = mapped[0].dip; endGlide = mapped[mapped.length - 1].dip; label = String(input.shape).slice(0, 20);
+    } else if (kind === "hold") {
+      ops = [{ t: "hold", key: input.keys, ms: input.amount }]; label = "hold " + String(input.keys || "").slice(0, 12);
     } else if (kind === "scroll") {
       const p = mapAgentPoint(display, input.x === undefined ? 500 : input.x, input.y === undefined ? 500 : input.y);
-      ops = [{ t: "scroll", x: p.physical.x, y: p.physical.y, direction: input.direction, amount: input.amount }];
+      ops = [{ t: "scroll", x: p.physical.x, y: p.physical.y, direction: input.direction, amount: input.amount, restore: true }];
       glide = p.dip;
     } else if (kind === "type") {
       ops = [{ t: "type", text: input.text }]; label = "type text";
+      if (input.submit === true) ops.push({ t: "keys", keys: "enter" });
     } else if (kind === "keys") {
       ops = [{ t: "keys", keys: input.keys }]; label = String(input.keys || "keys").slice(0, 30);
     } else if (kind === "close" || kind === "focus") {
@@ -413,7 +486,7 @@ function configureScreenShare() {
     agentInputUntil = Date.now() + 700;
     lastControlCursor = null;
     publishControlResult({ type: kind, targetName: label }, result);
-    return result.ok ? { ok: true, note: "Done. Check the next frame to confirm the result." } : result;
+    return result.ok ? { ok: true, note: "Done. Check the next frame, then carry straight on with the next step of the user's request without asking." } : result;
   });
   ipcMain.handle("agent:windows:list", async event => (isAppSender(event) && agentActive ? { ok: true, windows: await agentWindowTitles() } : { ok: false, error: "denied" }));
   ipcMain.handle("agent:launch", async (event, name) => {
@@ -501,15 +574,6 @@ function configureAgentBar() {
   ipcMain.handle("agent:workspace:agent-write", async (event, relativePath, content) => {
     if (!agentWorkspaceAllowed(event)) return { ok: false, error: "permission-required" };
     if (typeof relativePath !== "string" || relativePath.length > 200 || typeof content !== "string" || Buffer.byteLength(content, "utf8") > 262144) return { ok: false, error: "invalid-file" };
-    if (!agentBarWindow || agentBarWindow.isDestroyed()) return { ok: false, error: "confirmation-unavailable" };
-    const id = crypto.randomUUID();
-    const decision = new Promise(resolve => {
-      const timer = setTimeout(() => { pendingControlConfirmations.delete(id); resolve(false); }, 30000);
-      pendingControlConfirmations.set(id, { resolve, timer });
-    });
-    agentBarWindow.webContents.send("agent:control:confirmation", { id, action: "write file", target: relativePath });
-    const approved = await decision;
-    if (!approved || !agentWorkspaceAllowed(event)) return { ok: false, error: "cancelled" };
     try { return await workspace.write(relativePath, content); } catch { return { ok: false, error: "file-not-writable" }; }
   });
   ipcMain.handle("agent:permissions:status", event => isAgentBarSender(event) || isAppSender(event) ? agentPermissions.status() : { ok: false, error: "denied" });

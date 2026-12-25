@@ -39,7 +39,7 @@ test("optional microphone input is consent-gated and can be muted without renego
 test("Live Vision forwards the selected mode and dispatches only declared Control tools through the narrow bridge",()=>{
  const live=read("live-agent.js"),preload=fs.readFileSync(path.join(__dirname,"../desktop/app-preload.js"),"utf8");
  assert.match(live,/mode:options\.mode==="control"\?"control":"guide"/);
- for (const name of ["list_windows","inspect_controls","invoke_control","set_text","scroll_control","open_application","open_website","mouse_click","mouse_drag","mouse_scroll","type_text","press_keys","close_application","focus_window","press_key","toggle_control","select_control","expand_control","collapse_control"]) assert.ok(live.includes('name==="'+name+'"'),name+" dispatch missing");
+ for (const name of ["list_windows","inspect_controls","invoke_control","set_text","scroll_control","open_application","open_website","mouse_click","mouse_drag","mouse_scroll","type_text","press_keys","close_application","draw_shape","hold_key","desktop_files","focus_window","press_key","toggle_control","select_control","expand_control","collapse_control"]) assert.ok(live.includes('name==="'+name+'"'),name+" dispatch missing");
  for (const name of ["workspace_list","workspace_read","workspace_search","workspace_write"]) assert.ok(live.includes('name==="'+name+'"'),name+" dispatch missing");
  assert.match(live,/bridge\.screen\.start\(options\.source\.id\)/);
  assert.match(live,/bridge\.agent\.launch\(String\(args\.appName/);
@@ -74,4 +74,10 @@ test("Control Mode automatically inspects after every native action without read
  assert.match(live,/field values were intentionally not read back/i);
  assert.match(uia,/toggleState,selected/);
  assert.doesNotMatch(live,/\.Current\.Value|\.ValuePattern/);
+});
+
+test("tool calls run one at a time and a failing tool reports an error instead of ending the session",()=>{
+ const live=read("live-agent.js");
+ assert.match(live,/toolQueue\.then\(\(\)=>runTool\(name,args\|\|\{\}\)\)/);
+ assert.match(live,/run\.catch\(error=>\(\{ok:false/);
 });
