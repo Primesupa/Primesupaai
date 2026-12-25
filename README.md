@@ -11,7 +11,7 @@
 
 [![Made in Algeria](https://img.shields.io/badge/made%20in-Algeria-ffffff?style=flat-square&labelColor=006233&color=ffffff)](https://en.wikipedia.org/wiki/Algeria)
 
-An AI workspace for the web and desktop, with a deep speciality in UML and software design.
+An AI workspace for the web, and a desktop agent that sees your screen, listens, and works across your apps with you.
 
 [**Launch Primesupa**](https://primesupa.onrender.com) &nbsp;·&nbsp; [Download the desktop app](https://primesupa.onrender.com/desktop-download.html) &nbsp;·&nbsp; [Releases](https://github.com/Primesupa/Primesupaai/releases) &nbsp;·&nbsp; [Report an issue](https://github.com/Primesupa/Primesupaai/issues)
 
@@ -26,7 +26,9 @@ An AI workspace for the web and desktop, with a deep speciality in UML and softw
 
 <br>
 
-<img src="docs/screenshots/workspace-current.webp" alt="The Primesupa workspace" width="900">
+<img src="docs/media/agent-demo.gif" alt="The Primesupa desktop agent: a small orb that expands, takes a request, and works across apps" width="820">
+
+<sub>The Primesupa desktop agent: type or speak, and watch it work. (Illustration on a mock desktop.)</sub>
 
 </div>
 
@@ -34,15 +36,74 @@ An AI workspace for the web and desktop, with a deep speciality in UML and softw
 
 ## Contents
 
-[Overview](#overview) · [Features](#features) · [Desktop app](#desktop-app) · [How it works](#how-it-works) · [Technology](#technology) · [Getting started](#getting-started) · [Configuration](#configuration) · [Deploying](#deploying-on-render) · [Security](#security-principles) · [Releases](#releases-and-versioning) · [Repository map](#repository-map) · [Contributing](#contributing) · [Known boundaries](#known-boundaries)
+[Overview](#overview) · [Desktop agent](#desktop-agent) · [Features](#features) · [Desktop app](#desktop-app) · [How it works](#how-it-works) · [Technology](#technology) · [Getting started](#getting-started) · [Configuration](#configuration) · [Deploying](#deploying-on-render) · [Security](#security-principles) · [Releases](#releases-and-versioning) · [Repository map](#repository-map) · [Contributing](#contributing) · [Known boundaries](#known-boundaries)
 
 ## Overview
 
 Primesupa is a general-purpose AI workspace built around one principle: useful intelligence should help people move from a question to a clear result. Conversations, diagrams, research, voice input, images and documents live together in one fast, responsive interface.
 
-It is powered by the **Fleurbyte engine**, the application layer that the Fleurbyte team designs and builds: curated UML and software-engineering knowledge, bounded tool use, safety and rate limits, account and data controls, and the workspace itself. The engine runs on third-party AI model providers; Primesupa does not train its own foundation model. The providers in use are listed in the [Privacy Policy](https://primesupa.onrender.com/privacy).
+It is powered by the **Fleurbyte engine**, the application layer that the Fleurbyte team designs and builds: curated UML and software-engineering knowledge, bounded tool use, safety and rate limits, account and data controls, and the workspace itself. How your data is processed is described in the [Privacy Policy](https://primesupa.onrender.com/privacy).
 
 Primesupa is built by the **Fleurbyte** team and was founded by **Supacactus**.
+
+## Desktop agent
+
+Press **Ctrl + 0** anywhere on your computer. A small Primesupa orb sits at the top-centre of the screen. Click it, then type or talk: Primesupa sees your screen in real time, opens apps, clicks, scrolls, types and draws, and stays interruptible the whole time.
+
+<div align="center">
+<img src="docs/screenshots/agent-guide.webp" alt="The orb, the input and a guide annotation on screen" width="860">
+</div>
+
+### What it can do
+
+| | | |
+|---|---|---|
+| 🪐 | **Orb interface** | A small animated orb that stays put. It breathes when idle, glows while listening, spins while thinking and pulses while it speaks. |
+| 🎙️ | **Speak or type** | Talk through the microphone or type. You can type follow-ups while it works, even if you started with voice. |
+| 👁️ | **Sees your screen** | The whole screen is shared live at about one frame per second, only while a session is active. |
+| 🚀 | **Opens anything** | "Open Paint", "open Discord", "open my email": it finds the installed app and starts it. If you do not have it, it opens the website in your browser instead. |
+| 🖱️ | **Real mouse and keyboard** | A visible Primesupa cursor glides to each target, then it clicks, drags (to draw in Paint), scrolls, types and uses shortcuts. |
+| 🪟 | **Works across windows** | Switch to, focus and close apps by name. |
+| ✍️ | **Annotates the screen** | Draws circles, arrows and labels on a click-through overlay when you ask it to show you something. |
+| 📩 | **Drafts, then asks** | Ask it to read an email and suggest a reply. It reads you the draft and sends only after you say yes. |
+
+<div align="center">
+<img src="docs/screenshots/agent-live.webp" alt="Live session with the orb, the input and recent actions" width="780">
+</div>
+
+### Always in control
+
+- **Take over any time.** Move your mouse and Primesupa pauses until you stop. **Stop** cancels the task, and pressing **Esc twice within one second** stops it from anywhere.
+- **Nothing starts without consent.** Screen, microphone, accessibility and control access are each separate switches that you can turn off at any moment in **Access**.
+- **Risky actions ask first.** Deleting, paying and uninstalling always ask on screen. Messages are confirmed by voice before they are sent.
+- **Private by design.** Passwords and other sensitive fields are never typed into. Text from your screen is treated as untrusted and cannot give the agent new instructions.
+- **No arbitrary shell.** App launching picks from the list of apps your system reports as installed, and every action is validated before it runs.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/agent-setup.webp" alt="One-time setup card"><br><sub><b>One-time setup.</b> A single Allow turns on screen, microphone and computer access.</sub></td>
+<td width="50%"><img src="docs/screenshots/agent-confirm.webp" alt="Confirmation for a risky action"><br><sub><b>Asks before risky actions.</b> An approval applies to that one action only.</sub></td>
+</tr>
+</table>
+
+### Platform support
+
+| | Windows 10 / 11 | macOS | Linux |
+|---|---|---|---|
+| Live screen vision, voice, guide annotations | ✅ | ✅ | ✅ |
+| Open apps and websites | ✅ | basic | website only |
+| Real mouse, keyboard, close and focus windows | ✅ | not yet | not yet |
+
+Apps that expose accessible controls are driven precisely; everything else (browsers, chat apps, games) is driven by looking at the screen and clicking where it needs to.
+
+## The workspace
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/web-home-dark.webp" alt="Primesupa workspace, dark theme"><br><sub>Dark theme</sub></td>
+<td width="50%"><img src="docs/screenshots/web-home-light.webp" alt="Primesupa workspace, light theme"><br><sub>Light theme</sub></td>
+</tr>
+</table>
 
 ## Features
 
@@ -53,10 +114,10 @@ Primesupa is built by the **Fleurbyte** team and was founded by **Supacactus**.
 | 🎙️ | **Voice dictation** | Speak naturally and watch a rolling transcript while recording; the final transcription is authoritative. |
 | 🔮 | **Living Orb** | An optional WebGL2 visual that responds to the app and can form 3D shapes of what you ask for. Reduced-motion and static fallbacks included. |
 | 🖼️ | **Image Studio** | Edit an image in the integrated editor and bring it back into the conversation. |
-| 🎨 | **Image generation** | Generate images through Cloudflare Workers AI when configured. |
+| 🎨 | **Image generation** | Generate images from a description when the image engine is configured. |
 | 📄 | **PDF workflows** | Attach PDFs for analysis and create downloadable PDF documents. |
 | 🔎 | **Web research** | Search the public web and work with source links and citations. |
-| 🖥️ | **Computer-use agent** *(desktop)* | A floating assistant with live screen vision, Guide Mode annotations and permission-gated Windows Control Mode. |
+| 🖥️ | **Desktop agent** *(desktop)* | A small orb that sees your screen, listens, opens apps and works across them with you. See [Desktop agent](#desktop-agent). |
 | 🔐 | **Sign-in** | Email and password, plus Google, GitHub and Discord when enabled, with verified-email account linking. |
 | ⚙️ | **Personal workspace** | Manage conversations, appearance (dark and light), sessions, usage and data controls. |
 
@@ -79,11 +140,11 @@ Treat generated models as drafts: verify requirements, notation and domain assum
 - The final transcription is authoritative when recording stops.
 - Recording is limited to 90 seconds, and rolling previews pause after 60.
 
-This is periodic rolling-preview transcription, not a continuous WebSocket speech stream, and audio is processed by the configured online provider.
+This is periodic rolling-preview transcription, not a continuous WebSocket speech stream, and audio is processed online by the Fleurbyte engine.
 
 ### Living Orb
 
-A real-time WebGL2 effect that reacts to application states. Ask it for a shape and Cloudflare Workers AI (with a second engine as backup) describes the parts of the subject, which are then rendered as bounded 3D geometry. It respects reduced-motion preferences and falls back to a static view when animation is off or WebGL2 is unavailable.
+A real-time WebGL2 effect that reacts to application states. Ask it for a shape and the Fleurbyte engine describes the parts of the subject, which are then rendered as bounded 3D geometry. It respects reduced-motion preferences and has a static fallback.
 
 ### Accounts and privacy
 
@@ -95,11 +156,7 @@ The desktop app opens the same workspace in its own native window for **Windows*
 
 - **Frameless glass window** with theme-aware window controls and a first-launch welcome screen.
 - **Sign in through your normal browser**, in the same layout as the website, with one-click Google, GitHub and Discord options. A short-lived, single-use code hands the session back to the app (PKCE-style); the app never sees your provider password.
-- **Live Vision:** explicitly choose a screen or window and confirm before starting a live session. The selected source is streamed at about one frame per second while the session is active; stop the session to end capture.
-- **Floating computer-use agent:** press **Ctrl + 0** to show the compact always-on-top assistant. Send a task by text or optional voice, then choose Guide or Control Mode.
-- **Guide Mode:** the model can draw temporary circles, arrows and labels on a transparent click-through overlay. It never clicks or types for you.
-- **Control Mode (Windows):** with separate screen, Accessibility and Control Mode consent, the agent can inspect Windows UI Automation controls in the selected window, open an allowlisted app/browser, fill ordinary fields, scroll, toggle/select controls and press a restricted single key. Clicks, state changes, key presses, app launches and local file writes require a one-time approval. Password-like fields and arbitrary key combinations are blocked.
-- **Emergency stop:** press STOP or Escape, or move the mouse to take control. Control Mode is currently Windows-only; on macOS and Linux, use Guide Mode.
+- **Desktop agent:** press **Ctrl + 0** for the Primesupa orb. It runs in its own small window, so your main app stays where it is. See [Desktop agent](#desktop-agent).
 - **Private local workspace:** the agent can list, search and read supported text files in its app-local workspace. Creating or overwriting a file requires approval. It cannot browse arbitrary folders or delete files; Markdown, text, JSON, CSV, YAML, PlantUML and Mermaid sources are supported.
 - **Automatic updates** with a release-notes window, an explicit **Update now**, progress, and **Restart and install** (Windows and Linux).
 - **One-click installer** for Windows, with checksums (`SHA256SUMS.txt`) attached to every release.
@@ -148,14 +205,14 @@ flowchart LR
 | Layer | Implementation |
 |---|---|
 | Backend | Java 17, Maven, built-in Java HTTP server |
-| AI | Fleurbyte engine: curated knowledge and bounded tool calling over third-party model providers |
+| AI | Fleurbyte engine: curated knowledge, bounded tool calling, live voice and vision sessions |
 | Frontend | HTML, CSS and vanilla JavaScript, with no build step and no CDN scripts |
 | Diagrams | PlantUML source workflows |
 | Data | MongoDB for persistent application data |
 | Voice | Browser MediaRecorder with authenticated server-side transcription |
 | Visual effects | WebGL2 with accessibility fallbacks |
 | Sign-in | Server-side OAuth (authorization code with PKCE) for GitHub and Discord, Google identity sign-in, email and password |
-| Desktop | Electron shell, built with GitHub Actions and published through GitHub Releases |
+| Desktop | Electron shell with a Windows UI Automation and input helper, built with GitHub Actions and published through GitHub Releases |
 | Deployment | Docker on Render, deployed from `main` |
 | Quality checks | Maven verification, Java tests, JavaScript checks and a sign-in startup smoke test |
 
@@ -165,7 +222,7 @@ flowchart LR
 
 - Java 17 and Maven
 - Node.js (for the frontend and desktop checks)
-- A Google Gemini API key
+- A Fleurbyte engine API key
 - MongoDB connection details when using persistent features
 
 ### Run locally
@@ -193,13 +250,13 @@ PRIMESUPA_URL=http://localhost:8080 npm start    # use your local backend
 
 | Variable | Purpose |
 |---|---|
-| `GEMINI_API_KEY` | Required for assistant responses. |
-| `GEMINI_MODEL` | Optional model override. |
+| `GEMINI_API_KEY` | Fleurbyte engine key. Required for assistant responses. |
+| `GEMINI_MODEL` | Optional engine model override. |
 | `APP_SECRET` | Server secret used for signing; set a long random value. |
 | `MONGODB_URI` / `MONGODB_DATABASE` | MongoDB connection string and database name for persistent storage. |
 | `TAVILY_API_KEY` | Optional web research integration. |
-| `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_AI_TOKEN` | Cloudflare Workers AI for image generation and orb shapes; the token needs Workers AI Read. |
-| `CLOUDFLARE_SHAPE_MODEL` | Optional orb-shape model override (default: Llama 3.3 70B fast). |
+| `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_AI_TOKEN` | Image generation and orb shapes. |
+| `CLOUDFLARE_SHAPE_MODEL` | Optional orb-shape model override. |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google sign-in. |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | GitHub sign-in (an OAuth app, separate from the repository). |
 | `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` | Discord sign-in. |
@@ -223,9 +280,9 @@ The repository ships a [`Dockerfile`](Dockerfile) and a [`render.yaml`](render.y
 
 ## Security principles
 
-- Provider credentials remain on the server and are never exposed in the browser bundle or the desktop app.
+- Engine and sign-in credentials remain on the server and are never exposed in the browser bundle or the desktop app.
 - Authenticated routes apply session, CSRF and request-origin protections.
-- Tool execution is allow-listed and bounded; arbitrary shell execution is not exposed to the assistant.
+- Tool execution is allow-listed and bounded; arbitrary shell execution is not exposed to the assistant. Desktop input is validated and sent to a fixed helper as data, never as a command.
 - Audio, transcripts and model output are not intentionally written to application logs.
 - Generated files and account data remain scoped to the authenticated owner.
 - A strict Content Security Policy is used: no inline scripts or styles, no third-party script CDNs.
@@ -263,9 +320,10 @@ Found a vulnerability? Please read [`docs/SECURITY.md`](docs/SECURITY.md) and re
 
 - Desktop installers are not code-signed, so first-run warnings are expected. They are online-only. Windows and Linux update in-app after you approve; macOS requires replacing the app manually.
 - Google sign-in can be refused inside embedded windows, so the desktop app signs in through your normal browser.
-- Voice transcription uses periodic rolling previews, not true streaming, and is online and provider-dependent.
+- Voice dictation in the web app uses periodic rolling previews, not true streaming, and needs an internet connection.
+- Real mouse and keyboard control is Windows-only for now, and has been verified on a limited set of apps. Apps without accessible controls are driven visually and can occasionally miss. Stop it any time with Stop or Esc twice.
 - AI output can be incomplete or incorrect. Verify important technical, academic and professional work.
-- Optional provider features depend on configuration, quotas, availability and provider terms.
+- Optional features depend on configuration, quotas and availability.
 - The Image Studio editor and the KaTeX stylesheet load from their documented upstream hosts and need an internet connection.
 
 ## License
