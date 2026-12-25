@@ -103,7 +103,7 @@ test("floating agent bar starts the live session in a hidden host window and kee
   assert.match(main,/"\/agent-host\.html"/);
   assert.match(main,/agentActive = true/);
   assert.match(main,/focusable: false/);
-  assert.doesNotMatch(main.slice(main.indexOf('ipcMain.on("agent:submit"'),main.indexOf('globalShortcut.register("CommandOrControl+0"')),/mainWindow/);
+  assert.doesNotMatch(main.slice(main.indexOf('ipcMain.on("agent:submit"'),main.indexOf('  registerAgentHotkey();\n')),/mainWindow/);
   assert.match(host,/onRequest/);
   assert.match(host,/onStop/);
   assert.match(host,/includeControls:\s*false/);
@@ -146,7 +146,7 @@ test("floating agent requests wait for the app renderer listener and survive fir
  assert.match(main,/function dispatchPendingAgentRequest\(\)/);
  assert.match(main,/ipcMain\.on\("agent:ready"/);
  assert.match(main,/dispatchPendingAgentRequest\(\)/);
- assert.match(main,/pendingAgentRequest = \{ task, mode: agentMode, voice \}/);
+ assert.match(main,/pendingAgentRequest = \{ task, mode: agentMode, voice, speed: prefs\.modelSpeed, instructions: prefs\.customInstructions \}/);
  assert.match(main,/pendingAgentRequest = null/);
  assert.match(main,/Primesupa could not open the workspace/);
 });

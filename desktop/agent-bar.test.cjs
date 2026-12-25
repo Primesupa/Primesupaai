@@ -1,33 +1,32 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const read=f=>fs.readFileSync(path.join(__dirname,f),"utf8");
-test("agent bar is a compact local-only orb that picks Guide or Control automatically from granted access",()=>{
+test("agent bar is only the orb until it is clicked, then a small typing pill, with no permission clutter",()=>{
  const html=read("agent-bar.html"),js=read("agent-bar.js"),css=read("agent-bar.css"),preload=read("agent-bar-preload.js");
- assert.match(html,/id="orb"/);assert.match(html,/id="setup"/);assert.doesNotMatch(html,/id="mode"/);assert.doesNotMatch(js,/Guide mode|Control mode ·/);assert.match(html,/data-permission="screenRecording"/);assert.match(html,/id="permissions"/);assert.match(js,/setup-allow/);assert.match(js,/submitTask\(pending\.task,pending\.voice\)|submitTask\(pending\.task, pending\.voice\)/);
- assert.match(js,/window\.agentBar\.stop/);assert.match(js,/controlMode/);assert.match(js,/permissions\.grant/);assert.match(js,/onEmergencyStop/);assert.match(css,/backdrop-filter/);
- assert.match(html,/Content-Security-Policy/);assert.doesNotMatch(html,/https?:\/\//);
+ assert.match(html,/id="orb"/);assert.match(html,/id="panel" class="panel" hidden/);assert.match(html,/id="badge"/);
+ assert.doesNotMatch(html,/data-permission|id="permissions"|id="setup"|id="access"/);
+ assert.doesNotMatch(js,/permissions\.grant|permissions\.revoke|refreshPermissions/);
+ assert.match(js,/window\.agentBar\.stop/);assert.match(js,/onEmergencyStop/);assert.match(css,/backdrop-filter/);
+ assert.match(js,/\$\("orb"\)\.addEventListener\("click"/);
+ assert.match(html,/Content-Security-Policy/);assert.doesNotMatch(html,/https?:\/\//);assert.doesNotMatch(html,/ style="/);
  assert.match(preload,/contextBridge\.exposeInMainWorld/);assert.doesNotMatch(preload,/child_process|node:fs|shell\./);
+ assert.doesNotMatch(preload,/agent:permissions/);
 });
 
-test("floating bar renders live session state and model captions through narrow preload listeners",()=>{
- const html=read("agent-bar.html");
- const js=read("agent-bar.js");
- const preload=read("agent-bar-preload.js");
- assert.match(html,/id="live-output"/);
- assert.match(js,/Live · 1 fps/);
- assert.match(js,/onLiveMessage/);
- assert.match(preload,/agent:live:message/);
- assert.match(preload,/agent:live:state/);
-});
-
-test("floating bar exposes a visible, permission-gated microphone toggle",()=>{
+test("the orb shows a Listening badge with a stop button while Supacactus is working",()=>{
  const html=read("agent-bar.html"),js=read("agent-bar.js"),preload=read("agent-bar-preload.js");
- assert.match(html,/id="mic-toggle"/);
- assert.match(js,/Mic muted/);
- assert.match(js,/Mute/);
- assert.match(js,/micAvailable/);
- assert.match(preload,/agent:mic-toggle/);
- assert.match(preload,/agent:mic-state/);
+ assert.match(html,/id="badge-stop"/);
+ for (const word of ["Listening","Speaking","Working"]) assert.ok(js.includes('"'+word+'"'),word);
+ assert.match(js,/onLiveMessage/);
+ assert.match(preload,/agent:live:message/);assert.match(preload,/agent:live:state/);assert.match(preload,/agent:badge/);
+});
+
+test("the microphone button doubles as the mute control and is gated on availability",()=>{
+ const html=read("agent-bar.html"),js=read("agent-bar.js"),preload=read("agent-bar-preload.js");
+ assert.match(html,/id="mic"/);
+ assert.match(js,/Mute microphone/);assert.match(js,/Unmute microphone/);assert.match(js,/micAvailable/);
+ assert.match(js,/if \(liveConnected\) \{ window\.agentBar\.toggleMic\(\)/);
+ assert.match(preload,/agent:mic-toggle/);assert.match(preload,/agent:mic-state/);
 });
 
 test("floating agent exposes a per-action Control Mode confirmation and cancellation surface",()=>{
@@ -36,7 +35,6 @@ test("floating agent exposes a per-action Control Mode confirmation and cancella
  assert.match(html,/id="control-allow"/);
  assert.match(html,/id="control-cancel"/);
  assert.match(js,/onControlConfirmation/);
- assert.match(js,/Move mouse or Stop to take over/);
  assert.match(js,/decideControl\(pendingConfirmation\.id, ?true\)/);
  assert.match(js,/decideControl\(pendingConfirmation\.id, ?false\)/);
  assert.match(preload,/agent:control:decision/);
@@ -63,9 +61,9 @@ test("Control Mode shows a local-only recent action log without recording entere
  assert.match(css,/\.action-log/);
 });
 
-test("orb UI keeps typed text visible, supports voice start and follow-up typing, and collapses with Esc",()=>{
- const js=read("agent-bar.js"),css=read("agent-bar.css");
- assert.match(js,/"You: " \+ lastTask/);
+test("orb UI supports voice start and follow-up typing, opens settings, hides, and collapses with Esc",()=>{
+ const js=read("agent-bar.js"),css=read("agent-bar.css"),html=read("agent-bar.html");
+ assert.match(html,/id="settings"/);assert.match(html,/id="hide"/);assert.match(js,/openSettings/);assert.match(js,/agentBar\.hide/);
  assert.match(js,/submitTask\("", true\)/);
  assert.match(js,/event\.key === "Escape" && !active/);
  assert.match(js,/data-state|dataset\.state/);

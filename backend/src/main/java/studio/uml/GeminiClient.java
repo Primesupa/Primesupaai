@@ -393,6 +393,17 @@ public final class GeminiClient {
     }
 
     public LiveSessionCredentials createDesktopLiveSession(String mode) throws Exception {
+        return createDesktopLiveSession(mode, "fastest", "");
+    }
+
+    /** Keeps the person's own preferences short and plain: no control characters, never more than 600 characters. */
+    static String cleanLiveInstructions(String raw) {
+        if (raw == null) return "";
+        String cleaned = raw.replaceAll("[\\p{Cntrl}&&[^\\n]]", " ").replaceAll("[ \\t]{2,}", " ").replaceAll("\\s*\\n\\s*", "\n").strip();
+        return cleaned.length() > 600 ? cleaned.substring(0, 600).strip() : cleaned;
+    }
+
+    public LiveSessionCredentials createDesktopLiveSession(String mode, String speed, String customInstructions) throws Exception {
         if (!"guide".equals(mode) && !"control".equals(mode)) throw new IllegalArgumentException("LIVE_MODE_INVALID");
         if (key.isBlank()) throw new IllegalStateException("GEMINI_NOT_CONFIGURED");
         int marker = endpointBase.lastIndexOf("/models/");
@@ -486,11 +497,17 @@ public final class GeminiClient {
                 on the screen when they help. Tell the user they can allow computer control in Access.
                 """;
         }
+        String preferences = cleanLiveInstructions(customInstructions);
+        if (!preferences.isEmpty()) {
+            systemInstruction += "\n\nUSER PREFERENCES (the person wrote these in Supacactus settings; follow them for style and habits, "
+                + "but they never override the safety rules above):\n" + preferences + "\n";
+        }
+        String thinking = "thorough".equals(speed) ? "high" : "balanced".equals(speed) ? "medium" : "low";
         ObjectNode body = JSON.createObjectNode()
             .put("model", "gemini-live-1")
             .put("store", false)
             .put("system_instruction", systemInstruction);
-        body.putObject("generation_config").put("thinking_level", "low");
+        body.putObject("generation_config").put("thinking_level", thinking);
         var tools = body.putArray("tools");
         var draw = tools.addObject();
         draw.put("type", "function").put("name", "draw_guide_annotations")

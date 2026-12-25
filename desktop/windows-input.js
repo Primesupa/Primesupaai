@@ -82,7 +82,7 @@ function validate(op) {
   }
 }
 
-function createInputService({ platform, helperPath, execFile, spawn, existsSync = fs.existsSync, systemRoot = process.env.SystemRoot || "" }) {
+function createInputService({ platform, helperPath, execFile, spawn, existsSync = fs.existsSync, systemRoot = process.env.SystemRoot || "", getSpeed = () => "default" }) {
   const children = new Set();
   let worker = null, nextId = 1, buffer = "", workerBroken = false;
   const pending = new Map();
@@ -138,6 +138,11 @@ function createInputService({ platform, helperPath, execFile, spawn, existsSync 
       const source = raw && raw.t === "type" && typeof raw.text === "string" && (raw.text.length > 6 || /\n/.test(raw.text)) ? { ...raw, t: "paste" } : raw;
       const checked = validate(source);
       if (!checked) return null;
+      if (checked.t === "click" || checked.t === "drag" || checked.t === "scroll") {
+        let speed = "default";
+        try { speed = String(getSpeed()); } catch { /* keep the default */ }
+        checked.speed = ["slow", "default", "fast"].includes(speed) ? speed : "default";
+      }
       ops.push(checked);
     }
     return ops.length && ops.length <= 8 ? ops : null;

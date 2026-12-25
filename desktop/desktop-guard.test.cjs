@@ -248,7 +248,9 @@ test("agent bar stays on screen and uses Ctrl+0", () => {
   assert.match(main, /function resizeAgentBar\(/);
   assert.match(main, /getDisplayMatching/);
   assert.doesNotMatch(main, /agentBarWindow\.setSize\(/);
-  assert.match(main, /globalShortcut\.register\("CommandOrControl\+0"/);
+  assert.match(main, /function registerAgentHotkey\(/);
+  assert.match(main, /globalShortcut\.register\(wanted, toggleAgent\)/);
+  assert.match(read("agent-settings-store.js"), /accelerator: "CommandOrControl\+0"/);
 });
 
 test("every release ships readable What's new notes in the updater feed", () => {

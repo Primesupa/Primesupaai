@@ -57,6 +57,7 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
       execute(action) { return ipcRenderer.invoke("agent:control:execute", action); }
     }),
     windows: Object.freeze({ list() { return ipcRenderer.invoke("agent:windows:list"); } }),
+    open() { ipcRenderer.send("agent:open"); },
     launch(name) { return ipcRenderer.invoke("agent:launch", String(name || "").slice(0, 60)); },
     input(payload) {
       const p = payload && typeof payload === "object" ? payload : {};

@@ -1,12 +1,15 @@
-## Reliability fixes
-This update fixes the agent getting stuck on "I'm having trouble, let me try again".
+## Supacactus
+
+Your desktop agent has a new name, a calmer look and a real mouse fix.
 
 ### New
-- **Automatic backup input** — Primesupa now detects a stalled input helper and switches to a backup on its own.
+- **Welcome tour** — a first-run introduction with one Allow screen, so you are never asked for permissions from the bar.
+- **Orb only** — the agent is just the Primesupa orb. Click it to type; a Listening badge shows while it works.
+- **Open it your way** — Ctrl+0, or the Supacactus button next to your profile. It never opens at startup.
+- **Settings** — pick the hotkey, model speed, mouse speed and custom instructions, or turn access off.
 
 ### Improved
-- **Faster opening** — Opening apps and websites no longer waits on slow window screenshots.
+- **Mouse speed** — slow, default or fast.
 
 ### Fixed
-- One stuck action no longer blocks everything that follows it.
-- Failed actions now always appear in the recent-actions list.
+- **Drawing and clicking** — drags and clicks now use real pointer input, so Paint strokes and video clicks register.

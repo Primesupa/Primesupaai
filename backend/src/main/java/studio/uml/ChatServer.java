@@ -1133,9 +1133,11 @@ public final class ChatServer {
             return;
         }
         String mode = "guide";
+        String speed = "fastest";
+        String instructions = "";
         try {
-            byte[] requestBody = x.getRequestBody().readNBytes(2049);
-            if (requestBody.length > 2048) {
+            byte[] requestBody = x.getRequestBody().readNBytes(8193);
+            if (requestBody.length > 8192) {
                 send(x, 413, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Live session request is too large.")), "application/json");
                 return;
             }
@@ -1143,6 +1145,9 @@ public final class ChatServer {
                 JsonNode request = JSON.readTree(requestBody);
                 if (request == null || !request.isObject()) throw new IllegalArgumentException("Invalid live session request.");
                 mode = request.path("mode").asText("guide");
+                String requestedSpeed = request.path("speed").asText("fastest");
+                if ("fastest".equals(requestedSpeed) || "balanced".equals(requestedSpeed) || "thorough".equals(requestedSpeed)) speed = requestedSpeed;
+                instructions = request.path("instructions").asText("");
             }
         } catch (Exception malformed) {
             send(x, 400, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Invalid live session request.")), "application/json");
@@ -1177,7 +1182,7 @@ public final class ChatServer {
                 send(x, 503, JSON.writeValueAsString(JSON.createObjectNode().put("error", "Live desktop vision is not configured.")), "application/json");
                 return;
             }
-            GeminiClient.LiveSessionCredentials session = llm.createDesktopLiveSession(mode);
+            GeminiClient.LiveSessionCredentials session = llm.createDesktopLiveSession(mode, speed, instructions);
             ObjectNode result = JSON.createObjectNode().put("ok", true)
                 .put("interactionId", session.interactionId())
                 .put("authToken", session.authToken())

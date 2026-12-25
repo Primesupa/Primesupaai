@@ -24,6 +24,28 @@ public static class PInput {
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int cmd);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint mapType);
+  [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
+  // A real, absolute pointer move. Apps like Paint and browsers only see hover and drag strokes from genuine input, not from SetCursorPos.
+  public static void MoveAbs(int x, int y) {
+    int vx = GetSystemMetrics(76), vy = GetSystemMetrics(77), vw = GetSystemMetrics(78), vh = GetSystemMetrics(79);
+    if (vw < 2) vw = 2; if (vh < 2) vh = 2;
+    INPUT[] i = new INPUT[1];
+    i[0].type = 0;
+    i[0].u.mi.dx = (int)Math.Round((x - vx) * 65535.0 / (vw - 1));
+    i[0].u.mi.dy = (int)Math.Round((y - vy) * 65535.0 / (vh - 1));
+    i[0].u.mi.dwFlags = 0x0001u | 0x8000u | 0x4000u;
+    SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
+  }
+  public static void Button(uint flag) {
+    INPUT[] i = new INPUT[1];
+    i[0].type = 0; i[0].u.mi.dwFlags = flag;
+    SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
+  }
+  public static void Wheel(uint flag, int amount) {
+    INPUT[] i = new INPUT[1];
+    i[0].type = 0; i[0].u.mi.dwFlags = flag; i[0].u.mi.mouseData = unchecked((uint)amount);
+    SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
+  }
   public static void ScanKey(ushort vk, bool up) {
     uint scan = MapVirtualKey(vk, 0);
     bool ext = (vk >= 0x21 && vk <= 0x28) || vk == 0x2D || vk == 0x2E;
@@ -47,16 +69,20 @@ public static class PInput {
 "@
   [void][PInput]::SetProcessDPIAware()
 
+  $script:Speed = 1.0
+  function Pause([int]$ms) { Start-Sleep -Milliseconds ([Math]::Max(1, [int]($ms * $script:Speed))) }
   function Glide([int]$tx, [int]$ty) {
     $start = [System.Windows.Forms.Cursor]::Position
     $dx = $tx - $start.X; $dy = $ty - $start.Y
-    $steps = [Math]::Max(3, [Math]::Min(10, [int]([Math]::Sqrt($dx*$dx + $dy*$dy) / 80)))
+    $steps = [Math]::Max(3, [Math]::Min(12, [int]([Math]::Sqrt($dx*$dx + $dy*$dy) / 70)))
     for ($i = 1; $i -le $steps; $i++) {
       $t = $i / $steps; $e = $t * $t * (3 - 2 * $t)
-      [void][PInput]::SetCursorPos([int]($start.X + $dx * $e), [int]($start.Y + $dy * $e))
-      Start-Sleep -Milliseconds 5
+      [PInput]::MoveAbs([int]($start.X + $dx * $e), [int]($start.Y + $dy * $e))
+      Pause 6
     }
-    [void][PInput]::SetCursorPos($tx, $ty)
+    [PInput]::MoveAbs($tx, $ty)
+    # Let the app see the pointer arrive (hover) before anything is pressed.
+    Pause 70
   }
   function Button-Flags([string]$button) {
     if ($button -eq "right") { return @(8, 16) }
@@ -73,47 +99,48 @@ public static class PInput {
     $script:Fail = $null
     foreach ($op in $ops) {
       $kind = [string]$op.t
+      $script:Speed = switch ([string]$op.speed) { "slow" { 2.2 } "fast" { 0.5 } default { 1.0 } }
       $origin = [System.Windows.Forms.Cursor]::Position
       if ($kind -eq "click") {
         Glide ([int]$op.x) ([int]$op.y)
         $flags = Button-Flags ([string]$op.button)
         $count = if ([int]$op.count -ge 2) { 2 } else { 1 }
         for ($n = 0; $n -lt $count; $n++) {
-          [PInput]::mouse_event([uint32]$flags[0], 0, 0, 0, [UIntPtr]::Zero)
-          Start-Sleep -Milliseconds 35
-          [PInput]::mouse_event([uint32]$flags[1], 0, 0, 0, [UIntPtr]::Zero)
-          Start-Sleep -Milliseconds 55
+          [PInput]::Button([uint32]$flags[0])
+          Start-Sleep -Milliseconds 60
+          [PInput]::Button([uint32]$flags[1])
+          Start-Sleep -Milliseconds 70
         }
-        if ($op.restore -eq $true) { [void][PInput]::SetCursorPos($origin.X, $origin.Y) }
+        if ($op.restore -eq $true) { [PInput]::MoveAbs($origin.X, $origin.Y) }
       } elseif ($kind -eq "drag") {
         $points = @($op.points)
         Glide ([int]$points[0].x) ([int]$points[0].y)
-        Start-Sleep -Milliseconds 40
-        [PInput]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
-        Start-Sleep -Milliseconds 70
+        Start-Sleep -Milliseconds 60
+        [PInput]::Button(2)
+        Start-Sleep -Milliseconds 90
         for ($p = 1; $p -lt $points.Count; $p++) {
           $from = [System.Windows.Forms.Cursor]::Position
           $tx = [int]$points[$p].x; $ty = [int]$points[$p].y
           $dist = [Math]::Sqrt(($tx-$from.X)*($tx-$from.X) + ($ty-$from.Y)*($ty-$from.Y))
-          $steps = [Math]::Max(1, [int]($dist / 6))
+          $steps = [Math]::Max(2, [int]($dist / 5))
           for ($i = 1; $i -le $steps; $i++) {
-            [void][PInput]::SetCursorPos([int]($from.X + ($tx-$from.X) * $i / $steps), [int]($from.Y + ($ty-$from.Y) * $i / $steps))
-            Start-Sleep -Milliseconds 4
+            [PInput]::MoveAbs([int]($from.X + ($tx-$from.X) * $i / $steps), [int]($from.Y + ($ty-$from.Y) * $i / $steps))
+            Pause 6
           }
         }
-        Start-Sleep -Milliseconds 60
-        [PInput]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+        Start-Sleep -Milliseconds 90
+        [PInput]::Button(4)
       } elseif ($kind -eq "scroll") {
         Glide ([int]$op.x) ([int]$op.y)
         $notches = [Math]::Max(1, [Math]::Min(15, [int]$op.amount))
         for ($n = 0; $n -lt $notches; $n++) {
-          if ([string]$op.direction -eq "up") { [PInput]::mouse_event(0x800, 0, 0, 120, [UIntPtr]::Zero) }
-          elseif ([string]$op.direction -eq "down") { [PInput]::mouse_event(0x800, 0, 0, -120, [UIntPtr]::Zero) }
-          elseif ([string]$op.direction -eq "left") { [PInput]::mouse_event(0x1000, 0, 0, -120, [UIntPtr]::Zero) }
-          else { [PInput]::mouse_event(0x1000, 0, 0, 120, [UIntPtr]::Zero) }
+          if ([string]$op.direction -eq "up") { [PInput]::Wheel(0x800, 120) }
+          elseif ([string]$op.direction -eq "down") { [PInput]::Wheel(0x800, -120) }
+          elseif ([string]$op.direction -eq "left") { [PInput]::Wheel(0x1000, -120) }
+          else { [PInput]::Wheel(0x1000, 120) }
           Start-Sleep -Milliseconds 12
         }
-        if ($op.restore -eq $true) { [void][PInput]::SetCursorPos($origin.X, $origin.Y) }
+        if ($op.restore -eq $true) { [PInput]::MoveAbs($origin.X, $origin.Y) }
       } elseif ($kind -eq "type") {
         if (Focus-IsSensitive) { Fail-With "sensitive-field"; return }
         Start-Sleep -Milliseconds 120

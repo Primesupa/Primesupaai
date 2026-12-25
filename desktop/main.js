@@ -16,6 +16,7 @@ const { createAgentPermissionService } = require("./agent-permissions");
 const { createAgentOverlay } = require("./agent-overlay");
 const { createWindowsUiaService } = require("./windows-uia");
 const { createInputService, shapePoints, densify } = require("./windows-input");
+const { createAgentSettings } = require("./agent-settings-store");
 const { createAppLauncher } = require("./app-launcher");
 // A hidden window that is "occluded" by the OS stops painting, which would freeze the live screen stream. Keep it painting.
 app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
@@ -34,6 +35,10 @@ let mainWindow = null;
 let updateWindow = null;
 let welcomeWindow = null;
 let agentBarWindow = null;
+let agentSettings = null;
+let agentOnboardingWindow = null;
+let agentSettingsWindow = null;
+let registeredHotkey = "";
 let agentPermissions = null;
 let agentOverlay = null;
 let perceptionService = null;
@@ -217,6 +222,7 @@ function configureAgentPermissions() {
     controlExecutorAvailable: process.platform === "win32" && fs.existsSync(windowsUiaHelperPath()),
     filePath: path.join(app.getPath("userData"), "agent-permissions.json")
   });
+  agentSettings = createAgentSettings({ filePath: path.join(app.getPath("userData"), "agent-settings.json") });
 }
 
 const OWN_WINDOW = /^Primesupa Agent/i;
@@ -340,7 +346,7 @@ function mapAgentPoint(display, nx, ny) {
 function configureScreenShare() {
   screenService = createScreenService({ desktopCapturer, systemPreferences, platform: process.platform });
   perceptionService = createWindowsUiaService({ platform: process.platform, helperPath: windowsUiaHelperPath(), execFile });
-  inputService = createInputService({ platform: process.platform, helperPath: windowsInputHelperPath(), execFile, spawn });
+  inputService = createInputService({ platform: process.platform, helperPath: windowsInputHelperPath(), execFile, spawn, getSpeed: () => (agentSettings ? agentSettings.get().mouseSpeed : "default") });
   agentLauncher = createAppLauncher({ platform: process.platform, execFile });
   ipcMain.handle("agent:perception:status", event => {
     if (!isAppSender(event)) return { ok: false, error: "denied" };
@@ -531,6 +537,128 @@ function configureScreenShare() {
 }
 
 
+// ---- Supacactus: opening, welcome tour, settings, hotkey ----
+function centredWindow(existing, { file, preload, width, height, title }) {
+  if (existing && !existing.isDestroyed()) { existing.show(); existing.focus(); return existing; }
+  const area = screen.getPrimaryDisplay().workArea;
+  const win = new BrowserWindow({
+    width, height, x: Math.round(area.x + (area.width - width) / 2), y: Math.round(area.y + (area.height - height) / 2),
+    show: false, frame: false, transparent: true, backgroundColor: "#00000000", resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
+    hasShadow: false, autoHideMenuBar: true, title, icon: path.join(__dirname, "build", "icon.png"),
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, preload) }
+  });
+  win.setAlwaysOnTop(true, "floating");
+  win.once("ready-to-show", () => { if (!win.isDestroyed()) { win.show(); win.focus(); } });
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.loadFile(path.join(__dirname, file)).catch(() => win.destroy());
+  return win;
+}
+const fromWindow = (win, event) => Boolean(win) && !win.isDestroyed() && event.sender === win.webContents;
+function showAgentOnboarding(options = {}) {
+  agentOnboardingWindow = centredWindow(agentOnboardingWindow, { file: "agent-onboarding.html", preload: "agent-onboarding-preload.js", width: 600, height: 560, title: "Welcome to Supacactus" });
+  agentOnboardingWindow.startAtPermissions = options.startAtPermissions === true;
+  const win = agentOnboardingWindow;
+  win.on("closed", () => { if (agentOnboardingWindow === win) agentOnboardingWindow = null; });
+}
+function showAgentSettings() {
+  agentSettingsWindow = centredWindow(agentSettingsWindow, { file: "agent-settings.html", preload: "agent-settings-preload.js", width: 600, height: 700, title: "Supacactus settings" });
+  const win = agentSettingsWindow;
+  win.on("closed", () => { if (agentSettingsWindow === win) agentSettingsWindow = null; });
+}
+function showAgentBar(expand) {
+  if (!agentBarWindow || agentBarWindow.isDestroyed()) createAgentBar();
+  const win = agentBarWindow;
+  const reveal = () => { if (win.isDestroyed()) return; win.showInactive(); if (expand) win.webContents.send("agent:open"); };
+  if (win.webContents.isLoading()) win.webContents.once("did-finish-load", reveal); else reveal();
+}
+// Opens Supacactus. The first time, the welcome tour and its one-time permission screen come first.
+function openAgent() {
+  if (!agentSettings || !agentSettings.get().onboarded) { showAgentOnboarding(); return; }
+  showAgentBar(true);
+}
+function toggleAgent() {
+  if (!agentSettings || !agentSettings.get().onboarded) { showAgentOnboarding(); return; }
+  if (!agentBarWindow || agentBarWindow.isDestroyed() || !agentBarWindow.isVisible()) { showAgentBar(true); return; }
+  agentBarWindow.webContents.send("agent:toggle");
+}
+function registerAgentHotkey() {
+  const wanted = agentSettings ? agentSettings.accelerator() : "CommandOrControl+0";
+  if (registeredHotkey) { try { globalShortcut.unregister(registeredHotkey); } catch { /* already gone */ } registeredHotkey = ""; }
+  let ok = false;
+  try { ok = globalShortcut.register(wanted, toggleAgent); } catch { ok = false; }
+  if (ok) registeredHotkey = wanted;
+  return ok;
+}
+function grantAgentKeys(keys) {
+  return keys.reduce((chain, key) => chain.then(() => agentPermissions.grant(key)), Promise.resolve());
+}
+function revokeAgentKey(key) {
+  const result = agentPermissions.revoke(key);
+  if (key === "screenRecording" && screenService) screenService.stop();
+  if (key === "microphone") {
+    hostSend("desktop-agent:mic-disable");
+    barSend("agent:mic-state", { available: false, enabled: false });
+  }
+  if (["screenRecording", "controlMode", "accessibility"].includes(key) && agentActive) resetAgentSession("Access turned off, so Supacactus stopped.");
+  return result;
+}
+function configureSupacactusWindows() {
+  const openPrivacy = () => { shell.openExternal(APP_ORIGIN + "/privacy.html").catch(() => {}); };
+  ipcMain.handle("agent-onboarding:info", event => {
+    if (!fromWindow(agentOnboardingWindow, event)) return null;
+    return { hotkey: agentSettings.hotkeyLabel(), permissions: agentPermissions.status().permissions, startAtPermissions: agentOnboardingWindow.startAtPermissions === true };
+  });
+  ipcMain.handle("agent-onboarding:allow", async (event, payload) => {
+    if (!fromWindow(agentOnboardingWindow, event)) return { ok: false, error: "denied" };
+    const wantsMic = Boolean(payload && payload.microphone === true);
+    const result = await grantAgentKeys(wantsMic ? ["microphone"] : ["screenRecording", "accessibility", "controlMode"]);
+    if (process.platform === "darwin" && result && (result.needsOsPermission || result.error === "os-permission-required" || result.error === "os-permission-denied")) {
+      shell.openExternal("x-apple.systempreferences:com.apple.preference.security?" + (wantsMic ? "Privacy_Microphone" : "Privacy_ScreenCapture")).catch(() => {});
+    }
+    return { ...(result || {}), permissions: agentPermissions.status().permissions };
+  });
+  ipcMain.on("agent-onboarding:learn-more", event => { if (fromWindow(agentOnboardingWindow, event) || fromWindow(agentSettingsWindow, event)) openPrivacy(); });
+  ipcMain.on("agent-onboarding:finish", event => {
+    if (!fromWindow(agentOnboardingWindow, event)) return;
+    if (!agentPermissions.status().permissions.screenRecording.ready) return;
+    agentSettings.set({ onboarded: true });
+    agentOnboardingWindow.close();
+    showAgentBar(true);
+  });
+  ipcMain.on("agent-onboarding:close", event => { if (fromWindow(agentOnboardingWindow, event)) agentOnboardingWindow.close(); });
+  const settingsState = () => ({ settings: agentSettings.get(), permissions: agentPermissions.status().permissions, options: agentSettings.options() });
+  ipcMain.handle("agent-settings:get", event => (fromWindow(agentSettingsWindow, event) ? settingsState() : null));
+  ipcMain.handle("agent-settings:set", (event, patch) => {
+    if (!fromWindow(agentSettingsWindow, event)) return { ok: false, error: "denied" };
+    const before = agentSettings.get().hotkey;
+    agentSettings.set(patch);
+    let hotkeyError = false;
+    if (agentSettings.get().hotkey !== before && !registerAgentHotkey()) {
+      agentSettings.set({ hotkey: before });
+      registerAgentHotkey();
+      hotkeyError = true;
+    }
+    return { ok: true, settings: agentSettings.get(), hotkeyError };
+  });
+  ipcMain.handle("agent-settings:access", async (event, payload) => {
+    if (!fromWindow(agentSettingsWindow, event) || !payload) return { ok: false, error: "denied" };
+    const keys = payload.key === "computer" ? ["screenRecording", "accessibility", "controlMode"] : payload.key === "mic" ? ["microphone"] : null;
+    if (!keys) return { ok: false, error: "unknown-permission" };
+    if (payload.allowed === true) await grantAgentKeys(keys);
+    else for (const key of [...keys].reverse()) revokeAgentKey(key);
+    return { ok: true, permissions: agentPermissions.status().permissions };
+  });
+  ipcMain.on("agent-settings:tour", event => {
+    if (!fromWindow(agentSettingsWindow, event)) return;
+    agentSettingsWindow.close();
+    showAgentOnboarding();
+  });
+  ipcMain.on("agent-settings:close", event => { if (fromWindow(agentSettingsWindow, event)) agentSettingsWindow.close(); });
+  // The Supacactus button in the app (bottom left, next to the profile) opens it on request.
+  ipcMain.on("agent:open", event => { if (isAppSender(event)) openAgent(); });
+  ipcMain.on("agent:open-settings", event => { if (isAgentBarSender(event)) showAgentSettings(); });
+}
+
 function createAgentBar() {
   const area = screen.getPrimaryDisplay().workArea;
   const win = new BrowserWindow({
@@ -546,7 +674,7 @@ function createAgentBar() {
   agentBarWindow = win;
   win.setAlwaysOnTop(true, "floating");
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
-  win.once("ready-to-show", () => win.showInactive());
+  // The bar stays hidden until the person opens Supacactus (hotkey or the button in the app).
   win.on("closed", () => { if (agentBarWindow === win) agentBarWindow = null; });
   win.loadFile(path.join(__dirname, "agent-bar.html")).catch(() => win.destroy());
 }
@@ -586,34 +714,11 @@ function configureAgentBar() {
     try { return await workspace.write(relativePath, content); } catch { return { ok: false, error: "file-not-writable" }; }
   });
   ipcMain.handle("agent:permissions:status", event => isAgentBarSender(event) || isAppSender(event) ? agentPermissions.status() : { ok: false, error: "denied" });
-  ipcMain.handle("agent:permissions:grant", async (event, key) => {
-    if (!isAgentBarSender(event)) return { ok: false, error: "denied" };
-    const result = await agentPermissions.grant(String(key || ""));
-    if (process.platform === "darwin" && (result.needsOsPermission || result.error === "os-permission-required" || result.error === "os-permission-denied")) {
-      const privacyPane = key === "accessibility" ? "Privacy_Accessibility"
-        : key === "microphone" ? "Privacy_Microphone" : "Privacy_ScreenCapture";
-      shell.openExternal("x-apple.systempreferences:com.apple.preference.security?" + privacyPane).catch(() => {});
-    }
-    if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:permissions:state", agentPermissions.status());
-    return { ...result, permissions: agentPermissions.status().permissions };
-  });
-  ipcMain.handle("agent:permissions:revoke", (event, key) => {
-    if (!isAgentBarSender(event)) return { ok: false, error: "denied" };
-    const result = agentPermissions.revoke(String(key || ""));
-    if (key === "screenRecording" && screenService) screenService.stop();
-    if (key === "microphone") {
-      hostSend("desktop-agent:mic-disable");
-      if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:mic-state", { available: false, enabled: false });
-    }
-    if (["screenRecording", "controlMode", "accessibility"].includes(key) && agentActive) resetAgentSession("Permission turned off, so Primesupa stopped.");
-    if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:permissions:state", agentPermissions.status());
-    return { ...result, permissions: agentPermissions.status().permissions };
-  });
   const fromBar = event => Boolean(agentBarWindow) && !agentBarWindow.isDestroyed() && event.sender === agentBarWindow.webContents;
   const fromHost = event => Boolean(agentHostWindow) && !agentHostWindow.isDestroyed() && event.sender === agentHostWindow.webContents;
   ipcMain.on("agent:expand", event => {
     if (!fromBar(event)) return;
-    resizeAgentBar(480, 150);
+    resizeAgentBar(420, 130);
     agentBarWindow.show(); agentBarWindow.focus();
   });
   ipcMain.on("agent:resize", (event, height) => {
@@ -624,12 +729,23 @@ function configureAgentBar() {
     if (w < 200) return; // collapsed orb
     const next = Math.min(640, h);
     if (next === current) return;
-    resizeAgentBar(480, next);
+    resizeAgentBar(420, next);
   });
-  ipcMain.on("agent:minimise", event => {
+  ipcMain.on("agent:minimise", (event, badge) => {
+    if (!fromBar(event)) return;
+    resizeAgentBar(badge === true ? 150 : 84, badge === true ? 118 : 84);
+    agentBarWindow.showInactive();
+  });
+  ipcMain.on("agent:badge", (event, on) => {
+    if (!fromBar(event)) return;
+    const [w] = agentBarWindow.getSize();
+    if (w >= 200) return; // the typing bar is open
+    resizeAgentBar(on === true ? 150 : 84, on === true ? 118 : 84);
+  });
+  ipcMain.on("agent:hide", event => {
     if (!fromBar(event)) return;
     resizeAgentBar(84, 84);
-    agentBarWindow.showInactive();
+    agentBarWindow.hide();
   });
   ipcMain.on("agent:ready", event => {
     if (!fromHost(event)) return;
@@ -693,7 +809,8 @@ function configureAgentBar() {
     if (!task) return;
     const permissions = agentPermissions.status().permissions;
     if (!permissions.screenRecording.ready) {
-      barSend("agent:state", { active: false, needsSetup: true, pendingTask: task, voice, message: "Allow screen access so Primesupa can see what you see." });
+      showAgentOnboarding({ startAtPermissions: true });
+      barSend("agent:state", { active: false, needsSetup: true, message: "Finish the one-time setup, then ask again." });
       return;
     }
     if (agentLiveConnected) {
@@ -705,7 +822,8 @@ function configureAgentBar() {
     if (agentActive) { barSend("agent:state", { active: true, message: "Still starting. One moment…" }); return; }
     agentActive = true;
     agentMode = permissions.controlMode.ready ? "control" : "guide";
-    pendingAgentRequest = { task, mode: agentMode, voice };
+    const prefs = agentSettings.get();
+    pendingAgentRequest = { task, mode: agentMode, voice, speed: prefs.modelSpeed, instructions: prefs.customInstructions };
     ensureAgentHost();
     barSend("agent:state", { active: true, message: "Starting…" });
     dispatchPendingAgentRequest();
@@ -716,10 +834,7 @@ function configureAgentBar() {
       if (agentActive && !agentLiveConnected) resetAgentSession("Primesupa couldn't connect. Check your internet connection and try again.");
     }, 25000);
   });
-  globalShortcut.register("CommandOrControl+0", () => {
-    if (!agentBarWindow || agentBarWindow.isDestroyed()) return;
-    agentBarWindow.webContents.send("agent:toggle"); agentBarWindow.show();
-  });
+  registerAgentHotkey();
   // Escape is only claimed while a session is running, and it takes two presses within a second so a stray key can't stop work.
   const escapeStop = () => {
     if (!agentActive) return;
@@ -1182,6 +1297,7 @@ if (!app.requestSingleInstanceLock()) {
     configureScreenShare();
     createAgentBar();
     configureAgentBar();
+    configureSupacactusWindows();
     if (hasSeenWelcome()) createWindow(); else showWelcome();
     configureAutoUpdates();
     if (app.isPackaged) app.setAsDefaultProtocolClient("primesupa");

@@ -52,7 +52,7 @@
    const first=await bridge.screen.snapshotLive();
    if(!first||!first.ok||!first.dataUrl)throw new Error("The first live screen frame could not be captured.");
    ensureActive();await drawFrame(win,canvas,first.dataUrl);ensureActive();
-   const response=await win.fetch("/api/desktop/agent/live-session",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken()},body:JSON.stringify({mode:options.mode==="control"?"control":"guide"})});
+   const response=await win.fetch("/api/desktop/agent/live-session",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken()},body:JSON.stringify({mode:options.mode==="control"?"control":"guide",speed:options.speed||"fastest",instructions:String(options.instructions||"").slice(0,600)})});
    const token=await response.json().catch(()=>({}));
    if(!response.ok||!token.interactionId||!token.authToken)throw new Error(token.error||"Live vision could not start. Please try again.");
    ensureActive();

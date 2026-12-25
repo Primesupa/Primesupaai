@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.12.5 — Supacactus
+
+- **Supacactus** is the new name for the desktop agent mode. It no longer opens at startup: press the hotkey (Ctrl+0 by default) or click the new Supacactus button at the bottom left of the app, next to your profile.
+- A first-run welcome tour explains how to open it, what it can and cannot do, and asks for permission once on a single Allow screen with a Learn more link to the privacy page.
+- The agent bar is now just the Primesupa orb. Click it for a small typing bar; a Listening badge with a stop button shows while it works.
+- New Supacactus settings: choose the hotkey, model speed, mouse speed and custom instructions, turn access off, or replay the tour.
+- Mouse fix: clicks and drags now use real pointer input, so drawing in Paint and clicking videos in a browser register properly.
+- The live session accepts a model speed and short custom instructions from settings.
+
 ## 1.12.4 — 2026-12-25
 
 - Desktop agent: opening apps and websites is much faster because it no longer takes a screenshot of every window to find the new one.

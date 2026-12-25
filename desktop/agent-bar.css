@@ -23,28 +23,27 @@ button:focus-visible,input:focus-visible{outline:2px solid #f6821f;outline-offse
 .round.go:hover:not(:disabled){background:#ff913a;color:#1a0e03}
 .round.stop{background:#b3392f;color:#fff;font-weight:620}
 #mic.on{background:rgba(246,130,31,.18);color:#ffb67a;border-color:rgba(246,130,31,.6)}
-#access[aria-expanded=true]{color:#ffb67a}
 .state{margin:4px 12px 0;color:#9aa0a4;font-size:11px}
 .live-output{max-height:150px;overflow:auto;margin:6px 6px 2px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.05);color:#ececea;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .card{margin:8px 6px 2px;padding:11px 12px;border:1px solid rgba(255,255,255,.11);border-radius:12px;background:rgba(255,255,255,.04)}
 .card.warn{border-color:rgba(246,130,31,.7);background:rgba(246,130,31,.1)}
 .card strong{font-size:13px}
 .card p{margin:5px 0 10px;color:#c9ccca;font-size:12px}
-.card .label{margin:0 0 8px;color:#8d9396;font-size:10px;font-weight:620;letter-spacing:.06em;text-transform:uppercase}
 .row{display:flex;justify-content:flex-end;gap:8px}
 .card button{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);border-radius:8px;padding:6px 14px;font-size:12px}
 .card button.primary{border-color:#f6821f;background:#f6821f;color:#1a0e03;font-weight:650}
-.permission-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.permission-grid button{display:flex;align-items:center;gap:8px;min-width:0;padding:8px 10px;text-align:left}
-.permission-grid button:before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:#5a5f62}
-.permission-grid button[aria-pressed=true]{border-color:rgba(246,130,31,.7);background:rgba(246,130,31,.1);color:#ffd3ad}
-.permission-grid button[aria-pressed=true]:before{background:#f6821f}
 .card small{display:block;margin-top:8px;color:#8d9396;font-size:11px;line-height:1.4}
 .action-log{margin:6px 6px 0}
 .action-log ol{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:5px}
 .action-log li{padding:3px 9px;border-radius:10px;background:rgba(255,255,255,.06);color:#b9bec0;font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .action-log li:first-child{color:#f3f3f1}
-.foot{display:flex;align-items:center;gap:8px;margin:6px 12px 2px}
-.foot #hint{margin-right:auto;min-width:0;color:#7d8386;font-size:11px}
-.mic-toggle{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);border-radius:10px;padding:3px 9px;font-size:11px;color:#b9c0b5;white-space:nowrap}
-.mic-toggle.is-on{border-color:#7fb985;background:rgba(127,185,133,.12);color:#d4ecd6}
+
+.badge{display:flex;align-items:center;gap:8px;margin-top:2px;padding:3px 6px 3px 12px;border:1px solid rgba(255,255,255,.14);border-radius:14px;background:rgba(16,16,19,.86);color:#f3f3f1;font-size:12px;font-weight:560;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.badge-stop{width:20px;height:20px;border:0;border-radius:50%;background:transparent;position:relative;padding:0}
+.badge-stop:before{content:"";position:absolute;left:6px;top:6px;width:8px;height:8px;border-radius:2px;background:#fff}
+.badge-stop:hover{background:rgba(255,255,255,.14)}
+.round svg{display:block;width:17px;height:17px;margin:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#mic.muted{color:#ff8a80}
+#hide{font-size:20px;line-height:1;padding:0}
+#settings{padding:0}
+.state{margin:2px 12px 4px;color:#9aa0a4;font-size:11px}

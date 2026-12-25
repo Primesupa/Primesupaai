@@ -101,6 +101,16 @@ class GeminiLiveSessionTest {
             assertEquals(100, control.path("tools").get(0).path("parameters").path("properties").path("annotations").path("items").path("properties").path("text").path("maxLength").asInt());
             assertEquals("STRING", control.path("tools").get(4).path("parameters").path("properties").path("text").path("type").asText());
             assertEquals("{}", bodies.get(3));
+            assertEquals("low", control.path("generation_config").path("thinking_level").asText());
+            assertFalse(control.path("system_instruction").asText().contains("USER PREFERENCES"));
+
+            client.createDesktopLiveSession("control", "thorough", "Keep replies short.\u0007 Call me Sam.");
+            JsonNode custom = json.readTree(bodies.get(4));
+            assertEquals("high", custom.path("generation_config").path("thinking_level").asText());
+            assertTrue(custom.path("system_instruction").asText().contains("USER PREFERENCES"));
+            assertTrue(custom.path("system_instruction").asText().contains("Keep replies short. Call me Sam."));
+            assertEquals(600, GeminiClient.cleanLiveInstructions("x".repeat(900)).length());
+            assertEquals("", GeminiClient.cleanLiveInstructions(null));
         } finally {
             server.stop(0);
         }

@@ -415,7 +415,7 @@
         if(payload.mode==="control"){
           const permissionBridge=agentBridge.permissions;
           Promise.resolve(permissionBridge&&permissionBridge.status?permissionBridge.status():null).then(state=>{
-            if(!state||!state.permissions||!state.permissions.controlMode||!state.permissions.controlMode.ready){if(agentBridge.setRequestState)agentBridge.setRequestState(false,"Control Mode permissions are not ready.");notice("Control Mode is not ready. Grant SCREEN, ACCESSIBILITY and CONTROL MODE in the floating agent bar first.");return;}
+            if(!state||!state.permissions||!state.permissions.controlMode||!state.permissions.controlMode.ready){if(agentBridge.setRequestState)agentBridge.setRequestState(false,"Control Mode permissions are not ready.");notice("Control Mode is not ready. Open Supacactus settings and turn on screen and computer access first.");return;}
             begin();
           }).catch(()=>{if(agentBridge.setRequestState)agentBridge.setRequestState(false,"Control Mode permissions could not be checked.");notice("Control Mode permissions could not be checked. Please try again.");});
           return;

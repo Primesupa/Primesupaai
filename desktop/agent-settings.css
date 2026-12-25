@@ -1,0 +1,30 @@
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:transparent;color:#f2f2f0;font:13px/1.45 Inter,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #f6821f;outline-offset:2px}
+[hidden]{display:none!important}
+.shell{display:flex;flex-direction:column;height:100%;border:1px solid rgba(255,255,255,.14);border-radius:14px;background:#1b1b1d;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.6)}
+.top{display:flex;align-items:center;height:36px;flex:none}
+.drag{flex:1;height:100%;-webkit-app-region:drag}
+.icon{width:36px;height:36px;border:0;background:transparent;color:#9a9fa2;font-size:20px;line-height:1}
+.icon:hover{color:#fff;background:rgba(255,255,255,.08)}
+.body{flex:1;min-height:0;overflow:auto;padding:0 30px 24px}
+h1{margin:0;font-size:19px;font-weight:650}
+h2{margin:22px 0 8px;font-size:13px;font-weight:650;color:#c9ccca}
+.sub{margin:3px 0 18px;color:#9a9fa2}
+.list{border-top:1px solid rgba(255,255,255,.08)}
+.item{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.label{display:flex;flex-direction:column;min-width:0}
+.label b{font-size:13px;font-weight:620}
+.label span{color:#8d9396;font-size:12px;overflow-wrap:anywhere}
+select,.btn{min-width:84px;padding:5px 10px;border:1px solid rgba(255,255,255,.16);border-radius:6px;background:#2a2a2d;color:#f2f2f0;font-size:12px}
+select{width:190px}
+select:hover,.btn:hover{background:#34343a}
+.btn.primary{border-color:#f6821f;background:#f6821f;color:#1a0e03;font-weight:650}
+.btn.primary:hover{background:#ff913a}
+.btn{min-width:84px}
+.editor{padding:10px 0 4px;border-bottom:1px solid rgba(255,255,255,.08)}
+textarea{width:100%;resize:vertical;min-height:90px;padding:10px 12px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:#141416;color:#f2f2f0;font-size:13px}
+.editor-foot{display:flex;align-items:center;justify-content:space-between;margin-top:8px;color:#8d9396;font-size:11px}
+.saved{min-height:18px;margin:12px 0 0;color:#8fd18a;font-size:12px}

@@ -11,12 +11,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="/theme-init.js?v=20261213-ui-audit-1"></script>
-  <link rel="stylesheet" href="/styles.css?v=1.12.4">
-  <link rel="stylesheet" href="/auth.css?v=1.12.4">
-  <link rel="stylesheet" href="/orb.css?v=1.12.4">
-  <link rel="stylesheet" href="/desktop-signin.css?v=1.12.4">
-  <link rel="stylesheet" href="/desktop-shell.css?v=1.12.4">
-  <link rel="stylesheet" href="/desktop-screen.css?v=1.12.4">
+  <link rel="stylesheet" href="/styles.css?v=1.12.5">
+  <link rel="stylesheet" href="/auth.css?v=1.12.5">
+  <link rel="stylesheet" href="/orb.css?v=1.12.5">
+  <link rel="stylesheet" href="/desktop-signin.css?v=1.12.5">
+  <link rel="stylesheet" href="/desktop-shell.css?v=1.12.5">
+  <link rel="stylesheet" href="/desktop-screen.css?v=1.12.5">
   <link rel="stylesheet" href="/pdf-viewer.css?v=20261216-pdf-viewer-2">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
   <script src="/auth-motion.js?v=20261216-auth-art-1" defer></script>
@@ -75,11 +75,14 @@
       <div class="sidebar-bottom">
         <div class="guard-card"><span class="guard-icon">✓</span><span><b>AI assistant online</b><small>General help · UML specialist</small></span><span class="online-dot"></span></div>
         <button class="sidebar-collapse-bottom" id="sidebarCollapseBottom" type="button">← <span>Collapse sidebar</span></button>
+        <div class="account-row">
         <button class="account-pill" id="accountMenuButton" type="button" role="button" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu for Your account">
           <span class="profile-avatar account-pill-avatar" id="sidebarAvatar"><img src="/brand-mark-sm.svg" alt=""></span>
           <span class="profile-name account-pill-copy" id="sidebarProfileName" title="Your account">Your account<small id="sidebarProfileEmail" title="">Sign in to your account</small></span>
           <svg class="account-pill-more" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg>
         </button>
+          <button class="supacactus-button" id="supacactusButton" type="button" title="Open Supacactus" aria-label="Open Supacactus" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V6.5a2 2 0 0 1 4 0V11M12 21v0M12 14H8.5A2.5 2.5 0 0 1 6 11.5V9M8 21h8"/></svg></button>
+        </div>
         <button class="account-menu-backdrop" id="accountMenuBackdrop" type="button" aria-label="Close account menu" hidden></button>
         <div class="account-menu" id="accountMenu" role="menu" aria-label="Account menu" hidden>
           <button class="account-menu-heading" type="button" role="menuitem" data-account-action="account" aria-label="Current account">
@@ -592,23 +595,24 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js"></script>
   <script defer src="/startup-core.js"></script>
-  <script defer src="/desktop-signin.js?v=1.12.4"></script>
-  <script defer src="/chat-follow.js?v=1.12.4"></script>
-  <script defer src="/gemini-live.bundle.js?v=1.12.4"></script>
-  <script defer src="/live-agent.js?v=1.12.4"></script>
-  <script defer src="/desktop-screen.js?v=1.12.4"></script>
-  <script defer src="/auth-mode-state.js?v=1.12.4"></script>
+  <script defer src="/desktop-signin.js?v=1.12.5"></script>
+  <script defer src="/chat-follow.js?v=1.12.5"></script>
+  <script defer src="/gemini-live.bundle.js?v=1.12.5"></script>
+  <script defer src="/live-agent.js?v=1.12.5"></script>
+  <script defer src="/desktop-screen.js?v=1.12.5"></script>
+  <script defer src="/supacactus-launcher.js?v=1.12.5"></script>
+  <script defer src="/auth-mode-state.js?v=1.12.5"></script>
   <script defer src="/generated-image-state.js?v=20261215-image-card-1"></script>
   <script defer src="/generation-loader-state.js?v=20261215-image-loader-1"></script>
   <script defer src="/generation-loader.js?v=20261215-image-loader-1"></script>
   <script defer src="/workspace-space.js?v=20261217-ui-fixes-1"></script>
-  <script defer src="/orb-layout.js?v=1.12.4"></script>
-  <script defer src="/orb-shapes.js?v=1.12.4"></script>
-  <script defer src="/orb-fallback-shapes.js?v=1.12.4"></script>
-  <script defer src="/orb.js?v=1.12.4"></script>
+  <script defer src="/orb-layout.js?v=1.12.5"></script>
+  <script defer src="/orb-shapes.js?v=1.12.5"></script>
+  <script defer src="/orb-fallback-shapes.js?v=1.12.5"></script>
+  <script defer src="/orb.js?v=1.12.5"></script>
   <script defer src="/chat-scroll-rail.js?v=20261217-logo-scroll-1"></script>
   <script defer src="/chat-failure-state.js?v=20261218-chat-failure-6"></script>
-<script defer src="/dictation-live.js?v=1.12.4"></script>
-<script defer src="/app.js?v=1.12.4"></script>
+<script defer src="/dictation-live.js?v=1.12.5"></script>
+<script defer src="/app.js?v=1.12.5"></script>
 </body>
 </html>

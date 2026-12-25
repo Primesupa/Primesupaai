@@ -81,3 +81,16 @@ test("if the persistent helper never answers, actions fall back to one process p
   assert.equal((await win.run([{ t: "wait", ms: 1 }])).ok, true);
   assert.equal(oneShot, 2);
 });
+
+test("mouse speed from settings is stamped on pointer actions only", async () => {
+  const seen = [];
+  const execFile = (file, args, options, done) => { seen.push(Buffer.from(args[args.length - 1], "base64").toString("utf8")); done(null, '{"ok":true}'); return { kill() {} }; };
+  const service = createInputService({ platform: "win32", helperPath: "x.ps1", execFile, existsSync: () => true, getSpeed: () => "fast" });
+  await service.run([{ t: "click", x: 1, y: 2 }, { t: "keys", keys: "ctrl+c" }]);
+  const ops = JSON.parse(seen[0]);
+  assert.equal(ops[0].speed, "fast");
+  assert.equal(ops[1].speed, undefined);
+  const odd = createInputService({ platform: "win32", helperPath: "x.ps1", execFile, existsSync: () => true, getSpeed: () => "warp" });
+  await odd.run([{ t: "scroll", x: 1, y: 2, direction: "down" }]);
+  assert.equal(JSON.parse(seen[1])[0].speed, "default");
+});
