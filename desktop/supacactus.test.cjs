@@ -91,3 +91,19 @@ test("the orb is sky blue and black, and the game sequence tool is wired end to 
   assert.match(readRoot("frontend/live-agent.js"), /name==="play_sequence"/);
   assert.match(read("agent-overlay-renderer.js"), /classList\.add\("idle"\)/);
 });
+
+test("background pointer mode: direct-to-window clicks, batching, and a real-pointer retry", () => {
+  const ps = read("windows-input.ps1");
+  assert.match(ps, /public static bool BgClick/);
+  assert.match(ps, /public static bool BgWheel/);
+  assert.match(ps, /\$op\.bg -eq \$true/);
+  const main = read("main.js");
+  assert.match(main, /pointerMode === "background" && input\.realPointer !== true/);
+  assert.match(main, /kind === "batch"/);
+  assert.match(main, /bg: background/);
+  assert.match(read("agent-settings.html"), /id="pointerMode"/);
+  assert.match(read("app-preload.js"), /realPointer: p\.realPointer === true/);
+  const live = readRoot("frontend/live-agent.js");
+  assert.match(live, /name==="run_actions"/);
+  assert.match(live, /real_pointer===true/);
+});

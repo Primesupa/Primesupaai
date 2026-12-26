@@ -10,17 +10,17 @@ const temp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), "supacactus-"
 
 test("a first run uses safe defaults and is not onboarded", () => {
   const settings = createAgentSettings({ filePath: temp() });
-  assert.deepEqual(settings.get(), { onboarded: false, hotkey: "ctrl-0", modelSpeed: "balanced", mouseSpeed: "default", customInstructions: "", version: 2 });
+  assert.deepEqual(settings.get(), { onboarded: false, hotkey: "ctrl-0", modelSpeed: "balanced", mouseSpeed: "default", pointerMode: "background", customInstructions: "", version: 2 });
   assert.equal(settings.accelerator(), "CommandOrControl+0");
 });
 
 test("only listed values are stored and they survive a restart", () => {
   const file = temp();
   const settings = createAgentSettings({ filePath: file });
-  settings.set({ onboarded: true, hotkey: "ctrl-shift-space", modelSpeed: "thorough", mouseSpeed: "fast", customInstructions: "Keep it short.", version: 2 });
-  settings.set({ hotkey: "Alt+F4", modelSpeed: "turbo", mouseSpeed: 9, onboarded: "yes", extra: "x" });
+  settings.set({ onboarded: true, hotkey: "ctrl-shift-space", modelSpeed: "thorough", mouseSpeed: "fast", pointerMode: "shared", customInstructions: "Keep it short.", version: 2 });
+  settings.set({ hotkey: "Alt+F4", modelSpeed: "turbo", mouseSpeed: 9, pointerMode: "teleport", onboarded: "yes", extra: "x" });
   const again = createAgentSettings({ filePath: file }).get();
-  assert.deepEqual(again, { onboarded: true, hotkey: "ctrl-shift-space", modelSpeed: "thorough", mouseSpeed: "fast", customInstructions: "Keep it short.", version: 2 });
+  assert.deepEqual(again, { onboarded: true, hotkey: "ctrl-shift-space", modelSpeed: "thorough", mouseSpeed: "fast", pointerMode: "shared", customInstructions: "Keep it short.", version: 2 });
   assert.equal(createAgentSettings({ filePath: file }).accelerator(), "CommandOrControl+Shift+Space");
   assert.equal(again.extra, undefined);
 });

@@ -20,6 +20,7 @@ function render() {
   hotkey.value = settings.hotkey;
   $("modelSpeed").value = settings.modelSpeed;
   $("mouseSpeed").value = settings.mouseSpeed;
+  $("pointerMode").value = settings.pointerMode;
   $("instructions-summary").textContent = summarise(settings.customInstructions);
   const computer = Boolean(permissions && permissions.screenRecording && permissions.screenRecording.ready);
   const mic = Boolean(permissions && permissions.microphone && permissions.microphone.consented);
@@ -39,7 +40,7 @@ async function save(patch) {
   await load();
 }
 
-for (const id of ["hotkey", "modelSpeed", "mouseSpeed"]) $(id).addEventListener("change", event => save({ [id]: event.target.value }));
+for (const id of ["hotkey", "modelSpeed", "mouseSpeed", "pointerMode"]) $(id).addEventListener("change", event => save({ [id]: event.target.value }));
 $("edit-instructions").addEventListener("click", () => {
   $("instructions").value = state ? state.settings.customInstructions : "";
   $("count").textContent = $("instructions").value.length + " / 600";

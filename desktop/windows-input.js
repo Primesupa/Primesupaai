@@ -38,7 +38,7 @@ function validate(op) {
     case "click": {
       const x = num(op.x), y = num(op.y);
       if (x === null || y === null) return null;
-      return { t: "click", x, y, button: BUTTONS.has(op.button) ? op.button : "left", count: op.count === 2 ? 2 : 1, restore: op.restore === true };
+      return { t: "click", x, y, button: BUTTONS.has(op.button) ? op.button : "left", count: op.count === 2 ? 2 : 1, restore: op.restore === true, bg: op.bg === true };
     }
     case "drag": {
       if (!Array.isArray(op.points) || op.points.length < 2 || op.points.length > 80) return null;
@@ -53,7 +53,7 @@ function validate(op) {
     case "scroll": {
       const x = num(op.x), y = num(op.y);
       if (x === null || y === null || !DIRECTIONS.has(op.direction)) return null;
-      return { t: "scroll", x, y, direction: op.direction, amount: Math.max(1, Math.min(15, num(op.amount) || 3)), restore: op.restore === true };
+      return { t: "scroll", x, y, direction: op.direction, amount: Math.max(1, Math.min(15, num(op.amount) || 3)), restore: op.restore === true, bg: op.bg === true };
     }
     case "type": {
       if (typeof op.text !== "string" || !op.text || op.text.length > 1000) return null;
@@ -161,14 +161,14 @@ function createInputService({ platform, helperPath, execFile, spawn, existsSync 
       const source = raw && raw.t === "type" && typeof raw.text === "string" && (raw.text.length > 6 || /\n/.test(raw.text)) ? { ...raw, t: "paste" } : raw;
       const checked = validate(source);
       if (!checked) return null;
-      if (checked.t === "click" || checked.t === "drag" || checked.t === "scroll") {
+      if ((checked.t === "click" || checked.t === "drag" || checked.t === "scroll") && !checked.bg) {
         let speed = "default";
         try { speed = String(getSpeed()); } catch { /* keep the default */ }
         checked.speed = ["slow", "default", "fast"].includes(speed) ? speed : "default";
       }
       ops.push(checked);
     }
-    return ops.length && ops.length <= 8 ? ops : null;
+    return ops.length && ops.length <= 16 ? ops : null;
   }
   async function run(rawOps) {
     if (platform !== "win32") return { ok: false, error: "unsupported-platform" };

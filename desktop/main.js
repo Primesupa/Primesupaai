@@ -426,16 +426,21 @@ function configureScreenShare() {
     const permissions = agentPermissions.status().permissions;
     if (!permissions.screenRecording.ready || !permissions.accessibility.ready || !permissions.controlMode.ready) return { ok: false, error: "permission-required" };
     if (!input || typeof input !== "object") return { ok: false, error: "invalid-input" };
-    // Never fight the person for the computer: wait until they pause the mouse.
-    const waitUntil = Date.now() + 8000;
-    while (Date.now() < userActiveUntil && Date.now() < waitUntil) await new Promise(resolve => setTimeout(resolve, 250));
-    if (Date.now() < userActiveUntil) return { ok: false, error: "user-is-using-the-computer" };
     const kind = String(input.kind || "");
+    // Clicks and scrolls go straight to the window and leave the person's pointer alone, unless the person chose "your mouse" or a retry asked for the real pointer.
+    const background = agentSettings.get().pointerMode === "background" && input.realPointer !== true;
+    const pointerFree = ["keys", "type", "hold", "sequence", "focus", "close"].includes(kind) || (background && ["click", "scroll", "batch"].includes(kind));
+    if (!pointerFree) {
+      // Never fight the person for the computer: wait until they pause the mouse.
+      const waitUntil = Date.now() + 8000;
+      while (Date.now() < userActiveUntil && Date.now() < waitUntil) await new Promise(resolve => setTimeout(resolve, 150));
+      if (Date.now() < userActiveUntil) return { ok: false, error: "user-is-using-the-computer" };
+    }
     let ops = null, label = kind, glide = null, endGlide = null, display = null;
-    if (["click", "drag", "scroll", "shape"].includes(kind)) display = await agentCaptureDisplay();
+    if (["click", "drag", "scroll", "shape", "batch"].includes(kind)) display = await agentCaptureDisplay();
     if (kind === "click") {
       const p = mapAgentPoint(display, input.x, input.y);
-      ops = [{ t: "click", x: p.physical.x, y: p.physical.y, button: input.button, count: input.double === true ? 2 : 1, restore: true }];
+      ops = [{ t: "click", x: p.physical.x, y: p.physical.y, button: input.button, count: input.double === true ? 2 : 1, restore: true, bg: background }];
       glide = p.dip;
     } else if (kind === "drag") {
       if (!Array.isArray(input.points)) return { ok: false, error: "invalid-input" };
@@ -452,12 +457,32 @@ function configureScreenShare() {
       glide = mapped[0].dip; endGlide = mapped[mapped.length - 1].dip; label = String(input.shape).slice(0, 20);
     } else if (kind === "hold") {
       ops = [{ t: "hold", key: input.keys, ms: input.amount }]; label = "hold " + String(input.keys || "").slice(0, 12);
+    } else if (kind === "batch") {
+      // Several steps in one call: no model round trip between them, so multi-step jobs finish much faster.
+      if (!Array.isArray(input.actions) || !input.actions.length) return { ok: false, error: "invalid-input" };
+      ops = [];
+      for (const step of input.actions.slice(0, 12)) {
+        const action = String((step && step.action) || "");
+        if (["click", "double_click", "right_click"].includes(action)) {
+          const p = mapAgentPoint(display, step.x, step.y);
+          ops.push({ t: "click", x: p.physical.x, y: p.physical.y, button: action === "right_click" ? "right" : "left", count: action === "double_click" ? 2 : 1, restore: true, bg: background });
+          glide = glide || p.dip; endGlide = p.dip;
+        } else if (action === "scroll") {
+          const p = mapAgentPoint(display, step.x === undefined ? 500 : step.x, step.y === undefined ? 500 : step.y);
+          ops.push({ t: "scroll", x: p.physical.x, y: p.physical.y, direction: step.direction, amount: step.amount, restore: true, bg: background });
+          glide = glide || p.dip;
+        } else if (action === "type") ops.push({ t: "type", text: step.text });
+        else if (action === "keys") ops.push({ t: "keys", keys: step.shortcut });
+        else if (action === "wait") ops.push({ t: "wait", ms: step.ms });
+        else return { ok: false, error: "invalid-input" };
+      }
+      label = "batch of " + ops.length;
     } else if (kind === "sequence") {
       if (!Array.isArray(input.steps)) return { ok: false, error: "invalid-input" };
       ops = [{ t: "seq", steps: input.steps }]; label = "play sequence";
     } else if (kind === "scroll") {
       const p = mapAgentPoint(display, input.x === undefined ? 500 : input.x, input.y === undefined ? 500 : input.y);
-      ops = [{ t: "scroll", x: p.physical.x, y: p.physical.y, direction: input.direction, amount: input.amount, restore: true }];
+      ops = [{ t: "scroll", x: p.physical.x, y: p.physical.y, direction: input.direction, amount: input.amount, restore: true, bg: background }];
       glide = p.dip;
     } else if (kind === "type") {
       ops = [{ t: "type", text: input.text }]; label = "type text";
@@ -564,7 +589,7 @@ function showAgentOnboarding(options = {}) {
   win.on("closed", () => { if (agentOnboardingWindow === win) agentOnboardingWindow = null; });
 }
 function showAgentSettings() {
-  agentSettingsWindow = centredWindow(agentSettingsWindow, { file: "agent-settings.html", preload: "agent-settings-preload.js", width: 600, height: 700, title: "Supacactus settings" });
+  agentSettingsWindow = centredWindow(agentSettingsWindow, { file: "agent-settings.html", preload: "agent-settings-preload.js", width: 600, height: 760, title: "Supacactus settings" });
   const win = agentSettingsWindow;
   win.on("closed", () => { if (agentSettingsWindow === win) agentSettingsWindow = null; });
 }

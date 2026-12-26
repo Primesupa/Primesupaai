@@ -36,6 +36,45 @@ public static class PInput {
     i[0].u.mi.dwFlags = 0x0001u | 0x8000u | 0x4000u;
     SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
   }
+  [StructLayout(LayoutKind.Sequential)] public struct PT { public int X; public int Y; }
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(PT p);
+  [DllImport("user32.dll")] static extern bool ScreenToClient(IntPtr h, ref PT p);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  static void Focus(IntPtr h) {
+    IntPtr root = GetAncestor(h, 2);
+    if (root != IntPtr.Zero && root != GetForegroundWindow()) SetForegroundWindow(root);
+  }
+  // Sends a click straight to the window under the point. The real pointer never moves, so the person keeps their own mouse.
+  public static bool BgClick(int x, int y, int button, int count) {
+    PT p; p.X = x; p.Y = y;
+    IntPtr h = WindowFromPoint(p);
+    if (h == IntPtr.Zero) return false;
+    PT c = p;
+    if (!ScreenToClient(h, ref c)) return false;
+    Focus(h);
+    IntPtr lp = new IntPtr((c.Y << 16) | (c.X & 0xFFFF));
+    uint down = button == 1 ? 0x204u : button == 2 ? 0x207u : 0x201u;
+    IntPtr wp = new IntPtr(button == 1 ? 2 : button == 2 ? 0x10 : 1);
+    PostMessage(h, 0x200, IntPtr.Zero, lp);
+    System.Threading.Thread.Sleep(25);
+    for (int n = 0; n < count; n++) {
+      PostMessage(h, n == 0 ? down : down + 2, wp, lp);
+      System.Threading.Thread.Sleep(30);
+      PostMessage(h, down + 1, IntPtr.Zero, lp);
+      System.Threading.Thread.Sleep(40);
+    }
+    return true;
+  }
+  public static bool BgWheel(int x, int y, bool horizontal, int delta) {
+    PT p; p.X = x; p.Y = y;
+    IntPtr h = WindowFromPoint(p);
+    if (h == IntPtr.Zero) return false;
+    Focus(h);
+    IntPtr wp = new IntPtr(unchecked((int)(((uint)(ushort)(short)delta) << 16)));
+    IntPtr lp = new IntPtr((y << 16) | (x & 0xFFFF));
+    return PostMessage(h, horizontal ? 0x20Eu : 0x20Au, wp, lp);
+  }
   public static void MoveRel(int dx, int dy) {
     INPUT[] i = new INPUT[1];
     i[0].type = 0; i[0].u.mi.dx = dx; i[0].u.mi.dy = dy; i[0].u.mi.dwFlags = 0x0001u;
@@ -79,15 +118,15 @@ public static class PInput {
   function Glide([int]$tx, [int]$ty) {
     $start = [System.Windows.Forms.Cursor]::Position
     $dx = $tx - $start.X; $dy = $ty - $start.Y
-    $steps = [Math]::Max(3, [Math]::Min(12, [int]([Math]::Sqrt($dx*$dx + $dy*$dy) / 70)))
+    $steps = [Math]::Max(3, [Math]::Min(8, [int]([Math]::Sqrt($dx*$dx + $dy*$dy) / 90)))
     for ($i = 1; $i -le $steps; $i++) {
       $t = $i / $steps; $e = $t * $t * (3 - 2 * $t)
       [PInput]::MoveAbs([int]($start.X + $dx * $e), [int]($start.Y + $dy * $e))
-      Pause 6
+      Pause 4
     }
     [PInput]::MoveAbs($tx, $ty)
     # Let the app see the pointer arrive (hover) before anything is pressed.
-    Pause 70
+    Pause 40
   }
   function Button-Flags([string]$button) {
     if ($button -eq "right") { return @(8, 16) }
@@ -107,16 +146,23 @@ public static class PInput {
       $script:Speed = switch ([string]$op.speed) { "slow" { 2.2 } "fast" { 0.5 } default { 1.0 } }
       $origin = [System.Windows.Forms.Cursor]::Position
       if ($kind -eq "click") {
-        Glide ([int]$op.x) ([int]$op.y)
-        $flags = Button-Flags ([string]$op.button)
         $count = if ([int]$op.count -ge 2) { 2 } else { 1 }
-        for ($n = 0; $n -lt $count; $n++) {
-          [PInput]::Button([uint32]$flags[0])
-          Start-Sleep -Milliseconds 60
-          [PInput]::Button([uint32]$flags[1])
-          Start-Sleep -Milliseconds 70
+        $sent = $false
+        if ($op.bg -eq $true) {
+          $bi = if ([string]$op.button -eq "right") { 1 } elseif ([string]$op.button -eq "middle") { 2 } else { 0 }
+          $sent = [PInput]::BgClick([int]$op.x, [int]$op.y, $bi, $count)
         }
-        if ($op.restore -eq $true) { [PInput]::MoveAbs($origin.X, $origin.Y) }
+        if (-not $sent) {
+          Glide ([int]$op.x) ([int]$op.y)
+          $flags = Button-Flags ([string]$op.button)
+          for ($n = 0; $n -lt $count; $n++) {
+            [PInput]::Button([uint32]$flags[0])
+            Start-Sleep -Milliseconds 40
+            [PInput]::Button([uint32]$flags[1])
+            Start-Sleep -Milliseconds 50
+          }
+          if ($op.restore -eq $true) { [PInput]::MoveAbs($origin.X, $origin.Y) }
+        }
       } elseif ($kind -eq "drag") {
         $points = @($op.points)
         Glide ([int]$points[0].x) ([int]$points[0].y)
@@ -127,26 +173,36 @@ public static class PInput {
           $from = [System.Windows.Forms.Cursor]::Position
           $tx = [int]$points[$p].x; $ty = [int]$points[$p].y
           $dist = [Math]::Sqrt(($tx-$from.X)*($tx-$from.X) + ($ty-$from.Y)*($ty-$from.Y))
-          $steps = [Math]::Max(2, [int]($dist / 5))
+          $steps = [Math]::Max(2, [int]($dist / 8))
           for ($i = 1; $i -le $steps; $i++) {
             [PInput]::MoveAbs([int]($from.X + ($tx-$from.X) * $i / $steps), [int]($from.Y + ($ty-$from.Y) * $i / $steps))
-            Pause 6
+            Pause 4
           }
         }
         Start-Sleep -Milliseconds 90
         [PInput]::Button(4)
         if ($op.restore -eq $true) { [PInput]::MoveAbs($origin.X, $origin.Y) }
       } elseif ($kind -eq "scroll") {
-        Glide ([int]$op.x) ([int]$op.y)
         $notches = [Math]::Max(1, [Math]::Min(15, [int]$op.amount))
-        for ($n = 0; $n -lt $notches; $n++) {
-          if ([string]$op.direction -eq "up") { [PInput]::Wheel(0x800, 120) }
-          elseif ([string]$op.direction -eq "down") { [PInput]::Wheel(0x800, -120) }
-          elseif ([string]$op.direction -eq "left") { [PInput]::Wheel(0x1000, -120) }
-          else { [PInput]::Wheel(0x1000, 120) }
-          Start-Sleep -Milliseconds 12
+        $horizontal = ([string]$op.direction -eq "left" -or [string]$op.direction -eq "right")
+        $delta = if ([string]$op.direction -eq "up" -or [string]$op.direction -eq "right") { 120 } else { -120 }
+        if ([string]$op.direction -eq "left") { $delta = -120 }
+        $sent = $false
+        if ($op.bg -eq $true) {
+          $sent = $true
+          for ($n = 0; $n -lt $notches; $n++) {
+            if (-not [PInput]::BgWheel([int]$op.x, [int]$op.y, $horizontal, $delta)) { $sent = $false; break }
+            Start-Sleep -Milliseconds 10
+          }
         }
-        if ($op.restore -eq $true) { [PInput]::MoveAbs($origin.X, $origin.Y) }
+        if (-not $sent) {
+          Glide ([int]$op.x) ([int]$op.y)
+          for ($n = 0; $n -lt $notches; $n++) {
+            if ($horizontal) { [PInput]::Wheel(0x1000, $delta) } else { [PInput]::Wheel(0x800, $delta) }
+            Start-Sleep -Milliseconds 10
+          }
+          if ($op.restore -eq $true) { [PInput]::MoveAbs($origin.X, $origin.Y) }
+        }
       } elseif ($kind -eq "type") {
         if (Focus-IsSensitive) { Fail-With "sensitive-field"; return }
         Start-Sleep -Milliseconds 120

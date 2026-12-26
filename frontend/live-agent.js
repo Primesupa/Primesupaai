@@ -95,12 +95,13 @@
       if(name==="set_text")return executeControl({...args,type:"setText"});
       if(name==="scroll_control")return executeControl({...args,type:"scroll"});
       if(name==="open_application")return bridge.agent.launch(String(args.appName||""));
-      if(name==="mouse_click")return bridge.agent.input({kind:"click",x:args.x,y:args.y,button:args.button,double:args.double===true});
+      if(name==="mouse_click")return bridge.agent.input({kind:"click",x:args.x,y:args.y,button:args.button,double:args.double===true,realPointer:args.real_pointer===true});
       if(name==="mouse_drag")return bridge.agent.input({kind:"drag",points:args.points});
-      if(name==="mouse_scroll")return bridge.agent.input({kind:"scroll",x:args.x,y:args.y,direction:args.direction,amount:args.amount});
+      if(name==="mouse_scroll")return bridge.agent.input({kind:"scroll",x:args.x,y:args.y,direction:args.direction,amount:args.amount,realPointer:args.real_pointer===true});
       if(name==="type_text")return bridge.agent.input({kind:"type",text:String(args.text||""),submit:args.submit===true});
       if(name==="draw_shape")return bridge.agent.input({kind:"shape",shape:String(args.shape||""),x:args.x,y:args.y,width:args.width,height:args.height});
       if(name==="hold_key")return bridge.agent.input({kind:"hold",keys:String(args.key||""),amount:args.milliseconds});
+      if(name==="run_actions")return bridge.agent.input({kind:"batch",actions:args.actions});
       if(name==="play_sequence")return bridge.agent.input({kind:"sequence",steps:args.steps});
       if(name==="desktop_files")return bridge.agent.files({action:String(args.action||""),folder:String(args.folder||"desktop"),name:String(args.name||""),newName:String(args.newName||""),content:typeof args.content==="string"?args.content:undefined,open:args.open===true});
       if(name==="press_keys")return bridge.agent.input({kind:"keys",keys:String(args.keys||"")});

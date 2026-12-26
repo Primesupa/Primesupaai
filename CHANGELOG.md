@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.7 — Supacactus uses its own pointer
+
+- **Your mouse stays yours:** clicks and scrolls are now sent straight to the app under the target, so your own pointer does not move. The orange Supacactus cursor shows where it acts. If a click has no effect it retries once with the real pointer, and the Pointer setting can switch back to your mouse. Drawing still uses your mouse.
+- **Faster:** no more waiting for you to stop moving your mouse for clicks and scrolls, shorter glides and clicks, and a new run_actions tool that runs up to 12 steps in one call (for example click, ctrl+a, backspace, type, enter).
+- New Pointer option in Supacactus settings.
+
 ## 1.12.6 — Smarter Supacactus
 
 - **Planning:** Supacactus now plans a multi-step request first and carries it out without stopping after each step.

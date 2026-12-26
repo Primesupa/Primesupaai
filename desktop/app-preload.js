@@ -67,6 +67,12 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
         direction: String(p.direction || "").slice(0, 6), amount: num(p.amount), text: typeof p.text === "string" ? p.text.slice(0, 1000) : undefined,
         keys: String(p.keys || "").slice(0, 40), window: String(p.window || "").slice(0, 120),
         shape: String(p.shape || "").slice(0, 16), width: num(p.width), height: num(p.height), submit: p.submit === true,
+        realPointer: p.realPointer === true,
+        actions: Array.isArray(p.actions) ? p.actions.slice(0, 12).map(step => ({
+          action: String((step && step.action) || "").slice(0, 14), x: num(step && step.x), y: num(step && step.y),
+          direction: String((step && step.direction) || "").slice(0, 6), amount: num(step && step.amount),
+          text: String((step && step.text) || "").slice(0, 1000), shortcut: String((step && step.shortcut) || "").slice(0, 30), ms: num(step && step.ms)
+        })) : undefined,
         steps: Array.isArray(p.steps) ? p.steps.slice(0, 24).map(step => ({
           keys: Array.isArray(step && step.keys) ? step.keys.slice(0, 4).map(key => String(key).slice(0, 12)) : [],
           ms: num(step && step.ms), dx: num(step && step.dx), dy: num(step && step.dy), button: String((step && step.button) || "").slice(0, 8)

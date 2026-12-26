@@ -538,6 +538,11 @@ public final class GeminiClient {
                    pointer, and use mouse_click, mouse_drag and mouse_scroll only when nothing else can do the
                    job. When you do use the mouse, look at the frame, aim at the centre of the target, and
                    check afterwards that it worked.
+                18. BE QUICK. Clicks and scrolls are sent straight to the window and do not move the user's
+                   pointer, so they are fast. If a click or scroll had no visible effect on the next frame,
+                   repeat it once with real_pointer set to true. Whenever you already know the next several
+                   steps (click a box, ctrl+a, backspace, type, enter), send them together with run_actions
+                   instead of one call at a time, then check the frame once at the end.
                 """;
         } else {
             systemInstruction += """
@@ -724,6 +729,7 @@ public final class GeminiClient {
             clickProps.putObject("y").put("type", "NUMBER");
             clickProps.putObject("button").put("type", "STRING").putArray("enum").add("left").add("right").add("middle");
             clickProps.putObject("double").put("type", "BOOLEAN");
+            clickProps.putObject("real_pointer").put("type", "BOOLEAN");
             clickParams.putArray("required").add("x").add("y");
 
             var mouseDrag = tools.addObject();
@@ -748,6 +754,7 @@ public final class GeminiClient {
             wheelProps.putObject("y").put("type", "NUMBER");
             wheelProps.putObject("direction").put("type", "STRING").putArray("enum").add("up").add("down").add("left").add("right");
             wheelProps.putObject("amount").put("type", "NUMBER");
+            wheelProps.putObject("real_pointer").put("type", "BOOLEAN");
             wheelParams.putArray("required").add("direction");
 
             var typeText = tools.addObject();
@@ -828,6 +835,23 @@ public final class GeminiClient {
             stepProps.putObject("dy").put("type", "NUMBER");
             stepProps.putObject("button").put("type", "STRING").putArray("enum").add("left").add("right");
             sequenceParams.putArray("required").add("steps");
+
+            var runActions = tools.addObject();
+            runActions.put("type", "function").put("name", "run_actions")
+                .put("description", "Run up to 12 simple steps in one call, with no pause between them, for example click a text box, press ctrl+a, press backspace. Each step has an action: click, double_click, right_click, scroll, type, keys or wait. click, double_click, right_click and scroll use x and y (0 to 1000 across the screen picture); scroll also takes direction and amount; type takes text; keys takes shortcut (such as ctrl+a); wait takes ms. Use it whenever you already know the next several steps.");
+            var actionsParams = runActions.putObject("parameters"); actionsParams.put("type", "OBJECT");
+            var actions = actionsParams.putObject("properties").putObject("actions");
+            actions.put("type", "ARRAY").put("maxItems", 12);
+            var actionProps = actions.putObject("items").put("type", "OBJECT").putObject("properties");
+            actionProps.putObject("action").put("type", "STRING").putArray("enum").add("click").add("double_click").add("right_click").add("scroll").add("type").add("keys").add("wait");
+            actionProps.putObject("x").put("type", "NUMBER");
+            actionProps.putObject("y").put("type", "NUMBER");
+            actionProps.putObject("direction").put("type", "STRING").putArray("enum").add("up").add("down").add("left").add("right");
+            actionProps.putObject("amount").put("type", "NUMBER");
+            actionProps.putObject("text").put("type", "STRING").put("maxLength", 1000);
+            actionProps.putObject("shortcut").put("type", "STRING").put("maxLength", 30);
+            actionProps.putObject("ms").put("type", "NUMBER");
+            actionsParams.putArray("required").add("actions");
 
         }
         if ("control".equals(mode)) {

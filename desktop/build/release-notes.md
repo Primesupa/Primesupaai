@@ -1,17 +1,14 @@
-## Smarter Supacactus
+## Supacactus uses its own pointer
 
-Better planning, keyboard shortcuts, game control and new orb colours.
+Clicks and scrolls no longer move your mouse, and multi-step jobs run faster.
 
 ### New
-- **Game control** — hold several keys at once and move the mouse in one smooth sequence.
-- **Sky blue orb** — the orb is now sky blue and black.
+- **Own pointer** — clicks and scrolls go straight to the app while the orange Supacactus cursor shows where it acts.
+- **Batch actions** — several steps run in one call, with no waiting between them.
+- **Pointer setting** — switch between Background and your own mouse in settings.
 
 ### Improved
-- **Planning** — multi-step requests are planned and finished without stopping after each step.
-- **Shortcuts first** — it uses keys like f, m, space and ctrl+a instead of hunting with the mouse.
-- **Own cursor** — the orange cursor fades away when it is not acting.
-- **Balanced by default** — a smarter default model speed.
+- **Speed** — shorter glides and clicks, and no waiting for your mouse to be still.
 
 ### Fixed
-- **Deleting text** — clearing a box or a word now follows the right steps.
-- **Your pointer** — it returns to where it was after a drag.
+- **Mouse fighting** — Supacactus no longer takes your pointer for ordinary clicks and scrolling.

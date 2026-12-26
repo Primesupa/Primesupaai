@@ -3,7 +3,7 @@ const test = require("node:test"), assert = require("node:assert/strict"), fs = 
 const { createInputService, validate, parseKeys, shapePoints, densify } = require("./windows-input");
 
 test("input validation accepts only well-formed mouse, keyboard and window operations", () => {
-  assert.deepEqual(validate({ t: "click", x: 10.4, y: 20, button: "right", count: 2 }), { t: "click", x: 10, y: 20, button: "right", count: 2, restore: false });
+  assert.deepEqual(validate({ t: "click", x: 10.4, y: 20, button: "right", count: 2 }), { t: "click", x: 10, y: 20, button: "right", count: 2, restore: false, bg: false });
   assert.equal(validate({ t: "click", x: "1", y: 2 }), null);
   assert.equal(validate({ t: "drag", points: [{ x: 1, y: 1 }] }), null);
   assert.equal(validate({ t: "drag", points: Array.from({ length: 81 }, () => ({ x: 1, y: 1 })) }), null);
@@ -108,4 +108,18 @@ test("game sequences validate: keys held together, bounded steps, and a 12 secon
   assert.equal(validate({ t: "seq", steps: [{ keys: ["w"], ms: 99999 }] }).steps[0].ms, 3000);
   assert.equal(validate({ t: "drag", points: [{ x: 1, y: 1 }, { x: 2, y: 2 }], restore: true }).restore, true);
   assert.equal(parseKeys("comma").vk, 0xbc);
+});
+
+test("background clicks and scrolls are flagged, skip pointer speed, and a run may hold sixteen steps", async () => {
+  const click = validate({ t: "click", x: 5, y: 6, bg: true });
+  assert.equal(click.bg, true);
+  assert.equal(validate({ t: "click", x: 5, y: 6 }).bg, false);
+  assert.equal(validate({ t: "scroll", x: 5, y: 6, direction: "down", bg: true }).bg, true);
+  const seen = [];
+  const execFile = (file, args, options, done) => { seen.push(Buffer.from(args[args.length - 1], "base64").toString("utf8")); done(null, '{"ok":true}'); return { kill() {} }; };
+  const service = createInputService({ platform: "win32", helperPath: "x.ps1", execFile, existsSync: () => true, getSpeed: () => "slow" });
+  await service.run(Array.from({ length: 12 }, () => ({ t: "click", x: 1, y: 2, bg: true })));
+  const ops = JSON.parse(seen[0]);
+  assert.equal(ops.length, 12);
+  assert.equal(ops[0].speed, undefined);
 });

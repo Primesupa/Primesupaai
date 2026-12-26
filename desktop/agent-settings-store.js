@@ -14,7 +14,8 @@ const HOTKEYS = Object.freeze([
 const MODEL_SPEEDS = Object.freeze(["fastest", "balanced", "thorough"]);
 const MOUSE_SPEEDS = Object.freeze(["slow", "default", "fast"]);
 const MAX_INSTRUCTIONS = 600;
-const DEFAULTS = Object.freeze({ onboarded: false, hotkey: "ctrl-0", modelSpeed: "balanced", mouseSpeed: "default", customInstructions: "", version: 2 });
+const POINTER_MODES = Object.freeze(["background", "shared"]);
+const DEFAULTS = Object.freeze({ onboarded: false, hotkey: "ctrl-0", modelSpeed: "balanced", mouseSpeed: "default", pointerMode: "background", customInstructions: "", version: 2 });
 
 function clean(input) {
   const out = {};
@@ -24,6 +25,7 @@ function clean(input) {
   if (HOTKEYS.some(item => item.id === input.hotkey)) out.hotkey = input.hotkey;
   if (MODEL_SPEEDS.includes(input.modelSpeed)) out.modelSpeed = input.modelSpeed;
   if (MOUSE_SPEEDS.includes(input.mouseSpeed)) out.mouseSpeed = input.mouseSpeed;
+  if (POINTER_MODES.includes(input.pointerMode)) out.pointerMode = input.pointerMode;
   if (typeof input.customInstructions === "string") {
     // eslint-disable-next-line no-control-regex
     out.customInstructions = input.customInstructions.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ").slice(0, MAX_INSTRUCTIONS);
@@ -52,7 +54,7 @@ function createAgentSettings({ filePath }) {
     set(patch) { values = { ...values, ...clean(patch) }; persist(); return { ...values }; },
     accelerator() { return (HOTKEYS.find(item => item.id === values.hotkey) || HOTKEYS[0]).accelerator; },
     hotkeyLabel() { return (HOTKEYS.find(item => item.id === values.hotkey) || HOTKEYS[0]).label; },
-    options: () => ({ hotkeys: HOTKEYS.map(({ id, label }) => ({ id, label })), modelSpeeds: [...MODEL_SPEEDS], mouseSpeeds: [...MOUSE_SPEEDS], maxInstructions: MAX_INSTRUCTIONS })
+    options: () => ({ hotkeys: HOTKEYS.map(({ id, label }) => ({ id, label })), modelSpeeds: [...MODEL_SPEEDS], mouseSpeeds: [...MOUSE_SPEEDS], pointerModes: [...POINTER_MODES], maxInstructions: MAX_INSTRUCTIONS })
   });
 }
 
