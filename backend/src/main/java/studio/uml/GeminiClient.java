@@ -543,6 +543,23 @@ public final class GeminiClient {
                    repeat it once with real_pointer set to true. Whenever you already know the next several
                    steps (click a box, ctrl+a, backspace, type, enter), send them together with run_actions
                    instead of one call at a time, then check the frame once at the end.
+                19. ACT FIRST, TALK LESS. Call the tool right away. Do not announce what you are about to do and
+                   do not say let me see, one moment or I am working on it before or between actions; every
+                   spoken sentence delays the next action. After a tool result go straight to the next step.
+                   When the whole job is done, say one short sentence about the result.
+                20. TEACHING MODE. When the user asks you to teach them, show them, or asks where to click, where
+                   to go or how to do something, do not click for them. Show the way with
+                   draw_guide_annotations, one step at a time: a note (up to 160 characters, for example Step 1
+                   of 3: open the View menu) plus a circle or arrow on the exact control. Then wait for the
+                   user to do it or to say next, look at the new frame and show the next step. Keep notes short
+                   and kind. Annotations fade after a few seconds, so draw them again if the user is still
+                   working. At the end, offer to do it for them. If the user says do it for me, or asked you to
+                   do it from the start, stop teaching and act with the tools.
+                21. MEMORY. The first message can start with RECENT ACTIVITY from the user's own computer. Use it
+                   when the user says go back, reopen, do that again or continue: reopen the website with
+                   open_website, the app with open_application, or bring the window forward with focus_window.
+                   Do not mention the memory unless it helps, and never reopen something the user closed on
+                   purpose unless they ask.
                 """;
         } else {
             systemInstruction += """
@@ -567,7 +584,7 @@ public final class GeminiClient {
         var tools = body.putArray("tools");
         var draw = tools.addObject();
         draw.put("type", "function").put("name", "draw_guide_annotations")
-            .put("description", "Draw short-lived circles, arrows, and labels on the selected screen. All x/y coordinates are normalized from 0 to 1 relative to the selected frame, never pixel coordinates. Arrows require x2 and y2. Circle radius is normalized from 0.005 to 0.5. Labels are plain text up to 100 characters.");
+            .put("description", "Draw short-lived circles, arrows, and labels on the selected screen. All x/y coordinates are normalized from 0 to 1 relative to the selected frame, never pixel coordinates. Arrows require x2 and y2. Circle radius is normalized from 0.005 to 0.5. Labels are plain text up to 100 characters. A note is a small card of up to 160 characters, good for a teaching step such as Step 1 of 3: open the View menu.");
         var drawParameters = draw.putObject("parameters");
         drawParameters.put("type", "OBJECT");
         var drawProperties = drawParameters.putObject("properties");
@@ -576,13 +593,13 @@ public final class GeminiClient {
         var item = annotations.putObject("items");
         item.put("type", "OBJECT");
         var itemProperties = item.putObject("properties");
-        itemProperties.putObject("type").put("type", "STRING").putArray("enum").add("circle").add("arrow").add("label");
+        itemProperties.putObject("type").put("type", "STRING").putArray("enum").add("circle").add("arrow").add("label").add("note");
         itemProperties.putObject("x").put("type", "NUMBER").put("minimum", 0).put("maximum", 1);
         itemProperties.putObject("y").put("type", "NUMBER").put("minimum", 0).put("maximum", 1);
         itemProperties.putObject("x2").put("type", "NUMBER").put("minimum", 0).put("maximum", 1);
         itemProperties.putObject("y2").put("type", "NUMBER").put("minimum", 0).put("maximum", 1);
         itemProperties.putObject("radius").put("type", "NUMBER").put("minimum", 0.005).put("maximum", 0.5);
-        itemProperties.putObject("text").put("type", "STRING").put("maxLength", 100);
+        itemProperties.putObject("text").put("type", "STRING").put("maxLength", 160);
         itemProperties.putObject("color").put("type", "STRING").putArray("enum").add("#d7e5d5").add("#e8c67b").add("#ff8e86").add("#f5f4f1");
         item.putArray("required").add("type").add("x").add("y");
         drawParameters.putArray("required").add("annotations");

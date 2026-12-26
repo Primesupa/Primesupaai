@@ -1,14 +1,15 @@
-## Supacactus uses its own pointer
+## Visible cursor, less lag, teaching and memory
 
-Clicks and scrolls no longer move your mouse, and multi-step jobs run faster.
+Supacactus now shows its own cursor, reacts faster, teaches you step by step and remembers what it just did.
 
 ### New
-- **Own pointer** — clicks and scrolls go straight to the app while the orange Supacactus cursor shows where it acts.
-- **Batch actions** — several steps run in one call, with no waiting between them.
-- **Pointer setting** — switch between Background and your own mouse in settings.
+- **Teach me** — ask it to show you where to click and it draws notes with a circle or arrow, one step at a time.
+- **Memory** — it remembers your recent actions on this computer only, so you can say go back or do that again.
+- **Action timings** — each action chip shows how long it took.
 
 ### Improved
-- **Speed** — shorter glides and clicks, and no waiting for your mouse to be still.
+- **Cursor** — a small black cursor that glides fast, shrinks when it clicks and fades when idle.
+- **Speed** — it acts first and talks less, and starts its helper early.
 
 ### Fixed
-- **Mouse fighting** — Supacactus no longer takes your pointer for ordinary clicks and scrolling.
+- **Missing cursor** — the Supacactus cursor was never drawn; it is now.

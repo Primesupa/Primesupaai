@@ -107,3 +107,41 @@ test("background pointer mode: direct-to-window clicks, batching, and a real-poi
   assert.match(live, /name==="run_actions"/);
   assert.match(live, /real_pointer===true/);
 });
+
+test("the overlay cursor exists before its script runs, and teaching notes are supported", () => {
+  const html = read("agent-overlay.html");
+  assert.ok(html.indexOf('id="cursor"') < html.indexOf("agent-overlay-renderer.js"), "the renderer must load after the cursor element");
+  assert.match(read("agent-overlay.css"), /\.ai-cursor\.click svg\{animation:press/);
+  assert.match(read("agent-overlay.js"), /"note"/);
+  assert.match(read("agent-overlay-renderer.js"), /item\.type==="note"/);
+});
+
+test("lag fixes: the helper is warmed up, timeouts follow the action length, and chips show timings", () => {
+  const input = read("windows-input.js");
+  assert.match(input, /function warm\(\)/);
+  assert.match(input, /\(state\.ready \? 6000 : 12000\) \+ estimate\(ops\)/);
+  const main = read("main.js");
+  assert.match(main, /inputService\.warm\(\)/);
+  assert.match(main, /Date\.now\(\) - startedAt/);
+  assert.match(read("agent-bar.js"), /toFixed\(1\)/);
+});
+
+test("memory stays local, can be turned off and cleared, and only reaches the opening message", () => {
+  const main = read("main.js");
+  assert.match(main, /safeStorage/);
+  assert.match(main, /agentSettings\.get\(\)\.memory !== false/);
+  assert.match(main, /agent-settings:clear-memory/);
+  const settings = read("agent-settings.html");
+  assert.match(settings, /id="memory"/);
+  assert.match(settings, /id="clear-memory"/);
+  assert.match(readRoot("frontend/live-agent.js"), /RECENT ACTIVITY on this computer/);
+});
+
+test("macOS builds in its own workflow so the main desktop run never waits for the macOS queue", () => {
+  const main = fs.readFileSync(path.join(__dirname, "../.github/workflows/desktop.yml"), "utf8");
+  const mac = fs.readFileSync(path.join(__dirname, "../.github/workflows/desktop-mac.yml"), "utf8");
+  assert.doesNotMatch(main, /macos/);
+  assert.match(main, /needs: \[build\]/);
+  assert.match(mac, /macos-latest/);
+  assert.match(mac, /gh release upload/);
+});

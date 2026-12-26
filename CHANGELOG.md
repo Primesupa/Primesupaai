@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.8 — Visible cursor, less lag, teaching and memory
+
+- **Cursor fix:** the Supacactus cursor never appeared because its script loaded before the cursor existed. It now shows, as a small black arrow with a white outline that glides fast and shrinks when it clicks, and fades away when idle.
+- **Less lag:** Supacactus is told to act first and talk less, the mouse helper starts before the first action, timeouts follow the length of the action, and Fastest is the default model speed again. Each action chip now shows how long it took.
+- **Teach me:** ask Supacactus to teach or show you and it draws step-by-step notes with a circle or arrow on the exact control, then offers to do it for you.
+- **Memory:** it remembers your recent actions on this computer only (encrypted where Windows allows), so "go back" and "do that again" work. Turn it off or clear it in settings.
+- **Faster releases:** the macOS build moved to its own workflow, so the Windows and Linux release no longer waits for the macOS queue.
+
 ## 1.12.7 — Supacactus uses its own pointer
 
 - **Your mouse stays yours:** clicks and scrolls are now sent straight to the app under the target, so your own pointer does not move. The orange Supacactus cursor shows where it acts. If a click has no effect it retries once with the real pointer, and the Pointer setting can switch back to your mouse. Drawing still uses your mouse.

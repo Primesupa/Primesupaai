@@ -1,6 +1,6 @@
 "use strict";
 
-const { app, BrowserWindow, Menu, dialog, session, shell, screen, ipcMain, desktopCapturer, systemPreferences, globalShortcut } = require("electron");
+const { app, BrowserWindow, Menu, dialog, session, shell, screen, ipcMain, desktopCapturer, systemPreferences, globalShortcut, safeStorage } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -17,6 +17,7 @@ const { createAgentOverlay } = require("./agent-overlay");
 const { createWindowsUiaService } = require("./windows-uia");
 const { createInputService, shapePoints, densify } = require("./windows-input");
 const { createAgentSettings } = require("./agent-settings-store");
+const { createAgentMemory } = require("./agent-memory");
 const { createAppLauncher } = require("./app-launcher");
 // A hidden window that is "occluded" by the OS stops painting, which would freeze the live screen stream. Keep it painting.
 app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
@@ -36,6 +37,7 @@ let updateWindow = null;
 let welcomeWindow = null;
 let agentBarWindow = null;
 let agentSettings = null;
+let agentMemory = null;
 let agentOnboardingWindow = null;
 let agentSettingsWindow = null;
 let registeredHotkey = "";
@@ -110,12 +112,12 @@ function resetAgentSession(message) {
   hostSend("desktop-agent:mic-disable");
   hostSend("desktop-agent:stop");
 }
-function publishControlResult(action, result) {
+function publishControlResult(action, result, elapsedMs) {
   if (!agentBarWindow || agentBarWindow.isDestroyed()) return;
   const target = String(action && (action.targetName || action.appName) || "selected window").replace(/[\r\n\t]+/g, " ").slice(0, 80);
   const actionType = String(action && action.type || "action").slice(0, 24);
   const error = result && result.ok === true ? "" : String(result && result.error || "action-failed").slice(0, 60);
-  agentBarWindow.webContents.send("agent:control:result", { actionType, target, ok: Boolean(result && result.ok === true), error });
+  agentBarWindow.webContents.send("agent:control:result", { actionType, target, ok: Boolean(result && result.ok === true), error, ms: Number.isFinite(elapsedMs) ? Math.round(elapsedMs) : 0 });
 }
 let updateCheckInProgress = false;
 let macInstallerPath = "";
@@ -223,7 +225,10 @@ function configureAgentPermissions() {
     filePath: path.join(app.getPath("userData"), "agent-permissions.json")
   });
   agentSettings = createAgentSettings({ filePath: path.join(app.getPath("userData"), "agent-settings.json") });
+  agentMemory = createAgentMemory({ filePath: path.join(app.getPath("userData"), "agent-memory.bin"), safeStorage });
 }
+// What Supacactus did recently stays on this computer only, and is never stored when the person turned memory off.
+function remember(text) { try { if (agentMemory && agentSettings && agentSettings.get().memory !== false) agentMemory.add(text); } catch { /* memory is optional */ } }
 
 const OWN_WINDOW = /^Primesupa Agent/i;
 async function agentWindowSources() {
@@ -426,6 +431,7 @@ function configureScreenShare() {
     const permissions = agentPermissions.status().permissions;
     if (!permissions.screenRecording.ready || !permissions.accessibility.ready || !permissions.controlMode.ready) return { ok: false, error: "permission-required" };
     if (!input || typeof input !== "object") return { ok: false, error: "invalid-input" };
+    const startedAt = Date.now();
     const kind = String(input.kind || "");
     // Clicks and scrolls go straight to the window and leave the person's pointer alone, unless the person chose "your mouse" or a retry asked for the real pointer.
     const background = agentSettings.get().pointerMode === "background" && input.realPointer !== true;
@@ -515,16 +521,19 @@ function configureScreenShare() {
     }
     agentInputUntil = Date.now() + 700;
     lastControlCursor = null;
-    publishControlResult({ type: kind, targetName: label }, result);
+    publishControlResult({ type: kind, targetName: label }, result, Date.now() - startedAt);
+    if (result.ok && ["focus", "close"].includes(kind)) remember((kind === "focus" ? "Switched to window " : "Closed window ") + label);
     return result.ok ? { ok: true, note: "Done. Check the next frame, then carry straight on with the next step of the user's request without asking." } : result;
   });
   ipcMain.handle("agent:windows:list", async event => (isAppSender(event) && agentActive ? { ok: true, windows: await agentWindowTitles() } : { ok: false, error: "denied" }));
   ipcMain.handle("agent:launch", async (event, name) => {
     if (!isAppSender(event) || !agentActive || agentMode !== "control" || !agentLiveConnected || !agentPermissions.status().permissions.controlMode.ready) return { ok: false, error: "control-session-required" };
     const before = new Set((await agentWindowSources()).map(item => item.id));
+    const startedAt = Date.now();
     const result = await agentLauncher.launch(name);
-    publishControlResult({ type: "open", targetName: String(name || "app") }, result);
+    publishControlResult({ type: "open", targetName: String(name || "app") }, result, Date.now() - startedAt);
     if (!result.ok) return result;
+    remember("Opened app " + String(result.appName || name || "").slice(0, 60));
     const fresh = await waitForNewWindow(before, 6000);
     if (fresh) lastAgentWindow = { name: fresh.name, nativeWindowHandle: Number(String(fresh.id).split(":")[1]) };
     return { ok: true, appName: result.appName, newWindow: fresh ? fresh.name : null, windows: await agentWindowTitles() };
@@ -537,6 +546,7 @@ function configureScreenShare() {
     const before = new Set((await agentWindowSources()).map(item => item.id));
     try { await shell.openExternal(parsed.href); } catch { publishControlResult({ type: "open", targetName: parsed.hostname }, { ok: false, error: "open-failed" }); return { ok: false, error: "open-failed" }; }
     publishControlResult({ type: "open", targetName: parsed.hostname }, { ok: true });
+    remember("Opened website " + parsed.hostname + (parsed.pathname && parsed.pathname !== "/" ? parsed.pathname.slice(0, 50) : ""));
     const fresh = await waitForNewWindow(before, 4000);
     if (fresh) lastAgentWindow = { name: fresh.name, nativeWindowHandle: Number(String(fresh.id).split(":")[1]) };
     return { ok: true, opened: parsed.hostname, newWindow: fresh ? fresh.name : null, windows: await agentWindowTitles() };
@@ -675,6 +685,10 @@ function configureSupacactusWindows() {
     if (payload.allowed === true) await grantAgentKeys(keys);
     else for (const key of [...keys].reverse()) revokeAgentKey(key);
     return { ok: true, permissions: agentPermissions.status().permissions };
+  });
+  ipcMain.handle("agent-settings:clear-memory", event => {
+    if (!fromWindow(agentSettingsWindow, event)) return { ok: false, error: "denied" };
+    return { ok: true, ...(agentMemory ? agentMemory.clear() : {}), count: 0 };
   });
   ipcMain.on("agent-settings:tour", event => {
     if (!fromWindow(agentSettingsWindow, event)) return;
@@ -851,7 +865,10 @@ function configureAgentBar() {
     agentActive = true;
     agentMode = permissions.controlMode.ready ? "control" : "guide";
     const prefs = agentSettings.get();
-    pendingAgentRequest = { task, mode: agentMode, voice, speed: prefs.modelSpeed, instructions: prefs.customInstructions };
+    if (agentMode === "control" && inputService && typeof inputService.warm === "function") inputService.warm();
+    const recent = prefs.memory !== false && agentMemory ? agentMemory.summary() : "";
+    pendingAgentRequest = { task, mode: agentMode, voice, speed: prefs.modelSpeed, instructions: prefs.customInstructions, memory: recent };
+    if (!voice || task.length < 80) remember("Asked: " + task);
     ensureAgentHost();
     barSend("agent:state", { active: true, message: "Starting…" });
     dispatchPendingAgentRequest();

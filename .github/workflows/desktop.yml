@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  # Windows and Linux always build. macOS runners are scarce and often queue for 15+ minutes
-  # until GitHub cancels the job, so macOS lives in its own job and can never block the release.
+  # Windows and Linux build here and publish the release. macOS runners are scarce and often queue for
+  # a long time, so macOS builds in its own workflow (desktop-mac.yml) and adds its files when it finishes.
   build:
     strategy:
       fail-fast: false
@@ -51,52 +51,10 @@ jobs:
             desktop/dist/*.blockmap
           if-no-files-found: error
 
-  build-mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: desktop
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Validate release tag
-        if: startsWith(github.ref, 'refs/tags/desktop-v')
-        shell: bash
-        run: |
-          expected="desktop-v$(node -p "require('./package.json').version")"
-          test "$GITHUB_REF_NAME" = "$expected"
-      - name: Desktop guard tests
-        run: node --test
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund
-      - name: Build installer and update metadata
-        run: npm run dist
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: primesupa-desktop-${{ matrix.os }}
-          path: |
-            desktop/dist/*.exe
-            desktop/dist/*.dmg
-            desktop/dist/*.zip
-            desktop/dist/*.AppImage
-            desktop/dist/latest*.yml
-            desktop/dist/*.blockmap
-          if-no-files-found: error
-
-  # Publishes as soon as Windows and Linux are done. If the Mac build finished too, it is included;
-  # if not, re-run only the failed "build-mac" job and this job runs again and adds the Mac files.
+  # Publishes as soon as Windows and Linux are done.
   release:
-    if: ${{ always() && startsWith(github.ref, 'refs/tags/desktop-v') && needs.build.result == 'success' }}
-    needs: [build, build-mac]
+    if: ${{ startsWith(github.ref, 'refs/tags/desktop-v') }}
+    needs: [build]
     runs-on: ubuntu-latest
     permissions:
       contents: write

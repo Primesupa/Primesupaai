@@ -146,7 +146,7 @@ test("floating agent requests wait for the app renderer listener and survive fir
  assert.match(main,/function dispatchPendingAgentRequest\(\)/);
  assert.match(main,/ipcMain\.on\("agent:ready"/);
  assert.match(main,/dispatchPendingAgentRequest\(\)/);
- assert.match(main,/pendingAgentRequest = \{ task, mode: agentMode, voice, speed: prefs\.modelSpeed, instructions: prefs\.customInstructions \}/);
+ assert.match(main,/pendingAgentRequest = \{ task, mode: agentMode, voice, speed: prefs\.modelSpeed, instructions: prefs.customInstructions, memory: recent }/);
  assert.match(main,/pendingAgentRequest = null/);
  assert.match(main,/Primesupa could not open the workspace/);
 });

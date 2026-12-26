@@ -15,12 +15,13 @@ const MODEL_SPEEDS = Object.freeze(["fastest", "balanced", "thorough"]);
 const MOUSE_SPEEDS = Object.freeze(["slow", "default", "fast"]);
 const MAX_INSTRUCTIONS = 600;
 const POINTER_MODES = Object.freeze(["background", "shared"]);
-const DEFAULTS = Object.freeze({ onboarded: false, hotkey: "ctrl-0", modelSpeed: "balanced", mouseSpeed: "default", pointerMode: "background", customInstructions: "", version: 2 });
+const DEFAULTS = Object.freeze({ onboarded: false, hotkey: "ctrl-0", modelSpeed: "fastest", mouseSpeed: "default", pointerMode: "background", memory: true, customInstructions: "", version: 3 });
 
 function clean(input) {
   const out = {};
   if (!input || typeof input !== "object") return out;
   if (Number.isInteger(input.version)) out.version = input.version;
+  if (typeof input.memory === "boolean") out.memory = input.memory;
   if (typeof input.onboarded === "boolean") out.onboarded = input.onboarded;
   if (HOTKEYS.some(item => item.id === input.hotkey)) out.hotkey = input.hotkey;
   if (MODEL_SPEEDS.includes(input.modelSpeed)) out.modelSpeed = input.modelSpeed;
@@ -37,9 +38,9 @@ function createAgentSettings({ filePath }) {
   let values = { ...DEFAULTS };
   try {
     const saved = clean(JSON.parse(fs.readFileSync(filePath, "utf8")));
-    // Version 2 made Balanced the default: an older file only holds the old default, so it is not carried over.
-    if (saved.version !== 2) delete saved.modelSpeed;
-    values = { ...DEFAULTS, ...saved, version: 2 };
+    // Version 3 made Fastest the default again (lower delay): an older file only holds an old default, so it is not carried over.
+    if (saved.version !== 3) delete saved.modelSpeed;
+    values = { ...DEFAULTS, ...saved, version: 3 };
   } catch { /* first run: defaults */ }
   function persist() {
     try {

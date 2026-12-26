@@ -1,6 +1,6 @@
 {
   "name": "primesupa-desktop",
-  "version": "1.8.39",
+  "version": "1.8.40",
   "private": true,
   "description": "Primesupa desktop app",
   "author": "Primesupa",
@@ -58,6 +58,7 @@
       "agent-settings-window.js",
       "agent-settings-preload.js",
       "agent-settings-store.js",
+      "agent-memory.js",
       "agent-overlay.js",
       "agent-overlay-preload.js",
       "agent-overlay.html",

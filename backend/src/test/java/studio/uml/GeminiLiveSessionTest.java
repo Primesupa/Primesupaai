@@ -87,7 +87,7 @@ class GeminiLiveSessionTest {
             assertEquals("ARRAY", control.path("tools").get(29).path("parameters").path("properties").path("actions").path("type").asText());
             assertEquals("ARRAY", control.path("tools").get(28).path("parameters").path("properties").path("steps").path("type").asText());
             String controlPrompt = control.path("system_instruction").asText();
-            for (String phrase : new String[] {"PLAN BEFORE YOU ACT", "KEYBOARD FIRST", "ctrl+a", "f fullscreen", "m mute or unmute", "play_sequence", "KEEP THE USER'S MOUSE FREE", "BE QUICK", "run_actions", "real_pointer"}) assertTrue(controlPrompt.contains(phrase), phrase);
+            for (String phrase : new String[] {"PLAN BEFORE YOU ACT", "KEYBOARD FIRST", "ctrl+a", "f fullscreen", "m mute or unmute", "play_sequence", "KEEP THE USER'S MOUSE FREE", "BE QUICK", "run_actions", "real_pointer", "ACT FIRST, TALK LESS", "TEACHING MODE", "RECENT ACTIVITY"}) assertTrue(controlPrompt.contains(phrase), phrase);
             assertEquals("ARRAY", control.path("tools").get(19).path("parameters").path("properties").path("points").path("type").asText());
             assertEquals("STRING", control.path("tools").get(3).path("parameters").path("properties").path("window").path("type").asText());
             assertEquals("toggle_control", control.path("tools").get(7).path("name").asText());

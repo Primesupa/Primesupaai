@@ -170,6 +170,24 @@ function createInputService({ platform, helperPath, execFile, spawn, existsSync 
     }
     return ops.length && ops.length <= 16 ? ops : null;
   }
+  // Rough time the helper needs for these ops, so a long action is never mistaken for a hung helper.
+  function estimate(ops) {
+    let ms = 0;
+    for (const op of ops) {
+      if (op.t === "seq") ms += op.steps.reduce((total, step) => total + step.ms, 0);
+      else if (op.t === "hold" || op.t === "wait") ms += op.ms;
+      else if (op.t === "drag") ms += op.points.length * 60 + 400;
+      else if (op.t === "type") ms += op.text.length * 40 + 300;
+      else if (op.t === "scroll") ms += op.amount * 40 + 600;
+      else ms += 700;
+    }
+    return ms;
+  }
+  // Starts the helper ahead of the first action, so compiling it happens while the person is still speaking.
+  function warm() {
+    if (platform !== "win32" || typeof spawn !== "function" || workerBroken || !helperPath || !existsSync(helperPath)) return;
+    try { startWorker(); } catch { workerBroken = true; }
+  }
   async function run(rawOps) {
     if (platform !== "win32") return { ok: false, error: "unsupported-platform" };
     if (!helperPath || !existsSync(helperPath)) return { ok: false, error: "native-helper-unavailable" };
@@ -182,12 +200,12 @@ function createInputService({ platform, helperPath, execFile, spawn, existsSync 
         try { state = startWorker(); } catch { workerBroken = true; return resolve({ ok: false, error: "worker-failed" }); }
         const id = nextId++;
         // The first request also waits for the helper to compile; if it never answers, fall back to one process per action.
-        const limit = state.ready ? 20000 : 15000;
+        const limit = (state.ready ? 6000 : 12000) + estimate(ops);
         const timer = setTimeout(() => { pending.delete(id); workerBroken = true; try { state.child.kill(); } catch { /* ignore */ } worker = null; resolve({ ok: false, error: "worker-failed" }); }, limit);
         pending.set(id, { resolve, timer });
         try { state.child.stdin.write(JSON.stringify({ id, ops: encoded }) + "\n"); } catch { pending.delete(id); clearTimeout(timer); workerBroken = true; resolve({ ok: false, error: "worker-failed" }); }
       });
-      if (viaWorker.error !== "worker-failed") return viaWorker;
+      if (viaWorker.error !== "worker-failed") return { ...viaWorker, via: "worker" };
     }
     const args = [...baseArgs, helperPath, "-OpsJsonBase64", encoded];
     return new Promise(resolve => {
@@ -203,12 +221,12 @@ function createInputService({ platform, helperPath, execFile, spawn, existsSync 
         } catch { resolve({ ok: false, error: "input-failed" }); }
       };
       try {
-        child = execFile(executable(), args, { windowsHide: true, timeout: 20000, maxBuffer: 16 * 1024, encoding: "utf8" }, done);
+        child = execFile(executable(), args, { windowsHide: true, timeout: 12000 + estimate(ops), maxBuffer: 16 * 1024, encoding: "utf8" }, done);
         if (child && !settled) children.add(child);
       } catch (error) { done(error, ""); }
     });
   }
-  return Object.freeze({ run, stop });
+  return Object.freeze({ run, stop, warm });
 }
 
 // Evenly spaced outline of a shape on the 0..1000 screen grid, so a drag draws the real shape.

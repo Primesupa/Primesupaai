@@ -30,6 +30,7 @@
         window, document, bridge: desktop, source, task: payload.task, mode: payload.mode === "control" ? "control" : "guide",
         includeControls: false, includeMic: micReady,
         speed: typeof payload.speed === "string" ? payload.speed : "fastest", instructions: typeof payload.instructions === "string" ? payload.instructions.slice(0, 600) : "",
+        memory: typeof payload.memory === "string" ? payload.memory.slice(0, 1200) : "",
         onError: error => { agent.publishLiveMessage(friendly(error)); }
       };
       try {

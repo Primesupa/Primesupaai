@@ -21,6 +21,7 @@ function render() {
   $("modelSpeed").value = settings.modelSpeed;
   $("mouseSpeed").value = settings.mouseSpeed;
   $("pointerMode").value = settings.pointerMode;
+  $("memory").value = settings.memory === false ? "off" : "on";
   $("instructions-summary").textContent = summarise(settings.customInstructions);
   const computer = Boolean(permissions && permissions.screenRecording && permissions.screenRecording.ready);
   const mic = Boolean(permissions && permissions.microphone && permissions.microphone.consented);
@@ -41,6 +42,10 @@ async function save(patch) {
 }
 
 for (const id of ["hotkey", "modelSpeed", "mouseSpeed", "pointerMode"]) $(id).addEventListener("change", event => save({ [id]: event.target.value }));
+$("memory").addEventListener("change", event => save({ memory: event.target.value === "on" }));
+$("clear-memory").addEventListener("click", async () => {
+  try { await window.supacactus.clearMemory(); $("memory-note").textContent = "Cleared."; } catch { $("memory-note").textContent = "That could not be cleared."; }
+});
 $("edit-instructions").addEventListener("click", () => {
   $("instructions").value = state ? state.settings.customInstructions : "";
   $("count").textContent = $("instructions").value.length + " / 600";

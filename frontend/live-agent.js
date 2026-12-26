@@ -124,7 +124,8 @@
    await client.connect({interactionId:token.interactionId,authToken:token.authToken,canvas,audioElement:audio,audioStream:micStream});
    ensureActive();
    bridge.agent.setMicState(Boolean(micStream),Boolean(micStream));
-   await client.sendText(task);
+   const recent=String(options.memory||"").slice(0,1200);
+   await client.sendText(recent?"RECENT ACTIVITY on this computer (local memory; use it only if the request refers to earlier work such as go back, reopen, do that again or continue):\n"+recent+"\n\nREQUEST: "+task:task);
    bridge.agent.setLiveState(true);
    session.pump=(async()=>{
     while(session.active&&active===session){

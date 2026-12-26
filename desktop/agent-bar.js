@@ -19,7 +19,7 @@ function renderActionLog() {
   for (const entry of actionLog) {
     const item = document.createElement("li");
     const status = entry.ok ? "Done" : entry.error === "cancelled" ? "Cancelled" : "Blocked";
-    item.textContent = status + " · " + entry.actionType + " · " + entry.target + (entry.error && entry.error !== "cancelled" ? " · " + entry.error : "");
+    item.textContent = status + " · " + entry.actionType + " · " + entry.target + (entry.error && entry.error !== "cancelled" ? " · " + entry.error : "") + (entry.ms > 0 ? " · " + (entry.ms / 1000).toFixed(1) + "s" : "");
     list.append(item);
   }
   section.hidden = actionLog.length === 0;
@@ -93,7 +93,7 @@ window.agentBar.onControlConfirmation(payload => {
 });
 window.agentBar.onControlResult(payload => {
   if (!payload || typeof payload !== "object") return;
-  actionLog.unshift({ actionType: String(payload.actionType || "action").slice(0, 24), target: String(payload.target || "selected window").slice(0, 80), ok: payload.ok === true, error: String(payload.error || "").slice(0, 60) });
+  actionLog.unshift({ actionType: String(payload.actionType || "action").slice(0, 24), target: String(payload.target || "selected window").slice(0, 80), ok: payload.ok === true, error: String(payload.error || "").slice(0, 60), ms: Number(payload.ms) || 0 });
   actionLog = actionLog.slice(0, 4);
   renderActionLog();
   render();

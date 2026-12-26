@@ -6,7 +6,7 @@ function validateAnnotations(input){
  if(!Array.isArray(input)||input.length<1||input.length>MAX_ANNOTATIONS)return{ok:false,error:"invalid-annotations"};
  const annotations=[];
  for(const item of input){
-  if(!item||typeof item!=="object"||!["circle","arrow","label"].includes(item.type))return{ok:false,error:"invalid-annotation"};
+  if(!item||typeof item!=="object"||!["circle","arrow","label","note"].includes(item.type))return{ok:false,error:"invalid-annotation"};
   const color=COLORS.has(item.color)?item.color:"#d7e5d5";
   if(item.type==="circle"){
    if(!finiteUnit(item.x)||!finiteUnit(item.y)||typeof item.radius!=="number"||!Number.isFinite(item.radius)||item.radius<.005||item.radius>.5)return{ok:false,error:"invalid-circle"};
@@ -14,6 +14,9 @@ function validateAnnotations(input){
   }else if(item.type==="arrow"){
    if(![item.x,item.y,item.x2,item.y2].every(finiteUnit))return{ok:false,error:"invalid-arrow"};
    annotations.push({type:"arrow",x:item.x,y:item.y,x2:item.x2,y2:item.y2,color});
+  }else if(item.type==="note"){
+   if(!finiteUnit(item.x)||!finiteUnit(item.y)||typeof item.text!=="string"||!item.text.trim()||item.text.length>160)return{ok:false,error:"invalid-note"};
+   annotations.push({type:"note",x:item.x,y:item.y,text:item.text.replace(/[\r\n\t]+/g," ").trim(),color});
   }else{
    if(!finiteUnit(item.x)||!finiteUnit(item.y)||typeof item.text!=="string"||!item.text.trim()||item.text.length>100)return{ok:false,error:"invalid-label"};
    annotations.push({type:"label",x:item.x,y:item.y,text:item.text.trim(),color});
