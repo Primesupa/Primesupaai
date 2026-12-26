@@ -43,3 +43,15 @@ test("desktop and start-menu shortcuts are found, including names with a tradema
   assert.equal(result.ok, true);
   assert.equal(calls.find(c => c.file === "explorer.exe").args[0], "C:\\Users\\me\\Desktop\\Rocket League\u00ae.lnk");
 });
+
+test("the saved app list answers at once on a fresh start while a new one is built in the background", async () => {
+  const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "apps-")), "apps-cache.json");
+  fs.writeFileSync(file, JSON.stringify([{ name: "Spotify", appId: "Spotify.App" }, { name: "Rocket League", path: "C:\\x\\Rocket League.lnk" }]));
+  const calls = [];
+  const execFile = (cmd, args, options, cb) => { calls.push(cmd); if (/powershell/i.test(cmd)) return; cb(null, ""); }; // the slow list never returns
+  const launcher = createAppLauncher({ platform: "win32", execFile, systemRoot: "C:\\Windows", cacheFile: file });
+  const result = await Promise.race([launcher.launch("spotify"), new Promise(resolve => setTimeout(() => resolve({ timedOut: true }), 1500))]);
+  assert.equal(result.ok, true);
+  assert.equal(calls.find(cmd => cmd === "explorer.exe") !== undefined, true);
+});

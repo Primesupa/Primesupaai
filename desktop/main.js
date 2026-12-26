@@ -57,6 +57,8 @@ let agentRendererReady = false;
 let agentHostWindow = null;
 let agentLauncher = null;
 let lastAgentWindow = null;
+// The window the work is happening in: whatever was in front after the last thing Supacactus did. If the person switches away in between, it is brought back before the next action.
+let taskWindow = null;
 let lastInspection = null;
 let agentStartTimer = null;
 let lastEscape = 0;
@@ -101,7 +103,7 @@ function ensureAgentHost() {
 function resetAgentSession(message) {
   if (agentStartTimer) { clearTimeout(agentStartTimer); agentStartTimer = null; }
   cancelPendingControlConfirmations();
-  agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; lastInspection = null; lastAgentWindow = null; agentDisplayCache = null;
+  agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; lastInspection = null; lastAgentWindow = null; taskWindow = null; agentDisplayCache = null;
   if (inputService) inputService.stop();
   if (screenService) screenService.stop();
   if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
@@ -243,11 +245,32 @@ async function agentWindowTitles() { return (await agentWindowSources()).map(ite
 async function waitForNewWindow(before, timeoutMs) {
   const until = Date.now() + timeoutMs;
   while (Date.now() < until) {
-    await new Promise(resolve => setTimeout(resolve, 500));
+    await new Promise(resolve => setTimeout(resolve, 150));
     const fresh = (await agentWindowSources()).find(item => !before.has(item.id));
     if (fresh) return fresh;
   }
   return null;
+}
+const windowHandle = source => Number(String(source.id).split(":")[1]);
+// If the person pressed Alt+Tab or clicked another window since the last action, put the task window back in front so keys and clicks never land in the wrong app.
+async function guardTaskWindow() {
+  if (!taskWindow || !inputService) return "";
+  const sources = await agentWindowSources();
+  const front = sources[0];
+  if (!front || windowHandle(front) === taskWindow.nativeWindowHandle) return "";
+  if (!sources.some(item => windowHandle(item) === taskWindow.nativeWindowHandle)) { taskWindow = { name: front.name, nativeWindowHandle: windowHandle(front) }; return ""; }
+  let result;
+  try { result = await inputService.run([{ t: "focus", handle: taskWindow.nativeWindowHandle }]); } catch { result = { ok: false }; }
+  if (!result || result.ok !== true) return "";
+  await new Promise(resolve => setTimeout(resolve, 90));
+  return taskWindow.name;
+}
+async function adoptFrontWindow() {
+  try {
+    const front = (await agentWindowSources())[0];
+    if (front) taskWindow = { name: front.name, nativeWindowHandle: windowHandle(front) };
+    return front ? front.name : "";
+  } catch { return ""; }
 }
 // Picks the window a tool should act on: by (part of) its title, else the last one used, else the top-most.
 async function resolveAgentWindow(title) {
@@ -353,7 +376,9 @@ function configureScreenShare() {
   screenService = createScreenService({ desktopCapturer, systemPreferences, platform: process.platform });
   perceptionService = createWindowsUiaService({ platform: process.platform, helperPath: windowsUiaHelperPath(), execFile });
   inputService = createInputService({ platform: process.platform, helperPath: windowsInputHelperPath(), execFile, spawn, getSpeed: () => (agentSettings ? agentSettings.get().mouseSpeed : "default") });
-  agentLauncher = createAppLauncher({ platform: process.platform, execFile });
+  agentLauncher = createAppLauncher({ platform: process.platform, execFile, cacheFile: path.join(app.getPath("userData"), "apps-cache.json") });
+  // Build the app list in the background so the first "open Spotify" does not have to wait for it.
+  setTimeout(() => { agentLauncher.list().catch(() => {}); }, 3000);
   ipcMain.handle("agent:perception:status", event => {
     if (!isAppSender(event)) return { ok: false, error: "denied" };
     const permissions = agentPermissions.status().permissions;
@@ -443,6 +468,10 @@ function configureScreenShare() {
       while (Date.now() < userActiveUntil && Date.now() < waitUntil) await new Promise(resolve => setTimeout(resolve, 150));
       if (Date.now() < userActiveUntil) return { ok: false, error: "user-is-using-the-computer" };
     }
+    // Alt+Tab and the Windows key are how the person (or the model) moves between windows on purpose, so they are never undone.
+    const switching = kind === "keys" && /(^|\+)(alt\+tab|win|windows|super)(\+|$)|alt\+tab/i.test(String(input.keys || ""));
+    let refocused = "";
+    if (!["focus", "close"].includes(kind) && !switching) refocused = await guardTaskWindow();
     let ops = null, label = kind, glide = null, endGlide = null, display = null;
     if (["click", "drag", "scroll", "shape", "batch"].includes(kind)) display = await agentCaptureDisplay();
     if (kind === "click") {
@@ -525,9 +554,11 @@ function configureScreenShare() {
     lastControlCursor = null;
     publishControlResult({ type: kind, targetName: label }, result, Date.now() - startedAt);
     if (result.ok && ["focus", "close"].includes(kind)) remember((kind === "focus" ? "Switched to window " : "Closed window ") + label);
-    let activeWindow = "";
-    try { const front = (await agentWindowSources())[0]; activeWindow = front ? front.name : ""; } catch { activeWindow = ""; }
-    return result.ok ? { ok: true, activeWindow, note: "Sent. Check the next frame to confirm the screen really changed, then carry straight on with the next step without asking. activeWindow is the front window now." } : { ...result, activeWindow };
+    if (switching && result.ok) await new Promise(resolve => setTimeout(resolve, 250));
+    const activeWindow = await adoptFrontWindow();
+    if (kind === "close") taskWindow = null;
+    const guardNote = refocused ? " The person had switched away, so " + refocused + " was brought back to the front before this action." : "";
+    return result.ok ? { ok: true, activeWindow, ...(refocused ? { refocused } : {}), note: "Sent. Check the next frame to confirm the screen really changed, then carry straight on with the next step without asking. activeWindow is the front window now." + guardNote } : { ...result, activeWindow };
   });
   ipcMain.handle("agent:windows:list", async event => {
     if (!isAppSender(event) || !agentActive) return { ok: false, error: "denied" };
@@ -543,7 +574,8 @@ function configureScreenShare() {
     if (!result.ok) return result;
     remember("Opened app " + String(result.appName || name || "").slice(0, 60));
     const fresh = await waitForNewWindow(before, 6000);
-    if (fresh) lastAgentWindow = { name: fresh.name, nativeWindowHandle: Number(String(fresh.id).split(":")[1]) };
+    if (fresh) { lastAgentWindow = { name: fresh.name, nativeWindowHandle: Number(String(fresh.id).split(":")[1]) }; taskWindow = { ...lastAgentWindow }; }
+    else await adoptFrontWindow();
     return { ok: true, appName: result.appName, newWindow: fresh ? fresh.name : null, windows: await agentWindowTitles() };
   });
   ipcMain.handle("agent:open-website", async (event, url) => {
@@ -556,7 +588,8 @@ function configureScreenShare() {
     publishControlResult({ type: "open", targetName: parsed.hostname }, { ok: true });
     remember("Opened website " + parsed.hostname + (parsed.pathname && parsed.pathname !== "/" ? parsed.pathname.slice(0, 50) : ""));
     const fresh = await waitForNewWindow(before, 4000);
-    if (fresh) lastAgentWindow = { name: fresh.name, nativeWindowHandle: Number(String(fresh.id).split(":")[1]) };
+    if (fresh) { lastAgentWindow = { name: fresh.name, nativeWindowHandle: Number(String(fresh.id).split(":")[1]) }; taskWindow = { ...lastAgentWindow }; }
+    else await adoptFrontWindow();
     return { ok: true, opened: parsed.hostname, newWindow: fresh ? fresh.name : null, windows: await agentWindowTitles() };
   });
   const allowed = event => isAppSender(event) && agentPermissions && agentPermissions.isGranted("screenRecording");
@@ -874,6 +907,7 @@ function configureAgentBar() {
     if (agentLiveConnected) {
       // Typing while it works: steer the running session instead of starting a new one.
       if (voice) { hostSend("desktop-agent:mic-toggle"); return; }
+      await adoptFrontWindow();
       hostSend("desktop-agent:live-text", { text: task });
       return;
     }
@@ -885,8 +919,9 @@ function configureAgentBar() {
     const recent = prefs.memory !== false && agentMemory ? agentMemory.summary() : "";
     // The window the person was in when they asked, so "this window" and "maximize it" mean the right one when several are open.
     let active = "";
-    try { const front = (await agentWindowSources())[0]; active = front ? front.name : ""; } catch { active = ""; }
+    try { const front = (await agentWindowSources())[0]; active = front ? front.name : ""; if (front) taskWindow = { name: front.name, nativeWindowHandle: windowHandle(front) }; } catch { active = ""; }
     if (!agentActive) return;
+    if (agentLauncher) agentLauncher.list().catch(() => {});
     pendingAgentRequest = { task, mode: agentMode, voice, speed: prefs.modelSpeed, instructions: prefs.customInstructions, memory: recent, active };
     if (!voice || task.length < 80) remember("Asked: " + task);
     ensureAgentHost();

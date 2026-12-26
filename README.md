@@ -86,7 +86,7 @@ Supacactus is a small orb that lives on your desktop. Click it (or press <kbd>Ct
 | 🪐 | **Orb interface** | Just the orb until you need it. Click it for a small typing bar; a Listening, Working or Speaking badge sits under it while it runs. |
 | 🌊 | **Reacts to voice and music** | A Siri-style wave line while someone is talking, and musical notes turning on a round staff while a song plays. |
 | 🎙️ | **Speak or type** | Talk through the microphone or type. You can type follow-ups while it works, even if you started with voice. |
-| 👁️ | **Sees your screen** | The whole screen is shared live at about one frame per second, only while a session is active. |
+| 👁️ | **Sees your screen** | The whole screen is shared live at about two small frames per second, only while a session is active. |
 | 🚀 | **Opens apps and games** | Finds installed apps, Desktop shortcuts and Start-menu entries (including games), or opens the website instead. |
 | 🪟 | **Knows which window you mean** | Tracks the window you were in when you asked, tells several windows of one app apart, and can maximize, minimize, restore, focus and close windows. |
 | 🖱️ | **Mouse and keyboard** | A small visible cursor glides to each target, then it clicks, drags (to draw in Paint), scrolls, types and uses keyboard shortcuts, including a safe set of Windows-key shortcuts and Alt+Tab. |

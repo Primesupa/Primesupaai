@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.12
+- Supacactus: keeps working in the right window. If you switch away with Alt+Tab, it brings its task window back before the next action, so keys and clicks never land in another app.
+- Supacactus: edits instead of drawing over. It now selects, confirms, then deletes as separate steps, replaces by deleting the old one first, and can move or undo.
+- Supacactus: looks things up quietly when it does not know an app, through a new quick background search.
+- Supacactus: much faster. The app list is saved and ready at once, screen frames are smaller and twice as frequent, and a fresh frame is taken right after every action.
+- Supacactus: a new, clearer cursor with a name chip, and stronger training for shortcuts, tabs, settings and fixing problems.
+
 ## 1.12.11
 - Supacactus: knows Windows far better. It opens apps and games from the Start menu and from Desktop shortcuts (Rocket League and similar), uses the Windows key, maximizes and minimizes windows directly, and knows which window you are in when two of the same app are open.
 - Supacactus: a stop during start-up no longer blocks the next start, so reopening after Stop works.

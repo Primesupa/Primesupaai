@@ -41,9 +41,9 @@ function moveCursor(data){
  const x=Math.round(Number(data.x)||0),y=Math.round(Number(data.y)||0);
  if(!cursorPlaced){cursorEl.style.transition="none";cursorEl.style.transform="translate("+Math.round(window.innerWidth/2)+"px,"+Math.round(window.innerHeight/3)+"px)";void cursorEl.offsetWidth;cursorEl.style.transition="";}
  cursorEl.hidden=false;cursorEl.classList.remove("idle");cursorPlaced=true;
- clearTimeout(cursorIdle);cursorIdle=setTimeout(()=>{cursorEl.classList.add("idle");},4000);
+ clearTimeout(cursorIdle);cursorIdle=setTimeout(()=>{cursorEl.classList.add("idle");},6000);
  cursorEl.style.transform="translate("+x+"px,"+y+"px)";
- if(data.label){cursorTag.textContent=data.label;cursorTag.hidden=false;}else cursorTag.hidden=true;
+ cursorTag.textContent=data.label||"Supacactus";cursorTag.hidden=false;
  if(data.click){cursorEl.classList.remove("click");void cursorEl.offsetWidth;cursorEl.classList.add("click");}
 }
 window.agentOverlay.onCursor(moveCursor);

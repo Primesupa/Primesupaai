@@ -56,6 +56,21 @@ public static class PInput {
   [DllImport("user32.dll")] static extern bool ScreenToClient(IntPtr h, ref PT p);
   [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a, uint b, bool attach);
+  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  // Brings a window to the front even when Windows would normally refuse (the helper is not the foreground app).
+  public static void ForceFront(IntPtr h) {
+    if (IsIconic(h)) ShowWindow(h, 9);
+    uint pid; IntPtr fg = GetForegroundWindow();
+    uint fgThread = fg == IntPtr.Zero ? 0 : GetWindowThreadProcessId(fg, out pid);
+    uint me = GetCurrentThreadId();
+    bool attached = fgThread != 0 && fgThread != me && AttachThreadInput(me, fgThread, true);
+    BringWindowToTop(h);
+    SetForegroundWindow(h);
+    if (attached) AttachThreadInput(me, fgThread, false);
+  }
   static void Focus(IntPtr h) {
     IntPtr root = GetAncestor(h, 2);
     if (root != IntPtr.Zero && root != GetForegroundWindow()) SetForegroundWindow(root);
@@ -115,7 +130,9 @@ public static class PInput {
   }
   public static void Key(ushort vk, bool up) {
     INPUT[] i = new INPUT[1];
-    i[0].type = 1; i[0].u.ki.wVk = vk; i[0].u.ki.dwFlags = up ? 2u : 0u;
+    // Delete, the arrows, Home, End, Page Up/Down and Insert are "extended" keys: flag them so apps never read them as the number pad.
+    bool ext = (vk >= 0x21 && vk <= 0x28) || vk == 0x2D || vk == 0x2E;
+    i[0].type = 1; i[0].u.ki.wVk = vk; i[0].u.ki.wScan = (ushort)MapVirtualKey(vk, 0); i[0].u.ki.dwFlags = (up ? 2u : 0u) | (ext ? 1u : 0u);
     SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
   }
   public static void Unicode(char c) {
@@ -130,6 +147,7 @@ public static class PInput {
   [void][PInput]::timeBeginPeriod(1)
 
   $script:Speed = 1.0
+  $script:Prev = ""
   function Pause([int]$ms) { Start-Sleep -Milliseconds ([Math]::Max(1, [int]($ms * $script:Speed))) }
   function Glide([int]$tx, [int]$ty) {
     $start = [System.Windows.Forms.Cursor]::Position
@@ -161,6 +179,9 @@ public static class PInput {
       $kind = [string]$op.t
       $script:Speed = switch ([string]$op.speed) { "slow" { 2.2 } "fast" { 0.5 } default { 1.0 } }
       $origin = [System.Windows.Forms.Cursor]::Position
+      # A selection needs a moment to register before a key such as Delete acts on it.
+      if ($kind -eq "keys" -and ($script:Prev -eq "click" -or $script:Prev -eq "drag")) { Start-Sleep -Milliseconds 130 }
+      $script:Prev = $kind
       if ($kind -eq "click") {
         $count = if ([int]$op.count -ge 2) { 2 } else { 1 }
         $sent = $false
@@ -284,13 +305,13 @@ public static class PInput {
         $h = [IntPtr][int]$op.handle
         if (-not [PInput]::IsWindow($h)) { Fail-With "window-not-found"; return }
         if ([PInput]::IsIconic($h)) { [void][PInput]::ShowWindow($h, 9) }
-        [void][PInput]::SetForegroundWindow($h)
+        [PInput]::ForceFront($h)
       } elseif ($kind -eq "winstate") {
         $h = [IntPtr][int]$op.handle
         if (-not [PInput]::IsWindow($h)) { Fail-With "window-not-found"; return }
         $cmd = switch ([string]$op.state) { "maximize" { 3 } "minimize" { 6 } default { 9 } }
         [void][PInput]::ShowWindow($h, $cmd)
-        if ($cmd -ne 6) { [void][PInput]::SetForegroundWindow($h) }
+        if ($cmd -ne 6) { [PInput]::ForceFront($h) }
       } elseif ($kind -eq "wait") {
         Start-Sleep -Milliseconds ([Math]::Min(2000, [int]$op.ms))
       }

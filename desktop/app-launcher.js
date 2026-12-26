@@ -3,6 +3,7 @@
 // The list of apps comes from the operating system; model text is only ever used to pick one entry from that list
 // and is never placed in a command, so nothing the model says can be executed.
 const path = require("node:path");
+const fs = require("node:fs");
 
 function normalise(value) {
   return String(value || "").toLowerCase().normalize("NFKD").replace(/[\u00ae\u2122\u00a9]/g, "").replace(/\.exe$/, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
@@ -42,8 +43,8 @@ const LIST_SCRIPT = "$a = @(Get-StartApps | ForEach-Object { [pscustomobject]@{ 
   "@($a) + @($f) | ConvertTo-Json -Compress";
 const SKIP_SHORTCUT = /uninstall|readme|release notes|license|documentation|manual|website|support|help/i;
 
-function createAppLauncher({ platform, execFile, systemRoot = process.env.SystemRoot || "", now = Date.now }) {
-  let cache = null, cachedAt = 0;
+function createAppLauncher({ platform, execFile, systemRoot = process.env.SystemRoot || "", now = Date.now, cacheFile = "" }) {
+  let cache = null, cachedAt = 0, refreshing = null;
   const powershell = systemRoot ? path.join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : "powershell.exe";
   function run(file, args, options) {
     return new Promise(resolve => {
@@ -51,10 +52,19 @@ function createAppLauncher({ platform, execFile, systemRoot = process.env.System
       catch (error) { resolve({ error, stdout: "" }); }
     });
   }
-  async function list() {
-    if (platform !== "win32") return [];
-    if (cache && now() - cachedAt < 300000) return cache;
-    const { error, stdout } = await run(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", LIST_SCRIPT], { windowsHide: true, timeout: 20000, maxBuffer: 2 * 1024 * 1024, encoding: "utf8" });
+  // The last list is kept on disk, so the very first "open Spotify" after starting the app answers at once while a fresh list is built in the background.
+  function loadDisk() {
+    if (!cacheFile) return;
+    try {
+      const data = JSON.parse(fs.readFileSync(cacheFile, "utf8"));
+      if (!Array.isArray(data)) return;
+      const rows = data.filter(row => row && typeof row.name === "string" && ((typeof row.appId === "string" && row.appId.length < 400) || (typeof row.path === "string" && /\.(lnk|url)$/i.test(row.path) && row.path.length < 400))).slice(0, 4000)
+        .map(row => (typeof row.appId === "string" ? { name: row.name.slice(0, 120), appId: row.appId } : { name: row.name.slice(0, 120), path: row.path }));
+      if (rows.length) { cache = rows; cachedAt = 0; }
+    } catch { /* no saved list yet */ }
+  }
+  async function build() {
+    const { error, stdout } = await run(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", LIST_SCRIPT], { windowsHide: true, timeout: 20000, maxBuffer: 4 * 1024 * 1024, encoding: "utf8" });
     if (error || !stdout) return cache || [];
     let data;
     try { data = JSON.parse(stdout.replace(/^\uFEFF/, "").trim()); } catch { return cache || []; }
@@ -63,7 +73,19 @@ function createAppLauncher({ platform, execFile, systemRoot = process.env.System
     // Installed apps come first, so an exact app wins over a shortcut with the same name.
     cache = rows.map(row => (typeof row.AppID === "string" ? { name: row.Name.slice(0, 120), appId: row.AppID } : { name: row.Name.slice(0, 120), path: row.Path }));
     cachedAt = now();
+    if (cacheFile) { try { fs.writeFile(cacheFile, JSON.stringify(cache), () => {}); } catch { /* the list still works from memory */ } }
     return cache;
+  }
+  function refresh() {
+    if (!refreshing) refreshing = build().finally(() => { refreshing = null; });
+    return refreshing;
+  }
+  async function list() {
+    if (platform !== "win32") return [];
+    if (cache && now() - cachedAt < 300000) return cache;
+    if (!cache) loadDisk();
+    if (cache) { refresh().catch(() => {}); return cache; }
+    return refresh();
   }
   async function launch(query) {
     const requested = String(query || "").trim().slice(0, 60);

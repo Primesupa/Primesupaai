@@ -3,7 +3,7 @@
 // Screen snapshots for "look at my screen". The page can only ever receive an image the user
 // picked from a list the app itself produced, and nothing here writes to disk.
 const LIST_TTL_MS = 2 * 60 * 1000;
-const MIN_GAP_MS = 1000;
+const MIN_GAP_MS = 250;
 const MAX_LIVE_FRAME_BYTES = 90 * 1024;
 const LIVE_QUALITIES = [60, 45, 32, 22];
 const MAX_SOURCES = 30;
@@ -60,7 +60,7 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
     const types = id.startsWith("screen:") ? ["screen"] : ["window"];
     let sources;
     let failure = null;
-    const thumbnailSizes = live ? [{ width: 1024, height: 576 }] : [{ width: 1920, height: 1200 }, { width: 1280, height: 800 }];
+    const thumbnailSizes = live ? [{ width: 768, height: 432 }] : [{ width: 1920, height: 1200 }, { width: 1280, height: 800 }];
     for (const thumbnailSize of thumbnailSizes) {
       try {
         sources = await desktopCapturer.getSources({ types, thumbnailSize, fetchWindowIcons: false });

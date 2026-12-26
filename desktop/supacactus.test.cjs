@@ -178,3 +178,22 @@ test("stopping while it is still starting never blocks the next start", () => {
   assert.match(host, /generation/);
   assert.doesNotMatch(host, /if \(starting/);
 });
+
+test("window guard, key settle, instant app list, quick frames and the look_up tool", () => {
+  const main = read("main.js"), ps = read("windows-input.ps1"), live = read("../frontend/live-agent.js");
+  assert.match(main, /async function guardTaskWindow/);
+  assert.match(main, /refocused = await guardTaskWindow\(\)/);
+  assert.match(main, /const switching = kind === "keys"/);
+  assert.match(main, /taskWindow = \{ \.\.\.lastAgentWindow \}/);
+  assert.match(main, /apps-cache\.json/);
+  assert.match(ps, /public static void ForceFront/);
+  assert.match(ps, /\$kind -eq "keys" -and \(\$script:Prev -eq "click" -or \$script:Prev -eq "drag"\)/);
+  assert.match(ps, /bool ext = \(vk >= 0x21 && vk <= 0x28\)/);
+  assert.match(live, /canvas\.width=768;canvas\.height=432/);
+  assert.match(live, /wait\(500\)/);
+  assert.match(live, /const nudge=async/);
+  assert.match(live, /\/api\/desktop\/agent\/lookup/);
+  assert.match(live, /name==="look_up"/);
+  assert.match(read("screen-capture.js"), /width: 768, height: 432/);
+  assert.match(read("agent-overlay.html"), /cursor-fill/);
+});

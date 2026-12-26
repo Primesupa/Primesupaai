@@ -90,6 +90,35 @@ public final class WebResearchTool {
         return JSON.createObjectNode().put("context", context.toString()).set("sources", sources);
     }
 
+    /** A fast, small lookup for "how do I do X in app Y": a few short snippets and no page downloads. Untrusted text, bounded. */
+    public String quickLookup(String query) throws Exception {
+        String cleanQuery = query == null ? "" : query.strip();
+        if (cleanQuery.isBlank() || cleanQuery.length() > 200)
+            throw new IllegalArgumentException("Lookup query must contain 1 to 200 characters.");
+        ObjectNode payload = JSON.createObjectNode().put("query", cleanQuery).put("search_depth", "basic")
+            .put("chunks_per_source", 2).put("max_results", 4).put("include_answer", true)
+            .put("include_raw_content", false).put("safe_search", true);
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("https://api.tavily.com/search"))
+            .timeout(Duration.ofSeconds(9)).header("Content-Type", "application/json");
+        if (apiKey.isBlank()) builder.header("X-Tavily-Access-Mode", "keyless");
+        else builder.header("Authorization", "Bearer " + apiKey);
+        HttpResponse<String> response = http.send(builder.POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(payload))).build(), HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() < 200 || response.statusCode() >= 300) throw new IllegalStateException("LOOKUP_PROVIDER_" + response.statusCode());
+        JsonNode body = JSON.readTree(response.body());
+        StringBuilder out = new StringBuilder();
+        String answer = clean(body.path("answer").asText(""), 600);
+        if (!answer.isBlank()) out.append("Summary: ").append(answer).append('\n');
+        int count = 0;
+        for (JsonNode result : body.path("results")) {
+            String snippet = clean(result.path("content").asText(""), 420);
+            if (snippet.isBlank()) continue;
+            out.append("- ").append(clean(result.path("title").asText(""), 80)).append(": ").append(snippet).append('\n');
+            if (++count >= 3) break;
+        }
+        if (out.length() == 0) throw new IllegalStateException("LOOKUP_EMPTY");
+        return clean(out.toString(), 1800);
+    }
+
     private static String safeHttpsUrl(String value) {
         try {
             URI uri = URI.create(value);
