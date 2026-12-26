@@ -101,6 +101,7 @@
       if(name==="type_text")return bridge.agent.input({kind:"type",text:String(args.text||""),submit:args.submit===true});
       if(name==="draw_shape")return bridge.agent.input({kind:"shape",shape:String(args.shape||""),x:args.x,y:args.y,width:args.width,height:args.height});
       if(name==="hold_key")return bridge.agent.input({kind:"hold",keys:String(args.key||""),amount:args.milliseconds});
+      if(name==="play_sequence")return bridge.agent.input({kind:"sequence",steps:args.steps});
       if(name==="desktop_files")return bridge.agent.files({action:String(args.action||""),folder:String(args.folder||"desktop"),name:String(args.name||""),newName:String(args.newName||""),content:typeof args.content==="string"?args.content:undefined,open:args.open===true});
       if(name==="press_keys")return bridge.agent.input({kind:"keys",keys:String(args.keys||"")});
       if(name==="close_application")return bridge.agent.input({kind:"close",window:String(args.window||"")});

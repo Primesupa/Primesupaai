@@ -36,6 +36,11 @@ public static class PInput {
     i[0].u.mi.dwFlags = 0x0001u | 0x8000u | 0x4000u;
     SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
   }
+  public static void MoveRel(int dx, int dy) {
+    INPUT[] i = new INPUT[1];
+    i[0].type = 0; i[0].u.mi.dx = dx; i[0].u.mi.dy = dy; i[0].u.mi.dwFlags = 0x0001u;
+    SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
+  }
   public static void Button(uint flag) {
     INPUT[] i = new INPUT[1];
     i[0].type = 0; i[0].u.mi.dwFlags = flag;
@@ -130,6 +135,7 @@ public static class PInput {
         }
         Start-Sleep -Milliseconds 90
         [PInput]::Button(4)
+        if ($op.restore -eq $true) { [PInput]::MoveAbs($origin.X, $origin.Y) }
       } elseif ($kind -eq "scroll") {
         Glide ([int]$op.x) ([int]$op.y)
         $notches = [Math]::Max(1, [Math]::Min(15, [int]$op.amount))
@@ -173,6 +179,31 @@ public static class PInput {
         [PInput]::ScanKey([uint16][int]$op.vk, $false)
         Start-Sleep -Milliseconds ([Math]::Max(50, [Math]::Min(5000, [int]$op.ms)))
         [PInput]::ScanKey([uint16][int]$op.vk, $true)
+      } elseif ($kind -eq "seq") {
+        # Timed key and mouse-look sequence for games: keys that stay pressed across steps are never released in between.
+        $down = @{}
+        $btn = ""
+        try {
+          foreach ($st in @($op.steps)) {
+            $want = @($st.vks | ForEach-Object { [int]$_ })
+            foreach ($k in @($down.Keys)) { if ($want -notcontains $k) { [PInput]::ScanKey([uint16]$k, $true); $down.Remove($k) } }
+            foreach ($k in $want) { if (-not $down.ContainsKey($k)) { [PInput]::ScanKey([uint16]$k, $false); $down[$k] = $true } }
+            $flags = Button-Flags ([string]$st.btn)
+            if ([string]$st.btn -ne "") { [PInput]::Button([uint32]$flags[0]) }
+            $ms = [int]$st.ms; $dx = [int]$st.dx; $dy = [int]$st.dy
+            if ($dx -ne 0 -or $dy -ne 0) {
+              $n = [Math]::Max(1, [int]($ms / 16)); $sx = 0; $sy = 0
+              for ($i = 1; $i -le $n; $i++) {
+                $tx = [int][Math]::Round($dx * $i / $n); $ty = [int][Math]::Round($dy * $i / $n)
+                if ($tx -ne $sx -or $ty -ne $sy) { [PInput]::MoveRel($tx - $sx, $ty - $sy); $sx = $tx; $sy = $ty }
+                Start-Sleep -Milliseconds 16
+              }
+            } else { Start-Sleep -Milliseconds $ms }
+            if ([string]$st.btn -ne "") { [PInput]::Button([uint32]$flags[1]) }
+          }
+        } finally {
+          foreach ($k in @($down.Keys)) { [PInput]::ScanKey([uint16]$k, $true) }
+        }
       } elseif ($kind -eq "close") {
         $h = [IntPtr][int]$op.handle
         if (-not [PInput]::IsWindow($h)) { Fail-With "window-not-found"; return }

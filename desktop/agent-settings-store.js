@@ -14,11 +14,12 @@ const HOTKEYS = Object.freeze([
 const MODEL_SPEEDS = Object.freeze(["fastest", "balanced", "thorough"]);
 const MOUSE_SPEEDS = Object.freeze(["slow", "default", "fast"]);
 const MAX_INSTRUCTIONS = 600;
-const DEFAULTS = Object.freeze({ onboarded: false, hotkey: "ctrl-0", modelSpeed: "fastest", mouseSpeed: "default", customInstructions: "" });
+const DEFAULTS = Object.freeze({ onboarded: false, hotkey: "ctrl-0", modelSpeed: "balanced", mouseSpeed: "default", customInstructions: "", version: 2 });
 
 function clean(input) {
   const out = {};
   if (!input || typeof input !== "object") return out;
+  if (Number.isInteger(input.version)) out.version = input.version;
   if (typeof input.onboarded === "boolean") out.onboarded = input.onboarded;
   if (HOTKEYS.some(item => item.id === input.hotkey)) out.hotkey = input.hotkey;
   if (MODEL_SPEEDS.includes(input.modelSpeed)) out.modelSpeed = input.modelSpeed;
@@ -32,7 +33,12 @@ function clean(input) {
 
 function createAgentSettings({ filePath }) {
   let values = { ...DEFAULTS };
-  try { values = { ...DEFAULTS, ...clean(JSON.parse(fs.readFileSync(filePath, "utf8"))) }; } catch { /* first run: defaults */ }
+  try {
+    const saved = clean(JSON.parse(fs.readFileSync(filePath, "utf8")));
+    // Version 2 made Balanced the default: an older file only holds the old default, so it is not carried over.
+    if (saved.version !== 2) delete saved.modelSpeed;
+    values = { ...DEFAULTS, ...saved, version: 2 };
+  } catch { /* first run: defaults */ }
   function persist() {
     try {
       fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });

@@ -94,3 +94,18 @@ test("mouse speed from settings is stamped on pointer actions only", async () =>
   await odd.run([{ t: "scroll", x: 1, y: 2, direction: "down" }]);
   assert.equal(JSON.parse(seen[1])[0].speed, "default");
 });
+
+test("game sequences validate: keys held together, bounded steps, and a 12 second ceiling", () => {
+  const ok = validate({ t: "seq", steps: [{ keys: ["w", "shift"], ms: 800, dx: 40, dy: -5 }, { keys: ["w"], ms: 500, button: "left" }] });
+  assert.equal(ok.t, "seq");
+  assert.deepEqual(ok.steps[0].vks, [0x57, 0x10]);
+  assert.equal(ok.steps[0].dx, 40);
+  assert.equal(ok.steps[1].btn, "left");
+  assert.equal(validate({ t: "seq", steps: [{ keys: ["ctrl+w"], ms: 100 }] }), null);
+  assert.equal(validate({ t: "seq", steps: [{ keys: ["a", "b", "c", "d", "e"], ms: 100 }] }), null);
+  assert.equal(validate({ t: "seq", steps: [] }), null);
+  assert.equal(validate({ t: "seq", steps: Array.from({ length: 5 }, () => ({ keys: ["w"], ms: 3000 })) }), null);
+  assert.equal(validate({ t: "seq", steps: [{ keys: ["w"], ms: 99999 }] }).steps[0].ms, 3000);
+  assert.equal(validate({ t: "drag", points: [{ x: 1, y: 1 }, { x: 2, y: 2 }], restore: true }).restore, true);
+  assert.equal(parseKeys("comma").vk, 0xbc);
+});

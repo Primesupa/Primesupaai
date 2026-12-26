@@ -67,6 +67,10 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
         direction: String(p.direction || "").slice(0, 6), amount: num(p.amount), text: typeof p.text === "string" ? p.text.slice(0, 1000) : undefined,
         keys: String(p.keys || "").slice(0, 40), window: String(p.window || "").slice(0, 120),
         shape: String(p.shape || "").slice(0, 16), width: num(p.width), height: num(p.height), submit: p.submit === true,
+        steps: Array.isArray(p.steps) ? p.steps.slice(0, 24).map(step => ({
+          keys: Array.isArray(step && step.keys) ? step.keys.slice(0, 4).map(key => String(key).slice(0, 12)) : [],
+          ms: num(step && step.ms), dx: num(step && step.dx), dy: num(step && step.dy), button: String((step && step.button) || "").slice(0, 8)
+        })) : undefined,
         points: Array.isArray(p.points) ? p.points.slice(0, 80).map(point => ({ x: num(point && point.x), y: num(point && point.y) })) : undefined
       };
       return ipcRenderer.invoke("agent:input", clean);

@@ -78,3 +78,16 @@ test("pointer input uses real absolute SendInput moves so Paint strokes and hove
   assert.doesNotMatch(ps.slice(ps.indexOf("function Glide")), /SetCursorPos/);
   assert.doesNotMatch(ps.slice(ps.indexOf("function Run-Ops")), /mouse_event\(/);
 });
+
+test("the orb is sky blue and black, and the game sequence tool is wired end to end", () => {
+  const orb = read("agent-bar-orb.js");
+  assert.match(orb, /sky blue and black/);
+  assert.doesNotMatch(orb, /magenta|236, 72, 200/);
+  const ps = read("windows-input.ps1");
+  assert.match(ps, /\$kind -eq "seq"/);
+  assert.match(ps, /finally \{[\s\S]*ScanKey\(\[uint16\]\$k, \$true\)/);
+  assert.match(read("main.js"), /kind === "sequence"/);
+  assert.match(read("app-preload.js"), /steps: Array\.isArray\(p\.steps\)/);
+  assert.match(readRoot("frontend/live-agent.js"), /name==="play_sequence"/);
+  assert.match(read("agent-overlay-renderer.js"), /classList\.add\("idle"\)/);
+});

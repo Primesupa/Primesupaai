@@ -9,7 +9,7 @@ const NAMED_KEYS = {
   shift: 0x10, ctrl: 0x11,
   enter: 0x0d, return: 0x0d, tab: 0x09, esc: 0x1b, escape: 0x1b, backspace: 0x08, delete: 0x2e, del: 0x2e, space: 0x20,
   up: 0x26, down: 0x28, left: 0x25, right: 0x27, home: 0x24, end: 0x23, pageup: 0x21, pagedown: 0x22,
-  plus: 0xbb, minus: 0xbd, equals: 0xbb, f4: 0x73
+  plus: 0xbb, minus: 0xbd, equals: 0xbb, comma: 0xbc, period: 0xbe, slash: 0xbf
 };
 for (let n = 1; n <= 12; n++) NAMED_KEYS["f" + n] = 0x6f + n;
 const DIRECTIONS = new Set(["up", "down", "left", "right"]);
@@ -48,7 +48,7 @@ function validate(op) {
         if (x === null || y === null) return null;
         points.push({ x, y });
       }
-      return { t: "drag", points };
+      return { t: "drag", points, restore: op.restore === true };
     }
     case "scroll": {
       const x = num(op.x), y = num(op.y);
@@ -72,6 +72,29 @@ function validate(op) {
       const ms = num(op.ms);
       if (!parsed || parsed.mods.length || ms === null) return null;
       return { t: "hold", vk: parsed.vk, ms: Math.max(50, Math.min(5000, ms)) };
+    }
+    case "seq": {
+      if (!Array.isArray(op.steps) || !op.steps.length || op.steps.length > 24) return null;
+      const steps = [];
+      let total = 0;
+      for (const step of op.steps) {
+        if (!step || typeof step !== "object") return null;
+        const keys = Array.isArray(step.keys) ? step.keys : [];
+        if (keys.length > 4) return null;
+        const vks = [];
+        for (const key of keys) {
+          const parsed = parseKeys(key);
+          if (!parsed || parsed.mods.length) return null;
+          if (!vks.includes(parsed.vk)) vks.push(parsed.vk);
+        }
+        const ms = num(step.ms);
+        if (ms === null) return null;
+        const duration = Math.max(30, Math.min(3000, ms));
+        total += duration;
+        const clamp = value => Math.max(-3000, Math.min(3000, num(value) || 0));
+        steps.push({ vks, ms: duration, dx: clamp(step.dx), dy: clamp(step.dy), btn: BUTTONS.has(step.button) ? step.button : "" });
+      }
+      return total <= 12000 ? { t: "seq", steps } : null;
     }
     case "close": case "focus": {
       const handle = num(op.handle);

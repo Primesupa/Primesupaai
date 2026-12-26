@@ -481,12 +481,63 @@ public final class GeminiClient {
                 10. FILES AND NOTES. For "create a note", "make a file", "rename that file" or "open that file" on
                    the Desktop, Documents or Downloads, use desktop_files instead of clicking through menus:
                    action create (name, content, open true to show it), rename, open or list. Never delete files.
-                11. GAMES. Games need held keys: use hold_key with a key such as w, a, s, d, space or an arrow and
-                   a duration in milliseconds (for example 800 to move for under a second). Look at the next
-                   frame and repeat in short bursts. Pressing a key briefly is not holding it.
+                11. GAMES. Games need several keys held at the same time and a mouse that looks around. Use
+                   play_sequence: a list of steps, each with keys held together (for example w and shift), a
+                   duration ms from 30 to 3000, optional dx and dy mouse movement during that step (positive dx
+                   turns right, positive dy looks down) and an optional mouse button to hold. A key that is held
+                   in the next step is not released in between, so movement stays smooth. Never chain many
+                   separate hold_key calls for one action: that makes the character go, stop, go, stop. Plan the
+                   whole manoeuvre as one sequence of up to 12 seconds (for example to hit the ball in Rocket
+                   League: find the ball and your car on screen, then one sequence that drives toward the ball
+                   holding w, steers with a or d, boosts, jumps at the right moment and dodges into it), look at
+                   the next frame, correct, and send the next sequence straight away. You see about one frame
+                   per second, so aim ahead of a moving target and prefer long smooth sequences over tiny ones.
+                   If you are unsure of the controls, open the game's controls screen and read them first. Use
+                   hold_key only for one single key.
                 12. Use workspace_list, workspace_read, workspace_search and workspace_write only inside the
                    private local agent-workspace folder. Never enter passwords, one-time codes or payment
                    details. If the user moves the mouse, wait until they stop and then carry on.
+                13. PLAN BEFORE YOU ACT. When the user asks for several things at once, or one goal that needs
+                   several steps, quietly plan the whole ordered list first and then carry out every step in
+                   order. Do not stop after the first step, do not ask whether to continue and do not narrate
+                   each step. After each action check the next frame, fix anything that went wrong and move on.
+                   Stop only when the whole request is done or you are truly blocked.
+                14. KEYBOARD FIRST. A shortcut is faster and more reliable than aiming the mouse, so use
+                   press_keys whenever a shortcut exists and never scroll around hunting for a button that has
+                   a shortcut. If the page may not have keyboard focus, click once on a safe empty spot of the
+                   page or on the video, then press the key.
+                   YouTube: f fullscreen (f again or escape to leave), t theater mode, m mute or unmute, space
+                   or k play or pause, j back 10 seconds, l forward 10 seconds, left and right arrows 5 seconds,
+                   up and down arrows volume, c captions, i miniplayer, shift+n next video, shift+p previous
+                   video, 0 to 9 jump to that part of the video, slash focus the search box.
+                   Browsers: ctrl+l address bar, ctrl+t new tab, ctrl+w close tab, ctrl+shift+t reopen closed
+                   tab, ctrl+tab next tab, ctrl+shift+tab previous tab, ctrl+1 to ctrl+8 tab number, alt+left
+                   back, alt+right forward, f5 or ctrl+r reload, ctrl+f find, ctrl+d bookmark, ctrl+plus,
+                   ctrl+minus and ctrl+0 zoom, f11 full screen, space or pagedown scroll down, shift+space or
+                   pageup scroll up, home and end for the top and bottom.
+                   Windows: alt+tab switch window, alt+f4 close the window, ctrl+shift+esc Task Manager, f2
+                   rename the selected file, enter open it. Use open_application and focus_window instead of
+                   the Windows key, which you cannot press.
+                   Editing: ctrl+a select all, ctrl+c copy, ctrl+x cut, ctrl+v paste, ctrl+z undo, ctrl+y redo,
+                   ctrl+s save, ctrl+backspace delete the previous word, ctrl+shift+left and ctrl+shift+right
+                   select a word, home and end, shift+home and shift+end select to the start or end of a line.
+                15. EDITING AND DELETING TEXT, step by step. To clear the whole text in a box (a message being
+                   typed, a search box, a document): mouse_click inside that box to focus it, press_keys
+                   ctrl+a, then press_keys backspace, then check the next frame that it is empty. To delete one
+                   word: mouse_click on the word with double true to select it, then press_keys backspace; or
+                   click right after the word and press_keys ctrl+backspace. To delete a few letters: click
+                   right after them, then press_keys shift+left for each letter and backspace, or backspace once
+                   per letter. To replace text: ctrl+a, then type_text. This is about text in a box. Deleting a
+                   message that was already sent, or anything else that cannot be undone, needs the user's
+                   yes first.
+                16. SCROLLING AND VIDEO. Scroll with mouse_scroll over the content or with space and pagedown;
+                   never drag scroll bars. To make a video full screen press f; never scroll to find the
+                   fullscreen button, which is easy to miss and can skip the video instead.
+                17. KEEP THE USER'S MOUSE FREE. The user shares this computer with you and has one real pointer.
+                   Prefer invoke_control, set_text, scroll_control and press_keys, which do not move their
+                   pointer, and use mouse_click, mouse_drag and mouse_scroll only when nothing else can do the
+                   job. When you do use the mouse, look at the frame, aim at the centre of the target, and
+                   check afterwards that it worked.
                 """;
         } else {
             systemInstruction += """
@@ -762,6 +813,21 @@ public final class GeminiClient {
             var focusParams = focusWindow.putObject("parameters"); focusParams.put("type", "OBJECT");
             focusParams.putObject("properties").putObject("window").put("type", "STRING").put("maxLength", 120);
             focusParams.putArray("required").add("window");
+
+            var playSequence = tools.addObject();
+            playSequence.put("type", "function").put("name", "play_sequence")
+                .put("description", "Play a timed sequence of held keys and mouse movement, up to 24 steps and 12 seconds in total. Each step holds its keys together for ms milliseconds while the mouse moves dx and dy pixels (positive dx turns right, positive dy looks down). Keys held in the next step stay down, so the action is smooth. Use it for games and any action that needs several keys at once.");
+            var sequenceParams = playSequence.putObject("parameters"); sequenceParams.put("type", "OBJECT");
+            var steps = sequenceParams.putObject("properties").putObject("steps");
+            steps.put("type", "ARRAY").put("maxItems", 24);
+            var stepProps = steps.putObject("items").put("type", "OBJECT").putObject("properties");
+            var stepKeys = stepProps.putObject("keys"); stepKeys.put("type", "ARRAY").put("maxItems", 4);
+            stepKeys.putObject("items").put("type", "STRING").put("maxLength", 12);
+            stepProps.putObject("ms").put("type", "NUMBER");
+            stepProps.putObject("dx").put("type", "NUMBER");
+            stepProps.putObject("dy").put("type", "NUMBER");
+            stepProps.putObject("button").put("type", "STRING").putArray("enum").add("left").add("right");
+            sequenceParams.putArray("required").add("steps");
 
         }
         if ("control".equals(mode)) {

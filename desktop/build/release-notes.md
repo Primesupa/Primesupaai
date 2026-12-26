@@ -1,15 +1,17 @@
-## Supacactus
+## Smarter Supacactus
 
-Your desktop agent has a new name, a calmer look and a real mouse fix.
+Better planning, keyboard shortcuts, game control and new orb colours.
 
 ### New
-- **Welcome tour** — a first-run introduction with one Allow screen, so you are never asked for permissions from the bar.
-- **Orb only** — the agent is just the Primesupa orb. Click it to type; a Listening badge shows while it works.
-- **Open it your way** — Ctrl+0, or the Supacactus button next to your profile. It never opens at startup.
-- **Settings** — pick the hotkey, model speed, mouse speed and custom instructions, or turn access off.
+- **Game control** — hold several keys at once and move the mouse in one smooth sequence.
+- **Sky blue orb** — the orb is now sky blue and black.
 
 ### Improved
-- **Mouse speed** — slow, default or fast.
+- **Planning** — multi-step requests are planned and finished without stopping after each step.
+- **Shortcuts first** — it uses keys like f, m, space and ctrl+a instead of hunting with the mouse.
+- **Own cursor** — the orange cursor fades away when it is not acting.
+- **Balanced by default** — a smarter default model speed.
 
 ### Fixed
-- **Drawing and clicking** — drags and clicks now use real pointer input, so Paint strokes and video clicks register.
+- **Deleting text** — clearing a box or a word now follows the right steps.
+- **Your pointer** — it returns to where it was after a drag.

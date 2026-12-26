@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.12.6 — Smarter Supacactus
+
+- **Planning:** Supacactus now plans a multi-step request first and carries it out without stopping after each step.
+- **Keyboard shortcuts first:** it knows the YouTube, browser and editing shortcuts (f fullscreen, m mute, space pause, ctrl+a, ctrl+backspace and more) and prefers them to aiming the mouse.
+- **Deleting text:** clear a whole box with click, ctrl+a, backspace; delete one word with a double-click and backspace.
+- **Games:** a new play_sequence tool holds several keys at once and moves the mouse, so movement is smooth instead of go-stop-go.
+- **Orb colours:** sky blue and black.
+- **Own cursor:** the orange Supacactus cursor shows when it acts and fades away when idle. Your pointer goes back to where it was after a drag.
+- **Smarter default:** model speed now defaults to Balanced.
+
 ## 1.12.5 — Supacactus
 
 - **Supacactus** is the new name for the desktop agent mode. It no longer opens at startup: press the hotkey (Ctrl+0 by default) or click the new Supacactus button at the bottom left of the app, next to your profile.

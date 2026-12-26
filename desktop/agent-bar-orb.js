@@ -24,10 +24,10 @@
   }
   const mix = (a, b, t) => a + (b - a) * t;
   function colour(t) {
-    // yellow -> magenta -> blue, like the Primesupa orb
-    if (t < 0.5) { const k = t * 2; return [mix(255, 236, k), mix(200, 72, k), mix(70, 200, k)]; }
-    const k = (t - 0.5) * 2;
-    return [mix(236, 110, k), mix(72, 130, k), mix(200, 255, k)];
+    // sky blue and black: the lighter half of the cloud is sky blue, the rest fades to near black
+    if (t < 0.55) { const k = t / 0.55; return [mix(125, 56, k), mix(211, 189, k), mix(252, 248, k)]; }
+    const k = (t - 0.55) / 0.45;
+    return [mix(34, 5, k), mix(48, 8, k), mix(66, 14, k)];
   }
   const settings = { idle: { amp: 0.1, speed: 0.5 }, listening: { amp: 0.2, speed: 0.9 }, thinking: { amp: 0.12, speed: 2.6 }, speaking: { amp: 0.28, speed: 1.2 } };
   let angle = 0, last = 0, level = 0.1;

@@ -442,16 +442,19 @@ function configureScreenShare() {
       const clean = input.points.slice(0, 80).filter(point => point && Number.isFinite(point.x) && Number.isFinite(point.y));
       if (clean.length < 2) return { ok: false, error: "invalid-input" };
       const mapped = densify(clean).map(point => mapAgentPoint(display, point.x, point.y));
-      ops = [{ t: "drag", points: mapped.map(item => item.physical) }];
+      ops = [{ t: "drag", points: mapped.map(item => item.physical), restore: true }];
       glide = mapped[0] && mapped[0].dip; endGlide = mapped.length ? mapped[mapped.length - 1].dip : null;
     } else if (kind === "shape") {
       const outline = shapePoints(String(input.shape || ""), input.x, input.y, input.width, input.height);
       if (!outline) return { ok: false, error: "unknown-shape" };
       const mapped = outline.map(point => mapAgentPoint(display, point.x, point.y));
-      ops = [{ t: "drag", points: mapped.map(item => item.physical) }];
+      ops = [{ t: "drag", points: mapped.map(item => item.physical), restore: true }];
       glide = mapped[0].dip; endGlide = mapped[mapped.length - 1].dip; label = String(input.shape).slice(0, 20);
     } else if (kind === "hold") {
       ops = [{ t: "hold", key: input.keys, ms: input.amount }]; label = "hold " + String(input.keys || "").slice(0, 12);
+    } else if (kind === "sequence") {
+      if (!Array.isArray(input.steps)) return { ok: false, error: "invalid-input" };
+      ops = [{ t: "seq", steps: input.steps }]; label = "play sequence";
     } else if (kind === "scroll") {
       const p = mapAgentPoint(display, input.x === undefined ? 500 : input.x, input.y === undefined ? 500 : input.y);
       ops = [{ t: "scroll", x: p.physical.x, y: p.physical.y, direction: input.direction, amount: input.amount, restore: true }];
