@@ -129,6 +129,8 @@ window.agentBar.onState(state => {
   if (!active) { liveConnected = false; micAvailable = false; micEnabled = false; speaking = false; if (!state.needsSetup) $("live-output").textContent = ""; }
   render();
 });
+window.agentBar.onMusic(on => { $("bar").dataset.music = on ? "on" : "off"; });
+window.agentBar.onVoiceLevel(level => { $("bar").dataset.voice = String(Math.max(0, Math.min(1, level)).toFixed(2)); });
 window.agentBar.onLiveState(connected => { liveConnected = Boolean(connected); if (liveConnected) statusNote = ""; render(); });
 window.agentBar.onLiveMessage(message => {
   $("live-output").textContent = String(message || "").slice(0, 3000);

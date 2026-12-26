@@ -107,6 +107,7 @@ function resetAgentSession(message) {
   if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
   if (agentOverlay) agentOverlay.clear();
   barSend("agent:live:state", false);
+  barSend("agent:music", false);
   barSend("agent:mic-state", { available: false, enabled: false });
   barSend("agent:state", { active: false, message: message || "" });
   hostSend("desktop-agent:mic-disable");
@@ -499,6 +500,7 @@ function configureScreenShare() {
       const target = await resolveAgentWindow(input.window);
       if (!target) return { ok: false, error: "window-not-found", windows: await agentWindowTitles() };
       ops = [{ t: kind, handle: target.nativeWindowHandle }]; label = target.name.slice(0, 60);
+      if (kind === "focus" && ["maximize", "minimize", "restore"].includes(input.state)) { ops = [{ t: "winstate", handle: target.nativeWindowHandle, state: input.state }]; label = input.state + " " + label; }
       if (kind === "focus") lastAgentWindow = target;
       else if (lastAgentWindow && lastAgentWindow.nativeWindowHandle === target.nativeWindowHandle) { lastAgentWindow = null; lastInspection = null; }
     } else return { ok: false, error: "invalid-input" };
@@ -523,9 +525,15 @@ function configureScreenShare() {
     lastControlCursor = null;
     publishControlResult({ type: kind, targetName: label }, result, Date.now() - startedAt);
     if (result.ok && ["focus", "close"].includes(kind)) remember((kind === "focus" ? "Switched to window " : "Closed window ") + label);
-    return result.ok ? { ok: true, note: "Done. Check the next frame, then carry straight on with the next step of the user's request without asking." } : result;
+    let activeWindow = "";
+    try { const front = (await agentWindowSources())[0]; activeWindow = front ? front.name : ""; } catch { activeWindow = ""; }
+    return result.ok ? { ok: true, activeWindow, note: "Sent. Check the next frame to confirm the screen really changed, then carry straight on with the next step without asking. activeWindow is the front window now." } : { ...result, activeWindow };
   });
-  ipcMain.handle("agent:windows:list", async event => (isAppSender(event) && agentActive ? { ok: true, windows: await agentWindowTitles() } : { ok: false, error: "denied" }));
+  ipcMain.handle("agent:windows:list", async event => {
+    if (!isAppSender(event) || !agentActive) return { ok: false, error: "denied" };
+    const windows = await agentWindowTitles();
+    return { ok: true, activeWindow: windows[0] || "", windows, note: "The list is front to back. The first one is the window the user is looking at; several windows of one app are told apart by their titles." };
+  });
   ipcMain.handle("agent:launch", async (event, name) => {
     if (!isAppSender(event) || !agentActive || agentMode !== "control" || !agentLiveConnected || !agentPermissions.status().permissions.controlMode.ready) return { ok: false, error: "control-session-required" };
     const before = new Set((await agentWindowSources()).map(item => item.id));
@@ -784,6 +792,14 @@ function configureAgentBar() {
     if (w >= 200) return; // the typing bar is open
     resizeAgentBar(on === true ? 150 : 84, on === true ? 118 : 84);
   });
+  ipcMain.on("agent:voice-level", (event, level) => {
+    if (!fromHost(event) || !agentActive || !Number.isFinite(level)) return;
+    barSend("agent:voice-level", Math.max(0, Math.min(1, level)));
+  });
+  ipcMain.on("agent:music", (event, on) => {
+    if (!fromHost(event) || !agentActive) return;
+    barSend("agent:music", on === true);
+  });
   ipcMain.on("agent:hide", event => {
     if (!fromBar(event)) return;
     resizeAgentBar(84, 84);
@@ -843,7 +859,7 @@ function configureAgentBar() {
     if (!fromBar(event)) return;
     resetAgentSession("");
   });
-  ipcMain.on("agent:submit", (event, payload) => {
+  ipcMain.on("agent:submit", async (event, payload) => {
     if (!fromBar(event) || !payload || typeof payload.task !== "string") return;
     let task = payload.task.trim().slice(0, 1000);
     const voice = payload.voice === true;
@@ -867,7 +883,11 @@ function configureAgentBar() {
     const prefs = agentSettings.get();
     if (agentMode === "control" && inputService && typeof inputService.warm === "function") inputService.warm();
     const recent = prefs.memory !== false && agentMemory ? agentMemory.summary() : "";
-    pendingAgentRequest = { task, mode: agentMode, voice, speed: prefs.modelSpeed, instructions: prefs.customInstructions, memory: recent };
+    // The window the person was in when they asked, so "this window" and "maximize it" mean the right one when several are open.
+    let active = "";
+    try { const front = (await agentWindowSources())[0]; active = front ? front.name : ""; } catch { active = ""; }
+    if (!agentActive) return;
+    pendingAgentRequest = { task, mode: agentMode, voice, speed: prefs.modelSpeed, instructions: prefs.customInstructions, memory: recent, active };
     if (!voice || task.length < 80) remember("Asked: " + task);
     ensureAgentHost();
     barSend("agent:state", { active: true, message: "Starting…" });

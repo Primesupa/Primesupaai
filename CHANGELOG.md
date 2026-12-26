@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.11
+- Supacactus: knows Windows far better. It opens apps and games from the Start menu and from Desktop shortcuts (Rocket League and similar), uses the Windows key, maximizes and minimizes windows directly, and knows which window you are in when two of the same app are open.
+- Supacactus: a stop during start-up no longer blocks the next start, so reopening after Stop works.
+- Supacactus: the orb turns into a Siri-style wave line while someone talks, and into notes turning on a round staff while music plays.
+- Supacactus: guidance for typing in Paint, switching tabs, full-screen video and unfamiliar apps.
+
 ## 1.12.10
 - Supacactus: clicks now use the real pointer by default. The background mode was ignored by modern apps such as Paint, so a click was reported as done without doing anything. Background is now an experimental option that skips modern apps.
 - Supacactus: faster drawing and pointer moves (finer system timer, fewer pauses), and the assistant now checks the screen before saying it is done.

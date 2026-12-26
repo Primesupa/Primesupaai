@@ -4,14 +4,15 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const MODIFIERS = { ctrl: 0x11, control: 0x11, alt: 0x12, shift: 0x10 };
+const MODIFIERS = { ctrl: 0x11, control: 0x11, alt: 0x12, shift: 0x10, win: 0x5b, windows: 0x5b, super: 0x5b };
 const NAMED_KEYS = {
-  shift: 0x10, ctrl: 0x11,
+  shift: 0x10, ctrl: 0x11, win: 0x5b, windows: 0x5b, alt: 0x12,
   enter: 0x0d, return: 0x0d, tab: 0x09, esc: 0x1b, escape: 0x1b, backspace: 0x08, delete: 0x2e, del: 0x2e, space: 0x20,
   up: 0x26, down: 0x28, left: 0x25, right: 0x27, home: 0x24, end: 0x23, pageup: 0x21, pagedown: 0x22,
   plus: 0xbb, minus: 0xbd, equals: 0xbb, comma: 0xbc, period: 0xbe, slash: 0xbf
 };
 for (let n = 1; n <= 12; n++) NAMED_KEYS["f" + n] = 0x6f + n;
+const WIN_COMBOS = new Set(["win", "win+d", "win+e", "win+up", "win+down", "win+left", "win+right", "win+tab", "win+shift+left", "win+shift+right"]);
 const DIRECTIONS = new Set(["up", "down", "left", "right"]);
 const BUTTONS = new Set(["left", "right", "middle"]);
 
@@ -24,6 +25,11 @@ function parseKeys(value) {
     if (!(part in MODIFIERS)) return null;
     const code = MODIFIERS[part];
     if (!mods.includes(code)) mods.push(code);
+  }
+  // The Windows key is limited to window management and Start. Win+R (Run), Win+X and Win+L are not allowed.
+  if (mods.includes(0x5b) || key === "win" || key === "windows" || key === "super") {
+    const canon = [...parts, key].map(part => (part === "windows" || part === "super" ? "win" : part)).join("+");
+    if (!WIN_COMBOS.has(canon)) return null;
   }
   let vk = NAMED_KEYS[key];
   if (vk === undefined && /^[a-z]$/.test(key)) vk = key.toUpperCase().charCodeAt(0);
@@ -99,6 +105,11 @@ function validate(op) {
     case "close": case "focus": {
       const handle = num(op.handle);
       return handle !== null && handle > 0 && handle <= 2147483647 ? { t: op.t, handle } : null;
+    }
+    case "winstate": {
+      const handle = num(op.handle);
+      if (handle === null || handle <= 0 || handle > 2147483647 || !["maximize", "minimize", "restore"].includes(op.state)) return null;
+      return { t: "winstate", handle, state: op.state };
     }
     case "wait": return { t: "wait", ms: Math.max(0, Math.min(2000, num(op.ms) || 0)) };
     default: return null;

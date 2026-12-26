@@ -19,6 +19,11 @@ test("input validation accepts only well-formed mouse, keyboard and window opera
 test("shortcut parser allows only ctrl, alt and shift with known keys", () => {
   assert.deepEqual(parseKeys("ctrl+l"), { t: "keys", mods: [0x11], vk: 0x4c });
   assert.equal(parseKeys("win+r"), null);
+  assert.equal(parseKeys("windows+x"), null);
+  assert.equal(parseKeys("win+l"), null);
+  assert.deepEqual(parseKeys("win+up").mods, [0x5b]);
+  assert.equal(parseKeys("win").vk, 0x5b);
+  assert.equal(parseKeys("alt+tab").vk, 9);
   assert.equal(parseKeys("ctrl+;"), null);
   assert.equal(parseKeys("pagedown").vk, 0x22);
   assert.equal(parseKeys(""), null);

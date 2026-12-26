@@ -81,13 +81,16 @@ class GeminiLiveSessionTest {
             assertEquals("list_windows", control.path("tools").get(17).path("name").asText());
             String[] inputTools = {"mouse_click", "mouse_drag", "mouse_scroll", "type_text", "press_keys", "close_application", "draw_shape", "hold_key", "desktop_files", "focus_window", "play_sequence", "run_actions"};
             for (int i = 0; i < inputTools.length; i++) assertEquals(inputTools[i], control.path("tools").get(18 + i).path("name").asText());
+            assertEquals("set_music_playing", control.path("tools").get(30).path("name").asText());
+            assertEquals("BOOLEAN", control.path("tools").get(30).path("parameters").path("properties").path("playing").path("type").asText());
+            assertTrue(control.path("tools").get(27).path("parameters").path("properties").has("state"));
             assertTrue(control.path("tools").get(21).path("parameters").path("properties").has("submit"));
             assertTrue(control.path("tools").get(18).path("parameters").path("properties").has("real_pointer"));
             assertTrue(control.path("tools").get(20).path("parameters").path("properties").has("real_pointer"));
             assertEquals("ARRAY", control.path("tools").get(29).path("parameters").path("properties").path("actions").path("type").asText());
             assertEquals("ARRAY", control.path("tools").get(28).path("parameters").path("properties").path("steps").path("type").asText());
             String controlPrompt = control.path("system_instruction").asText();
-            for (String phrase : new String[] {"PLAN BEFORE YOU ACT", "KEYBOARD FIRST", "ctrl+a", "f fullscreen", "m mute or unmute", "play_sequence", "KEEP THE USER'S MOUSE FREE", "BE QUICK", "run_actions", "real_pointer", "ACT FIRST, TALK LESS", "TEACHING MODE", "RECENT ACTIVITY", "VERIFY BEFORE YOU SAY DONE"}) assertTrue(controlPrompt.contains(phrase), phrase);
+            for (String phrase : new String[] {"PLAN BEFORE YOU ACT", "KEYBOARD FIRST", "ctrl+a", "f fullscreen", "m mute or unmute", "play_sequence", "KEEP THE USER'S MOUSE FREE", "BE QUICK", "run_actions", "real_pointer", "ACT FIRST, TALK LESS", "TEACHING MODE", "RECENT ACTIVITY", "VERIFY BEFORE YOU SAY DONE", "YOU KNOW WINDOWS", "OPENING APPS AND GAMES", "WHICH WINDOW AND WHICH TAB", "TYPING TEXT IN PAINT", "MAXIMIZING AND FULL SCREEN", "set_music_playing", "NEW OR UNFAMILIAR APPS"}) assertTrue(controlPrompt.contains(phrase), phrase);
             assertEquals("ARRAY", control.path("tools").get(19).path("parameters").path("properties").path("points").path("type").asText());
             assertEquals("STRING", control.path("tools").get(3).path("parameters").path("properties").path("window").path("type").asText());
             assertEquals("toggle_control", control.path("tools").get(7).path("name").asText());

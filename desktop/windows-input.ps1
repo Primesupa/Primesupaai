@@ -285,6 +285,12 @@ public static class PInput {
         if (-not [PInput]::IsWindow($h)) { Fail-With "window-not-found"; return }
         if ([PInput]::IsIconic($h)) { [void][PInput]::ShowWindow($h, 9) }
         [void][PInput]::SetForegroundWindow($h)
+      } elseif ($kind -eq "winstate") {
+        $h = [IntPtr][int]$op.handle
+        if (-not [PInput]::IsWindow($h)) { Fail-With "window-not-found"; return }
+        $cmd = switch ([string]$op.state) { "maximize" { 3 } "minimize" { 6 } default { 9 } }
+        [void][PInput]::ShowWindow($h, $cmd)
+        if ($cmd -ne 6) { [void][PInput]::SetForegroundWindow($h) }
       } elseif ($kind -eq "wait") {
         Start-Sleep -Milliseconds ([Math]::Min(2000, [int]$op.ms))
       }

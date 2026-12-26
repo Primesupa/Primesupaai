@@ -33,3 +33,13 @@ test("unsupported platforms and empty names are rejected safely", async () => {
   assert.equal((await launcher.launch("discord")).ok, false);
   assert.equal((await createAppLauncher({ platform: "win32", execFile: () => {} }).launch("")).error, "app-name-required");
 });
+
+test("desktop and start-menu shortcuts are found, including names with a trademark sign", async () => {
+  const rows = [{ Name: "Steam", AppID: "Steam" }, { Name: "Rocket League\u00ae", Path: "C:\\Users\\me\\Desktop\\Rocket League\u00ae.lnk" }, { Name: "Uninstall Rocket League", Path: "C:\\x\\Uninstall.lnk" }];
+  const calls = [];
+  const execFile = (file, args, options, cb) => { calls.push({ file, args }); if (/powershell/i.test(file)) cb(null, JSON.stringify(rows)); else cb(null, ""); };
+  const launcher = createAppLauncher({ platform: "win32", execFile, systemRoot: "C:\\Windows" });
+  const result = await launcher.launch("rocket league");
+  assert.equal(result.ok, true);
+  assert.equal(calls.find(c => c.file === "explorer.exe").args[0], "C:\\Users\\me\\Desktop\\Rocket League\u00ae.lnk");
+});

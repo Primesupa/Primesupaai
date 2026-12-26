@@ -5,7 +5,8 @@
   const desktop = window.primesupaDesktop;
   const agent = desktop && desktop.agent;
   if (!agent || !window.PrimesupaLiveAgent) return;
-  let starting = false;
+  // Each request gets a number. Stopping bumps it, so a start that was still connecting can never block or break the next one.
+  let generation = 0;
   const fail = message => { try { agent.setRequestState(false, message); } catch { /* the orb times out on its own */ } };
 
   function friendly(error) {
@@ -17,8 +18,9 @@
   }
 
   async function begin(payload) {
-    if (starting || !payload || typeof payload.task !== "string") return;
-    starting = true;
+    if (!payload || typeof payload.task !== "string") return;
+    const mine = ++generation;
+    const stale = () => mine !== generation;
     try {
       const listed = await desktop.screen.list();
       if (!listed || !listed.ok) throw new Error(listed && listed.error === "permission" ? "permission" : "Primesupa couldn't read your screen.");
@@ -30,12 +32,15 @@
         window, document, bridge: desktop, source, task: payload.task, mode: payload.mode === "control" ? "control" : "guide",
         includeControls: false, includeMic: micReady,
         speed: typeof payload.speed === "string" ? payload.speed : "fastest", instructions: typeof payload.instructions === "string" ? payload.instructions.slice(0, 600) : "",
+        active: typeof payload.active === "string" ? payload.active.slice(0, 120) : "",
         memory: typeof payload.memory === "string" ? payload.memory.slice(0, 1200) : "",
         onError: error => { agent.publishLiveMessage(friendly(error)); }
       };
       try {
         await window.PrimesupaLiveAgent.start(options);
+        if (stale()) { void window.PrimesupaLiveAgent.stop(); return; }
       } catch (error) {
+        if (stale()) return;
         // A missing or blocked microphone should never stop typing: retry without voice.
         if (micReady && /microphone|audio|getUserMedia|NotAllowed|NotFound|Permission/i.test(String(error && error.message))) {
           await window.PrimesupaLiveAgent.start({ ...options, includeMic: false });
@@ -43,14 +48,12 @@
         } else throw error;
       }
     } catch (error) {
-      fail(friendly(error));
-    } finally {
-      starting = false;
+      if (!stale()) fail(friendly(error));
     }
   }
 
   agent.onRequest(begin);
-  agent.onStop(() => { void window.PrimesupaLiveAgent.stop(); });
+  agent.onStop(() => { generation += 1; void window.PrimesupaLiveAgent.stop(); });
   agent.onLiveText(payload => {
     const text = payload && typeof payload.text === "string" ? payload.text : "";
     if (text) window.PrimesupaLiveAgent.sendText(text).catch(() => agent.publishLiveMessage("I couldn't send that message. Please try again."));

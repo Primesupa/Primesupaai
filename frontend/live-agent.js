@@ -48,6 +48,21 @@
     if(!win.navigator.mediaDevices||typeof win.navigator.mediaDevices.getUserMedia!=="function")throw new Error("Microphone capture is unavailable in this environment.");
     micStream=await win.navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
     session.micStream=micStream;session.micAvailable=true;session.micEnabled=true;
+    // Only a loudness number goes to the orb so it can draw the wave line while the person talks. No audio is kept or sent anywhere by this.
+    try{
+     const Ctx=win.AudioContext||win.webkitAudioContext;
+     if(Ctx&&bridge.agent.setVoiceLevel){
+      const ctx=new Ctx(),analyser=ctx.createAnalyser();analyser.fftSize=256;ctx.createMediaStreamSource(micStream).connect(analyser);
+      const data=new Uint8Array(analyser.fftSize);let lastSent=-1;
+      const timer=win.setInterval(()=>{
+       if(!session.active||!session.micEnabled){if(lastSent!==0){lastSent=0;try{bridge.agent.setVoiceLevel(0);}catch{}}return;}
+       analyser.getByteTimeDomainData(data);let sum=0;for(let i=0;i<data.length;i++){const v=(data[i]-128)/128;sum+=v*v;}
+       const level=Math.min(1,Math.sqrt(sum/data.length)*6),rounded=Math.round(level*20)/20;
+       if(rounded!==lastSent){lastSent=rounded;try{bridge.agent.setVoiceLevel(rounded);}catch{}}
+      },80);
+      session.voiceStop=()=>{win.clearInterval(timer);try{bridge.agent.setVoiceLevel(0);}catch{}try{ctx.close();}catch{}};
+     }
+    }catch{}
    }
    const first=await bridge.screen.snapshotLive();
    if(!first||!first.ok||!first.dataUrl)throw new Error("The first live screen frame could not be captured.");
@@ -106,7 +121,8 @@
       if(name==="desktop_files")return bridge.agent.files({action:String(args.action||""),folder:String(args.folder||"desktop"),name:String(args.name||""),newName:String(args.newName||""),content:typeof args.content==="string"?args.content:undefined,open:args.open===true});
       if(name==="press_keys")return bridge.agent.input({kind:"keys",keys:String(args.keys||"")});
       if(name==="close_application")return bridge.agent.input({kind:"close",window:String(args.window||"")});
-      if(name==="focus_window")return bridge.agent.input({kind:"focus",window:String(args.window||"")});
+      if(name==="focus_window")return bridge.agent.input({kind:"focus",window:String(args.window||""),state:String(args.state||"")});
+      if(name==="set_music_playing"){bridge.agent.setMusic(args.playing===true);return{ok:true};}
       if(name==="open_website")return bridge.agent.openWebsite(String(args.url||""));
       if(name==="toggle_control")return executeControl({...args,type:"toggle"});
       if(name==="select_control")return executeControl({...args,type:"select"});
@@ -125,7 +141,9 @@
    ensureActive();
    bridge.agent.setMicState(Boolean(micStream),Boolean(micStream));
    const recent=String(options.memory||"").slice(0,1200);
-   await client.sendText(recent?"RECENT ACTIVITY on this computer (local memory; use it only if the request refers to earlier work such as go back, reopen, do that again or continue):\n"+recent+"\n\nREQUEST: "+task:task);
+   const activeTitle=String(options.active||"").slice(0,120).replace(/[\r\n]+/g," ");
+   const where=activeTitle?"ACTIVE WINDOW when the user asked: \""+activeTitle+"\". \"This\", \"here\" and requests with no app name mean this window. If several windows of the same app are open, work in this one: call focus_window with its exact title first.\n\n":"";
+   await client.sendText(where+(recent?"RECENT ACTIVITY on this computer (local memory; use it only if the request refers to earlier work such as go back, reopen, do that again or continue):\n"+recent+"\n\nREQUEST: "+task:(where?"REQUEST: "+task:task)));
    bridge.agent.setLiveState(true);
    session.pump=(async()=>{
     while(session.active&&active===session){
@@ -138,7 +156,7 @@
    if(options.onStatus)options.onStatus("connected");
    return true;
   }catch(error){
-   session.active=false;if(client)await client.stop();if(screenStarted)await bridge.screen.stop();
+   session.active=false;if(session.voiceStop)try{session.voiceStop();}catch{}if(client)await client.stop();if(screenStarted)await bridge.screen.stop();
    if(bridge.agent.overlay)await bridge.agent.overlay.clear();if(audio&&audio.parentNode)audio.remove();
    if(active===session)active=null;bridge.agent.setLiveState(false);bridge.agent.setMicState(false,false);throw error;
   }
@@ -149,6 +167,7 @@
   try{await session.bridge.screen.stop();}catch{}
   try{await session.bridge.agent.overlay.clear();}catch{}
   try{session.bridge.agent.setLiveState(false);session.bridge.agent.setMicState(false,false);}catch{}
+  if(session.voiceStop)try{session.voiceStop();}catch{}
   if(session.micStream)for(const track of session.micStream.getTracks())track.stop();
   if(session.audio&&session.audio.parentNode)session.audio.remove();
  }

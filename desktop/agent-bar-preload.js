@@ -14,5 +14,7 @@ contextBridge.exposeInMainWorld("agentBar",Object.freeze({
  onLiveMessage:fn=>ipcRenderer.on("agent:live:message",(_e,text)=>fn(text)),
  onLiveState:fn=>ipcRenderer.on("agent:live:state",(_e,connected)=>fn(Boolean(connected))),
  toggleMic:()=>ipcRenderer.send("agent:mic-toggle"),
+ onMusic:fn=>ipcRenderer.on("agent:music",(_e,on)=>fn(on===true)),
+ onVoiceLevel:fn=>ipcRenderer.on("agent:voice-level",(_e,level)=>fn(Number(level)||0)),
  onMicState:fn=>ipcRenderer.on("agent:mic-state",(_e,state)=>fn(state||{}))
 }));

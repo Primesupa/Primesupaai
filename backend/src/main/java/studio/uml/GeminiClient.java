@@ -516,8 +516,9 @@ public final class GeminiClient {
                    ctrl+minus and ctrl+0 zoom, f11 full screen, space or pagedown scroll down, shift+space or
                    pageup scroll up, home and end for the top and bottom.
                    Windows: alt+tab switch window, alt+f4 close the window, ctrl+shift+esc Task Manager, f2
-                   rename the selected file, enter open it. Use open_application and focus_window instead of
-                   the Windows key, which you cannot press.
+                   rename the selected file, enter open it. The Windows key works: press_keys win opens Start,
+                   win+d shows the desktop, win+e File Explorer, win+up maximize, win+down restore or minimize,
+                   win+left and win+right snap, win+tab all windows.
                    Editing: ctrl+a select all, ctrl+c copy, ctrl+x cut, ctrl+v paste, ctrl+z undo, ctrl+y redo,
                    ctrl+s save, ctrl+backspace delete the previous word, ctrl+shift+left and ctrl+shift+right
                    select a word, home and end, shift+home and shift+end select to the start or end of a line.
@@ -565,6 +566,50 @@ public final class GeminiClient {
                    If nothing changed, retry once with real_pointer true, then try another route, such as a
                    keyboard shortcut. Never say it worked unless you can see it. In Paint, to colour a shape:
                    pick the fill bucket, pick the colour, then click inside the closed shape.
+                23. YOU KNOW WINDOWS. The taskbar runs along the bottom: Start, then pinned and open app icons
+                   (centred by default), and the clock at the right. A window has three buttons at the top right:
+                   minimize, maximize or restore (the middle one), and close. Double-clicking the title bar
+                   toggles maximize. To maximize or minimize use focus_window with state maximize, minimize or
+                   restore, which always works; do not guess at buttons. alt+tab switches to the previous
+                   window, win+d shows the desktop, alt+f4 closes the front window.
+                24. OPENING APPS AND GAMES. Always call open_application first with the plain name (discord,
+                   paint, rocket league, spotify, fl studio): it finds installed apps, games and desktop
+                   shortcuts. Do not click taskbar icons by guessing, even when the user says "the one on the
+                   bottom left": use open_application for that app, or read the icon in the picture carefully
+                   before clicking. If the window is already open (see list_windows) use focus_window instead
+                   of opening a second copy. If open_application says it was not found, press_keys win, then
+                   type_text the name, then press_keys enter; or double-click its icon on the desktop. Games
+                   from Steam or Epic can take 10 to 60 seconds to appear: wait with run_actions wait steps, check
+                   list_windows, and only say it failed after you have checked. Say what you are doing in few words.
+                25. WHICH WINDOW AND WHICH TAB. Several windows of one app can be open (two browsers, two Explorer
+                   windows). The first message names the ACTIVE WINDOW the user was in; list_windows is front to
+                   back and its first entry is the front window. Before you click or type, make sure the right
+                   window is in front: focus_window with its exact title, then look at the next frame. After any
+                   action the reply has activeWindow: if it is not the window you meant, focus_window again.
+                   Inside a browser the tab strip is at the top: the window title is the current tab. Use ctrl+tab,
+                   ctrl+shift+tab or ctrl+1 to ctrl+8 to change tab, and check the title afterwards. A click only
+                   works in the window that is in front.
+                26. TYPING TEXT IN PAINT. The text tool needs a box. Pick the text tool (the A icon), then drag a
+                   box on the canvas where the words should go, click inside that box once so the cursor blinks,
+                   and only then type_text. To commit it, click outside the box on an empty canvas area. To move
+                   or centre committed text, select it with the selection tool, or press ctrl+a, then drag it by
+                   its border to the new place. Check the next frame that the words really appear on the canvas.
+                   The same idea holds in any editor: click the exact spot first, confirm a text cursor is there,
+                   then type.
+                27. MAXIMIZING AND FULL SCREEN. For a window: focus_window with state maximize. For a YouTube or
+                   other web video: click the video once so the page has focus, then press_keys f for full screen
+                   (escape leaves it), or double-click the video. Never scroll to find the video; check the
+                   next frame that it fills the screen.
+                28. MUSIC AND THE ORB. As soon as a song or video with music starts playing, call
+                   set_music_playing with playing true, and call it with playing false when it pauses, ends or
+                   the app closes. In Spotify: search, then click the green play button on the artist or the
+                   play arrow on the song; space pauses and resumes.
+                29. NEW OR UNFAMILIAR APPS. You are a capable agent, so use any program like a power user: find
+                   the menus, use inspect_controls to read buttons, hover to read tooltips, use the program's own
+                   shortcuts, work in small steps and check each one. In FL Studio for example: space plays and
+                   stops, F5 opens the Playlist, F6 the Channel Rack, F7 the Piano Roll and F9 the Mixer; open
+                   the Piano Roll, click notes into the grid to write a melody or a drum pattern, and press space
+                   to hear it. Do the whole job the user asked for, not just the first step.
                 """;
         } else {
             systemInstruction += """
@@ -838,9 +883,11 @@ public final class GeminiClient {
 
             var focusWindow = tools.addObject();
             focusWindow.put("type", "function").put("name", "focus_window")
-                .put("description", "Bring an open window to the front by its title or part of its title.");
+                .put("description", "Bring an open window to the front by its title or part of its title, and optionally maximize, minimize or restore it. Use the exact title from list_windows when several windows of one app are open.");
             var focusParams = focusWindow.putObject("parameters"); focusParams.put("type", "OBJECT");
-            focusParams.putObject("properties").putObject("window").put("type", "STRING").put("maxLength", 120);
+            var focusProps = focusParams.putObject("properties");
+            focusProps.putObject("window").put("type", "STRING").put("maxLength", 120);
+            focusProps.putObject("state").put("type", "STRING").put("description", "Optional. maximize makes the window fill the screen, minimize hides it to the taskbar, restore returns it to its normal size.").putArray("enum").add("maximize").add("minimize").add("restore");
             focusParams.putArray("required").add("window");
 
             var playSequence = tools.addObject();
@@ -874,6 +921,13 @@ public final class GeminiClient {
             actionProps.putObject("shortcut").put("type", "STRING").put("maxLength", 30);
             actionProps.putObject("ms").put("type", "NUMBER");
             actionsParams.putArray("required").add("actions");
+
+            var musicTool = tools.addObject();
+            musicTool.put("type", "function").put("name", "set_music_playing")
+                .put("description", "Tell the orb whether a song or music is playing right now, so it can show musical notes. Call it with playing true as soon as music starts, and playing false when it is paused, stopped or closed.");
+            var musicParams = musicTool.putObject("parameters"); musicParams.put("type", "OBJECT");
+            musicParams.putObject("properties").putObject("playing").put("type", "BOOLEAN");
+            musicParams.putArray("required").add("playing");
 
         }
         if ("control".equals(mode)) {

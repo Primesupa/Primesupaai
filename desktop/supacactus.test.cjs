@@ -152,3 +152,29 @@ test("macOS builds in its own workflow so the main desktop run never waits for t
   assert.match(mac, /macos-latest/);
   assert.match(mac, /gh release upload/);
 });
+
+test("windows, apps and orb: win key, maximize, desktop shortcuts, active window, wave line, music notes", () => {
+  const input = require("./windows-input");
+  assert.deepEqual(input.validate({ t: "keys", keys: "win+up" }).mods, [0x5b]);
+  assert.equal(input.validate({ t: "keys", keys: "alt+tab" }).vk, 9);
+  assert.deepEqual(input.validate({ t: "winstate", handle: 9, state: "maximize" }), { t: "winstate", handle: 9, state: "maximize" });
+  assert.equal(input.validate({ t: "winstate", handle: 9, state: "explode" }), null);
+  assert.match(read("windows-input.ps1"), /kind -eq "winstate"/);
+  assert.match(read("app-launcher.js"), /CommonDesktopDirectory/);
+  const main = read("main.js");
+  assert.match(main, /activeWindow/);
+  assert.match(main, /agent:voice-level/);
+  assert.match(main, /agent:music/);
+  assert.match(main, /state: input\.state|input\.state/);
+  const orb = read("agent-bar-orb.js");
+  assert.match(orb, /drawWave/);
+  assert.match(orb, /drawMusic/);
+  assert.match(read("../frontend/live-agent.js"), /ACTIVE WINDOW when the user asked/);
+  assert.match(read("../frontend/live-agent.js"), /set_music_playing/);
+});
+
+test("stopping while it is still starting never blocks the next start", () => {
+  const host = read("../frontend/agent-host.js");
+  assert.match(host, /generation/);
+  assert.doesNotMatch(host, /if \(starting/);
+});

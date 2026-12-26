@@ -5,7 +5,7 @@
 const path = require("node:path");
 
 function normalise(value) {
-  return String(value || "").toLowerCase().replace(/\.exe$/, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  return String(value || "").toLowerCase().normalize("NFKD").replace(/[\u00ae\u2122\u00a9]/g, "").replace(/\.exe$/, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 }
 const ALIASES = Object.freeze({
   mspaint: "paint", calc: "calculator", notepad: "notepad", msedge: "microsoft edge", edge: "microsoft edge", chrome: "google chrome",
@@ -30,10 +30,17 @@ function pickBest(apps, rawQuery) {
   let best = null;
   for (const app of apps) {
     const value = Math.max(score(app.name, query), query !== base ? score(app.name, base) : 0);
-    if (value >= 55 && (!best || value > best.score || (value === best.score && app.name.length < best.app.name.length))) best = { app, score: value };
+    if (value >= 55 && (!best || value > best.score || (value === best.score && !app.path && best.app.path) || (value === best.score && !app.path === !best.app.path && app.name.length < best.app.name.length))) best = { app, score: value };
   }
   return best ? best.app : null;
 }
+
+// Fixed script (no model text in it): installed apps plus the shortcuts on the Desktop and in the Start menu, which is where games from Steam and Epic live.
+const LIST_SCRIPT = "$a = @(Get-StartApps | ForEach-Object { [pscustomobject]@{ Name = $_.Name; AppID = $_.AppID } }); " +
+  "$dirs = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('CommonDesktopDirectory'), [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('CommonPrograms')); " +
+  "$f = @(foreach ($d in $dirs) { if ($d -and (Test-Path -LiteralPath $d)) { Get-ChildItem -LiteralPath $d -Recurse -Depth 2 -Include *.lnk,*.url -ErrorAction SilentlyContinue | ForEach-Object { [pscustomobject]@{ Name = $_.BaseName; Path = $_.FullName } } } }); " +
+  "@($a) + @($f) | ConvertTo-Json -Compress";
+const SKIP_SHORTCUT = /uninstall|readme|release notes|license|documentation|manual|website|support|help/i;
 
 function createAppLauncher({ platform, execFile, systemRoot = process.env.SystemRoot || "", now = Date.now }) {
   let cache = null, cachedAt = 0;
@@ -47,12 +54,14 @@ function createAppLauncher({ platform, execFile, systemRoot = process.env.System
   async function list() {
     if (platform !== "win32") return [];
     if (cache && now() - cachedAt < 300000) return cache;
-    const { error, stdout } = await run(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "Get-StartApps | Select-Object Name,AppID | ConvertTo-Json -Compress"], { windowsHide: true, timeout: 12000, maxBuffer: 2 * 1024 * 1024, encoding: "utf8" });
+    const { error, stdout } = await run(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", LIST_SCRIPT], { windowsHide: true, timeout: 20000, maxBuffer: 2 * 1024 * 1024, encoding: "utf8" });
     if (error || !stdout) return cache || [];
     let data;
     try { data = JSON.parse(stdout.replace(/^\uFEFF/, "").trim()); } catch { return cache || []; }
-    const rows = (Array.isArray(data) ? data : [data]).filter(row => row && typeof row.Name === "string" && typeof row.AppID === "string" && row.Name && row.AppID.length < 400);
-    cache = rows.map(row => ({ name: row.Name.slice(0, 120), appId: row.AppID }));
+    const rows = (Array.isArray(data) ? data : [data]).filter(row => row && typeof row.Name === "string" && row.Name &&
+      ((typeof row.AppID === "string" && row.AppID.length < 400) || (typeof row.Path === "string" && /\.(lnk|url)$/i.test(row.Path) && row.Path.length < 400 && !SKIP_SHORTCUT.test(row.Name))));
+    // Installed apps come first, so an exact app wins over a shortcut with the same name.
+    cache = rows.map(row => (typeof row.AppID === "string" ? { name: row.Name.slice(0, 120), appId: row.AppID } : { name: row.Name.slice(0, 120), path: row.Path }));
     cachedAt = now();
     return cache;
   }
@@ -70,7 +79,7 @@ function createAppLauncher({ platform, execFile, systemRoot = process.env.System
     const match = pickBest(apps, requested);
     if (!match) return { ok: false, error: "app-not-found" };
     // explorer.exe returns a non-zero exit code even when it launches the app, so only a failure to start counts.
-    const { error } = await run("explorer.exe", ["shell:AppsFolder\\" + match.appId], { windowsHide: true, timeout: 8000 });
+    const { error } = await run("explorer.exe", [match.path ? match.path : "shell:AppsFolder\\" + match.appId], { windowsHide: true, timeout: 8000 });
     if (error && error.code === "ENOENT") return { ok: false, error: "launch-failed" };
     return { ok: true, appName: match.name };
   }
