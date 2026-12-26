@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.9
+
+- Test update for the longer teaching-note text limit. No change for users.
+
 ## 1.12.8 — Visible cursor, less lag, teaching and memory
 
 - **Cursor fix:** the Supacactus cursor never appeared because its script loaded before the cursor existed. It now shows, as a small black arrow with a white outline that glides fast and shrinks when it clicks, and fades away when idle.
