@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.10
+- Supacactus: clicks now use the real pointer by default. The background mode was ignored by modern apps such as Paint, so a click was reported as done without doing anything. Background is now an experimental option that skips modern apps.
+- Supacactus: faster drawing and pointer moves (finer system timer, fewer pauses), and the assistant now checks the screen before saying it is done.
+
 ## 1.12.9
 
 - Test update for the longer teaching-note text limit. No change for users.

@@ -25,6 +25,21 @@ public static class PInput {
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint mapType);
   [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder sb, int max);
+  [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint ms);
+  // Modern apps (Paint, Settings, browsers, Electron, games) ignore posted mouse messages, so a "background" click would report Done and do nothing.
+  static bool Modern(IntPtr h) {
+    string[] bad = { "Windows.UI", "Microsoft.UI", "WinUI", "ApplicationFrame", "Chrome_", "Mozilla", "Qt", "SDL", "Unity", "XAML", "Xaml", "DesktopChildSiteBridge", "Intermediate D3D", "Edge" };
+    IntPtr root = GetAncestor(h, 2);
+    foreach (IntPtr w in new IntPtr[] { h, root }) {
+      if (w == IntPtr.Zero) continue;
+      var sb = new System.Text.StringBuilder(256);
+      GetClassName(w, sb, 256);
+      string n = sb.ToString();
+      foreach (string b in bad) if (n.StartsWith(b, StringComparison.Ordinal)) return true;
+    }
+    return false;
+  }
   // A real, absolute pointer move. Apps like Paint and browsers only see hover and drag strokes from genuine input, not from SetCursorPos.
   public static void MoveAbs(int x, int y) {
     int vx = GetSystemMetrics(76), vy = GetSystemMetrics(77), vw = GetSystemMetrics(78), vh = GetSystemMetrics(79);
@@ -49,7 +64,7 @@ public static class PInput {
   public static bool BgClick(int x, int y, int button, int count) {
     PT p; p.X = x; p.Y = y;
     IntPtr h = WindowFromPoint(p);
-    if (h == IntPtr.Zero) return false;
+    if (h == IntPtr.Zero || Modern(h)) return false;
     PT c = p;
     if (!ScreenToClient(h, ref c)) return false;
     Focus(h);
@@ -69,7 +84,7 @@ public static class PInput {
   public static bool BgWheel(int x, int y, bool horizontal, int delta) {
     PT p; p.X = x; p.Y = y;
     IntPtr h = WindowFromPoint(p);
-    if (h == IntPtr.Zero) return false;
+    if (h == IntPtr.Zero || Modern(h)) return false;
     Focus(h);
     IntPtr wp = new IntPtr(unchecked((int)(((uint)(ushort)(short)delta) << 16)));
     IntPtr lp = new IntPtr((y << 16) | (x & 0xFFFF));
@@ -112,6 +127,7 @@ public static class PInput {
 }
 "@
   [void][PInput]::SetProcessDPIAware()
+  [void][PInput]::timeBeginPeriod(1)
 
   $script:Speed = 1.0
   function Pause([int]$ms) { Start-Sleep -Milliseconds ([Math]::Max(1, [int]($ms * $script:Speed))) }
@@ -122,11 +138,11 @@ public static class PInput {
     for ($i = 1; $i -le $steps; $i++) {
       $t = $i / $steps; $e = $t * $t * (3 - 2 * $t)
       [PInput]::MoveAbs([int]($start.X + $dx * $e), [int]($start.Y + $dy * $e))
-      Pause 4
+      Pause 2
     }
     [PInput]::MoveAbs($tx, $ty)
     # Let the app see the pointer arrive (hover) before anything is pressed.
-    Pause 40
+    Pause 25
   }
   function Button-Flags([string]$button) {
     if ($button -eq "right") { return @(8, 16) }
@@ -166,20 +182,20 @@ public static class PInput {
       } elseif ($kind -eq "drag") {
         $points = @($op.points)
         Glide ([int]$points[0].x) ([int]$points[0].y)
-        Start-Sleep -Milliseconds 60
+        Start-Sleep -Milliseconds 40
         [PInput]::Button(2)
-        Start-Sleep -Milliseconds 90
+        Start-Sleep -Milliseconds 50
         for ($p = 1; $p -lt $points.Count; $p++) {
           $from = [System.Windows.Forms.Cursor]::Position
           $tx = [int]$points[$p].x; $ty = [int]$points[$p].y
           $dist = [Math]::Sqrt(($tx-$from.X)*($tx-$from.X) + ($ty-$from.Y)*($ty-$from.Y))
-          $steps = [Math]::Max(2, [int]($dist / 8))
+          $steps = [Math]::Max(2, [int]($dist / 12))
           for ($i = 1; $i -le $steps; $i++) {
             [PInput]::MoveAbs([int]($from.X + ($tx-$from.X) * $i / $steps), [int]($from.Y + ($ty-$from.Y) * $i / $steps))
-            Pause 4
+            Pause 2
           }
         }
-        Start-Sleep -Milliseconds 90
+        Start-Sleep -Milliseconds 50
         [PInput]::Button(4)
         if ($op.restore -eq $true) { [PInput]::MoveAbs($origin.X, $origin.Y) }
       } elseif ($kind -eq "scroll") {

@@ -15,7 +15,7 @@ const MODEL_SPEEDS = Object.freeze(["fastest", "balanced", "thorough"]);
 const MOUSE_SPEEDS = Object.freeze(["slow", "default", "fast"]);
 const MAX_INSTRUCTIONS = 600;
 const POINTER_MODES = Object.freeze(["background", "shared"]);
-const DEFAULTS = Object.freeze({ onboarded: false, hotkey: "ctrl-0", modelSpeed: "fastest", mouseSpeed: "default", pointerMode: "background", memory: true, customInstructions: "", version: 3 });
+const DEFAULTS = Object.freeze({ onboarded: false, hotkey: "ctrl-0", modelSpeed: "fastest", mouseSpeed: "default", pointerMode: "shared", memory: true, customInstructions: "", version: 4 });
 
 function clean(input) {
   const out = {};
@@ -39,8 +39,10 @@ function createAgentSettings({ filePath }) {
   try {
     const saved = clean(JSON.parse(fs.readFileSync(filePath, "utf8")));
     // Version 3 made Fastest the default again (lower delay): an older file only holds an old default, so it is not carried over.
-    if (saved.version !== 3) delete saved.modelSpeed;
-    values = { ...DEFAULTS, ...saved, version: 3 };
+    if (saved.version !== 3 && saved.version !== 4) delete saved.modelSpeed;
+    // Version 4: background clicks were ignored by modern apps such as Paint, so older files go back to the reliable real pointer.
+    if (saved.version !== 4) delete saved.pointerMode;
+    values = { ...DEFAULTS, ...saved, version: 4 };
   } catch { /* first run: defaults */ }
   function persist() {
     try {

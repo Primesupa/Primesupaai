@@ -560,6 +560,11 @@ public final class GeminiClient {
                    open_website, the app with open_application, or bring the window forward with focus_window.
                    Do not mention the memory unless it helps, and never reopen something the user closed on
                    purpose unless they ask.
+                22. VERIFY BEFORE YOU SAY DONE. A tool reply of Done only means the input was sent. Look at the next
+                   frame and confirm the screen really changed (a colour filled, a page opened, text appeared).
+                   If nothing changed, retry once with real_pointer true, then try another route, such as a
+                   keyboard shortcut. Never say it worked unless you can see it. In Paint, to colour a shape:
+                   pick the fill bucket, pick the colour, then click inside the closed shape.
                 """;
         } else {
             systemInstruction += """

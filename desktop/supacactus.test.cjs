@@ -92,6 +92,13 @@ test("the orb is sky blue and black, and the game sequence tool is wired end to 
   assert.match(read("agent-overlay-renderer.js"), /classList\.add\("idle"\)/);
 });
 
+test("background clicks skip modern apps that would silently ignore them", () => {
+  const ps = read("windows-input.ps1");
+  assert.match(ps, /static bool Modern\(IntPtr h\)/);
+  assert.match(ps, /h == IntPtr\.Zero \|\| Modern\(h\)/);
+  assert.match(ps, /timeBeginPeriod\(1\)/);
+});
+
 test("background pointer mode: direct-to-window clicks, batching, and a real-pointer retry", () => {
   const ps = read("windows-input.ps1");
   assert.match(ps, /public static bool BgClick/);

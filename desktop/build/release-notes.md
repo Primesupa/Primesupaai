@@ -1,15 +1,13 @@
-## Visible cursor, less lag, teaching and memory
+## Clicks that work, and faster drawing
 
-Supacactus now shows its own cursor, reacts faster, teaches you step by step and remembers what it just did.
+Supacactus now clicks reliably in apps like Paint and draws noticeably faster.
 
 ### New
-- **Teach me** — ask it to show you where to click and it draws notes with a circle or arrow, one step at a time.
-- **Memory** — it remembers your recent actions on this computer only, so you can say go back or do that again.
-- **Action timings** — each action chip shows how long it took.
+- **Real-pointer clicks by default** — clicks use your mouse again so every app responds. Background clicks stay available in Settings as an experimental option.
 
 ### Improved
-- **Cursor** — a small black cursor that glides fast, shrinks when it clicks and fades when idle.
-- **Speed** — it acts first and talks less, and starts its helper early.
+- **Drawing speed** — finer timing and fewer pauses make shapes and strokes finish much sooner.
+- **Checks its work** — it looks at the screen after an action and retries if nothing changed.
 
 ### Fixed
-- **Missing cursor** — the Supacactus cursor was never drawn; it is now.
+- **Click reported done but nothing happened** — for example colouring a square in Paint.
