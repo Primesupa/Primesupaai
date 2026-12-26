@@ -104,7 +104,7 @@ class GeminiLiveSessionTest {
             assertEquals(0, control.path("tools").get(0).path("parameters").path("properties").path("annotations").path("items").path("properties").path("x").path("minimum").asInt());
             assertEquals(1, control.path("tools").get(0).path("parameters").path("properties").path("annotations").path("items").path("properties").path("x").path("maximum").asInt());
             assertEquals(20, control.path("tools").get(0).path("parameters").path("properties").path("annotations").path("maxItems").asInt());
-            assertEquals(100, control.path("tools").get(0).path("parameters").path("properties").path("annotations").path("items").path("properties").path("text").path("maxLength").asInt());
+            assertEquals(160, control.path("tools").get(0).path("parameters").path("properties").path("annotations").path("items").path("properties").path("text").path("maxLength").asInt());
             assertEquals("STRING", control.path("tools").get(4).path("parameters").path("properties").path("text").path("type").asText());
             assertEquals("{}", bodies.get(3));
             assertEquals("low", control.path("generation_config").path("thinking_level").asText());
