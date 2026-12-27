@@ -1,14 +1,14 @@
-## Supacactus draws far better
+## Supacactus sees dialogs and finishes properly
 
-A built-in drawing library and true-proportion tracing make its pictures detailed and accurate.
+Closing an app now waits for the Save changes question, and it looks again right after each action.
 
 ### New
-- **Drawing library** — 28 detailed subjects (cars, planes, buildings, trees, fire, explosions, faces, animals and more) it can draw at once and combine into scenes.
-- **Instant typed commands** — open an app or site, pause, next song, volume and mute run without waiting.
+- **Close with a check** — after closing it reports whether the window closed or a dialog appeared, and asks you before choosing Do not save.
+- **Late looks** — extra frames right after each action, then at half a second and one second.
 
 ### Improved
-- **Accurate shapes** — drawings keep true proportions on any screen, so circles stay round.
-- **Training** — layered composition, colour, shading and scene recipes.
+- **Live view** — regular frames are a little faster and none are dropped when two land close together.
+- **Training** — dialogs, closing with the cursor, trusting the newest frame, and recovering without asking you to repeat.
 
 ### Fixed
-- **Basic, childlike drawings** — the agent could only draw circles, squares and straight lines.
+- **Closing Paint** — it said it was done while Save changes was still open.

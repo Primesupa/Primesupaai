@@ -728,6 +728,26 @@ public final class GeminiClient {
                    it hits, smoke rising above, and draw_art lines for debris and motion. Use draw_template for
                    anything it covers, and draw_art for everything else or to customise it (add a beard, a tail,
                    a logo, a number plate, shading hatching). Always look at the result and add what is missing.
+                49. CLOSING AND DIALOGS. Closing an app can open a question such as Save changes, Are you sure, or
+                   a permission box. Closing is NOT finished until you have looked at the screen afterwards.
+                   Prefer closing with the visible cursor: click the X at the top right of the window, then look.
+                   close_application also works; read its reply: closed true means done, a dialog title means a
+                   question is waiting, and closed false means something is blocking it. When a dialog is open,
+                   read its text on the screen and answer it. For Save changes, if the person did not say, ask them
+                   save, do not save or cancel, and never pick Do not save yourself. Never say it is closed or
+                   done while a dialog is still showing. Do the same for any window that appears after your action.
+                50. YOU SEE LIVE. The screen reaches you as a steady stream of small pictures, and you get extra
+                   pictures right after each action and again about half a second and one second later. Trust the
+                   newest picture, not what you expect to happen. If a picture shows something unexpected (a dialog,
+                   an error, a menu still open, a page still loading), deal with it before the next step. Wait for
+                   slow apps to finish instead of acting on a half drawn screen. If nothing changed after an action,
+                   say so and try another way once. Never say you hit an issue and ask the person to repeat the
+                   command: look again and fix it yourself.
+                51. WORK WITH THE PERSON. Start the first step as soon as you understand it, even while the person
+                   is still explaining the rest, and change direction at once when they interrupt or correct you.
+                   If they move the mouse, stop and let them. Before sending a message to someone else or
+                   permanently deleting files, say what you are about to do and wait a moment for a yes. Use the
+                   overlay (circles, arrows, short text) when the person asks you to show or teach something.
                 47. PAINT TOOLS BEFORE DRAWING. In Paint pick the Pencil or Brush from the Tools group with a
                    click, choose the size and the colour, and use a fresh blank canvas (ctrl+n then discard, or
                    select all and delete) when the person wants a new drawing. Never draw over an existing

@@ -266,6 +266,21 @@ async function guardTaskWindow() {
   await new Promise(resolve => setTimeout(resolve, 90));
   return taskWindow.name;
 }
+// After a close request, wait for the result: closed cleanly, a new window (such as "Save changes?") appeared, or nothing changed.
+async function settleAfterClose(handle, before) {
+  const until = Date.now() + 1400;
+  let stillOpen = true, fresh = null, windows = [];
+  while (Date.now() < until) {
+    await new Promise(resolve => setTimeout(resolve, 140));
+    const sources = await agentWindowSources();
+    windows = sources.map(item => item.name.slice(0, 120)).slice(0, 30);
+    stillOpen = sources.some(item => windowHandle(item) === handle);
+    fresh = sources.find(item => !before.has(item.id)) || null;
+    if (fresh) break;
+    if (!stillOpen) { await new Promise(resolve => setTimeout(resolve, 260)); const again = (await agentWindowSources()).find(item => !before.has(item.id)); if (again) fresh = again; windows = (await agentWindowTitles()); break; }
+  }
+  return { closed: !stillOpen && !fresh, dialog: fresh ? fresh.name.slice(0, 120) : null, windows };
+}
 async function adoptFrontWindow() {
   try {
     const front = (await agentWindowSources())[0];
@@ -497,6 +512,7 @@ function configureScreenShare() {
     const startedAt = Date.now();
     const kind = String(input.kind || "");
     let artChunks = null;
+    let beforeCloseIds = new Set();
     // Clicks and scrolls go straight to the window and leave the person's pointer alone, unless the person chose "your mouse" or a retry asked for the real pointer.
     const background = agentSettings.get().pointerMode === "background" && input.realPointer !== true;
     const pointerFree = ["keys", "type", "hold", "sequence", "focus", "close"].includes(kind) || (background && ["click", "scroll", "batch"].includes(kind));
@@ -587,6 +603,7 @@ function configureScreenShare() {
       const target = await resolveAgentWindow(input.window);
       if (!target) return { ok: false, error: "window-not-found", windows: await agentWindowTitles() };
       ops = [{ t: kind, handle: target.nativeWindowHandle }]; label = target.name.slice(0, 60);
+      if (kind === "close") beforeCloseIds = new Set((await agentWindowSources()).map(item => item.id));
       if (kind === "focus" && ["maximize", "minimize", "restore"].includes(input.state)) { ops = [{ t: "winstate", handle: target.nativeWindowHandle, state: input.state }]; label = input.state + " " + label; }
       if (kind === "focus") lastAgentWindow = target;
       else if (lastAgentWindow && lastAgentWindow.nativeWindowHandle === target.nativeWindowHandle) { lastAgentWindow = null; lastInspection = null; }
@@ -622,7 +639,15 @@ function configureScreenShare() {
     if (switching && result.ok) await new Promise(resolve => setTimeout(resolve, 250));
     const activeWindow = await adoptFrontWindow();
     if (kind === "close") taskWindow = null;
+    let closeInfo = null;
+    if (kind === "close" && result.ok) closeInfo = await settleAfterClose(ops[0].handle, beforeCloseIds);
     const guardNote = refocused ? " The person had switched away, so " + refocused + " was brought back to the front before this action." : "";
+    if (closeInfo) {
+      const note = closeInfo.dialog
+        ? "NOT FINISHED: closing opened a window titled \"" + closeInfo.dialog + "\" (usually a Save changes question). Read it on screen. If the person did not say whether to save, ask them: save, do not save, or cancel. Do not choose Do not save for them."
+        : closeInfo.closed ? "The window closed cleanly. No dialog appeared." : "The window is still open, so something is blocking it. Look at the screen: there may be a dialog or the app is busy.";
+      return { ok: true, closed: closeInfo.closed, dialog: closeInfo.dialog || null, activeWindow, windows: closeInfo.windows, note };
+    }
     return result.ok ? { ok: true, activeWindow, ...(refocused ? { refocused } : {}), note: "Sent. Check the next frame to confirm the screen really changed, then carry straight on with the next step without asking. activeWindow is the front window now." + guardNote } : { ...result, activeWindow };
   });
   ipcMain.handle("agent:windows:list", async event => {

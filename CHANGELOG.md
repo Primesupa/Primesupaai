@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.15
+- Supacactus: no longer says a window is closed while a Save changes question is open. After a close it waits, reports any dialog that appeared, and asks you before choosing Do not save.
+- Supacactus: sees more, sooner. Extra frames arrive right after each action and again half a second and one second later, the regular frames are a little faster, and a frame is no longer dropped when it lands just after another.
+- Supacactus: new training on dialogs, closing with the visible cursor, trusting the newest frame, and fixing problems itself instead of asking you to repeat the command.
+
 ## 1.12.14
 - Supacactus: a built in drawing library of 28 detailed subjects (cars, planes, skyscrapers, skylines, houses, trees, fire, explosions, smoke, faces, cats, rats with beards, birds, fish and more). Each one varies with a seed, so a picture is never the same twice, and scenes are built by layering them.
 - Supacactus: drawings now keep true proportions on any screen, so wheels and suns stay round.

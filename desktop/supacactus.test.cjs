@@ -190,10 +190,21 @@ test("window guard, key settle, instant app list, quick frames and the look_up t
   assert.match(ps, /\$kind -eq "keys" -and \(\$script:Prev -eq "click" -or \$script:Prev -eq "drag"\)/);
   assert.match(ps, /bool ext = \(vk >= 0x21 && vk <= 0x28\)/);
   assert.match(live, /canvas\.width=768;canvas\.height=432/);
-  assert.match(live, /wait\(500\)/);
+  assert.match(live, /wait\(400\)/);
   assert.match(live, /const nudge=async/);
   assert.match(live, /\/api\/desktop\/agent\/lookup/);
   assert.match(live, /name==="look_up"/);
   assert.match(read("screen-capture.js"), /width: 768, height: 432/);
   assert.match(read("agent-overlay.html"), /cursor-fill/);
+});
+
+test("closing a window waits for a Save dialog and reports it", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "main.js"), "utf8");
+  assert.match(src, /async function settleAfterClose/);
+  assert.match(src, /NOT FINISHED: closing opened a window/);
+});
+test("late looks after every action are scheduled in the live agent", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "frontend", "live-agent.js"), "utf8");
+  assert.match(src, /lateLooks/);
+  assert.match(src, /too-fast/);
 });
