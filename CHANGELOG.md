@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.19
+- Supacactus: it now really sees live. The video to the model was fixed at 1 frame per second no matter how fast frames were captured; every captured frame is now pushed to the model as soon as it is drawn.
+- Supacactus: a new look-now tool and an evidence rule, so it checks the screen before saying something worked, exists, is cleared or is done, and answers are-you-sure questions from what it sees.
+- Supacactus: prefers real named controls (invoke or select a control by name) over coordinate clicks, and has a drawing checklist (right tool selected, look after each layer, no done until every part is there).
+- Supacactus: live frames are 768 by 432 again so small icons stay readable.
+
 ## 1.12.18
 - Supacactus: learned app notes are now kept in a small file on your computer (shortcut hints only, 30 days) instead of browser storage.
 

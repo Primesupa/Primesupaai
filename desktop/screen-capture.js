@@ -60,7 +60,7 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
     const types = id.startsWith("screen:") ? ["screen"] : ["window"];
     let sources;
     let failure = null;
-    const thumbnailSizes = live ? [{ width: 640, height: 360 }] : [{ width: 1920, height: 1200 }, { width: 1280, height: 800 }];
+    const thumbnailSizes = live ? [{ width: 768, height: 432 }] : [{ width: 1920, height: 1200 }, { width: 1280, height: 800 }];
     for (const thumbnailSize of thumbnailSizes) {
       try {
         sources = await desktopCapturer.getSources({ types, thumbnailSize, fetchWindowIcons: false });

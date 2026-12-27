@@ -189,12 +189,12 @@ test("window guard, key settle, instant app list, quick frames and the look_up t
   assert.match(ps, /public static void ForceFront/);
   assert.match(ps, /\$kind -eq "keys" -and \(\$script:Prev -eq "click" -or \$script:Prev -eq "drag"\)/);
   assert.match(ps, /bool ext = \(vk >= 0x21 && vk <= 0x28\)/);
-  assert.match(live, /canvas\.width=640;canvas\.height=360/);
+  assert.match(live, /canvas\.width=768;canvas\.height=432/);
   assert.match(live, /wait\(400\)/);
   assert.match(live, /const nudge=async/);
   assert.match(live, /\/api\/desktop\/agent\/lookup/);
   assert.match(live, /name==="look_up"/);
-  assert.match(read("screen-capture.js"), /width: 640, height: 360/);
+  assert.match(read("screen-capture.js"), /width: 768, height: 432/);
   assert.match(read("agent-overlay.html"), /cursor-fill/);
 });
 

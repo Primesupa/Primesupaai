@@ -29,7 +29,7 @@
   if(!bridge||!bridge.screen||!bridge.agent)throw new Error("Desktop bridge is unavailable.");
   if(!win.PrimesupaLiveBundle||!win.PrimesupaLiveBundle.LiveVisionClient)throw new Error("Live vision is not included in this build.");
   let screenStarted=false,audio=null,client=null,micStream=null;
-  const canvas=doc.createElement("canvas");canvas.width=640;canvas.height=360;
+  const canvas=doc.createElement("canvas");canvas.width=768;canvas.height=432;
   const session={active:true,client:null,bridge,audio,canvas,win,mode:options.mode==="control"?"control":"guide",micStream:null,micAvailable:false,micEnabled:false};active=session;
   const ensureActive=()=>{if(!session.active||active!==session)throw new Error("Live session stopped.");};
   try{
@@ -96,7 +96,7 @@
      let frame=await bridge.screen.snapshotLive();
      // The capture service spaces frames 200 ms apart; if the regular tick just took one, wait a moment and take this one right after it.
      if(frame&&!frame.ok&&frame.error==="too-fast"){await wait(160);frame=await bridge.screen.snapshotLive();}
-     if(frame&&frame.ok)await drawFrame(win,canvas,frame.dataUrl);
+     if(frame&&frame.ok){await drawFrame(win,canvas,frame.dataUrl);try{client.pushFrame();}catch{}}
     }catch{}finally{session.grabbing=false;}
    };
    // Dialogs, menus and page loads appear a moment after an action, so look again shortly after without holding up the result.
@@ -182,6 +182,7 @@
       if(name==="draw_art")return bridge.agent.input({kind:"art",paths:args.paths,box:{x:args.x,y:args.y,width:args.width,height:args.height}});
       if(name==="draw_template")return drawTemplate(args,bridge);
       if(name==="app_help")return appHelp(args.app);
+      if(name==="look_now"){await nudge();await wait(320);await nudge();return{ok:true,note:"Two fresh frames of the screen were just sent to you. Look at them now. Say only what you can actually see, then continue. If you cannot see what you expected, it did not happen: fix it."};}
       if(name==="hold_key")return bridge.agent.input({kind:"hold",keys:String(args.key||""),amount:args.milliseconds});
       if(name==="run_actions")return bridge.agent.input({kind:"batch",actions:args.actions});
       if(name==="play_sequence")return bridge.agent.input({kind:"sequence",steps:args.steps});
@@ -214,6 +215,7 @@
    const where=activeTitle?"ACTIVE WINDOW when the user asked: \""+activeTitle+"\". \"This\", \"here\" and requests with no app name mean this window. If several windows of the same app are open, work in this one: call focus_window with its exact title first.\n\n":"";
    await client.sendText(where+(recent?"RECENT ACTIVITY on this computer (local memory; use it only if the request refers to earlier work such as go back, reopen, do that again or continue):\n"+recent+"\n\nREQUEST: "+task:(where?"REQUEST: "+task:task)));
    bridge.agent.setLiveState(true);
+   try{client.pushFrame();}catch{}
    session.pump=(async()=>{
     while(session.active&&active===session){
      await wait(400);if(!session.active||active!==session)break;
@@ -222,7 +224,7 @@
      try{
       const frame=await bridge.screen.snapshotLive();
       if(!frame||!frame.ok){if(frame&&frame.error==="too-fast")continue;throw new Error("Live screen capture stopped. Press STOP and start again.");}
-      await drawFrame(win,canvas,frame.dataUrl);
+      await drawFrame(win,canvas,frame.dataUrl);try{client.pushFrame();}catch{}
      }finally{session.grabbing=false;}
     }
    })().catch(async error=>{if(session.active&&active===session){if(options.onError)options.onError(error);await stop();}});

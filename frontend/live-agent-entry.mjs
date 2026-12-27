@@ -3,11 +3,15 @@ import { GoogleGenAI, InteractionWebRTCTransport } from "@google/genai";
 export class LiveVisionClient {
   constructor({ onMessage = () => {}, onStatus = () => {}, onError = () => {}, onToolCall = async () => ({ ok:false, error:"tool-unavailable" }) } = {}) {
     this.onMessage=onMessage;this.onStatus=onStatus;this.onError=onError;this.onToolCall=onToolCall;
-    this.session=null;this.transport=null;this.mediaStream=null;this.closing=false;this.currentText="";
+    this.session=null;this.transport=null;this.mediaStream=null;this.videoTrack=null;this.closing=false;this.currentText="";
   }
   async connect({interactionId,authToken,canvas,audioElement,audioStream}) {
     if(!interactionId||!authToken||!canvas||typeof canvas.captureStream!=="function")throw new Error("Live vision setup is incomplete.");
-    this.closing=false;this.mediaStream=canvas.captureStream(1);
+    this.closing=false;
+    // The canvas used to be captured at a fixed 1 frame per second, which is all the model ever saw. Now every frame we draw is pushed to
+    // the model the moment it is drawn (pushFrame), so it sees the screen as fast as we capture it. Older browsers fall back to 8 frames per second.
+    const stream=canvas.captureStream(0),track=stream.getVideoTracks()[0];
+    if(track&&typeof track.requestFrame==="function"){this.mediaStream=stream;this.videoTrack=track;}else{this.mediaStream=canvas.captureStream(8);this.videoTrack=null;}
     if(audioStream&&typeof audioStream.getAudioTracks==="function")for(const track of audioStream.getAudioTracks())this.mediaStream.addTrack(track);
     const ai=new GoogleGenAI({apiKey:authToken,apiVersion:"v1beta"});
     this.transport=new InteractionWebRTCTransport({mediaStream:this.mediaStream,audioElement});
@@ -16,6 +20,7 @@ export class LiveVisionClient {
       this.onStatus("connected");this.receiveTask=this.receiveLoop();return true;
     }catch(error){this.releaseMedia();this.onStatus("offline");throw error;}
   }
+  pushFrame(){const track=this.videoTrack;if(track&&typeof track.requestFrame==='function'){try{track.requestFrame();return true;}catch{}}return false;}
   async sendText(text){const value=String(text||"").trim();if(!value||!this.session||this.closing)return false;await this.session.send(value);return true;}
   setMicEnabled(enabled){
     if(this.mediaStream)for(const track of this.mediaStream.getAudioTracks())track.enabled=Boolean(enabled);

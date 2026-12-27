@@ -81,3 +81,12 @@ test("tool calls run one at a time and a failing tool reports an error instead o
  assert.match(live,/toolQueue\.then\(\(\)=>Promise\.race\(\[runTool\(name,args\|\|\{\}\)/);
  assert.match(live,/run\.catch\(error=>\(\{ok:false/);
 });
+test("every drawn frame is pushed to the model instead of a fixed one frame per second",()=>{
+ const client=read("live-agent-entry.mjs"),live=read("live-agent.js");
+ assert.doesNotMatch(client,/captureStream\(1\)/);
+ assert.match(client,/captureStream\(0\)/);
+ assert.match(client,/requestFrame/);
+ assert.match(client,/pushFrame\(\)/);
+ assert.match(live,/client\.pushFrame\(\)/);
+ assert.match(live,/name==="look_now"/);
+});

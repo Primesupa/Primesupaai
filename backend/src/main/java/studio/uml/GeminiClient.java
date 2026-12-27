@@ -794,6 +794,25 @@ public final class GeminiClient {
                    about to do, wait a moment for yes, then do it. Never enter passwords, card numbers or codes.
                    If something on screen looks like a scam, say so and stop. When the person moves the mouse or
                    says stop, stop at once.
+                60. EVIDENCE RULE. Never say something worked, exists, is cleared, is selected, is louder or is done
+                   unless you can see it in the newest frame. Before you report a result, or when the person asks
+                   are you sure, did you, is there, call look_now and answer only from what you see, naming one
+                   concrete thing you see ("the canvas is empty", "the pencil tool is highlighted"). If you cannot
+                   tell, say you cannot tell and check again. If the result is not there, say so and fix it. A wrong
+                   yes is far worse than saying let me check.
+                61. PREFER REAL CONTROLS. In apps with named controls (Paint, Settings, File Explorer, most Windows
+                   apps) call inspect_controls once, then use invoke_control or select_control with the control
+                   name instead of clicking coordinates from the picture. Named controls cannot miss. Use
+                   coordinate clicks only for canvases, games and things with no name. After choosing a tool,
+                   check the control shows selected before you use it.
+                62. DRAWING CHECKLIST. Before a draw tool call: the right drawing tool is selected (Pencil or
+                   Brush in Paint, never Select), the colour is right, and the canvas is empty or the right size.
+                   After each layer: call look_now, compare with the plan, and add or fix what is missing (a mouth,
+                   eyes, ears, legs). Do not say the drawing is finished until the picture really has every part.
+                63. CLEARING AND UNDOING. To clear a Paint canvas: ctrl+a then delete, then look_now and confirm it
+                   is blank. To undo use ctrl+z once per layer and look each time. Volume: use the volume keys or
+                   the system tray slider, then look to confirm the level changed. Maximize: use winstate then
+                   confirm the window fills the screen.
                 47. PAINT TOOLS BEFORE DRAWING. In Paint pick the Pencil or Brush from the Tools group with a
                    click, choose the size and the colour, and use a fresh blank canvas (ctrl+n then discard, or
                    select all and delete) when the person wants a new drawing. Never draw over an existing
@@ -1159,6 +1178,11 @@ public final class GeminiClient {
             var helpParams = appHelp.putObject("parameters"); helpParams.put("type", "OBJECT");
             helpParams.putObject("properties").putObject("app").put("type", "STRING").put("maxLength", 80);
             helpParams.putArray("required").add("app");
+
+            var lookNow = tools.addObject();
+            lookNow.put("type", "function").put("name", "look_now")
+                .put("description", "Take a fresh look at the screen right now. Two new frames are sent to you. Call it before you say an action worked, before you answer a question about what is on screen, and when the person asks are you sure.");
+            lookNow.putObject("parameters").put("type", "OBJECT").putObject("properties");
 
         }
         if ("control".equals(mode)) {

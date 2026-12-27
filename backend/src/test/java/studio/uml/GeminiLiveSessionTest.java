@@ -90,6 +90,7 @@ class GeminiLiveSessionTest {
             assertEquals("draw_template", control.path("tools").get(33).path("name").asText());
             assertTrue(control.path("tools").get(33).path("parameters").path("properties").path("name").path("enum").toString().contains("bearded_rat"));
             assertEquals("app_help", control.path("tools").get(34).path("name").asText());
+            assertEquals("look_now", control.path("tools").get(35).path("name").asText());
             assertTrue(control.path("tools").get(27).path("parameters").path("properties").has("state"));
             assertTrue(control.path("tools").get(21).path("parameters").path("properties").has("submit"));
             assertTrue(control.path("tools").get(18).path("parameters").path("properties").has("real_pointer"));
