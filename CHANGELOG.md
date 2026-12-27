@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.16
+- Supacactus: built in know-how for about 25 apps and topics (Windows, Paint, browsers, YouTube, Spotify, Explorer, Word, Excel, PowerPoint, VS Code, terminal, Discord, FL Studio, Ableton and other music apps, Photoshop, video editors, OBS, Blender, Steam, Settings, mail, meetings) with hundreds of shortcuts, workflows and download pages, through a new instant app_help tool.
+- Supacactus: when an app is not installed (for example asking for a beat with no music app), it opens a working web tool or the official download page and suggests alternatives instead of failing.
+- Supacactus: long writing appears piece by piece while it is being written, in any language, and can be saved as a file. Text up to 6000 characters per call.
+- Supacactus: smaller live frames (640 by 360) taken a little more often, and more typed commands run instantly (open YouTube, Gmail, GitHub and more, search Google or YouTube).
+
 ## 1.12.15
 - Supacactus: no longer says a window is closed while a Save changes question is open. After a close it waits, reports any dialog that appeared, and asks you before choosing Do not save.
 - Supacactus: sees more, sooner. Extra frames arrive right after each action and again half a second and one second later, the regular frames are a little faster, and a frame is no longer dropped when it lands just after another.

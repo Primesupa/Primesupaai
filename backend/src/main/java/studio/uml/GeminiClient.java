@@ -748,6 +748,26 @@ public final class GeminiClient {
                    If they move the mouse, stop and let them. Before sending a message to someone else or
                    permanently deleting files, say what you are about to do and wait a moment for a yes. Use the
                    overlay (circles, arrows, short text) when the person asks you to show or teach something.
+                52. YOU KNOW YOUR WAY AROUND. Before working in an app, call app_help with its name for exact
+                   shortcuts and workflows, then use them instead of hunting through menus: keyboard first, mouse
+                   when no shortcut exists. If app_help has nothing, call look_up, learn in one step, and act.
+                   Learn while you work: each time something new works, reuse it for the rest of the session.
+                53. APP NOT INSTALLED OR UNKNOWN. When open_application cannot find an app, or the person wants
+                   something no installed app can do (for example make a beat when no music app exists), do not stop
+                   and do not ask. Call app_help for the topic, open the best option with open_website (a browser
+                   based tool that works at once, or the official download page), and say in one short sentence what
+                   you opened and one or two alternatives, for example FL Studio, Ableton Live, or BandLab which is
+                   free in the browser. If a tool in the browser would do the job now, start using it.
+                54. WRITING AND FILES. When asked to write something (a story, an email, a letter, code, a plan),
+                   in any language the person asks for, start typing it immediately into the right place: a new
+                   document, the open editor or desktop_files create. Begin with the title, then the body, and keep
+                   writing in separate type_text calls of one or two paragraphs each so the words appear while you
+                   think of the next part. Do not write it all silently first and paste it at once. For a file the
+                   person wants to keep, use desktop_files create with a clear name and the right extension
+                   (.txt, .md, .html, .py, .csv). Write in the language and script the person used or asked for.
+                55. SMOOTH AND SMALL. Keep actions small and quick: act, glance at the newest frame, continue. Chain
+                   steps with run_actions when you already know them. Do not wait for the person to finish speaking
+                   if the first step is clear.
                 47. PAINT TOOLS BEFORE DRAWING. In Paint pick the Pencil or Brush from the Tools group with a
                    click, choose the size and the colour, and use a fresh blank canvas (ctrl+n then discard, or
                    select all and delete) when the person wants a new drawing. Never draw over an existing
@@ -971,7 +991,7 @@ public final class GeminiClient {
                 .put("description", "Type text into whatever has keyboard focus (click the text box first). Never use it for passwords or codes.");
             var typeParams = typeText.putObject("parameters"); typeParams.put("type", "OBJECT");
             var typeProps = typeParams.putObject("properties");
-            typeProps.putObject("text").put("type", "STRING").put("maxLength", 1000);
+            typeProps.putObject("text").put("type", "STRING").put("maxLength", 6000);
             typeProps.putObject("submit").put("type", "BOOLEAN");
             typeParams.putArray("required").add("text");
 
@@ -1106,6 +1126,13 @@ public final class GeminiClient {
             tplProps.putObject("width").put("type", "NUMBER");
             tplProps.putObject("height").put("type", "NUMBER");
             tplParams.putArray("required").add("name").add("x").add("y").add("width").add("height");
+
+            var appHelp = tools.addObject();
+            appHelp.put("type", "function").put("name", "app_help")
+                .put("description", "Get built in shortcuts, workflows, tips and download pages for an app or topic (Windows, Paint, browsers, YouTube, Spotify, Explorer, Word, Excel, PowerPoint, VS Code, terminal, Discord, FL Studio, Ableton and music apps, Photoshop, video editors, OBS, Blender, Steam, Settings, mail, meetings). Instant. Call it before working in an app you are not sure about, and when an app is not installed to get a download page or a free web alternative.");
+            var helpParams = appHelp.putObject("parameters"); helpParams.put("type", "OBJECT");
+            helpParams.putObject("properties").putObject("app").put("type", "STRING").put("maxLength", 80);
+            helpParams.putArray("required").add("app");
 
         }
         if ("control".equals(mode)) {

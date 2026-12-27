@@ -64,7 +64,7 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
       const num = value => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
       const clean = {
         kind: String(p.kind || "").slice(0, 12), x: num(p.x), y: num(p.y), button: String(p.button || "left").slice(0, 8), double: p.double === true,
-        direction: String(p.direction || "").slice(0, 6), amount: num(p.amount), text: typeof p.text === "string" ? p.text.slice(0, 1000) : undefined,
+        direction: String(p.direction || "").slice(0, 6), amount: num(p.amount), text: typeof p.text === "string" ? p.text.slice(0, 8000) : undefined,
         keys: String(p.keys || "").slice(0, 40), window: String(p.window || "").slice(0, 120),
         shape: String(p.shape || "").slice(0, 16), width: num(p.width), height: num(p.height), submit: p.submit === true,
         realPointer: p.realPointer === true, state: String(p.state || "").slice(0, 10),

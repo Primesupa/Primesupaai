@@ -1,14 +1,15 @@
-## Supacactus sees dialogs and finishes properly
+## Supacactus knows its way around
 
-Closing an app now waits for the Save changes question, and it looks again right after each action.
+It knows shortcuts for dozens of apps, handles missing apps, and writes while it thinks.
 
 ### New
-- **Close with a check** — after closing it reports whether the window closed or a dialog appeared, and asks you before choosing Do not save.
-- **Late looks** — extra frames right after each action, then at half a second and one second.
+- **App know-how** — instant shortcuts, workflows and download pages for common apps, including music and video tools.
+- **Missing apps** — it opens a working web tool or the download page and suggests alternatives.
+- **Live writing** — long text appears piece by piece, in any language, and can be saved as a file.
 
 ### Improved
-- **Live view** — regular frames are a little faster and none are dropped when two land close together.
-- **Training** — dialogs, closing with the cursor, trusting the newest frame, and recovering without asking you to repeat.
+- **Smaller, quicker frames** — 640 by 360 frames, taken a little more often.
+- **Instant commands** — open popular sites and search Google or YouTube without waiting.
 
 ### Fixed
-- **Closing Paint** — it said it was done while Save changes was still open.
+- **Long text cut off** — text over 1000 characters was shortened.

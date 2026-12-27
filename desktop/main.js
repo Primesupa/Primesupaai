@@ -379,6 +379,11 @@ async function agentCaptureDisplay() {
   if (!agentDisplayCache) agentDisplayCache = screen.getPrimaryDisplay();
   return agentDisplayCache;
 }
+const FAST_SITES = {
+  youtube: "https://www.youtube.com/", google: "https://www.google.com/", gmail: "https://mail.google.com/", github: "https://github.com/", netflix: "https://www.netflix.com/",
+  reddit: "https://www.reddit.com/", twitter: "https://x.com/", instagram: "https://www.instagram.com/", facebook: "https://www.facebook.com/",
+  "google maps": "https://www.google.com/maps", maps: "https://www.google.com/maps", "google drive": "https://drive.google.com/", whatsapp: "https://web.whatsapp.com/", chatgpt: "https://chatgpt.com/", amazon: "https://www.amazon.com/", wikipedia: "https://www.wikipedia.org/"
+};
 const FAST_MEDIA = [
   [/^(?:pause|resume|play|stop)(?: the)?(?: music| song| video| track)?$/i, "playpause", "Play/pause"],
   [/^(?:next|skip)(?: the)?(?: song| track| one)?$/i, "nexttrack", "Next track"],
@@ -396,6 +401,22 @@ async function runFastCommand(task) {
       const result = await inputService.run([{ t: "keys", keys: key }]);
       if (!result.ok) return false;
       barSend("agent:state", { active: false, message: label + " done." });
+      return true;
+    }
+    const search = /^(?:google|search(?: google)?(?: for)?|search youtube for|youtube search|search on youtube for)\s+(.{2,70})$/i.exec(text);
+    if (search) {
+      const onYoutube = /youtube/i.test(text.split(/\s+/).slice(0, 4).join(" "));
+      const url = (onYoutube ? "https://www.youtube.com/results?search_query=" : "https://www.google.com/search?q=") + encodeURIComponent(search[1].trim());
+      await shell.openExternal(url);
+      remember("Searched " + (onYoutube ? "YouTube" : "Google") + " for " + search[1].trim().slice(0, 50));
+      barSend("agent:state", { active: false, message: "Searching for " + search[1].trim().slice(0, 40) + "." });
+      return true;
+    }
+    const site = FAST_SITES[text.replace(/^(?:open|go to|launch|start)\s+/i, "").trim().toLowerCase()];
+    if (site && /^(?:open|go to|launch|start)\s+/i.test(text)) {
+      await shell.openExternal(site);
+      remember("Opened website " + new URL(site).hostname);
+      barSend("agent:state", { active: false, message: "Opened " + new URL(site).hostname.replace(/^www\./, "") + "." });
       return true;
     }
     const open = /^(?:open|launch|start)\s+(?:the\s+)?([\w][\w .+&'-]{0,50})$/i.exec(text);
@@ -596,7 +617,23 @@ function configureScreenShare() {
       glide = p.dip;
     } else if (kind === "type") {
       ops = [{ t: "type", text: input.text }]; label = "type text";
-      if (input.submit === true) ops.push({ t: "keys", keys: "enter" });
+      // Long text appears piece by piece, a sentence or line at a time, so the person watches it being written
+      // instead of seeing one big paste at the end.
+      const full = typeof input.text === "string" ? input.text : "";
+      if (full.length > 160) {
+        const pieces = full.match(/[^\n.!?؟。]*[.!?؟。]+["')\]]*\s*|[^\n]*\n|[^\n.!?؟。]+$/g) || [full];
+        const merged = [];
+        for (const piece of pieces) { const last = merged[merged.length - 1]; if (last !== undefined && last.length < 70 && !/\n$/.test(last)) merged[merged.length - 1] = last + piece; else merged.push(piece); }
+        const runs = [];
+        for (const piece of merged) for (let k = 0; k < piece.length; k += 900) if (piece.slice(k, k + 900)) runs.push({ t: "paste", text: piece.slice(k, k + 900) });
+        if (runs.length > 1 && runs.length <= 400) {
+          if (input.submit === true) runs.push({ t: "keys", keys: "enter" });
+          artChunks = [];
+          for (let i = 0; i < runs.length; i += 14) artChunks.push({ ops: runs.slice(i, i + 14), first: null, last: null });
+          ops = artChunks[0].ops;
+        }
+      }
+      if (!artChunks && input.submit === true) ops.push({ t: "keys", keys: "enter" });
     } else if (kind === "keys") {
       ops = [{ t: "keys", keys: input.keys }]; label = String(input.keys || "keys").slice(0, 30);
     } else if (kind === "close" || kind === "focus") {
@@ -618,7 +655,7 @@ function configureScreenShare() {
     try { result = await inputService.run(ops); } catch { result = { ok: false, error: "input-exception" }; }
     if (artChunks) {
       for (let i = 1; i < artChunks.length && result.ok; i++) {
-        if (agentOverlay) { try { agentOverlay.cursor({ x: artChunks[i].first.x, y: artChunks[i].first.y, displayId: screen.getDisplayNearestPoint(artChunks[i].first).id, click: false, label: "" }); } catch { /* cosmetic */ } }
+        if (agentOverlay && artChunks[i].first) { try { agentOverlay.cursor({ x: artChunks[i].first.x, y: artChunks[i].first.y, displayId: screen.getDisplayNearestPoint(artChunks[i].first).id, click: false, label: "" }); } catch { /* cosmetic */ } }
         agentInputUntil = Date.now() + 15000;
         try { result = await inputService.run(artChunks[i].ops); } catch { result = { ok: false, error: "input-exception" }; }
       }
@@ -661,7 +698,7 @@ function configureScreenShare() {
     const startedAt = Date.now();
     const result = await agentLauncher.launch(name);
     publishControlResult({ type: "open", targetName: String(name || "app") }, result, Date.now() - startedAt);
-    if (!result.ok) return result;
+    if (!result.ok) return { ...result, note: "That app was not found on this computer. Do not give up and do not ask: call app_help for it, open its download page or a web based alternative with open_website, and tell the person in one sentence, with one or two alternatives." };
     remember("Opened app " + String(result.appName || name || "").slice(0, 60));
     const fresh = await waitForNewWindow(before, 6000);
     if (fresh) { lastAgentWindow = { name: fresh.name, nativeWindowHandle: Number(String(fresh.id).split(":")[1]) }; taskWindow = { ...lastAgentWindow }; }

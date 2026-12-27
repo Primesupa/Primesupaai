@@ -29,7 +29,7 @@
   if(!bridge||!bridge.screen||!bridge.agent)throw new Error("Desktop bridge is unavailable.");
   if(!win.PrimesupaLiveBundle||!win.PrimesupaLiveBundle.LiveVisionClient)throw new Error("Live vision is not included in this build.");
   let screenStarted=false,audio=null,client=null,micStream=null;
-  const canvas=doc.createElement("canvas");canvas.width=768;canvas.height=432;
+  const canvas=doc.createElement("canvas");canvas.width=640;canvas.height=360;
   const session={active:true,client:null,bridge,audio,canvas,win,mode:options.mode==="control"?"control":"guide",micStream:null,micAvailable:false,micEnabled:false};active=session;
   const ensureActive=()=>{if(!session.active||active!==session)throw new Error("Live session stopped.");};
   try{
@@ -94,7 +94,7 @@
     session.grabbing=true;
     try{
      let frame=await bridge.screen.snapshotLive();
-     // The capture service spaces frames 250 ms apart; if the regular tick just took one, wait a moment and take this one right after it.
+     // The capture service spaces frames 200 ms apart; if the regular tick just took one, wait a moment and take this one right after it.
      if(frame&&!frame.ok&&frame.error==="too-fast"){await wait(160);frame=await bridge.screen.snapshotLive();}
      if(frame&&frame.ok)await drawFrame(win,canvas,frame.dataUrl);
     }catch{}finally{session.grabbing=false;}
@@ -154,6 +154,7 @@
       if(name==="draw_shape")return bridge.agent.input({kind:"shape",shape:String(args.shape||""),x:args.x,y:args.y,width:args.width,height:args.height});
       if(name==="draw_art")return bridge.agent.input({kind:"art",paths:args.paths,box:{x:args.x,y:args.y,width:args.width,height:args.height}});
       if(name==="draw_template")return drawTemplate(args,bridge);
+      if(name==="app_help"){const k=win&&win.PrimesupaKnowledge;return k?k.lookup(args.app):{ok:false,error:"unavailable"};}
       if(name==="hold_key")return bridge.agent.input({kind:"hold",keys:String(args.key||""),amount:args.milliseconds});
       if(name==="run_actions")return bridge.agent.input({kind:"batch",actions:args.actions});
       if(name==="play_sequence")return bridge.agent.input({kind:"sequence",steps:args.steps});
