@@ -1,15 +1,14 @@
-## Supacactus knows its way around
+## Supacactus learns any app
 
-It knows shortcuts for dozens of apps, handles missing apps, and writes while it thinks.
+It no longer depends on a fixed list: unknown apps are looked up, understood and remembered.
 
 ### New
-- **App know-how** — instant shortcuts, workflows and download pages for common apps, including music and video tools.
-- **Missing apps** — it opens a working web tool or the download page and suggests alternatives.
-- **Live writing** — long text appears piece by piece, in any language, and can be saved as a file.
+- **Learns any app** — it looks up apps it has not seen, answers at once and remembers the notes on your computer.
+- **Background learning** — it prepares notes when it opens an app or switches window.
+- **More built-in know-how** — 41 groups of apps and topics.
 
 ### Improved
-- **Smaller, quicker frames** — 640 by 360 frames, taken a little more often.
-- **Instant commands** — open popular sites and search Google or YouTube without waiting.
+- **Training** — universal app and website patterns, every language, and extra care before anything that cannot be undone.
 
 ### Fixed
-- **Long text cut off** — text over 1000 characters was shortened.
+- **Unknown apps** — it no longer stalls on programs outside its list.

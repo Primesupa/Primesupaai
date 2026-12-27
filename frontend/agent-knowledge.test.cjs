@@ -20,3 +20,17 @@ test("no entry allows the blocked Windows shortcuts", () => {
   const text = JSON.stringify(K.APPS) + JSON.stringify(K.GENERAL);
   assert.ok(!/win\+(?:r|x|l)(?![a-z])/i.test(text));
 });
+test("the knowledge base is broad and every entry is well formed", () => {
+  assert.ok(K.APPS.length >= 40);
+  for (const app of K.APPS) {
+    assert.ok(Array.isArray(app.names) && app.names.length, "names");
+    if (app.url) assert.match(app.url, /^https:\/\//);
+    for (const [key, value] of Object.entries(app.shortcuts || {})) assert.ok(key && typeof value === "string" && value, app.names[0] + " " + key);
+  }
+});
+test("the live agent learns unknown apps and keeps notes locally", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "live-agent.js"), "utf8");
+  assert.match(src, /supacactus\.learned\.v1/);
+  assert.match(src, /const appHelp=async/);
+  assert.match(src, /void learn\(/);
+});

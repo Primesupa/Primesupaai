@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.17
+- Supacactus: no longer limited to known apps. For an app it has never seen, app_help looks it up on the web, answers at once, and remembers the notes on this computer for 30 days. It also learns in the background when it opens an app or switches to a window.
+- Supacactus: built in notes grow to 41 groups of apps and topics (chat apps, design tools, game engines, IDEs, media players, Settings, screenshots, PDF and more).
+- Supacactus: new training for any app or website (universal patterns, inspect controls, cookie banners, never typing passwords), every language and script, and slowing down for things that cannot be undone.
+
 ## 1.12.16
 - Supacactus: built in know-how for about 25 apps and topics (Windows, Paint, browsers, YouTube, Spotify, Explorer, Word, Excel, PowerPoint, VS Code, terminal, Discord, FL Studio, Ableton and other music apps, Photoshop, video editors, OBS, Blender, Steam, Settings, mail, meetings) with hundreds of shortcuts, workflows and download pages, through a new instant app_help tool.
 - Supacactus: when an app is not installed (for example asking for a beat with no music app), it opens a working web tool or the official download page and suggests alternatives instead of failing.
