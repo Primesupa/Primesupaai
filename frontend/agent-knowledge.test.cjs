@@ -30,7 +30,7 @@ test("the knowledge base is broad and every entry is well formed", () => {
 });
 test("the live agent learns unknown apps and keeps notes locally", () => {
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "live-agent.js"), "utf8");
-  assert.match(src, /supacactus\.learned\.v1/);
+  assert.match(src, /bridge\.agent\.learned/);
   assert.match(src, /const appHelp=async/);
   assert.match(src, /void learn\(/);
 });

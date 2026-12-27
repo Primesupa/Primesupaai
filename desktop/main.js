@@ -516,6 +516,27 @@ function configureScreenShare() {
     publishControlResult(checked.action, result);
     return result;
   });
+  // Notes about apps the agent learned from the web (shortcut hints only), kept in a small file on this computer for 30 days.
+  const learnedPath = () => path.join(app.getPath("userData"), "learned-apps.json");
+  const readLearned = () => {
+    try {
+      const raw = JSON.parse(fs.readFileSync(learnedPath(), "utf8")), now = Date.now(), out = {};
+      for (const key of Object.keys(raw).slice(0, 60)) if (raw[key] && typeof raw[key].text === "string" && now - Number(raw[key].t) < 30 * 24 * 3600 * 1000) out[key] = { t: Number(raw[key].t), text: raw[key].text.slice(0, 1500) };
+      return out;
+    } catch { return {}; }
+  };
+  ipcMain.handle("agent:learned:load", event => (isAppSender(event) ? { ok: true, notes: readLearned() } : { ok: false }));
+  ipcMain.handle("agent:learned:save", (event, key, text) => {
+    if (!isAppSender(event) || typeof key !== "string" || typeof text !== "string" || !key || key.length > 60) return { ok: false };
+    try {
+      const notes = readLearned();
+      notes[key] = { t: Date.now(), text: text.slice(0, 1500) };
+      const keep = Object.keys(notes).sort((a, b) => notes[b].t - notes[a].t).slice(0, 40), out = {};
+      for (const k of keep) out[k] = notes[k];
+      fs.writeFileSync(learnedPath(), JSON.stringify(out));
+      return { ok: true };
+    } catch { return { ok: false }; }
+  });
   ipcMain.handle("agent:files", async (event, input) => {
     if (!isAppSender(event) || !agentActive || agentMode !== "control" || !agentLiveConnected) return { ok: false, error: "control-session-required" };
     const permissions = agentPermissions.status().permissions;

@@ -84,6 +84,10 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
       };
       return ipcRenderer.invoke("agent:input", clean);
     },
+    learned: {
+      load() { return ipcRenderer.invoke("agent:learned:load"); },
+      save(key, text) { return ipcRenderer.invoke("agent:learned:save", String(key || "").slice(0, 60), String(text || "").slice(0, 1500)); }
+    },
     files(payload) {
       const p = payload && typeof payload === "object" ? payload : {};
       return ipcRenderer.invoke("agent:files", {

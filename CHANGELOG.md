@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.12.18
+- Supacactus: learned app notes are now kept in a small file on your computer (shortcut hints only, 30 days) instead of browser storage.
+
 ## 1.12.17
 - Supacactus: no longer limited to known apps. For an app it has never seen, app_help looks it up on the web, answers at once, and remembers the notes on this computer for 30 days. It also learns in the background when it opens an app or switches to a window.
 - Supacactus: built in notes grow to 41 groups of apps and topics (chat apps, design tools, game engines, IDEs, media players, Settings, screenshots, PDF and more).

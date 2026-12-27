@@ -137,9 +137,10 @@
     }catch{return{ok:false,error:"lookup-unavailable",note:"No result. Work it out from the screen instead."};}
    };
    // Notes the agent has learned about apps, kept on this computer only (shortcut hints, never prompts, audio or screen content).
-   const LEARN_KEY="supacactus.learned.v1",LEARN_TTL=30*24*3600*1000;
-   const learned=(()=>{try{const raw=JSON.parse(win.localStorage.getItem(LEARN_KEY)||"{}");const now=Date.now();const out={};for(const k of Object.keys(raw).slice(0,60))if(raw[k]&&typeof raw[k].text==="string"&&now-Number(raw[k].t)<LEARN_TTL)out[k]={t:raw[k].t,text:raw[k].text.slice(0,1500)};return out;}catch{return{};}})();
-   const saveLearned=()=>{try{const keys=Object.keys(learned).sort((a,b)=>learned[b].t-learned[a].t).slice(0,40);const out={};for(const k of keys)out[k]=learned[k];win.localStorage.setItem(LEARN_KEY,JSON.stringify(out));}catch{}};
+   // Notes learned about apps live in a small file on this computer (loaded once at the start of a session).
+   const learned={};
+   try{const loading=bridge.agent.learned&&bridge.agent.learned.load();if(loading)loading.then(r=>{if(r&&r.ok&&r.notes)for(const k of Object.keys(r.notes))if(!learned[k])learned[k]=r.notes[k];}).catch(()=>{});}catch{}
+   const saveLearned=(key,text)=>{try{if(bridge.agent.learned)void bridge.agent.learned.save(key,text);}catch{}};
    const appKey=name=>String(name||"").toLowerCase().replace(/[^a-z0-9 +#.-]/g," ").replace(/\s+/g," ").trim().slice(0,60);
    let learning=0;
    const learn=async name=>{
@@ -148,7 +149,7 @@
     learning++;
     try{
      const found=await lookUp(key+" keyboard shortcuts and how to use it");
-     if(found&&found.ok&&found.text){learned[key]={t:Date.now(),text:found.text.slice(0,1500)};saveLearned();return learned[key];}
+     if(found&&found.ok&&found.text){learned[key]={t:Date.now(),text:found.text.slice(0,1500)};saveLearned(key,learned[key].text);return learned[key];}
     }catch{}finally{learning--;}
     return null;
    };
