@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.20
+- New calmer look in the style of the ChatGPT desktop app: a lighter sidebar with plain rows, a roomier chat area, a single rounded message box with the attach button, microphone and send button inline, and suggestion chips instead of large cards.
+- The animated stars and the arrival comet are gone. The background is now the still dark planet from the Terms and Privacy pages (plain white in light mode).
+
 ## 1.12.19
 - Supacactus: it now really sees live. The video to the model was fixed at 1 frame per second no matter how fast frames were captured; every captured frame is now pushed to the model as soon as it is drawn.
 - Supacactus: a new look-now tool and an evidence rule, so it checks the screen before saying something worked, exists, is cleared or is done, and answers are-you-sure questions from what it sees.

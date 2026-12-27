@@ -207,11 +207,10 @@
  function randUnit(n){const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x);}
  function mount(win){
   const host=win.document.querySelector(".workspace-space");if(!host||instance)return;
-  const canvas=win.document.createElement("canvas");canvas.className="workspace-space__canvas";canvas.setAttribute("aria-hidden","true");host.append(canvas);
-  const context=canvas.getContext("2d",{alpha:true,desynchronized:true});if(!context){canvas.remove();return;}
-  const media=win.matchMedia("(prefers-reduced-motion: reduce)");
-  instance=createUniverse({window:win,document:win.document,canvas,context,media,now:()=>win.performance.now()});
-  win.PrimesupaSpace={arriveAt:(el,opts)=>arriveAt(el,{window:win,document:win.document,media,...opts}),pause:()=>instance?.pause(),resume:()=>instance?.resume(),setMotionMode};
+  // The animated star canvas and the arrival comet were replaced by a still planet background drawn in CSS (chatgpt-ui.css).
+  // No canvas is created and no frames are drawn; the controls stay so the rest of the app keeps working.
+  host.classList.add("workspace-space--static");
+  win.PrimesupaSpace={arriveAt:()=>Promise.resolve(false),pause:()=>{},resume:()=>{},setMotionMode};
   win.PrimesupaWorkspaceSpace=win.PrimesupaSpace;
  }
  function setMotionMode(mode){if(!validMotionMode(mode))return false;selectedMotionMode=mode;instance?.setMotionMode(mode);return true;}
