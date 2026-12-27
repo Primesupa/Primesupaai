@@ -208,3 +208,10 @@ test("late looks after every action are scheduled in the live agent", () => {
   assert.match(src, /lateLooks/);
   assert.match(src, /too-fast/);
 });
+
+test("the desktop app wakes the server early with a tiny health request", () => {
+  const src = fs.readFileSync(path.join(__dirname, "main.js"), "utf8");
+  assert.match(src, /function warmServer/);
+  assert.match(src, /\/api\/health/);
+  assert.match(src, /warmServer\(true\)/);
+});

@@ -8,6 +8,7 @@ It no longer depends on a fixed list: unknown apps are looked up, understood and
 - **More built-in know-how** — 41 groups of apps and topics.
 
 ### Improved
+- **Server wake-up** — the app wakes the server with a tiny request as soon as it starts and when the bar opens, so the first command does not wait for a cold start.
 - **Training** — universal app and website patterns, every language, and extra care before anything that cannot be undone.
 
 ### Fixed

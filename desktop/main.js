@@ -792,7 +792,21 @@ function showAgentSettings() {
   const win = agentSettingsWindow;
   win.on("closed", () => { if (agentSettingsWindow === win) agentSettingsWindow = null; });
 }
+// Free hosting sleeps when idle. A tiny request to the health address wakes it while the person is still getting ready,
+// so the first command does not wait. It carries no personal data and fails silently when offline.
+let lastWarmAt = 0;
+function warmServer(force) {
+  const now = Date.now();
+  if (!force && now - lastWarmAt < 4 * 60 * 1000) return;
+  lastWarmAt = now;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 70000);
+    fetch(APP_ORIGIN + "/api/health", { method: "GET", cache: "no-store", signal: controller.signal }).catch(() => {}).finally(() => clearTimeout(timer));
+  } catch { /* offline or unavailable: nothing to do */ }
+}
 function showAgentBar(expand) {
+  warmServer();
   if (!agentBarWindow || agentBarWindow.isDestroyed()) createAgentBar();
   const win = agentBarWindow;
   const reveal = () => { if (win.isDestroyed()) return; win.showInactive(); if (expand) win.webContents.send("agent:open"); };
@@ -1540,6 +1554,7 @@ if (!app.requestSingleInstanceLock()) {
     if (app.isReady()) handleDeepLink(url); else queuedDeepLink = url;
   });
   app.whenReady().then(() => {
+    warmServer(true);
     configureAgentPermissions();
     configureSession();
     buildMenu();
