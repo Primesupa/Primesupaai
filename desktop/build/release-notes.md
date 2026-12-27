@@ -1,13 +1,14 @@
-## Supacactus can draw, and simple commands are instant
+## Supacactus draws far better
 
-Supacactus now draws detailed pictures with real curves, and typed commands skip the wait.
+A built-in drawing library and true-proportion tracing make its pictures detailed and accurate.
 
 ### New
-- **Real drawing** — it traces smooth curves in layers (outline, forms, details, shading), so a car or a creature looks like a drawing, not a handful of shapes.
-- **Instant typed commands** — open an app or site, pause, next song, previous song, volume and mute run at once without waiting.
+- **Drawing library** — 28 detailed subjects (cars, planes, buildings, trees, fire, explosions, faces, animals and more) it can draw at once and combine into scenes.
+- **Instant typed commands** — open an app or site, pause, next song, volume and mute run without waiting.
 
 ### Improved
-- **Training** — colour and fill, hatching and shading, perspective, and recipes for animals, vehicles and scenes.
+- **Accurate shapes** — drawings keep true proportions on any screen, so circles stay round.
+- **Training** — layered composition, colour, shading and scene recipes.
 
 ### Fixed
 - **Basic, childlike drawings** — the agent could only draw circles, squares and straight lines.

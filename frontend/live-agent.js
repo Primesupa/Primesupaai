@@ -94,7 +94,18 @@
     session.grabbing=true;
     try{const frame=await bridge.screen.snapshotLive();if(frame&&frame.ok)await drawFrame(win,canvas,frame.dataUrl);}catch{}finally{session.grabbing=false;}
    };
-   const SEES_RESULT=new Set(["mouse_click","mouse_drag","mouse_scroll","type_text","press_keys","draw_shape","draw_art","hold_key","run_actions","play_sequence","focus_window","close_application","open_application","open_website","invoke_control","set_text","toggle_control","select_control","press_key"]);
+   async function drawTemplate(args,bridge){
+    const lib=win&&win.PrimesupaArt;const t=lib&&lib.getTemplate(String(args.name||""),Number.isFinite(args.seed)?args.seed:undefined);
+    if(!t)return{ok:false,error:"unknown-template",templates:lib?lib.names():[]};
+    let last={ok:true},strokes=0;
+    for(let i=0;i<t.paths.length;i+=24){
+      const part=t.paths.slice(i,i+24);
+      last=await bridge.agent.input({kind:"art",paths:part,vw:t.w,vh:t.h,center:true,box:{x:args.x,y:args.y,width:args.width,height:args.height}});
+      if(!last||!last.ok)return last;strokes+=part.length;
+    }
+    return{...last,drew:t.name,strokes};
+  }
+  const SEES_RESULT=new Set(["mouse_click","mouse_drag","mouse_scroll","type_text","press_keys","draw_shape","draw_art","draw_template","hold_key","run_actions","play_sequence","focus_window","close_application","open_application","open_website","invoke_control","set_text","toggle_control","select_control","press_key"]);
    let toolQueue=Promise.resolve();
    client=new win.PrimesupaLiveBundle.LiveVisionClient({
     onMessage:text=>bridge.agent.publishLiveMessage(text),
@@ -135,6 +146,7 @@
       if(name==="type_text")return bridge.agent.input({kind:"type",text:String(args.text||""),submit:args.submit===true});
       if(name==="draw_shape")return bridge.agent.input({kind:"shape",shape:String(args.shape||""),x:args.x,y:args.y,width:args.width,height:args.height});
       if(name==="draw_art")return bridge.agent.input({kind:"art",paths:args.paths,box:{x:args.x,y:args.y,width:args.width,height:args.height}});
+      if(name==="draw_template")return drawTemplate(args,bridge);
       if(name==="hold_key")return bridge.agent.input({kind:"hold",keys:String(args.key||""),amount:args.milliseconds});
       if(name==="run_actions")return bridge.agent.input({kind:"batch",actions:args.actions});
       if(name==="play_sequence")return bridge.agent.input({kind:"sequence",steps:args.steps});

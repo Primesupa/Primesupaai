@@ -676,8 +676,8 @@ public final class GeminiClient {
                    child. Plan the picture first in your head, then use draw_art. Never build a drawing only from
                    rectangles and circles; draw_shape is only for when the person asks for a plain shape.
                 41. HOW TO USE draw_art. Pick a drawing area (the Paint canvas, a whiteboard) and give its box as
-                   x, y, width, height on the 0 to 1000 screen grid. Inside it you write each path in a 0 to 1000
-                   box, 0,0 at the top left. Use curves (C, S, Q, A) for anything organic and L only for straight
+                   x, y, width, height on the 0 to 1000 screen grid. Inside it you write each path in a square 0 to 1000
+                   box, 0,0 at the top left. The box keeps true proportions on screen, so circles stay round; the width decides the size. Use curves (C, S, Q, A) for anything organic and L only for straight
                    edges. Keep the aspect ratio sensible: a wide car needs a wide box. Before drawing, select
                    the pencil or brush, a thin size, and the colour. Do one draw_art call per layer, check the
                    next frame, then add the next layer. If the picture looks wrong, undo with ctrl+z and redraw.
@@ -716,6 +716,18 @@ public final class GeminiClient {
                    a column of smoke made of stacked rounded puffs, falling debris, motion lines behind the
                    plane. PERSON OR FACE: an oval head, eyes on the middle line, nose, mouth, hair mass, then
                    shoulders. LANDSCAPE: horizon line, far hills, nearer hills, trees, sun with rays, clouds.
+                48. THE DRAWING LIBRARY. draw_template draws a finished, detailed subject for you: sports_car, sedan,
+                   suv, airplane, skyscraper, skyline, house, oak_tree, pine_tree, cloud, sun, moon, mountains,
+                   fire, explosion, smoke, flower, cat_face, rat, bearded_rat, bird, fish, portrait, rocket,
+                   sailboat, bicycle, robot, castle. A new seed gives a different version, so vary it. Give it a
+                   box on the screen grid; it fits and centres itself with correct proportions, so a car needs a
+                   box about twice as wide as tall in pixels. Build scenes by layering calls from back to front:
+                   sky and sun, clouds, mountains or skyline, then the main subject, then foreground, then
+                   details. Example, a plane crashing into a building: skyline, then a big skyscraper, then
+                   airplane tilted by drawing it with draw_art if you need a tilt, then explosion and fire where
+                   it hits, smoke rising above, and draw_art lines for debris and motion. Use draw_template for
+                   anything it covers, and draw_art for everything else or to customise it (add a beard, a tail,
+                   a logo, a number plate, shading hatching). Always look at the result and add what is missing.
                 47. PAINT TOOLS BEFORE DRAWING. In Paint pick the Pencil or Brush from the Tools group with a
                    click, choose the size and the colour, and use a fresh blank canvas (ctrl+n then discard, or
                    select all and delete) when the person wants a new drawing. Never draw over an existing
@@ -1059,6 +1071,21 @@ public final class GeminiClient {
             artProps.putObject("width").put("type", "NUMBER");
             artProps.putObject("height").put("type", "NUMBER");
             artParams.putArray("required").add("paths").add("x").add("y").add("width").add("height");
+
+            var drawTemplate = tools.addObject();
+            drawTemplate.put("type", "function").put("name", "draw_template")
+                .put("description", "Draw a ready made, detailed drawing of a subject from the built in library, traced with the mouse. It keeps true proportions and fits inside the box you give (x, y, width, height on the 0 to 1000 screen grid), centred. The same name with a different seed gives a different version. Use it for the parts of a picture it covers, and combine several calls into a scene. Select the pencil and size first.");
+            var tplParams = drawTemplate.putObject("parameters"); tplParams.put("type", "OBJECT");
+            var tplProps = tplParams.putObject("properties");
+            var tplName = tplProps.putObject("name"); tplName.put("type", "STRING");
+            var tplEnum = tplName.putArray("enum");
+            for (String n : new String[]{"sports_car", "sedan", "suv", "airplane", "skyscraper", "skyline", "house", "oak_tree", "pine_tree", "cloud", "sun", "moon", "mountains", "fire", "explosion", "smoke", "flower", "cat_face", "rat", "bearded_rat", "bird", "fish", "portrait", "rocket", "sailboat", "bicycle", "robot", "castle"}) tplEnum.add(n);
+            tplProps.putObject("seed").put("type", "NUMBER");
+            tplProps.putObject("x").put("type", "NUMBER");
+            tplProps.putObject("y").put("type", "NUMBER");
+            tplProps.putObject("width").put("type", "NUMBER");
+            tplProps.putObject("height").put("type", "NUMBER");
+            tplParams.putArray("required").add("name").add("x").add("y").add("width").add("height");
 
         }
         if ("control".equals(mode)) {

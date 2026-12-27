@@ -531,7 +531,7 @@ function configureScreenShare() {
       glide = mapped[0].dip; endGlide = mapped[mapped.length - 1].dip; label = String(input.shape).slice(0, 20);
     } else if (kind === "art") {
       // Freehand artwork: SVG paths are flattened to strokes and traced with the real mouse, a run of strokes at a time.
-      const strokes = artStrokes(input.paths, input.box);
+      const strokes = artStrokes(input.paths, input.box, { vw: input.vw, vh: input.vh, center: input.center === true, aspect: display.bounds.width / Math.max(1, display.bounds.height) });
       if (!strokes) return { ok: false, error: "invalid-art" };
       const mapped = strokes.map(stroke => {
         const pts = [];

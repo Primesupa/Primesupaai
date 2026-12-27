@@ -98,9 +98,18 @@ function flattenPath(d, tolerance) {
 function artStrokes(paths, box, options) {
   const o = options || {};
   const maxStrokes = o.maxStrokes || 48, maxPoints = o.maxPoints || 3000;
-  const bx = Number(box && box.x), by = Number(box && box.y), bw = Number(box && box.width), bh = Number(box && box.height);
+  let bx = Number(box && box.x), by = Number(box && box.y), bw = Number(box && box.width), bh = Number(box && box.height);
   if (![bx, by, bw, bh].every(Number.isFinite) || bw <= 0 || bh <= 0) return null;
   if (!Array.isArray(paths)) return null;
+  const vw = o.vw > 0 ? Number(o.vw) : 1000, vh = o.vh > 0 ? Number(o.vh) : 1000;
+  // aspect = screen width / screen height. The drawing keeps true proportions on screen (circles stay round):
+  // one drawing unit is the same number of pixels across and down, and the drawing fits inside the box.
+  let sx = bw / vw, sy = bh / vh;
+  if (o.aspect > 0) {
+    const s = Math.min(bw / vw, bh / (vh * o.aspect));
+    sx = s; sy = s * o.aspect;
+    if (o.center) { bx += (bw - vw * sx) / 2; by += (bh - vh * sy) / 2; }
+  }
   const strokes = [];
   let total = 0;
   for (const raw of paths.slice(0, maxStrokes)) {
@@ -108,7 +117,7 @@ function artStrokes(paths, box, options) {
     for (const sub of flattenPath(raw, o.tolerance || 6)) {
       const pts = [];
       for (const p of sub) {
-        const px = Math.max(0, Math.min(1000, bx + p.x / 1000 * bw)), py = Math.max(0, Math.min(1000, by + p.y / 1000 * bh));
+        const px = Math.max(0, Math.min(1000, bx + p.x * sx)), py = Math.max(0, Math.min(1000, by + p.y * sy));
         const last = pts[pts.length - 1];
         if (!last || Math.hypot(last.x - px, last.y - py) >= (o.minGap || 0.6)) pts.push({ x: Math.round(px * 100) / 100, y: Math.round(py * 100) / 100 });
       }

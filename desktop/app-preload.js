@@ -78,6 +78,7 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
           ms: num(step && step.ms), dx: num(step && step.dx), dy: num(step && step.dy), button: String((step && step.button) || "").slice(0, 8)
         })) : undefined,
         points: Array.isArray(p.points) ? p.points.slice(0, 80).map(point => ({ x: num(point && point.x), y: num(point && point.y) })) : undefined,
+        vw: num(p.vw), vh: num(p.vh), center: p.center === true,
         paths: Array.isArray(p.paths) ? p.paths.slice(0, 48).map(item => String(item || "").slice(0, 4000)) : undefined,
         box: p.box && typeof p.box === "object" ? { x: num(p.box.x), y: num(p.box.y), width: num(p.box.width), height: num(p.box.height) } : undefined
       };

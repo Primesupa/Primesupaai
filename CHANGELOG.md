@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.14
+- Supacactus: a built in drawing library of 28 detailed subjects (cars, planes, skyscrapers, skylines, houses, trees, fire, explosions, smoke, faces, cats, rats with beards, birds, fish and more). Each one varies with a seed, so a picture is never the same twice, and scenes are built by layering them.
+- Supacactus: drawings now keep true proportions on any screen, so wheels and suns stay round.
+- Supacactus: stronger artist training for composing scenes.
+
 ## 1.12.13
 - Supacactus: can now really draw. A new drawing tool traces curves, so a sports car gets a body, windows, wheels with spokes, lights and shading instead of a few squares and circles. It is trained to plan a picture in layers like an illustrator.
 - Supacactus: typed commands such as open Spotify, open youtube.com, pause, next song and volume up now run instantly without waiting for the model.
