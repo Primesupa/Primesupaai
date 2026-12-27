@@ -6,7 +6,7 @@ test("input validation accepts only well-formed mouse, keyboard and window opera
   assert.deepEqual(validate({ t: "click", x: 10.4, y: 20, button: "right", count: 2 }), { t: "click", x: 10, y: 20, button: "right", count: 2, restore: false, bg: false });
   assert.equal(validate({ t: "click", x: "1", y: 2 }), null);
   assert.equal(validate({ t: "drag", points: [{ x: 1, y: 1 }] }), null);
-  assert.equal(validate({ t: "drag", points: Array.from({ length: 81 }, () => ({ x: 1, y: 1 })) }), null);
+  assert.equal(validate({ t: "drag", points: Array.from({ length: 601 }, () => ({ x: 1, y: 1 })) }), null);
   assert.equal(validate({ t: "scroll", x: 1, y: 1, direction: "sideways" }), null);
   assert.equal(validate({ t: "scroll", x: 1, y: 1, direction: "down", amount: 99 }).amount, 15);
   assert.equal(validate({ t: "type", text: "a\u0007b" }), null);

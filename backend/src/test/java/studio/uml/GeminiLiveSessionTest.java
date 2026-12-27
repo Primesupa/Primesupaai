@@ -85,6 +85,8 @@ class GeminiLiveSessionTest {
             assertEquals("BOOLEAN", control.path("tools").get(30).path("parameters").path("properties").path("playing").path("type").asText());
             assertEquals("look_up", control.path("tools").get(31).path("name").asText());
             assertEquals("STRING", control.path("tools").get(31).path("parameters").path("properties").path("query").path("type").asText());
+            assertEquals("draw_art", control.path("tools").get(32).path("name").asText());
+            assertEquals("ARRAY", control.path("tools").get(32).path("parameters").path("properties").path("paths").path("type").asText());
             assertTrue(control.path("tools").get(27).path("parameters").path("properties").has("state"));
             assertTrue(control.path("tools").get(21).path("parameters").path("properties").has("submit"));
             assertTrue(control.path("tools").get(18).path("parameters").path("properties").has("real_pointer"));

@@ -89,7 +89,7 @@ Supacactus is a small orb that lives on your desktop. Click it (or press <kbd>Ct
 | 👁️ | **Sees your screen** | The whole screen is shared live at about two small frames per second, only while a session is active. |
 | 🚀 | **Opens apps and games** | Finds installed apps, Desktop shortcuts and Start-menu entries (including games), or opens the website instead. |
 | 🪟 | **Knows which window you mean** | Tracks the window you were in when you asked, tells several windows of one app apart, and can maximize, minimize, restore, focus and close windows. |
-| 🖱️ | **Mouse and keyboard** | A small visible cursor glides to each target, then it clicks, drags (to draw in Paint), scrolls, types and uses keyboard shortcuts, including a safe set of Windows-key shortcuts and Alt+Tab. |
+| 🖱️ | **Mouse and keyboard** | A small visible cursor glides to each target, then it clicks, drags and traces curves (to draw detailed pictures in Paint), scrolls, types and uses keyboard shortcuts, including a safe set of Windows-key shortcuts and Alt+Tab. |
 | ⚡ | **Fast multi-step work** | Plans the whole job and sends several steps in one go, preferring keyboard shortcuts over hunting for buttons. |
 | 🎓 | **Teach me** | Ask it to show you how, and it draws pointers and short notes on screen, one step at a time. |
 | 🧠 | **Local memory** | Remembers your recent actions on this computer only, so you can say "go back" or "do that again". Typed text is never stored. |

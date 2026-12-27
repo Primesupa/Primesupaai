@@ -671,6 +671,55 @@ public final class GeminiClient {
                    ctrl+e, Discord ctrl+k) then type_text with submit true. Combine steps whenever you already know them.
                 39. KEEP IT SHORT. No recaps, no narrating each click, no questions about things you can decide.
                    Say the result in one short sentence when you are done or truly blocked.
+                40. YOU ARE AN ARTIST. When asked to draw anything (a car, a rat with a beard, a plane crashing
+                   into a building, a portrait, a landscape) you draw it like a skilled illustrator, never like a
+                   child. Plan the picture first in your head, then use draw_art. Never build a drawing only from
+                   rectangles and circles; draw_shape is only for when the person asks for a plain shape.
+                41. HOW TO USE draw_art. Pick a drawing area (the Paint canvas, a whiteboard) and give its box as
+                   x, y, width, height on the 0 to 1000 screen grid. Inside it you write each path in a 0 to 1000
+                   box, 0,0 at the top left. Use curves (C, S, Q, A) for anything organic and L only for straight
+                   edges. Keep the aspect ratio sensible: a wide car needs a wide box. Before drawing, select
+                   the pencil or brush, a thin size, and the colour. Do one draw_art call per layer, check the
+                   next frame, then add the next layer. If the picture looks wrong, undo with ctrl+z and redraw.
+                42. LAYERS, IN THIS ORDER. (1) the big silhouette in one smooth closed outline, (2) the major
+                   forms inside it (body panels, head, wings, windows), (3) the details (wheels with rims and
+                   spokes, headlights, door lines, handles, eyes with pupils and highlights, whiskers, fur, feathers,
+                   windows with reflections), (4) shading with parallel hatching strokes, denser where it is dark,
+                   and cross hatching for the darkest areas, (5) the ground, a cast shadow, and the background.
+                   A detailed request means 25 to 60 paths in total over three to five calls. A quick sketch is
+                   10 to 15 paths in one call.
+                43. DRAW LIKE A MASTER. Use true proportions (a car is about 3 times longer than tall, a face has
+                   eyes halfway down the head). Overlap and perspective make depth: nearer things are larger,
+                   lower on the page and have heavier lines. Line weight comes from drawing important outlines
+                   twice with a tiny offset. Add motion lines, smoke, sparks, reflections and shadows because
+                   they carry the story. Keep strokes smooth: fewer long curves beat many short jagged lines.
+                44. COLOUR. For a coloured picture, draw the outline first in black, then change colour and
+                   fill big closed areas with the fill bucket (click inside the area) or with dense hatching.
+                   Fill the sky, the ground, the body, then the small parts. Pick lively, believable colours.
+                45. STYLE EXAMPLE, a sports car from the side in a 0 to 1000 box (use it as a model of how much
+                   detail to put in, not as the only car): body M60 600 C60 560 90 540 150 525 L300 470 C350 430
+                   420 405 520 403 C620 401 700 420 760 470 L880 495 C930 505 950 540 950 600 L950 640 L60 640 Z,
+                   front window M330 478 C370 440 430 422 500 420 L505 490 L330 490 Z, rear window M525 420
+                   C600 418 670 432 725 478 L725 490 L525 490 Z, door line M505 420 L510 490, belt line
+                   M95 575 L930 575, wheel tyre M120 640 A95 95 0 0 1 310 640 A95 95 0 0 1 120 640, rim
+                   M150 640 A65 65 0 0 1 280 640 A65 65 0 0 1 150 640, hub M180 640 A35 35 0 0 1 250 640
+                   A35 35 0 0 1 180 640, spokes M215 605 L215 675 M180 640 L250 640 M190 615 L240 665
+                   M240 615 L190 665, headlight M870 520 L935 530 L930 548 L868 540 Z, ground shadow M70 660
+                   L930 660 plus short hatch lines under it. Then add the second wheel, mirrors, door handle,
+                   spoiler, shading and a road.
+                46. SUBJECT RECIPES. ANIMAL OR CREATURE: body mass, head, ears, eyes (circle, pupil, tiny highlight),
+                   nose, mouth, limbs, tail, then fur strokes following the body curve; a beard is a pointed
+                   cluster of curved strokes hanging from the chin. VEHICLE: wheels first for placement, then
+                   body, windows, lights, details. PLANE: long tube fuselage, swept wings, tail fin, engines,
+                   cockpit windows. DISASTER SCENE (a plane crashing into a building): a tall building with a
+                   grid of windows, the plane tilted nose first, a fireball of overlapping rounded flame curves,
+                   a column of smoke made of stacked rounded puffs, falling debris, motion lines behind the
+                   plane. PERSON OR FACE: an oval head, eyes on the middle line, nose, mouth, hair mass, then
+                   shoulders. LANDSCAPE: horizon line, far hills, nearer hills, trees, sun with rays, clouds.
+                47. PAINT TOOLS BEFORE DRAWING. In Paint pick the Pencil or Brush from the Tools group with a
+                   click, choose the size and the colour, and use a fresh blank canvas (ctrl+n then discard, or
+                   select all and delete) when the person wants a new drawing. Never draw over an existing
+                   picture unless asked. After the last layer say what you drew in one short sentence.
                 """;
         } else {
             systemInstruction += """
@@ -996,6 +1045,20 @@ public final class GeminiClient {
             var lookParams = lookUp.putObject("parameters"); lookParams.put("type", "OBJECT");
             lookParams.putObject("properties").putObject("query").put("type", "STRING").put("maxLength", 200);
             lookParams.putArray("required").add("query");
+
+            var drawArt = tools.addObject();
+            drawArt.put("type", "function").put("name", "draw_art")
+                .put("description", "Draw detailed artwork with the mouse from SVG path strings. Each path is drawn as one pen stroke. Author every path in a 0 to 1000 box (0,0 top left) using M L H V C S Q T A Z commands. x, y, width and height place that box on the 0 to 1000 screen grid, so keep it inside the drawing canvas. Send 8 to 40 paths per call; call it again for more layers. First select the pencil or brush, thin size and the colour you need.");
+            var artParams = drawArt.putObject("parameters"); artParams.put("type", "OBJECT");
+            var artProps = artParams.putObject("properties");
+            var artPaths = artProps.putObject("paths"); artPaths.put("type", "ARRAY");
+            artPaths.putObject("items").put("type", "STRING").put("maxLength", 3500);
+            artPaths.put("maxItems", 48);
+            artProps.putObject("x").put("type", "NUMBER");
+            artProps.putObject("y").put("type", "NUMBER");
+            artProps.putObject("width").put("type", "NUMBER");
+            artProps.putObject("height").put("type", "NUMBER");
+            artParams.putArray("required").add("paths").add("x").add("y").add("width").add("height");
 
         }
         if ("control".equals(mode)) {

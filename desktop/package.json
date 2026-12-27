@@ -1,6 +1,6 @@
 {
   "name": "primesupa-desktop",
-  "version": "1.8.43",
+  "version": "1.8.44",
   "private": true,
   "description": "Primesupa desktop app",
   "author": "Primesupa",
@@ -65,7 +65,8 @@
       "agent-overlay.css",
       "agent-overlay-renderer.js",
       "windows-uia.js",
-      "windows-input.js"
+      "windows-input.js",
+      "svg-path.js"
     ],
     "publish": [
       {

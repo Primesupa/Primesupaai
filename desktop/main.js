@@ -16,6 +16,7 @@ const { createAgentPermissionService } = require("./agent-permissions");
 const { createAgentOverlay } = require("./agent-overlay");
 const { createWindowsUiaService } = require("./windows-uia");
 const { createInputService, shapePoints, densify } = require("./windows-input");
+const { artStrokes } = require("./svg-path");
 const { createAgentSettings } = require("./agent-settings-store");
 const { createAgentMemory } = require("./agent-memory");
 const { createAppLauncher } = require("./app-launcher");
@@ -363,6 +364,42 @@ async function agentCaptureDisplay() {
   if (!agentDisplayCache) agentDisplayCache = screen.getPrimaryDisplay();
   return agentDisplayCache;
 }
+const FAST_MEDIA = [
+  [/^(?:pause|resume|play|stop)(?: the)?(?: music| song| video| track)?$/i, "playpause", "Play/pause"],
+  [/^(?:next|skip)(?: the)?(?: song| track| one)?$/i, "nexttrack", "Next track"],
+  [/^(?:previous|prev|last|go back)(?: the)?(?: song| track| one)?$/i, "prevtrack", "Previous track"],
+  [/^(?:volume up|louder|turn it up|turn (?:the )?volume up)$/i, "volumeup", "Volume up"],
+  [/^(?:volume down|quieter|turn it down|turn (?:the )?volume down)$/i, "volumedown", "Volume down"],
+  [/^(?:mute|unmute)(?: it| the sound)?$/i, "volumemute", "Mute"]
+];
+async function runFastCommand(task) {
+  try {
+    const text = String(task || "").trim().replace(/[.!?]+$/, "").replace(/^(?:please|hey|can you|could you)\s+/i, "");
+    if (!text || text.length > 80) return false;
+    for (const [pattern, key, label] of FAST_MEDIA) {
+      if (!pattern.test(text) || !inputService) continue;
+      const result = await inputService.run([{ t: "keys", keys: key }]);
+      if (!result.ok) return false;
+      barSend("agent:state", { active: false, message: label + " done." });
+      return true;
+    }
+    const open = /^(?:open|launch|start)\s+(?:the\s+)?([\w][\w .+&'-]{0,50})$/i.exec(text);
+    if (!open || !agentLauncher || /\b(?:and|then|to|in|on|for|search|play|with)\b/i.test(open[1])) return false;
+    const target = open[1].trim();
+    if (/\.(?:com|net|org|io|app|tv|gg|dev|ai)$/i.test(target) && !/\s/.test(target)) {
+      await shell.openExternal("https://" + target.toLowerCase());
+      remember("Opened website " + target.slice(0, 50));
+      barSend("agent:state", { active: false, message: "Opened " + target + "." });
+      return true;
+    }
+    const result = await agentLauncher.launch(target);
+    if (!result || !result.ok) return false;
+    remember("Opened app " + String(result.appName || target).slice(0, 60));
+    barSend("agent:state", { active: false, message: "Opened " + String(result.appName || target).slice(0, 40) + "." });
+    return true;
+  } catch { return false; }
+}
+
 function mapAgentPoint(display, nx, ny) {
   const clamp = value => Math.max(0, Math.min(1000, Number.isFinite(Number(value)) ? Number(value) : 0));
   const b = display.bounds;
@@ -459,6 +496,7 @@ function configureScreenShare() {
     if (!input || typeof input !== "object") return { ok: false, error: "invalid-input" };
     const startedAt = Date.now();
     const kind = String(input.kind || "");
+    let artChunks = null;
     // Clicks and scrolls go straight to the window and leave the person's pointer alone, unless the person chose "your mouse" or a retry asked for the real pointer.
     const background = agentSettings.get().pointerMode === "background" && input.realPointer !== true;
     const pointerFree = ["keys", "type", "hold", "sequence", "focus", "close"].includes(kind) || (background && ["click", "scroll", "batch"].includes(kind));
@@ -491,6 +529,26 @@ function configureScreenShare() {
       const mapped = outline.map(point => mapAgentPoint(display, point.x, point.y));
       ops = [{ t: "drag", points: mapped.map(item => item.physical), restore: true }];
       glide = mapped[0].dip; endGlide = mapped[mapped.length - 1].dip; label = String(input.shape).slice(0, 20);
+    } else if (kind === "art") {
+      // Freehand artwork: SVG paths are flattened to strokes and traced with the real mouse, a run of strokes at a time.
+      const strokes = artStrokes(input.paths, input.box);
+      if (!strokes) return { ok: false, error: "invalid-art" };
+      const mapped = strokes.map(stroke => {
+        const pts = [];
+        for (const point of stroke) {
+          const m = mapAgentPoint(display, point.x, point.y);
+          const last = pts[pts.length - 1];
+          if (!last || last.p.x !== m.physical.x || last.p.y !== m.physical.y) pts.push({ p: m.physical, d: m.dip });
+        }
+        return pts;
+      }).filter(pts => pts.length >= 2);
+      if (!mapped.length) return { ok: false, error: "invalid-art" };
+      const dragOps = mapped.map(pts => ({ t: "drag", points: pts.map(item => item.p), restore: false }));
+      dragOps[dragOps.length - 1].restore = true;
+      artChunks = [];
+      for (let i = 0; i < dragOps.length; i += 12) artChunks.push({ ops: dragOps.slice(i, i + 12), first: mapped[i][0].d, last: mapped[Math.min(i + 11, mapped.length - 1)].slice(-1)[0].d });
+      ops = artChunks[0].ops; glide = artChunks[0].first; label = "drawing " + mapped.length + " strokes";
+      endGlide = artChunks[artChunks.length - 1].last;
     } else if (kind === "hold") {
       ops = [{ t: "hold", key: input.keys, ms: input.amount }]; label = "hold " + String(input.keys || "").slice(0, 12);
     } else if (kind === "batch") {
@@ -541,6 +599,13 @@ function configureScreenShare() {
     }
     let result;
     try { result = await inputService.run(ops); } catch { result = { ok: false, error: "input-exception" }; }
+    if (artChunks) {
+      for (let i = 1; i < artChunks.length && result.ok; i++) {
+        if (agentOverlay) { try { agentOverlay.cursor({ x: artChunks[i].first.x, y: artChunks[i].first.y, displayId: screen.getDisplayNearestPoint(artChunks[i].first).id, click: false, label: "" }); } catch { /* cosmetic */ } }
+        agentInputUntil = Date.now() + 15000;
+        try { result = await inputService.run(artChunks[i].ops); } catch { result = { ok: false, error: "input-exception" }; }
+      }
+    }
     if (result.ok && endGlide && agentOverlay) {
       let displayId = null;
       try { displayId = screen.getDisplayNearestPoint(endGlide).id; } catch { displayId = null; }
@@ -912,6 +977,8 @@ function configureAgentBar() {
       return;
     }
     if (agentActive) { barSend("agent:state", { active: true, message: "Still starting. One moment…" }); return; }
+    // Typed commands that need no thinking run straight away, without waiting for the model.
+    if (!voice && !agentActive && permissions.controlMode.ready && process.platform === "win32" && await runFastCommand(task)) return;
     agentActive = true;
     agentMode = permissions.controlMode.ready ? "control" : "guide";
     const prefs = agentSettings.get();

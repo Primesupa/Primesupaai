@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.13
+- Supacactus: can now really draw. A new drawing tool traces curves, so a sports car gets a body, windows, wheels with spokes, lights and shading instead of a few squares and circles. It is trained to plan a picture in layers like an illustrator.
+- Supacactus: typed commands such as open Spotify, open youtube.com, pause, next song and volume up now run instantly without waiting for the model.
+- Supacactus: new training on colour, hatching shading, perspective and subject recipes (animals, vehicles, scenes).
+
 ## 1.12.12
 - Supacactus: keeps working in the right window. If you switch away with Alt+Tab, it brings its task window back before the next action, so keys and clicks never land in another app.
 - Supacactus: edits instead of drawing over. It now selects, confirms, then deletes as separate steps, replaces by deleting the old one first, and can move or undo.

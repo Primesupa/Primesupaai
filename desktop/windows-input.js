@@ -9,7 +9,7 @@ const NAMED_KEYS = {
   shift: 0x10, ctrl: 0x11, win: 0x5b, windows: 0x5b, alt: 0x12,
   enter: 0x0d, return: 0x0d, tab: 0x09, esc: 0x1b, escape: 0x1b, backspace: 0x08, delete: 0x2e, del: 0x2e, space: 0x20,
   up: 0x26, down: 0x28, left: 0x25, right: 0x27, home: 0x24, end: 0x23, pageup: 0x21, pagedown: 0x22,
-  plus: 0xbb, minus: 0xbd, equals: 0xbb, comma: 0xbc, period: 0xbe, slash: 0xbf
+  playpause: 0xb3, nexttrack: 0xb0, prevtrack: 0xb1, volumeup: 0xaf, volumedown: 0xae, volumemute: 0xad, plus: 0xbb, minus: 0xbd, equals: 0xbb, comma: 0xbc, period: 0xbe, slash: 0xbf
 };
 for (let n = 1; n <= 12; n++) NAMED_KEYS["f" + n] = 0x6f + n;
 const WIN_COMBOS = new Set(["win", "win+d", "win+e", "win+up", "win+down", "win+left", "win+right", "win+tab", "win+shift+left", "win+shift+right"]);
@@ -47,7 +47,7 @@ function validate(op) {
       return { t: "click", x, y, button: BUTTONS.has(op.button) ? op.button : "left", count: op.count === 2 ? 2 : 1, restore: op.restore === true, bg: op.bg === true };
     }
     case "drag": {
-      if (!Array.isArray(op.points) || op.points.length < 2 || op.points.length > 80) return null;
+      if (!Array.isArray(op.points) || op.points.length < 2 || op.points.length > 600) return null;
       const points = [];
       for (const point of op.points) {
         const x = num(point && point.x), y = num(point && point.y);
@@ -187,7 +187,7 @@ function createInputService({ platform, helperPath, execFile, spawn, existsSync 
     for (const op of ops) {
       if (op.t === "seq") ms += op.steps.reduce((total, step) => total + step.ms, 0);
       else if (op.t === "hold" || op.t === "wait") ms += op.ms;
-      else if (op.t === "drag") ms += op.points.length * 60 + 400;
+      else if (op.t === "drag") ms += Math.min(op.points.length, 80) * 60 + Math.max(0, op.points.length - 80) * 25 + 400;
       else if (op.t === "type") ms += op.text.length * 40 + 300;
       else if (op.t === "scroll") ms += op.amount * 40 + 600;
       else ms += 700;

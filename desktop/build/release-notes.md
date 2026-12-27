@@ -1,17 +1,13 @@
-## A sharper agent: right window, real edits, much faster
+## Supacactus can draw, and simple commands are instant
 
-Supacactus now stays in the right window, edits instead of drawing over, and reacts much faster.
+Supacactus now draws detailed pictures with real curves, and typed commands skip the wait.
 
 ### New
-- **Window guard** — if you switch away with Alt+Tab, it brings its window back before the next action.
-- **Quick look-up** — when it does not know an app it searches the web in the background, then acts.
-- **New cursor** — a clear sky-blue cursor with a Supacactus name chip.
+- **Real drawing** — it traces smooth curves in layers (outline, forms, details, shading), so a car or a creature looks like a drawing, not a handful of shapes.
+- **Instant typed commands** — open an app or site, pause, next song, previous song, volume and mute run at once without waiting.
 
 ### Improved
-- **Speed** — the app list is saved for instant opening, frames are smaller and twice as frequent, and a fresh frame is taken right after every action.
-- **Training** — replace, delete, move and undo done properly; shortcuts, tabs and windows; Windows settings and fixing problems.
-- **Keys** — Delete and the arrow keys are sent as real extended keys, and keys wait for a selection to register first.
+- **Training** — colour and fill, hatching and shading, perspective, and recipes for animals, vehicles and scenes.
 
 ### Fixed
-- **Delete pressed in the air** — keys went to whichever window was in front.
-- **First open slow or failing** — the app list was built from scratch on first use.
+- **Basic, childlike drawings** — the agent could only draw circles, squares and straight lines.
