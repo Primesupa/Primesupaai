@@ -95,6 +95,8 @@ test("diagnostics: frames, model wait and stale-frame refreshes are reported as 
  assert.match(live,/type:"frame",seq:frame\.seq,capturedAt:frame\.capturedAt/);
  assert.match(live,/type:"gap"/);
  assert.match(live,/type:"stale"/);
- assert.match(live,/Date\.now\(\)-session\.lastFrameAt>2500/);
+ assert.match(live,/Date\.now\(\)-session\.lastFrameAt>freshLimit\(name\)/);
+ assert.match(live,/mouse_drag\|draw_[^?]*\?800/);
+ assert.match(live,/bridge\.agent\.stamp\(issuedAt\)/);
  assert.doesNotMatch(live,/telemetry\.report\(\{[^}]*dataUrl/);
 });

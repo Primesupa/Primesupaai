@@ -204,7 +204,10 @@ public static class PInput {
         $points = @($op.points)
         Glide ([int]$points[0].x) ([int]$points[0].y)
         Start-Sleep -Milliseconds 40
+        $dragDown = $false
+        try {
         [PInput]::Button(2)
+        $dragDown = $true
         Start-Sleep -Milliseconds 50
         for ($p = 1; $p -lt $points.Count; $p++) {
           $from = [System.Windows.Forms.Cursor]::Position
@@ -217,8 +220,15 @@ public static class PInput {
           }
         }
         Start-Sleep -Milliseconds 50
-        [PInput]::Button(4)
+        } finally {
+          # The button is always let go, even if the stroke failed half way.
+          if ($dragDown) { [PInput]::Button(4) }
+        }
         if ($op.restore -eq $true) { [PInput]::MoveAbs($origin.X, $origin.Y) }
+      } elseif ($kind -eq "release") {
+        # Used after a cancel: let go of every mouse button and every modifier key, whether or not they are down.
+        [PInput]::Button(4); [PInput]::Button(16); [PInput]::Button(64)
+        foreach ($k in @(0x10, 0x11, 0x12)) { [PInput]::ScanKey([uint16]$k, $true) }
       } elseif ($kind -eq "scroll") {
         $notches = [Math]::Max(1, [Math]::Min(15, [int]$op.amount))
         $horizontal = ([string]$op.direction -eq "left" -or [string]$op.direction -eq "right")

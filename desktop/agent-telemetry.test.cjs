@@ -42,3 +42,13 @@ test("telemetry never stores anything but numbers, tool names and short reasons"
   assert.equal(JSON.stringify(tel.snapshot()).includes("password"), false);
   assert.equal(JSON.stringify(tel.snapshot()).includes("base64"), false);
 });
+
+test("diagnose names the stale, slow, failed and waiting causes with their numbers", () => {
+  const c = clock(), tel = createTelemetry({ now: c.now });
+  tel.frame({ seq: 1, capturedAt: c.now() }); c.tick(5000);
+  tel.gap(6000); tel.action({ name: "mouse_click", ok: false, reason: "user-is-using-the-computer" });
+  tel.action({ name: "draw_art", ms: 100, status: "failed" }); tel.waited("user-is-using-the-computer", 8000);
+  const areas = tel.diagnose().map(item => item.area);
+  for (const area of ["stale-screenshots", "model-slow", "action-failed", "verification-failed", "waiting"]) assert.ok(areas.includes(area), area);
+  assert.match(tel.report(), /Finding \(stale-screenshots\)/);
+});

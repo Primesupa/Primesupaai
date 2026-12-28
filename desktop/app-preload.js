@@ -1,6 +1,7 @@
 "use strict";
 
 const { contextBridge, ipcRenderer } = require("electron");
+let issuedAt = 0;
 
 // The only things the website can ask the desktop app to do. Every call is checked again in the main process.
 contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
@@ -82,8 +83,11 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
         paths: Array.isArray(p.paths) ? p.paths.slice(0, 48).map(item => String(item || "").slice(0, 4000)) : undefined,
         box: p.box && typeof p.box === "object" ? { x: num(p.box.x), y: num(p.box.y), width: num(p.box.width), height: num(p.box.height) } : undefined
       };
+      clean.issuedAt = issuedAt;
       return ipcRenderer.invoke("agent:input", clean);
     },
+    // The agent window says when the model asked for the tool now running, so a stop or new instruction can discard older requests.
+    stamp(value) { issuedAt = Number.isFinite(Number(value)) ? Number(value) : 0; },
     telemetry: {
       report(event) {
         const e = event && typeof event === "object" ? event : {};

@@ -19,6 +19,7 @@ const { createInputService, shapePoints, densify } = require("./windows-input");
 const { artStrokes } = require("./svg-path");
 const { compareGrids, verdict } = require("./frame-diff");
 const { createTelemetry } = require("./agent-telemetry");
+const { confirmControl } = require("./confirm-state");
 const telemetry = createTelemetry();
 const { createAgentSettings } = require("./agent-settings-store");
 const { createAgentMemory } = require("./agent-memory");
@@ -49,6 +50,12 @@ let agentPermissions = null;
 let agentOverlay = null;
 let perceptionService = null;
 let inputService = null;
+// Anything the model asked for before this moment is obsolete once the person stops it or gives a new instruction.
+let lastCancelAt = 0;
+function cancelAgentWork() {
+  lastCancelAt = Date.now();
+  if (inputService) void inputService.cancel();
+}
 let agentInputUntil = 0;
 let lastControlCursor = null;
 let agentDisplayCache = null;
@@ -108,7 +115,8 @@ function resetAgentSession(message) {
   if (agentStartTimer) { clearTimeout(agentStartTimer); agentStartTimer = null; }
   cancelPendingControlConfirmations();
   agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; lastInspection = null; lastAgentWindow = null; taskWindow = null; agentDisplayCache = null;
-  if (inputService) inputService.stop();
+  lastCancelAt = Date.now();
+  if (inputService) void inputService.cancel();
   if (screenService) screenService.stop();
   if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
   if (agentOverlay) agentOverlay.clear();
@@ -523,6 +531,23 @@ function configureScreenShare() {
     }
     if (result && result.ok) await moveAgentCursor(target, checked.action, true);
     publishControlResult(checked.action, result);
+    // Read the control again: only a control that now shows the intended state counts as a confirmed result.
+    if (result && result.ok && ["select", "toggle", "invoke", "expand", "collapse"].includes(checked.action.type)) {
+      const verifyStarted = Date.now();
+      let confirmation = { level: "action-confirmed", note: "The action was accepted but the control could not be read afterwards. Look at the screen." };
+      try {
+        await new Promise(resolve => setTimeout(resolve, 120));
+        const after = await perceptionService.inspect(target.name, target.nativeWindowHandle);
+        if (after && after.ok) {
+          const names = (checked.action.targetName || "").toLowerCase();
+          const earlier = lastInspection && lastInspection.handle === target.nativeWindowHandle ? lastInspection.elements.find(item => String(item.name || "").toLowerCase() === names) : null;
+          confirmation = confirmControl(checked.action, earlier || null, after.elements);
+          lastInspection = { handle: target.nativeWindowHandle, elements: Array.isArray(after.elements) ? after.elements : [] };
+        }
+      } catch { /* keep the action-confirmed default */ }
+      telemetry.action({ name: checked.action.type, ms: 0, verifyMs: Date.now() - verifyStarted, status: confirmation.level === "result-confirmed" ? "verified" : confirmation.level === "unconfirmed" ? "failed" : "uncertain", reason: confirmation.level === "unconfirmed" ? confirmation.note.slice(0, 60) : "" });
+      return { ...result, confirmation: { level: confirmation.level, ...(confirmation.state ? { state: confirmation.state } : {}) }, note: confirmation.note };
+    }
     return result;
   });
   // Notes about apps the agent learned from the web (shortcut hints only), kept in a small file on this computer for 30 days.
@@ -570,6 +595,7 @@ function configureScreenShare() {
     if (!permissions.screenRecording.ready || !permissions.accessibility.ready || !permissions.controlMode.ready) return { ok: false, error: "permission-required" };
     if (!input || typeof input !== "object") return { ok: false, error: "invalid-input" };
     const startedAt = Date.now();
+    if (Number(input.issuedAt) > 0 && Number(input.issuedAt) < lastCancelAt) { telemetry.action({ name: String(input.kind || "input"), ok: false, reason: "cancelled-obsolete" }); return { ok: false, error: "cancelled", note: "The person stopped or changed the task after you asked for this, so it was NOT run. Follow their newest instruction." }; }
     const kind = String(input.kind || "");
     let artChunks = null;
     let beforeCloseIds = new Set();
@@ -579,7 +605,9 @@ function configureScreenShare() {
     if (!pointerFree) {
       // Never fight the person for the computer: wait until they pause the mouse.
       const waitUntil = Date.now() + 8000;
+      const waitStarted = Date.now();
       while (Date.now() < userActiveUntil && Date.now() < waitUntil) await new Promise(resolve => setTimeout(resolve, 150));
+      if (Date.now() - waitStarted > 200) telemetry.waited("user-is-using-the-mouse", Date.now() - waitStarted);
       if (Date.now() < userActiveUntil) return { ok: false, error: "user-is-using-the-computer" };
     }
     // Alt+Tab and the Windows key are how the person (or the model) moves between windows on purpose, so they are never undone.
@@ -699,7 +727,7 @@ function configureScreenShare() {
     let result;
     try { result = await inputService.run(ops); } catch { result = { ok: false, error: "input-exception" }; }
     if (artChunks) {
-      for (let i = 1; i < artChunks.length && result.ok; i++) {
+      for (let i = 1; i < artChunks.length && result.ok && startedAt >= lastCancelAt; i++) {
         if (agentOverlay && artChunks[i].first) { try { agentOverlay.cursor({ x: artChunks[i].first.x, y: artChunks[i].first.y, displayId: screen.getDisplayNearestPoint(artChunks[i].first).id, click: false, label: "" }); } catch { /* cosmetic */ } }
         agentInputUntil = Date.now() + 15000;
         try { result = await inputService.run(artChunks[i].ops); } catch { result = { ok: false, error: "input-exception" }; }
@@ -716,6 +744,7 @@ function configureScreenShare() {
     }
     agentInputUntil = Date.now() + 700;
     lastControlCursor = null;
+    if (startedAt < lastCancelAt) { result = { ok: false, error: "cancelled" }; }
     publishControlResult({ type: kind, targetName: label }, result, Date.now() - startedAt);
     if (result.ok && ["focus", "close"].includes(kind)) remember((kind === "focus" ? "Switched to window " : "Closed window ") + label);
     if (switching && result.ok) await new Promise(resolve => setTimeout(resolve, 250));
@@ -1107,6 +1136,7 @@ function configureAgentBar() {
     if (agentLiveConnected) {
       // Typing while it works: steer the running session instead of starting a new one.
       if (voice) { hostSend("desktop-agent:mic-toggle"); return; }
+      cancelAgentWork();
       await adoptFrontWindow();
       hostSend("desktop-agent:live-text", { text: task });
       return;

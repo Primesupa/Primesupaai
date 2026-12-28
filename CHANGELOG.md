@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.23
+
+- Supacactus now tells apart three things: the screen changed, Windows accepted the action, and the control really reads as the intended state. Tool and brush selection is read back from the control, and only a confirmed state counts as done.
+- Stop and new instructions now cancel running and queued actions and always let go of held mouse buttons and modifier keys, including a stroke that fails half way.
+- Frames older than 0.8 s (strokes and clicks), 1.5 s (typing and keys) or 2.5 s (other actions) are refreshed before acting.
+- Diagnostics now names the likely cause: stale screenshots, delivery, slow model, failed action, failed verification, or waiting on you.
+- Added docs/WINDOWS_TEST_CHECKLIST.md with the expected result for every feature and what is not built yet.
+
 ## 1.12.22
 
 - Diagnostics: type "diagnostics" in the Supacactus bar to see capture frames per second, frames handed to the model, frame age, model wait, action and verification times, and verified, uncertain and failed counts. Numbers only, nothing from the screen is kept.

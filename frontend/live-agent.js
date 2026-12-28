@@ -117,6 +117,8 @@
     return{...last,drew:t.name,strokes};
   }
   const SEES_RESULT=new Set(["mouse_click","mouse_drag","mouse_scroll","type_text","press_keys","draw_shape","draw_art","draw_template","hold_key","run_actions","play_sequence","focus_window","close_application","open_application","open_website","invoke_control","set_text","toggle_control","select_control","press_key"]);
+   // How old the newest frame may be before an action runs. Fast-changing targets (strokes, clicks, games) get the strictest limit.
+   const freshLimit=name=>/^(mouse_drag|draw_|mouse_click|hold_key|play_sequence|run_actions)/.test(name)?800:/^(press_keys|type_text|mouse_scroll|select_control|invoke_control|toggle_control|set_text)/.test(name)?1500:2500;
    let toolQueue=Promise.resolve();
    client=new win.PrimesupaLiveBundle.LiveVisionClient({
     onMessage:text=>bridge.agent.publishLiveMessage(text),
@@ -124,11 +126,13 @@
     onError:message=>{bridge.agent.publishLiveMessage("Live vision: "+String(message).slice(0,300));void stop();},
     onToolCall:(name,args)=>{
      // One tool at a time, in the order the model asked for them, so two requests never fight over the mouse.
+     const issuedAt=Date.now();
      // Time since the last result went back is how long the model took to decide (it includes the person speaking).
      if(session.lastResultAt)report({type:"gap",ms:Date.now()-session.lastResultAt});
      const run=toolQueue.then(async()=>{
       // If the newest picture the model has is old, take a fresh one before acting on it.
-      if(SEES_RESULT.has(name)&&session.lastFrameAt&&Date.now()-session.lastFrameAt>2500){report({type:"stale"});await nudge();}
+      if(SEES_RESULT.has(name)&&session.lastFrameAt&&Date.now()-session.lastFrameAt>freshLimit(name)){report({type:"stale"});await nudge();}
+      try{if(bridge.agent.stamp)bridge.agent.stamp(issuedAt);}catch{}
      }).then(()=>Promise.race([runTool(name,args||{}),new Promise(resolve=>setTimeout(()=>resolve({ok:false,error:"timed-out"}),30000))])).then(async result=>{if(SEES_RESULT.has(name)){await wait(110);await nudge();lateLooks();}session.lastResultAt=Date.now();return result;});
      toolQueue=run.catch(()=>{});
      return run.catch(error=>({ok:false,error:error instanceof Error?error.message.slice(0,120):"tool-failed"}));

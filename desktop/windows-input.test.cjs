@@ -128,3 +128,25 @@ test("background clicks and scrolls are flagged, skip pointer speed, and a run m
   assert.equal(ops.length, 12);
   assert.equal(ops[0].speed, undefined);
 });
+
+test("a release operation exists and the drag always lets go of the mouse button", () => {
+  assert.deepEqual(validate({ t: "release" }), { t: "release" });
+  const ps = fs.readFileSync(path.join(__dirname, "windows-input.ps1"), "utf8");
+  const drag = ps.slice(ps.indexOf('$kind -eq "drag"'), ps.indexOf('$kind -eq "release"'));
+  assert.match(drag, /try \{[\s\S]*Button\(2\)[\s\S]*\} finally \{[\s\S]*if \(\$dragDown\) \{ \[PInput\]::Button\(4\) \}/);
+  const release = ps.slice(ps.indexOf('$kind -eq "release"'), ps.indexOf('$kind -eq "scroll"'));
+  assert.match(release, /Button\(4\)[\s\S]*Button\(16\)[\s\S]*Button\(64\)[\s\S]*ScanKey/);
+});
+
+test("cancel stops the helper and then asks it to release every held button and key", async () => {
+  const sent = [];
+  const execFile = (exe, args, options, done) => {
+    sent.push(JSON.parse(Buffer.from(args[args.indexOf("-OpsJsonBase64") + 1], "base64").toString()));
+    setImmediate(() => done(null, '{"ok":true}'));
+    return { kill() {} };
+  };
+  const service = createInputService({ platform: "win32", helperPath: "x.ps1", execFile, existsSync: () => true });
+  const result = await service.cancel();
+  assert.equal(result.ok, true);
+  assert.deepEqual(sent, [[{ t: "release" }]]);
+});

@@ -1,12 +1,14 @@
-## Diagnostics and fresher frames
+## Confirmed results, not just clicks
 
-See how Supacactus is really performing.
+Supacactus now separates "the screen changed" from "it worked".
 
 ### New
-- **Diagnostics** — type "diagnostics" in the bar to see capture rate, frames handed to the model, frame age, model wait, action and verification times, and the verified, uncertain and failed counts.
+- **Result read-back** — selecting a tool or toggling a control is checked on the control itself, and only a confirmed state counts as done.
+- **Diagnostics findings** — the diagnostics text names the likely cause of a problem.
 
 ### Improved
-- **No stale views** — a frame older than 2.5 seconds is refreshed before an action runs.
+- **Stop means stop** — stop and new instructions cancel queued actions and release held mouse buttons and keys.
+- **Fresher frames** — strokes and clicks need a frame under 0.8 seconds old.
 
 ### Fixed
-- **Honest numbers** — frames handed to the model are counted separately from frames captured.
+- **Stuck mouse button** — a stroke that fails half way now always releases the button.

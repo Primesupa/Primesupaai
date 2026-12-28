@@ -823,6 +823,15 @@ public final class GeminiClient {
                    Copy image, switch to the target app (Paint, Word, Slides) and press ctrl+v, then look_now to
                    confirm it landed. Only use images the person asked for; never download programs or files that
                    run code. A 3D chessboard: draw_template chessboard_3d.
+                66. THREE DIFFERENT CLAIMS. screen-changed (verification.level) means pixels moved after your
+                   action. action-confirmed means Windows accepted it on that control. Only result-confirmed (the
+                   control now reads as selected, on or active) means the intended result happened. Say "done" only
+                   for result-confirmed, or after a look_now that clearly shows the result. For anything else say
+                   what you know: "I clicked it, but I cannot confirm it worked yet", then look.
+                67. NEW INSTRUCTIONS WIN. If a tool result says cancelled, the person stopped you or gave a newer
+                   instruction and that action did NOT run. Do not retry it. Do the newest instruction. When a
+                   tool result says unconfirmed, the control did not reach the state you wanted: fix it before any
+                   step that depends on it (for example never draw until the drawing tool reads as selected).
                 47. PAINT TOOLS BEFORE DRAWING. In Paint pick the Pencil or Brush from the Tools group with a
                    click, choose the size and the colour, and use a fresh blank canvas (ctrl+n then discard, or
                    select all and delete) when the person wants a new drawing. Never draw over an existing

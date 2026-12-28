@@ -111,6 +111,7 @@ function validate(op) {
       if (handle === null || handle <= 0 || handle > 2147483647 || !["maximize", "minimize", "restore"].includes(op.state)) return null;
       return { t: "winstate", handle, state: op.state };
     }
+    case "release": return { t: "release" };
     case "wait": return { t: "wait", ms: Math.max(0, Math.min(2000, num(op.ms) || 0)) };
     default: return null;
   }
@@ -237,7 +238,12 @@ function createInputService({ platform, helperPath, execFile, spawn, existsSync 
       } catch (error) { done(error, ""); }
     });
   }
-  return Object.freeze({ run, stop, warm });
+  // Cancels whatever is running, then lets go of every mouse button and modifier key. Killing the helper mid-stroke would otherwise leave a button held down.
+  async function cancel() {
+    stop();
+    try { return await run([{ t: "release" }]); } catch { return { ok: false, error: "release-failed" }; }
+  }
+  return Object.freeze({ run, stop, warm, cancel });
 }
 
 // Evenly spaced outline of a shape on the 0..1000 screen grid, so a drag draws the real shape.
