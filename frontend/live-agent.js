@@ -116,7 +116,7 @@
     }
     return{...last,drew:t.name,strokes};
   }
-  const SEES_RESULT=new Set(["mouse_click","mouse_drag","mouse_scroll","type_text","press_keys","draw_shape","draw_art","draw_template","hold_key","run_actions","play_sequence","focus_window","close_application","open_application","open_website","invoke_control","set_text","toggle_control","select_control","press_key"]);
+  const SEES_RESULT=new Set(["mouse_click","mouse_drag","mouse_scroll","type_text","press_keys","draw_shape","draw_art","draw_template","hold_key","run_actions","play_sequence","focus_window","close_application","open_application","open_website","invoke_control","set_text","toggle_control","select_control","press_key","wait_for_change"]);
    // How old the newest frame may be before an action runs. Fast-changing targets (strokes, clicks, games) get the strictest limit.
    const freshLimit=name=>/^(mouse_drag|draw_|mouse_click|hold_key|play_sequence|run_actions)/.test(name)?800:/^(press_keys|type_text|mouse_scroll|select_control|invoke_control|toggle_control|set_text)/.test(name)?1500:2500;
    let toolQueue=Promise.resolve();
@@ -133,7 +133,7 @@
       // If the newest picture the model has is old, take a fresh one before acting on it.
       if(SEES_RESULT.has(name)&&session.lastFrameAt&&Date.now()-session.lastFrameAt>freshLimit(name)){report({type:"stale"});await nudge();}
       try{if(bridge.agent.stamp)bridge.agent.stamp(issuedAt);}catch{}
-     }).then(()=>Promise.race([runTool(name,args||{}),new Promise(resolve=>setTimeout(()=>resolve({ok:false,error:"timed-out"}),30000))])).then(async result=>{if(SEES_RESULT.has(name)){await wait(110);await nudge();lateLooks();}session.lastResultAt=Date.now();return result;});
+     }).then(()=>Promise.race([runTool(name,args||{}),new Promise(resolve=>setTimeout(()=>resolve({ok:false,error:"timed-out"}),name==="wait_for_change"?100000:30000))])).then(async result=>{if(SEES_RESULT.has(name)){await wait(110);await nudge();lateLooks();}session.lastResultAt=Date.now();return result;});
      toolQueue=run.catch(()=>{});
      return run.catch(error=>({ok:false,error:error instanceof Error?error.message.slice(0,120):"tool-failed"}));
     }
@@ -187,6 +187,8 @@
       if(name==="set_text")return executeControl({...args,type:"setText"});
       if(name==="scroll_control")return executeControl({...args,type:"scroll"});
       if(name==="open_application"){const result=await bridge.agent.launch(String(args.appName||""));void learn(result&&result.appName||args.appName);return result;}
+      if(name==="task_status")return bridge.agent.task({state:String(args.state||""),objective:String(args.objective||""),note:String(args.note||"")});
+      if(name==="wait_for_change")return bridge.agent.waitChange({seconds:args.seconds,reason:String(args.reason||""),sensitivity:args.sensitivity,region:Number.isFinite(args.width)?{x:args.x,y:args.y,width:args.width,height:args.height}:undefined});
       if(name==="mouse_click")return bridge.agent.input({kind:"click",x:args.x,y:args.y,button:args.button,double:args.double===true,realPointer:args.real_pointer===true});
       if(name==="mouse_drag")return bridge.agent.input({kind:"drag",points:args.points});
       if(name==="mouse_scroll")return bridge.agent.input({kind:"scroll",x:args.x,y:args.y,direction:args.direction,amount:args.amount,realPointer:args.real_pointer===true});

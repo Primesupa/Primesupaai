@@ -26,6 +26,21 @@ function compareGrids(before, after, options) {
   return { ok: true, cells, changed, percent };
 }
 
+// Where did the change happen? Returns the box around the changed cells on the 0 to 1000 screen grid, or null.
+function changedBox(before, after, options) {
+  const o = options || {};
+  if (!before || !after || !before.luma || !after.luma || before.width !== after.width || before.height !== after.height) return null;
+  const { width, height } = before, threshold = o.threshold || 14;
+  const skip = (o.exclude || []).map(box => cellRange(box, { width, height }));
+  let minX = width, minY = height, maxX = -1, maxY = -1, count = 0;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (skip.some(r => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1)) continue;
+    if (Math.abs(before.luma[y * width + x] - after.luma[y * width + x]) > threshold) { count++; if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  }
+  if (!count) return null;
+  return { x: Math.round(minX / width * 1000), y: Math.round(minY / height * 1000), width: Math.round((maxX - minX + 1) / width * 1000), height: Math.round((maxY - minY + 1) / height * 1000), cells: count };
+}
+
 // Level is always screen-changed here: a pixel change proves something moved, never that the intended result happened.
 // status: executed (input sent, nothing to compare), verified (the screen changed as expected),
 // uncertain (could not tell, or a click that changed nothing), failed (a drawing that left no marks).
@@ -44,4 +59,4 @@ function verdict(kind, diff, minCells) {
     : { status: "uncertain", ...base, note: "The screen did not change after the click. It may have missed, or the target was already in that state. Call look_now before you report anything." };
 }
 
-module.exports = { compareGrids, verdict };
+module.exports = { compareGrids, changedBox, verdict };

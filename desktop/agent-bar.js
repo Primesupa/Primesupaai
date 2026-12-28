@@ -10,6 +10,7 @@ let speakTimer = null;
 let pendingConfirmation = null;
 let actionLog = [];
 let statusNote = "";
+let phaseNote = "";
 let lastTask = "";
 let badgeShown = null;
 
@@ -43,7 +44,7 @@ function render() {
   $("badge").hidden = !showBadge;
   $("badge-text").textContent = badgeText();
   $("control-confirm").hidden = !pendingConfirmation;
-  const line = statusNote || (active && lastTask ? "Working · " + lastTask : "");
+  const line = statusNote || (active && phaseNote ? phaseNote : active && lastTask ? "Working · " + lastTask : "");
   $("state").textContent = line;
   $("state").hidden = !line;
   $("live-output").hidden = !$("live-output").textContent;
@@ -90,6 +91,10 @@ window.agentBar.onControlConfirmation(payload => {
   $("control-confirm-note").textContent = "Allow Supacactus to " + String(payload.action || "interact with") + " “" + String(payload.target || "selected control").slice(0, 100) + "”? This approval applies to this action only.";
   render();
   $("control-allow").focus();
+});
+window.agentBar.onPhase(payload => {
+  phaseNote = payload && typeof payload.label === "string" ? payload.label.slice(0, 90) : "";
+  render();
 });
 window.agentBar.onControlResult(payload => {
   if (!payload || typeof payload !== "object") return;

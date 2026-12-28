@@ -828,6 +828,11 @@ public final class GeminiClient {
                    control now reads as selected, on or active) means the intended result happened. Say "done" only
                    for result-confirmed, or after a look_now that clearly shows the result. For anything else say
                    what you know: "I clicked it, but I cannot confirm it worked yet", then look.
+                68. TASKS DO NOT END WHEN YOU STOP TALKING. At the start of a task call task_status working with
+                   the objective. When your next step depends on something outside your control (an opponent's
+                   move, a page loading, a download), call wait_for_change, not "I am waiting". When it returns,
+                   look_now and carry on. Call task_status done only when you have seen the finished result. If a
+                   result says you repeated the same action, change your method instead of repeating it.
                 67. NEW INSTRUCTIONS WIN. If a tool result says cancelled, the person stopped you or gave a newer
                    instruction and that action did NOT run. Do not retry it. Do the newest instruction. When a
                    tool result says unconfirmed, the control did not reach the state you wanted: fix it before any
@@ -1202,6 +1207,31 @@ public final class GeminiClient {
             lookNow.put("type", "function").put("name", "look_now")
                 .put("description", "Take a fresh look at the screen right now. Two new frames are sent to you. Call it before you say an action worked, before you answer a question about what is on screen, and when the person asks are you sure.");
             lookNow.putObject("parameters").put("type", "OBJECT").putObject("properties");
+
+            var taskStatus = tools.addObject();
+            taskStatus.put("type", "function").put("name", "task_status")
+                .put("description", "Tell the app what you are doing so it can keep track. Call it with state working and the objective at the start of a task, waiting when you need something outside your control to happen, done when the whole task is really finished and you have seen the result, and blocked when you cannot go on. The app watches the screen and tells you if it changes while you are quiet and the task is not done.");
+            var statusParams = taskStatus.putObject("parameters"); statusParams.put("type", "OBJECT");
+            var statusProps = statusParams.putObject("properties");
+            var statusState = statusProps.putObject("state"); statusState.put("type", "STRING");
+            var statusEnum = statusState.putArray("enum"); statusEnum.add("working"); statusEnum.add("waiting"); statusEnum.add("done"); statusEnum.add("blocked");
+            statusProps.putObject("objective").put("type", "STRING").put("maxLength", 300);
+            statusProps.putObject("note").put("type", "STRING").put("maxLength", 200);
+            statusParams.putArray("required").add("state");
+
+            var waitChange = tools.addObject();
+            waitChange.put("type", "function").put("name", "wait_for_change")
+                .put("description", "Wait while the app watches the screen and the window list, and return as soon as something meaningful changes and settles (an opponent moves, a page finishes loading, a dialog appears, a download finishes). Use it instead of ending your turn when the next step depends on something outside your control. Small animations and blinking cursors are ignored. Returns changed, or timeout if nothing changed. After it returns, call look_now and continue.");
+            var waitParams = waitChange.putObject("parameters"); waitParams.put("type", "OBJECT");
+            var waitProps = waitParams.putObject("properties");
+            waitProps.putObject("seconds").put("type", "NUMBER");
+            waitProps.putObject("reason").put("type", "STRING").put("maxLength", 80);
+            var waitSens = waitProps.putObject("sensitivity").put("type", "STRING"); var sensEnum = waitSens.putArray("enum"); sensEnum.add("normal"); sensEnum.add("high");
+            waitProps.putObject("x").put("type", "NUMBER");
+            waitProps.putObject("y").put("type", "NUMBER");
+            waitProps.putObject("width").put("type", "NUMBER");
+            waitProps.putObject("height").put("type", "NUMBER");
+            waitParams.putArray("required").add("reason");
 
         }
         if ("control".equals(mode)) {

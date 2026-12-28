@@ -88,6 +88,16 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
     },
     // The agent window says when the model asked for the tool now running, so a stop or new instruction can discard older requests.
     stamp(value) { issuedAt = Number.isFinite(Number(value)) ? Number(value) : 0; },
+    task(payload) {
+      const p = payload && typeof payload === "object" ? payload : {};
+      return ipcRenderer.invoke("agent:task", { state: String(p.state || "").slice(0, 12), objective: String(p.objective || "").slice(0, 300), note: String(p.note || "").slice(0, 200) });
+    },
+    waitChange(payload) {
+      const p = payload && typeof payload === "object" ? payload : {};
+      const n = value => (Number.isFinite(Number(value)) ? Number(value) : undefined);
+      const r = p.region && typeof p.region === "object" ? { x: n(p.region.x), y: n(p.region.y), width: n(p.region.width), height: n(p.region.height) } : undefined;
+      return ipcRenderer.invoke("agent:wait-change", { seconds: n(p.seconds), reason: String(p.reason || "").slice(0, 80), sensitivity: p.sensitivity === "high" ? "high" : "normal", region: r });
+    },
     telemetry: {
       report(event) {
         const e = event && typeof event === "object" ? event : {};

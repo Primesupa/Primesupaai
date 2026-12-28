@@ -20,6 +20,14 @@ const { artStrokes } = require("./svg-path");
 const { compareGrids, verdict } = require("./frame-diff");
 const { createTelemetry } = require("./agent-telemetry");
 const { confirmControl } = require("./confirm-state");
+const { createTaskState } = require("./task-state");
+const { waitForChange } = require("./watch");
+const { changedBox } = require("./frame-diff");
+const taskState = createTaskState();
+// The Supacactus bar and orb sit at the top centre and move on their own, so they are never counted as a screen change.
+const BAR_AREA = { x: 300, y: 0, width: 400, height: 300 };
+let lastResultGrid = null, prevTickGrid = null, watchTimer = null, watchBusy = false, waitingNow = false, consecutiveWaitTimeouts = 0;
+const PHASE_LABELS = { working: "Working on the task", waiting: "Waiting for an outside event", blocked: "Blocked", done: "Task completed" };
 const telemetry = createTelemetry();
 const { createAgentSettings } = require("./agent-settings-store");
 const { createAgentMemory } = require("./agent-memory");
@@ -52,6 +60,7 @@ let perceptionService = null;
 let inputService = null;
 // Anything the model asked for before this moment is obsolete once the person stops it or gives a new instruction.
 let lastCancelAt = 0;
+function publishPhase(phase, label) { try { barSend("agent:phase", { phase: String(phase || "").slice(0, 20), label: String(label || "").slice(0, 90) }); } catch { /* the bar may be closed */ } }
 function cancelAgentWork() {
   lastCancelAt = Date.now();
   if (inputService) void inputService.cancel();
@@ -111,11 +120,40 @@ function ensureAgentHost() {
   win.loadURL(APP_ORIGIN + "/agent-host.html").catch(() => {});
   return win;
 }
+// The safety net. If the model goes quiet while the task is still open and the screen has settled on something new,
+// the app tells it. Limited, so it can never loop forever.
+function startWatchdog() { if (!watchTimer) watchTimer = setInterval(() => { void watchTick(); }, 2000); }
+async function watchTick() {
+  if (watchBusy || waitingNow || !agentActive || !agentLiveConnected || agentMode !== "control" || !screenService) return;
+  const snap = taskState.snapshot();
+  if (snap.state !== "working" && snap.state !== "waiting") return;
+  watchBusy = true;
+  try {
+    const grid = await screenService.sampleGrid();
+    if (!grid || !grid.ok) return;
+    if (!lastResultGrid) { lastResultGrid = grid; return; }
+    // Only a change that has stopped moving counts, so a video or animation does not keep waking the model.
+    const stillMoving = prevTickGrid && compareGrids(prevTickGrid, grid, { exclude: [BAR_AREA] }).changed >= 8;
+    prevTickGrid = grid;
+    if (stillMoving) return;
+    const diff = compareGrids(lastResultGrid, grid, { exclude: [BAR_AREA] });
+    const decision = taskState.watchdog({ changedCells: diff.ok ? diff.changed : 0 });
+    if (!decision.nudge) return;
+    taskState.nudged();
+    telemetry.waited("model-quiet-" + decision.reason, 0);
+    publishPhase("detected", decision.reason === "screen-changed" ? "Screen changed, asking to continue" : "No progress, asking to continue");
+    lastResultGrid = grid;
+    hostSend("desktop-agent:live-text", { text: decision.text });
+  } catch { /* try again on the next tick */ } finally { watchBusy = false; }
+}
 function resetAgentSession(message) {
   if (agentStartTimer) { clearTimeout(agentStartTimer); agentStartTimer = null; }
   cancelPendingControlConfirmations();
   agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; lastInspection = null; lastAgentWindow = null; taskWindow = null; agentDisplayCache = null;
   lastCancelAt = Date.now();
+  taskState.clear(); lastResultGrid = null; prevTickGrid = null; waitingNow = false; consecutiveWaitTimeouts = 0;
+  if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
+  publishPhase("", "");
   if (inputService) void inputService.cancel();
   if (screenService) screenService.stop();
   if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
@@ -563,11 +601,63 @@ function configureScreenShare() {
   ipcMain.on("agent:telemetry:report", (event, payload) => {
     if (!isAppSender(event) || !payload || typeof payload !== "object") return;
     const n = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
+    if (payload.type === "gap") taskState.touch();
     if (payload.type === "frame") telemetry.frame({ seq: n(payload.seq), capturedAt: n(payload.capturedAt), captureMs: n(payload.captureMs), delivered: payload.delivered !== false });
     else if (payload.type === "gap") telemetry.gap(n(payload.ms));
     else if (payload.type === "stale") telemetry.stale();
   });
   ipcMain.handle("agent:telemetry:snapshot", event => (isAppSender(event) || isAgentBarSender(event) ? { ok: true, ...telemetry.snapshot() } : { ok: false }));
+  // The model declares what it is doing, so the app (not the model's memory) knows whether a quiet model has finished or is stuck.
+  ipcMain.handle("agent:task", (event, payload) => {
+    if (!isAppSender(event) || !agentActive) return { ok: false, error: "denied" };
+    const p = payload && typeof payload === "object" ? payload : {};
+    const snap = taskState.set({ state: String(p.state || ""), objective: String(p.objective || ""), note: String(p.note || "") });
+    publishPhase(snap.state, (PHASE_LABELS[snap.state] || "Working") + (snap.note ? ": " + snap.note : ""));
+    return { ok: true, state: snap.state, objective: snap.objective, note: snap.state === "done" ? "Marked done. Now tell the person briefly what was achieved, based on what you saw." : snap.state === "blocked" ? "Marked blocked. Tell the person what is blocking you." : "Recorded. The app will tell you if the screen changes while you are quiet." };
+  });
+  // Active waiting: watches the screen and the window list until something real changes and settles, instead of ending the turn.
+  ipcMain.handle("agent:wait-change", async (event, payload) => {
+    if (!isAppSender(event) || !agentActive || agentMode !== "control" || !agentLiveConnected || !screenService) return { ok: false, error: "control-session-required" };
+    if (waitingNow) return { ok: false, error: "already-waiting" };
+    const p = payload && typeof payload === "object" ? payload : {};
+    const num = value => (Number.isFinite(Number(value)) ? Number(value) : null);
+    const seconds = Math.max(2, Math.min(90, num(p.seconds) || 30));
+    const reason = String(p.reason || "the screen to change").replace(/[\r\n\t]+/g, " ").slice(0, 80);
+    const region = p.region && [num(p.region.x), num(p.region.y), num(p.region.width), num(p.region.height)].every(v => v !== null) ? { x: num(p.region.x), y: num(p.region.y), width: num(p.region.width), height: num(p.region.height) } : null;
+    const begun = Date.now(), before = taskState.snapshot();
+    waitingNow = true;
+    taskState.set({ state: "waiting", note: reason });
+    publishPhase("waiting", "Waiting for " + reason);
+    let result;
+    try {
+      result = await waitForChange({
+        sample: async () => { const grid = await screenService.sampleGrid(); return grid && grid.ok ? grid : null; },
+        compare: (a, b) => compareGrids(a, b, { region, exclude: [BAR_AREA] }),
+        box: (a, b) => changedBox(a, b, { exclude: [BAR_AREA] }),
+        windows: async () => { try { return await agentWindowTitles(); } catch { return []; } },
+        timeoutMs: seconds * 1000, minCells: p.sensitivity === "high" ? 8 : 20, settleMs: 600,
+        isCancelled: () => begun < lastCancelAt || !agentActive
+      });
+    } finally { waitingNow = false; }
+    const waited = Date.now() - begun;
+    telemetry.waited("external-event", waited);
+    if (result.status === "cancelled") return { ok: false, error: "cancelled", note: "The person stopped or changed the task. Follow their newest instruction." };
+    taskState.set({ state: before.state === "waiting" || before.state === "idle" ? "working" : before.state, note: "" });
+    if (result.grid) { lastResultGrid = result.grid; prevTickGrid = null; }
+    delete result.grid;
+    let note;
+    if (result.status === "changed") {
+      consecutiveWaitTimeouts = 0;
+      publishPhase("detected", "Change detected, checking");
+      note = "Something changed and has settled" + (result.windowsOpened.length ? " (new window: " + result.windowsOpened.join(", ") + ")" : "") + (result.windowsClosed.length ? " (closed: " + result.windowsClosed.join(", ") + ")" : "") + ". Call look_now, work out what it is, and continue the task. A change does not tell you it is the change you wanted.";
+    } else if (result.status === "unavailable") note = "The screen could not be sampled. Call look_now.";
+    else {
+      consecutiveWaitTimeouts++;
+      publishPhase("working", "Nothing changed, reassessing");
+      note = result.moving ? "The screen kept changing and never settled (animation or video?). Call look_now and decide." : "Nothing changed in " + Math.round(waited / 1000) + " seconds." + (consecutiveWaitTimeouts >= 4 ? " This is the " + consecutiveWaitTimeouts + "th wait in a row with no change: stop waiting, look at the screen, and tell the person what you are waiting for." : " If you still expect something, call look_now, then wait again.");
+    }
+    return { ok: true, ...result, waitedSeconds: Math.round(waited / 100) / 10, note };
+  });
   ipcMain.handle("agent:learned:load", event => (isAppSender(event) ? { ok: true, notes: readLearned() } : { ok: false }));
   ipcMain.handle("agent:learned:save", (event, key, text) => {
     if (!isAppSender(event) || typeof key !== "string" || typeof text !== "string" || !key || key.length > 60) return { ok: false };
@@ -759,9 +849,18 @@ function configureScreenShare() {
       let afterGrid = null;
       try { afterGrid = await screenService.sampleGrid(); } catch { afterGrid = null; }
       // The Supacactus bar and orb live at the top centre of the screen and move on their own, so they are ignored.
-      const diff = afterGrid && afterGrid.ok ? compareGrids(beforeGrid, afterGrid, { region: verifyRegion, exclude: [{ x: 300, y: 0, width: 400, height: 300 }] }) : null;
+      const diff = afterGrid && afterGrid.ok ? compareGrids(beforeGrid, afterGrid, { region: verifyRegion, exclude: [BAR_AREA] }) : null;
       verification = verdict(kind, diff);
+      if (afterGrid && afterGrid.ok) { lastResultGrid = afterGrid; prevTickGrid = null; }
     }
+    if (taskState.snapshot().state === "idle") taskState.start("the person's current request");
+    consecutiveWaitTimeouts = 0;
+    if (verification && ["click", "drag", "shape", "art"].includes(kind)) {
+      const guard = taskState.record(kind, input, verification.status);
+      if (guard.advice) { verification.note += " " + guard.advice; verification.repeated = guard.repeat; telemetry.retry(); }
+    } else taskState.touch();
+    taskState.resultSent();
+    publishPhase("verifying", verification ? "Verified: " + verification.status : "Action sent");
     telemetry.action({ name: kind, ms: verifyStartedAt - startedAt, verifyMs: verification ? Date.now() - verifyStartedAt : 0, status: verification ? verification.status : "executed", ok: result.ok, reason: result.ok ? (verification && verification.status === "failed" ? verification.note.slice(0, 60) : "") : String(result.error || "input failed") });
     const guardNote = refocused ? " The person had switched away, so " + refocused + " was brought back to the front before this action." : "";
     if (closeInfo) {
@@ -770,7 +869,7 @@ function configureScreenShare() {
         : closeInfo.closed ? "The window closed cleanly. No dialog appeared." : "The window is still open, so something is blocking it. Look at the screen: there may be a dialog or the app is busy.";
       return { ok: true, closed: closeInfo.closed, dialog: closeInfo.dialog || null, activeWindow, windows: closeInfo.windows, note };
     }
-    if (verification) return result.ok ? { ok: true, executed: true, verification: { status: verification.status, changedPercent: verification.changedPercent, method: verification.method }, activeWindow, ...(refocused ? { refocused } : {}), note: verification.note + guardNote } : { ...result, activeWindow };
+    if (verification) return result.ok ? { ok: true, executed: true, verification: { status: verification.status, changedPercent: verification.changedPercent, method: verification.method, ...(verification.repeated ? { repeated: verification.repeated } : {}) }, activeWindow, ...(refocused ? { refocused } : {}), note: verification.note + guardNote } : { ...result, activeWindow };
     return result.ok ? { ok: true, executed: true, verification: { status: "executed" }, activeWindow, ...(refocused ? { refocused } : {}), note: "Sent. Check the next frame to confirm the screen really changed, then carry straight on with the next step without asking. activeWindow is the front window now." + guardNote } : { ...result, activeWindow };
   });
   ipcMain.handle("agent:windows:list", async event => {
@@ -1137,6 +1236,7 @@ function configureAgentBar() {
       // Typing while it works: steer the running session instead of starting a new one.
       if (voice) { hostSend("desktop-agent:mic-toggle"); return; }
       cancelAgentWork();
+      taskState.start(task); consecutiveWaitTimeouts = 0; publishPhase("working", "New instruction received");
       await adoptFrontWindow();
       hostSend("desktop-agent:live-text", { text: task });
       return;
@@ -1146,6 +1246,9 @@ function configureAgentBar() {
     if (!voice && !agentActive && permissions.controlMode.ready && process.platform === "win32" && await runFastCommand(task)) return;
     agentActive = true;
     telemetry.reset();
+    taskState.start(task); lastResultGrid = null; prevTickGrid = null; consecutiveWaitTimeouts = 0;
+    publishPhase("working", "Starting");
+    startWatchdog();
     agentMode = permissions.controlMode.ready ? "control" : "guide";
     const prefs = agentSettings.get();
     if (agentMode === "control" && inputService && typeof inputService.warm === "function") inputService.warm();

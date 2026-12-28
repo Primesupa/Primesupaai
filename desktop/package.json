@@ -1,6 +1,6 @@
 {
   "name": "primesupa-desktop",
-  "version": "1.8.53",
+  "version": "1.8.54",
   "private": true,
   "description": "Primesupa desktop app",
   "author": "Primesupa",
@@ -69,7 +69,9 @@
       "svg-path.js",
       "frame-diff.js",
       "agent-telemetry.js",
-      "confirm-state.js"
+      "confirm-state.js",
+      "task-state.js",
+      "watch.js"
     ],
     "publish": [
       {

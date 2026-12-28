@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.25
+
+- Supacactus can now wait properly. A new wait_for_change tool watches the screen and the window list and returns when something meaningful changes and settles (an opponent moves, a page loads, a dialog opens). Animations and blinking cursors are ignored.
+- The app keeps the task itself: objective, state (working, waiting, blocked, done) and the history of attempts. If the model goes quiet while the task is open and the screen has changed, the app tells it. This is limited so it cannot loop.
+- Repeating the same failing action now triggers a change of method (click then click versus drag), and after five tries a request to tell you what is blocking.
+- The bar shows the real phase: waiting for an outside event, change detected, verifying, task completed.
+
 ## 1.12.24
 
 - Sidebar now has Search chats and Settings rows, plus a Supacactus row in the desktop app. They use the existing search, settings and Supacactus controls.

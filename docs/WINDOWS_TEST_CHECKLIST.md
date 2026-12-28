@@ -27,5 +27,11 @@ To see the numbers behind any result, type `diagnostics` in the Supacactus bar.
 | 17 | Chess legal-move validation | **No** | Ask it to play a move on chess.com. | No rules engine yet. It reads the board by eye. | not built |
 | 18 | Adaptive capture rate | **No** | n/a | Capture is a fixed ~400 ms loop. | not built |
 | 19 | Structured world state | **No** | n/a | Not built. | not built |
+| 20 | Waiting is active, not terminal | Yes | Start a game against a computer opponent on a chess site and ask it to play. After its move, do not say anything. | It calls wait_for_change; when the opponent moves it looks again and plays on without being told. The bar shows "Waiting for an outside event" then "Change detected, checking". | not yet |
+| 21 | Safety net for a quiet model | Yes | Same game; if the model stops without calling wait, watch the bar. | Within about 6 to 20 seconds of a settled screen change the app wakes it ("Screen changed, asking to continue"). Never more than 3 times in a row; none after the task is marked done. | not yet |
+| 22 | Repeated failing action | Yes | Ask it to move a piece where clicking does nothing (or toggle between click and drag). | After 3 identical tries with no confirmed result the result tells it to switch method (click then click versus drag). After 5 it must tell you what blocks it. | not yet |
+| 23 | New or closed window detected while waiting | Yes | Ask it to wait for a Save dialog or a download window. | The wait returns changed and names the new window. | not yet |
+| 24 | Animation is ignored | Yes | Ask it to wait while a video plays in a corner. | It does not wake on every frame; a screen that keeps moving returns "never settled" instead of a false change. | not yet |
+| 25 | Task state follows reality | Yes | Give a two-step task and interrupt it with a new typed instruction. | Old objective is replaced; the bar phase changes to "New instruction received". | not yet |
 
 Report any row that does not match, with the `diagnostics` text.
