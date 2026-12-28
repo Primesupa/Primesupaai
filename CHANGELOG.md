@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.24
+
+- Sidebar now has Search chats and Settings rows, plus a Supacactus row in the desktop app. They use the existing search, settings and Supacactus controls.
+- Code blocks in chat are syntax-highlighted in dark and light themes. Copy code still copies the exact original text.
+
 ## 1.12.23
 
 - Supacactus now tells apart three things: the screen changed, Windows accepted the action, and the control really reads as the intended state. Tool and brush selection is read back from the control, and only a confirmed state counts as done.

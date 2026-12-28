@@ -883,6 +883,7 @@ function appendTextWithCode(container, text) {
       const pre = document.createElement("pre");
       const code = document.createElement("code");
       code.textContent = parts[i + 2].trim();
+      try { if (window.PrimesupaHighlight) code.replaceChildren(window.PrimesupaHighlight.highlight(code.textContent, parts[i + 1])); } catch (_) { /* plain text is fine */ }
       copy.addEventListener("click", async () => {
         try {
           await navigator.clipboard.writeText(code.textContent);

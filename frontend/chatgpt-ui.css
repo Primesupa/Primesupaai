@@ -150,3 +150,8 @@ body{font-family:var(--font-ui);font-size:15px;line-height:1.6;letter-spacing:0}
 .starter-card{display:inline-flex!important;align-items:center!important;justify-content:center;height:40px}
 .starter-card *{margin:0!important;padding-top:0!important}
 .starter-icon{display:none}
+
+/* Syntax colours for code blocks, dark first. */
+.code-block code .tok-kw{color:#c792ea}.code-block code .tok-str{color:#a5d6a7}.code-block code .tok-com{color:#7f8a9a;font-style:italic}.code-block code .tok-num{color:#f6b26b}.code-block code .tok-fn{color:#82aaff}
+:root[data-theme="light"] .code-block code .tok-kw{color:#7a3bb5}:root[data-theme="light"] .code-block code .tok-str{color:#1f7a3a}:root[data-theme="light"] .code-block code .tok-com{color:#6b7482}:root[data-theme="light"] .code-block code .tok-num{color:#b45309}:root[data-theme="light"] .code-block code .tok-fn{color:#1d4ed8}
+#sideSupacactus[hidden]{display:none}
