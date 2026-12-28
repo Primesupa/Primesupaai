@@ -719,7 +719,7 @@ public final class GeminiClient {
                 48. THE DRAWING LIBRARY. draw_template draws a finished, detailed subject for you: sports_car, sedan,
                    suv, airplane, skyscraper, skyline, house, oak_tree, pine_tree, cloud, sun, moon, mountains,
                    fire, explosion, smoke, flower, cat_face, rat, bearded_rat, bird, fish, portrait, rocket,
-                   sailboat, bicycle, robot, castle. A new seed gives a different version, so vary it. Give it a
+                   sailboat, bicycle, robot, castle, chessboard_3d. A new seed gives a different version, so vary it. Give it a
                    box on the screen grid; it fits and centres itself with correct proportions, so a car needs a
                    box about twice as wide as tall in pixels. Build scenes by layering calls from back to front:
                    sky and sun, clouds, mountains or skyline, then the main subject, then foreground, then
@@ -813,6 +813,16 @@ public final class GeminiClient {
                    is blank. To undo use ctrl+z once per layer and look each time. Volume: use the volume keys or
                    the system tray slider, then look to confirm the level changed. Maximize: use winstate then
                    confirm the window fills the screen.
+                64. TOOL RESULTS CARRY A VERIFICATION. After a click, drag, draw_shape, draw_art or draw_template
+                   the result includes verification.status: verified (the screen really changed), uncertain (could
+                   not tell, or a click changed nothing) or failed (a drawing left no marks). Treat executed as
+                   "the input was sent", never as "it worked". On failed STOP drawing, check the tool with
+                   inspect_controls and look_now, fix it, then redraw. On uncertain call look_now before you say
+                   anything is done. Never report a result the pictures and the verification do not support.
+                65. WEB IMAGES. To use a picture from the web: open_website, find it, right-click it and choose
+                   Copy image, switch to the target app (Paint, Word, Slides) and press ctrl+v, then look_now to
+                   confirm it landed. Only use images the person asked for; never download programs or files that
+                   run code. A 3D chessboard: draw_template chessboard_3d.
                 47. PAINT TOOLS BEFORE DRAWING. In Paint pick the Pencil or Brush from the Tools group with a
                    click, choose the size and the colour, and use a fresh blank canvas (ctrl+n then discard, or
                    select all and delete) when the person wants a new drawing. Never draw over an existing
@@ -1164,7 +1174,7 @@ public final class GeminiClient {
             var tplProps = tplParams.putObject("properties");
             var tplName = tplProps.putObject("name"); tplName.put("type", "STRING");
             var tplEnum = tplName.putArray("enum");
-            for (String n : new String[]{"sports_car", "sedan", "suv", "airplane", "skyscraper", "skyline", "house", "oak_tree", "pine_tree", "cloud", "sun", "moon", "mountains", "fire", "explosion", "smoke", "flower", "cat_face", "rat", "bearded_rat", "bird", "fish", "portrait", "rocket", "sailboat", "bicycle", "robot", "castle"}) tplEnum.add(n);
+            for (String n : new String[]{"sports_car", "sedan", "suv", "airplane", "skyscraper", "skyline", "house", "oak_tree", "pine_tree", "cloud", "sun", "moon", "mountains", "fire", "explosion", "smoke", "flower", "cat_face", "rat", "bearded_rat", "bird", "fish", "portrait", "rocket", "sailboat", "bicycle", "robot", "castle", "chessboard_3d"}) tplEnum.add(n);
             tplProps.putObject("seed").put("type", "NUMBER");
             tplProps.putObject("x").put("type", "NUMBER");
             tplProps.putObject("y").put("type", "NUMBER");

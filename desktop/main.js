@@ -17,6 +17,7 @@ const { createAgentOverlay } = require("./agent-overlay");
 const { createWindowsUiaService } = require("./windows-uia");
 const { createInputService, shapePoints, densify } = require("./windows-input");
 const { artStrokes } = require("./svg-path");
+const { compareGrids, verdict } = require("./frame-diff");
 const { createAgentSettings } = require("./agent-settings-store");
 const { createAgentMemory } = require("./agent-memory");
 const { createAppLauncher } = require("./app-launcher");
@@ -267,6 +268,12 @@ async function guardTaskWindow() {
   return taskWindow.name;
 }
 // After a close request, wait for the result: closed cleanly, a new window (such as "Save changes?") appeared, or nothing changed.
+function boundsOfPoints(points) {
+  const xs = points.map(point => Number(point.x)).filter(Number.isFinite), ys = points.map(point => Number(point.y)).filter(Number.isFinite);
+  if (!xs.length || !ys.length) return null;
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x: x - 10, y: y - 10, width: Math.max(...xs) - x + 20, height: Math.max(...ys) - y + 20 };
+}
 async function settleAfterClose(handle, before) {
   const until = Date.now() + 1400;
   let stillOpen = true, fresh = null, windows = [];
@@ -672,6 +679,12 @@ function configureScreenShare() {
       try { displayId = screen.getDisplayNearestPoint(glide).id; } catch { displayId = null; }
       agentOverlay.cursor({ x: glide.x, y: glide.y, displayId, click: false, label: "" });
     }
+    // Closed loop: look at the screen before the action, so the result can say whether the action really changed it.
+    const verifyKinds = ["click", "drag", "shape", "art"];
+    const verifyRegion = kind === "art" ? input.box : kind === "shape" ? { x: Number(input.x), y: Number(input.y), width: Number(input.width), height: Number(input.height) }
+      : kind === "drag" && Array.isArray(input.points) && input.points.length ? boundsOfPoints(input.points) : null;
+    let beforeGrid = null;
+    if (verifyKinds.includes(kind) && screenService) { try { beforeGrid = await screenService.sampleGrid(); } catch { beforeGrid = null; } }
     let result;
     try { result = await inputService.run(ops); } catch { result = { ok: false, error: "input-exception" }; }
     if (artChunks) {
@@ -699,6 +712,15 @@ function configureScreenShare() {
     if (kind === "close") taskWindow = null;
     let closeInfo = null;
     if (kind === "close" && result.ok) closeInfo = await settleAfterClose(ops[0].handle, beforeCloseIds);
+    let verification = null;
+    if (result.ok && beforeGrid && beforeGrid.ok && screenService) {
+      await new Promise(resolve => setTimeout(resolve, kind === "click" ? 200 : 150));
+      let afterGrid = null;
+      try { afterGrid = await screenService.sampleGrid(); } catch { afterGrid = null; }
+      // The Supacactus bar and orb live at the top centre of the screen and move on their own, so they are ignored.
+      const diff = afterGrid && afterGrid.ok ? compareGrids(beforeGrid, afterGrid, { region: verifyRegion, exclude: [{ x: 300, y: 0, width: 400, height: 300 }] }) : null;
+      verification = verdict(kind, diff);
+    }
     const guardNote = refocused ? " The person had switched away, so " + refocused + " was brought back to the front before this action." : "";
     if (closeInfo) {
       const note = closeInfo.dialog
@@ -706,7 +728,8 @@ function configureScreenShare() {
         : closeInfo.closed ? "The window closed cleanly. No dialog appeared." : "The window is still open, so something is blocking it. Look at the screen: there may be a dialog or the app is busy.";
       return { ok: true, closed: closeInfo.closed, dialog: closeInfo.dialog || null, activeWindow, windows: closeInfo.windows, note };
     }
-    return result.ok ? { ok: true, activeWindow, ...(refocused ? { refocused } : {}), note: "Sent. Check the next frame to confirm the screen really changed, then carry straight on with the next step without asking. activeWindow is the front window now." + guardNote } : { ...result, activeWindow };
+    if (verification) return result.ok ? { ok: true, executed: true, verification: { status: verification.status, changedPercent: verification.changedPercent, method: verification.method }, activeWindow, ...(refocused ? { refocused } : {}), note: verification.note + guardNote } : { ...result, activeWindow };
+    return result.ok ? { ok: true, executed: true, verification: { status: "executed" }, activeWindow, ...(refocused ? { refocused } : {}), note: "Sent. Check the next frame to confirm the screen really changed, then carry straight on with the next step without asking. activeWindow is the front window now." + guardNote } : { ...result, activeWindow };
   });
   ipcMain.handle("agent:windows:list", async event => {
     if (!isAppSender(event) || !agentActive) return { ok: false, error: "denied" };

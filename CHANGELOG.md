@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.21
+
+- Supacactus now checks the real screen after every click, drag, shape and drawing. The result says verified, uncertain or failed, and a drawing that left no marks is reported as failed so the agent stops and fixes the tool instead of claiming success.
+- New 3D chessboard drawing template, web-image copy and paste workflow, and chess tips.
+
 ## 1.12.20
 - New calmer look in the style of the ChatGPT desktop app: a lighter sidebar with plain rows, a roomier chat area, a single rounded message box with the attach button, microphone and send button inline, and suggestion chips instead of large cards.
 - The animated stars and the arrival comet are gone. The background is now the still dark planet from the Terms and Privacy pages (plain white in light mode).

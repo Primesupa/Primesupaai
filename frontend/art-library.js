@@ -281,12 +281,37 @@
     return { w: 900, h: 680, paths: out };
   }
 
+  // A chessboard seen in perspective: thick edge, 8x8 grid, hatched dark squares and a back row of pieces.
+  function chessboard3d(r) {
+    const W = 900, topY = 150, botY = 560, topL = 230, topR = 670, botL = 40, botR = 860, depth = 36, out = [];
+    const at = (u, v) => { const y = topY + (botY - topY) * v, l = topL + (botL - topL) * v, rr = topR + (botR - topR) * v; return [l + (rr - l) * u, y]; };
+    const pt = (u, v) => { const q = at(u, v); return q[0].toFixed(1) + " " + q[1].toFixed(1); };
+    out.push(`M${pt(0, 0)} L${pt(1, 0)} L${pt(1, 1)} L${pt(0, 1)} Z`);
+    for (let i = 1; i < 8; i++) { out.push(`M${pt(i / 8, 0)} L${pt(i / 8, 1)}`); out.push(`M${pt(0, i / 8)} L${pt(1, i / 8)}`); }
+    for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
+      if ((row + col) % 2 === 0) continue;
+      for (let k = 1; k < 4; k++) out.push(`M${pt((col + k / 4) / 8, row / 8)} L${pt((col + k / 4) / 8, (row + 1) / 8)}`);
+    }
+    const bl = at(0, 1), br = at(1, 1);
+    out.push(`M${bl[0]} ${bl[1]} L${bl[0]} ${bl[1] + depth} L${br[0]} ${br[1] + depth} L${br[0]} ${br[1]}`);
+    for (let i = 1; i < 4; i++) out.push(`M${bl[0]} ${bl[1] + i * depth / 4} L${br[0]} ${br[1] + i * depth / 4}`);
+    for (let col = 0; col < 8; col++) {
+      const b = at((col + 0.5) / 8, 1 / 16), h = 56 - Math.abs(3.5 - col) * 2, w = 13, kind = [0, 1, 2, 3, 4, 2, 1, 0][col];
+      out.push(`M${b[0] - w} ${b[1]} L${b[0] - w * 0.6} ${b[1] - h * 0.6} L${b[0] + w * 0.6} ${b[1] - h * 0.6} L${b[0] + w} ${b[1]} Z`);
+      out.push(`M${b[0] - w * 0.7} ${b[1] - h * 0.6} L${b[0]} ${b[1] - h} L${b[0] + w * 0.7} ${b[1] - h * 0.6}`);
+      if (kind === 0) out.push(rect(b[0] - w * 0.7, b[1] - h - 6, w * 1.4, 8));
+      else if (kind === 3 || kind === 4) out.push(`M${b[0] - 8} ${b[1] - h} L${b[0] - 5} ${b[1] - h - 14} L${b[0]} ${b[1] - h - 4} L${b[0] + 5} ${b[1] - h - 14} L${b[0] + 8} ${b[1] - h}`);
+      else out.push(circ(b[0], b[1] - h - 4, 6));
+    }
+    return { w: W, h: botY + depth + 20, paths: out };
+  }
+
   const TEMPLATES = {
     sports_car: r => vehicle(r, { rad: 62, wx1: 220, wx2: 780, wf: 360, wr: 460, re: 640, wb: 770, hood: 195, roof: 105, deck: 185, spokes: 5 + Math.floor(r() * 4), spoiler: r() > 0.4 }),
     sedan: r => vehicle(r, { rad: 56, wx1: 210, wx2: 790, wf: 330, wr: 400, re: 680, wb: 790, hood: 190, roof: 85, deck: 185, spokes: 5, spoiler: false }),
     suv: r => vehicle(r, { rad: 66, wx1: 210, wx2: 790, wf: 290, wr: 330, re: 800, wb: 900, hood: 170, roof: 40, deck: 70, spokes: 6 + Math.floor(r() * 3), spoiler: false }),
     airplane, skyscraper, skyline, house, oak_tree: treeOak, pine_tree: treePine, cloud, sun, moon, mountains, fire, explosion, smoke,
-    flower, cat_face: cat, rat: r => rat(r, false), bearded_rat: r => rat(r, true), bird, fish, portrait: face, rocket, sailboat, bicycle, robot, castle
+    flower, cat_face: cat, rat: r => rat(r, false), bearded_rat: r => rat(r, true), bird, fish, portrait: face, rocket, sailboat, bicycle, robot, castle, chessboard_3d: chessboard3d
   };
   const DESCRIPTIONS = {
     sports_car: "low sports car, side view, facing right, wheels, windows, lights, optional spoiler",
@@ -298,7 +323,7 @@
     fire: "flames", explosion: "fireball starburst explosion with sparks", smoke: "rising column of smoke puffs",
     flower: "flower with petals, stem and leaves", cat_face: "cat face with ears, eyes, nose, whiskers", rat: "side view rat with tail",
     bearded_rat: "side view rat with a long beard", bird: "bird perched, side view", fish: "fish with scales", portrait: "front view human head with hair, shoulders",
-    rocket: "rocket with window, fins and flame", sailboat: "sailboat on waves", bicycle: "bicycle side view", robot: "boxy robot", castle: "castle with towers and a gate"
+    rocket: "rocket with window, fins and flame", sailboat: "sailboat on waves", bicycle: "bicycle side view", robot: "boxy robot", castle: "castle with towers and a gate", chessboard_3d: "3D chessboard in perspective with pieces"
   };
 
   function getTemplate(name, seed) {

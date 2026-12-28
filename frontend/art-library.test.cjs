@@ -29,3 +29,10 @@ test("on a 16:9 screen a round wheel stays round", () => {
   const nRatio = (Math.max(...native.map(p => p.x)) - Math.min(...native.map(p => p.x))) / (Math.max(...native.map(p => p.y)) - Math.min(...native.map(p => p.y)));
   assert.ok(Math.abs(wRatio - nRatio) / nRatio < 0.03, "pixel ratio " + wRatio + " vs " + nRatio);
 });
+
+test("chessboard_3d has a perspective grid, hatching and a back row of pieces", () => {
+  const t = A.getTemplate("chessboard_3d", 1);
+  assert.ok(t.paths.length > 60);
+  assert.ok(t.w > t.h);
+  assert.ok(t.paths.every(d => typeof d === "string" && d.length < 4000 && !/NaN|undefined/.test(d)));
+});

@@ -16,6 +16,7 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
   let allowedAt = 0;
   let lastCaptureAt = 0;
   let session = null;
+  let frameSeq = 0;
 
   function detailOf(error) {
     // Only the engine's short reason (never any screen content), so a failure can be diagnosed.
@@ -80,7 +81,8 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
       const jpeg = source.thumbnail.toJPEG(quality);
       if (jpeg.length <= maxBytes || quality === qualities[qualities.length - 1]) {
         if (jpeg.length > maxBytes) return { ok: false, error: "too-large" };
-        return { ok: true, name, width: size.width, height: size.height, dataUrl: "data:image/jpeg;base64," + jpeg.toString("base64"), ...(live ? { live: true } : {}) };
+        frameSeq += 1;
+        return { ok: true, seq: frameSeq, capturedAt: now(), name, width: size.width, height: size.height, dataUrl: "data:image/jpeg;base64," + jpeg.toString("base64"), ...(live ? { live: true } : {}) };
       }
     }
     return { ok: false, error: "too-large" };
@@ -128,7 +130,25 @@ function createScreenService({ desktopCapturer, systemPreferences, platform, now
     return result;
   }
 
-  return { list, capture, start, stop, status, snapshot, snapshotLive };
+  // A small grayscale grid of the selected source, kept in memory only, used to check whether an action really changed the screen.
+  async function sampleGrid(width = 320, height = 180) {
+    if (!session) return { ok: false, error: "no-session" };
+    if (permissionProblem()) return { ok: false, error: "permission" };
+    const types = session.id.startsWith("screen:") ? ["screen"] : ["window"];
+    let sources;
+    try { sources = await desktopCapturer.getSources({ types, thumbnailSize: { width, height }, fetchWindowIcons: false }); } catch { return { ok: false, error: "unavailable" }; }
+    const source = sources.find(item => item.id === session.id);
+    if (!source || source.thumbnail.isEmpty()) return { ok: false, error: "gone" };
+    const size = source.thumbnail.getSize();
+    const bitmap = source.thumbnail.toBitmap();
+    if (!bitmap || bitmap.length < size.width * size.height * 4) return { ok: false, error: "unavailable" };
+    const luma = new Uint8Array(size.width * size.height);
+    for (let i = 0, j = 0; i < luma.length; i++, j += 4) luma[i] = (bitmap[j + 2] * 299 + bitmap[j + 1] * 587 + bitmap[j] * 114) / 1000;
+    frameSeq += 1;
+    return { ok: true, seq: frameSeq, capturedAt: now(), width: size.width, height: size.height, luma };
+  }
+
+  return { list, capture, start, stop, status, snapshot, snapshotLive, sampleGrid };
 }
 
 module.exports = { createScreenService, SOURCE_ID, MAX_IMAGE_BYTES, MAX_LIVE_FRAME_BYTES, LIST_TTL_MS, MIN_GAP_MS };
