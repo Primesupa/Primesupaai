@@ -18,6 +18,8 @@ const { createWindowsUiaService } = require("./windows-uia");
 const { createInputService, shapePoints, densify } = require("./windows-input");
 const { artStrokes } = require("./svg-path");
 const { compareGrids, verdict } = require("./frame-diff");
+const { createTelemetry } = require("./agent-telemetry");
+const telemetry = createTelemetry();
 const { createAgentSettings } = require("./agent-settings-store");
 const { createAgentMemory } = require("./agent-memory");
 const { createAppLauncher } = require("./app-launcher");
@@ -532,6 +534,15 @@ function configureScreenShare() {
       return out;
     } catch { return {}; }
   };
+  // Frame and model-wait numbers come from the agent window. Only numbers are accepted.
+  ipcMain.on("agent:telemetry:report", (event, payload) => {
+    if (!isAppSender(event) || !payload || typeof payload !== "object") return;
+    const n = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
+    if (payload.type === "frame") telemetry.frame({ seq: n(payload.seq), capturedAt: n(payload.capturedAt), captureMs: n(payload.captureMs), delivered: payload.delivered !== false });
+    else if (payload.type === "gap") telemetry.gap(n(payload.ms));
+    else if (payload.type === "stale") telemetry.stale();
+  });
+  ipcMain.handle("agent:telemetry:snapshot", event => (isAppSender(event) || isAgentBarSender(event) ? { ok: true, ...telemetry.snapshot() } : { ok: false }));
   ipcMain.handle("agent:learned:load", event => (isAppSender(event) ? { ok: true, notes: readLearned() } : { ok: false }));
   ipcMain.handle("agent:learned:save", (event, key, text) => {
     if (!isAppSender(event) || typeof key !== "string" || typeof text !== "string" || !key || key.length > 60) return { ok: false };
@@ -713,6 +724,7 @@ function configureScreenShare() {
     let closeInfo = null;
     if (kind === "close" && result.ok) closeInfo = await settleAfterClose(ops[0].handle, beforeCloseIds);
     let verification = null;
+    const verifyStartedAt = Date.now();
     if (result.ok && beforeGrid && beforeGrid.ok && screenService) {
       await new Promise(resolve => setTimeout(resolve, kind === "click" ? 200 : 150));
       let afterGrid = null;
@@ -721,6 +733,7 @@ function configureScreenShare() {
       const diff = afterGrid && afterGrid.ok ? compareGrids(beforeGrid, afterGrid, { region: verifyRegion, exclude: [{ x: 300, y: 0, width: 400, height: 300 }] }) : null;
       verification = verdict(kind, diff);
     }
+    telemetry.action({ name: kind, ms: verifyStartedAt - startedAt, verifyMs: verification ? Date.now() - verifyStartedAt : 0, status: verification ? verification.status : "executed", ok: result.ok, reason: result.ok ? (verification && verification.status === "failed" ? verification.note.slice(0, 60) : "") : String(result.error || "input failed") });
     const guardNote = refocused ? " The person had switched away, so " + refocused + " was brought back to the front before this action." : "";
     if (closeInfo) {
       const note = closeInfo.dialog
@@ -1083,6 +1096,8 @@ function configureAgentBar() {
     const voice = payload.voice === true;
     if (!task && voice) task = "The user will talk to you by voice. Stay quiet until they speak, then help them.";
     if (!task) return;
+    // Typing "diagnostics" shows how the agent is really performing. It is numbers only.
+    if (!voice && /^\/?(diagnostics|diag|agent stats)$/i.test(task)) { barSend("agent:state", { active: agentActive, message: telemetry.report().split("\n").join(" · ") }); return; }
     const permissions = agentPermissions.status().permissions;
     if (!permissions.screenRecording.ready) {
       showAgentOnboarding({ startAtPermissions: true });
@@ -1100,6 +1115,7 @@ function configureAgentBar() {
     // Typed commands that need no thinking run straight away, without waiting for the model.
     if (!voice && !agentActive && permissions.controlMode.ready && process.platform === "win32" && await runFastCommand(task)) return;
     agentActive = true;
+    telemetry.reset();
     agentMode = permissions.controlMode.ready ? "control" : "guide";
     const prefs = agentSettings.get();
     if (agentMode === "control" && inputService && typeof inputService.warm === "function") inputService.warm();

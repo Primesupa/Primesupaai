@@ -89,14 +89,18 @@
    };
    const executeControl=async action=>inspectAfterAction(await bridge.agent.control.execute(action),action.window);
    // A fresh frame right after an action, so the model looks at the real result instead of waiting for the next tick.
+   // Numbers only go to diagnostics: when each frame was taken, how long taking it lasted, and how stale the newest one is.
+   const report=event=>{try{if(bridge.agent.telemetry)bridge.agent.telemetry.report(event);}catch{}};
+   const took=async()=>{const t=Date.now();const f=await bridge.screen.snapshotLive();return{frame:f,ms:Date.now()-t};};
+   const delivered=(frame,ms)=>{session.lastFrameAt=Date.now();report({type:"frame",seq:frame.seq,capturedAt:frame.capturedAt,captureMs:ms});};
    const nudge=async()=>{
     if(!session.active||active!==session||session.grabbing)return;
     session.grabbing=true;
     try{
-     let frame=await bridge.screen.snapshotLive();
+     let t0=Date.now();let frame=await bridge.screen.snapshotLive();
      // The capture service spaces frames 200 ms apart; if the regular tick just took one, wait a moment and take this one right after it.
-     if(frame&&!frame.ok&&frame.error==="too-fast"){await wait(160);frame=await bridge.screen.snapshotLive();}
-     if(frame&&frame.ok){await drawFrame(win,canvas,frame.dataUrl);try{client.pushFrame();}catch{}}
+     if(frame&&!frame.ok&&frame.error==="too-fast"){await wait(160);t0=Date.now();frame=await bridge.screen.snapshotLive();}
+     if(frame&&frame.ok){await drawFrame(win,canvas,frame.dataUrl);try{client.pushFrame();}catch{}delivered(frame,Date.now()-t0);}
     }catch{}finally{session.grabbing=false;}
    };
    // Dialogs, menus and page loads appear a moment after an action, so look again shortly after without holding up the result.
@@ -120,7 +124,12 @@
     onError:message=>{bridge.agent.publishLiveMessage("Live vision: "+String(message).slice(0,300));void stop();},
     onToolCall:(name,args)=>{
      // One tool at a time, in the order the model asked for them, so two requests never fight over the mouse.
-     const run=toolQueue.then(()=>Promise.race([runTool(name,args||{}),new Promise(resolve=>setTimeout(()=>resolve({ok:false,error:"timed-out"}),30000))])).then(async result=>{if(SEES_RESULT.has(name)){await wait(110);await nudge();lateLooks();}return result;});
+     // Time since the last result went back is how long the model took to decide (it includes the person speaking).
+     if(session.lastResultAt)report({type:"gap",ms:Date.now()-session.lastResultAt});
+     const run=toolQueue.then(async()=>{
+      // If the newest picture the model has is old, take a fresh one before acting on it.
+      if(SEES_RESULT.has(name)&&session.lastFrameAt&&Date.now()-session.lastFrameAt>2500){report({type:"stale"});await nudge();}
+     }).then(()=>Promise.race([runTool(name,args||{}),new Promise(resolve=>setTimeout(()=>resolve({ok:false,error:"timed-out"}),30000))])).then(async result=>{if(SEES_RESULT.has(name)){await wait(110);await nudge();lateLooks();}session.lastResultAt=Date.now();return result;});
      toolQueue=run.catch(()=>{});
      return run.catch(error=>({ok:false,error:error instanceof Error?error.message.slice(0,120):"tool-failed"}));
     }
@@ -222,9 +231,9 @@
      if(session.grabbing)continue;
      session.grabbing=true;
      try{
-      const frame=await bridge.screen.snapshotLive();
+      const got=await took(),frame=got.frame;
       if(!frame||!frame.ok){if(frame&&frame.error==="too-fast")continue;throw new Error("Live screen capture stopped. Press STOP and start again.");}
-      await drawFrame(win,canvas,frame.dataUrl);try{client.pushFrame();}catch{}
+      await drawFrame(win,canvas,frame.dataUrl);try{client.pushFrame();}catch{}delivered(frame,got.ms);
      }finally{session.grabbing=false;}
     }
    })().catch(async error=>{if(session.active&&active===session){if(options.onError)options.onError(error);await stop();}});

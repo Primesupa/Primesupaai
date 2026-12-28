@@ -1,13 +1,12 @@
-## Supacactus checks its own work
+## Diagnostics and fresher frames
 
-Every click and drawing is now compared against the real screen.
+See how Supacactus is really performing.
 
 ### New
-- **Screen check after actions** — every click, drag, shape and drawing is verified, uncertain or failed, never a blind "done".
-- **3D chessboard** — a new drawing template, plus a web-image copy and paste workflow.
+- **Diagnostics** — type "diagnostics" in the bar to see capture rate, frames handed to the model, frame age, model wait, action and verification times, and the verified, uncertain and failed counts.
 
 ### Improved
-- **Fresh frames** — frames carry a sequence number and a capture time.
+- **No stale views** — a frame older than 2.5 seconds is refreshed before an action runs.
 
 ### Fixed
-- **Wrong drawing tool** — drawing now stops and reports instead of claiming success.
+- **Honest numbers** — frames handed to the model are counted separately from frames captured.

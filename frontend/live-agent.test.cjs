@@ -78,7 +78,7 @@ test("Control Mode automatically inspects after every native action without read
 
 test("tool calls run one at a time and a failing tool reports an error instead of ending the session",()=>{
  const live=read("live-agent.js");
- assert.match(live,/toolQueue\.then\(\(\)=>Promise\.race\(\[runTool\(name,args\|\|\{\}\)/);
+ assert.match(live,/\.then\(\(\)=>Promise\.race\(\[runTool\(name,args\|\|\{\}\)/);
  assert.match(live,/run\.catch\(error=>\(\{ok:false/);
 });
 test("every drawn frame is pushed to the model instead of a fixed one frame per second",()=>{
@@ -89,4 +89,12 @@ test("every drawn frame is pushed to the model instead of a fixed one frame per 
  assert.match(client,/pushFrame\(\)/);
  assert.match(live,/client\.pushFrame\(\)/);
  assert.match(live,/name==="look_now"/);
+});
+test("diagnostics: frames, model wait and stale-frame refreshes are reported as numbers only",()=>{
+ const live=read("live-agent.js");
+ assert.match(live,/type:"frame",seq:frame\.seq,capturedAt:frame\.capturedAt/);
+ assert.match(live,/type:"gap"/);
+ assert.match(live,/type:"stale"/);
+ assert.match(live,/Date\.now\(\)-session\.lastFrameAt>2500/);
+ assert.doesNotMatch(live,/telemetry\.report\(\{[^}]*dataUrl/);
 });

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.22
+
+- Diagnostics: type "diagnostics" in the Supacactus bar to see capture frames per second, frames handed to the model, frame age, model wait, action and verification times, and verified, uncertain and failed counts. Numbers only, nothing from the screen is kept.
+- Before acting, Supacactus refreshes its view if the newest frame is more than 2.5 seconds old.
+
 ## 1.12.21
 
 - Supacactus now checks the real screen after every click, drag, shape and drawing. The result says verified, uncertain or failed, and a drawing that left no marks is reported as failed so the agent stops and fixes the tool instead of claiming success.

@@ -84,6 +84,15 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
       };
       return ipcRenderer.invoke("agent:input", clean);
     },
+    telemetry: {
+      report(event) {
+        const e = event && typeof event === "object" ? event : {};
+        const n = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
+        const type = ["frame", "gap", "stale"].includes(e.type) ? e.type : "";
+        if (type) ipcRenderer.send("agent:telemetry:report", { type, seq: n(e.seq), capturedAt: n(e.capturedAt), captureMs: n(e.captureMs), ms: n(e.ms), delivered: e.delivered !== false });
+      },
+      snapshot() { return ipcRenderer.invoke("agent:telemetry:snapshot"); }
+    },
     learned: {
       load() { return ipcRenderer.invoke("agent:learned:load"); },
       save(key, text) { return ipcRenderer.invoke("agent:learned:save", String(key || "").slice(0, 60), String(text || "").slice(0, 1500)); }
