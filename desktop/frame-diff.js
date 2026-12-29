@@ -59,4 +59,21 @@ function verdict(kind, diff, minCells) {
     : { status: "uncertain", ...base, note: "The screen did not change after the click. It may have missed, or the target was already in that state. Call look_now before you report anything." };
 }
 
-module.exports = { compareGrids, changedBox, verdict };
+// How much visible detail the picture has: the share of cells that differ from their right-hand neighbour. A blank page is near 0, a page with text or a board is well above.
+function textureOf(grid, options) {
+  const o = options || {};
+  if (!grid || !grid.luma) return { ok: false, error: "no-grid" };
+  const { width, height } = grid, threshold = o.threshold || 12;
+  const skip = (o.exclude || []).map(box => cellRange(box, { width, height }));
+  let cells = 0, edges = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width - 1; x++) {
+      if (skip.some(r => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1)) continue;
+      cells++;
+      if (Math.abs(grid.luma[y * width + x] - grid.luma[y * width + x + 1]) > threshold) edges++;
+    }
+  }
+  return { ok: true, cells, edges, ratio: cells ? Math.round(edges / cells * 10000) / 10000 : 0 };
+}
+
+module.exports = { textureOf, compareGrids, changedBox, verdict };

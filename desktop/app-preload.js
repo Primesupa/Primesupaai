@@ -59,7 +59,7 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
     }),
     windows: Object.freeze({ list() { return ipcRenderer.invoke("agent:windows:list"); } }),
     open() { ipcRenderer.send("agent:open"); },
-    launch(name) { return ipcRenderer.invoke("agent:launch", String(name || "").slice(0, 60)); },
+    launch(name, opts) { return ipcRenderer.invoke("agent:launch", String(name || "").slice(0, 60), { newWindow: Boolean(opts && opts.newWindow === true) }); },
     input(payload) {
       const p = payload && typeof payload === "object" ? payload : {};
       const num = value => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
@@ -90,8 +90,9 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
     stamp(value) { issuedAt = Number.isFinite(Number(value)) ? Number(value) : 0; },
     task(payload) {
       const p = payload && typeof payload === "object" ? payload : {};
-      return ipcRenderer.invoke("agent:task", { state: String(p.state || "").slice(0, 12), objective: String(p.objective || "").slice(0, 300), note: String(p.note || "").slice(0, 200) });
+      return ipcRenderer.invoke("agent:task", { state: String(p.state || "").slice(0, 12), objective: String(p.objective || "").slice(0, 300), note: String(p.note || "").slice(0, 200), plan: Array.isArray(p.plan) ? p.plan.slice(0, 8).map(item => String(item || "").slice(0, 90)) : undefined, completed: Number.isFinite(Number(p.completed)) ? Number(p.completed) : undefined });
     },
+    checkReady() { return ipcRenderer.invoke("agent:ready"); },
     waitChange(payload) {
       const p = payload && typeof payload === "object" ? payload : {};
       const n = value => (Number.isFinite(Number(value)) ? Number(value) : undefined);

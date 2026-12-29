@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.12.27
+
+- Fixed the Notepad failure `focus · invalid-input`: window handles were checked with the small-number limit meant for coordinates, so any window whose handle was 100000 or more could not be focused, closed, maximised or minimised. They are now validated as real window handles, and the helper accepts the full range.
+- open_application now reuses a window that is already open (and brings it to the front) instead of starting another copy; new_window true opens a second one on purpose. This stops the extra Notepad windows.
+- The plan is real: task_status takes a plan (3 to 8 steps) and a completed count. The bar shows the steps as done, current and pending, and the app asks the model for a plan if it has acted twice without one.
+- New check_ready tool: reads the pixels and the window title and answers blank, loading or ready (with a moving flag), so a page that is visibly loaded is no longer treated as still loading. It is generic and has no site-specific rules.
+- The status line no longer says "Idle, waiting for the model" during a task. It shows how long the model has been quiet, and says so honestly when it is more than 20 seconds.
+- New prompt rules for saving and verifying a file (one known path, reopen the same file, compare line by line) and for never guessing "still loading".
+- Welcome screen: removed the four suggestion cards (the sidebar quick start stays). The composer placeholder is now "Message Primesupa".
+
 ## 1.12.26
 
 - Message editing: your own messages now have Edit next to Copy. Editing opens the message in place, and saving cuts the conversation back to that message, removes the replies after it and asks again.

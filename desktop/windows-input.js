@@ -39,6 +39,8 @@ function parseKeys(value) {
 
 function validate(op) {
   if (!op || typeof op !== "object") return null;
+  // Window handles are real Windows HWND values, often in the millions, so they must not go through the small-number limit used for coordinates.
+  const handleOf = value => (typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value <= 4294967295 ? value : null);
   const num = value => (typeof value === "number" && Number.isFinite(value) && Math.abs(value) < 100000 ? Math.round(value) : null);
   switch (op.t) {
     case "click": {
@@ -103,12 +105,12 @@ function validate(op) {
       return total <= 12000 ? { t: "seq", steps } : null;
     }
     case "close": case "focus": {
-      const handle = num(op.handle);
-      return handle !== null && handle > 0 && handle <= 2147483647 ? { t: op.t, handle } : null;
+      const handle = handleOf(op.handle);
+      return handle !== null ? { t: op.t, handle } : null;
     }
     case "winstate": {
-      const handle = num(op.handle);
-      if (handle === null || handle <= 0 || handle > 2147483647 || !["maximize", "minimize", "restore"].includes(op.state)) return null;
+      const handle = handleOf(op.handle);
+      if (handle === null || !["maximize", "minimize", "restore"].includes(op.state)) return null;
       return { t: "winstate", handle, state: op.state };
     }
     case "release": return { t: "release" };

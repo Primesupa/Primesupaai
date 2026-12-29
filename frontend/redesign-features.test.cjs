@@ -44,3 +44,10 @@ test("Image Studio keeps every editor control id and the shell has header, inspe
   assert.match(html, /src="\/image-studio-ui\.js\?v=/);
   assert.match(css, /@media \(max-width:860px\)/);
 });
+
+test("welcome screen has no suggestion cards, a clean placeholder and keeps the sidebar quick start", () => {
+  assert.doesNotMatch(html, /class="starter-grid"/); assert.doesNotMatch(html, /Learn something|Solve a problem|Understand code|Build a UML model/);
+  assert.match(html, /placeholder="Message Primesupa"/); assert.doesNotMatch(html + app, /Ask anything/);
+  assert.match(html, /data-prompt=/); // sidebar quick-start prompts remain
+  for (const id of ["sideSearchChats", "sideSettings", "openImageStudio", "newChat", "sidebarAvatar"]) assert.match(html, new RegExp('id="' + id + '"'), id);
+});

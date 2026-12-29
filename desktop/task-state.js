@@ -6,6 +6,7 @@
 function createTaskState({ now = Date.now } = {}) {
   let task = { state: "idle", objective: "", note: "", since: now() };
   let steps = [];
+  let plan = [], completed = 0, planAsked = false;
   let lastActivityAt = now(), lastResultAt = 0, nudgesSinceActivity = 0, totalNudges = 0;
   const attempts = new Map();
 
@@ -13,6 +14,12 @@ function createTaskState({ now = Date.now } = {}) {
     const allowed = ["working", "waiting", "blocked", "done"];
     const state = allowed.includes(info && info.state) ? info.state : task.state;
     const objective = info && typeof info.objective === "string" && info.objective.trim() ? info.objective.trim().slice(0, 300) : task.objective;
+    if (info && Array.isArray(info.plan)) {
+      const next = info.plan.map(item => String(item || "").replace(/[\r\n\t]+/g, " ").trim().slice(0, 90)).filter(Boolean).slice(0, 8);
+      if (next.length) plan = next;
+    }
+    if (info && Number.isFinite(Number(info.completed))) completed = Math.max(0, Math.min(plan.length, Math.round(Number(info.completed))));
+    if (state === "done") completed = plan.length;
     task = { state, objective, note: String(info && info.note || "").slice(0, 200), since: state === task.state ? task.since : now() };
     if (state === "done" || state === "blocked") { attempts.clear(); }
     touch();
@@ -20,8 +27,8 @@ function createTaskState({ now = Date.now } = {}) {
   }
   function touch() { lastActivityAt = now(); nudgesSinceActivity = 0; }
   function resultSent() { lastResultAt = now(); lastActivityAt = now(); }
-  function start(objective) { attempts.clear(); steps = []; totalNudges = 0; return set({ state: "working", objective }); }
-  function clear() { task = { state: "idle", objective: "", note: "", since: now() }; steps = []; attempts.clear(); }
+  function start(objective) { attempts.clear(); steps = []; plan = []; completed = 0; planAsked = false; totalNudges = 0; return set({ state: "working", objective }); }
+  function clear() { task = { state: "idle", objective: "", note: "", since: now() }; steps = []; plan = []; completed = 0; planAsked = false; attempts.clear(); }
 
   // A signature says "the same action": the kind plus coarse coordinates, so a one-pixel shift is still the same attempt.
   function signature(kind, args) {
@@ -60,8 +67,12 @@ function createTaskState({ now = Date.now } = {}) {
     return { nudge: false };
   }
   function nudged() { nudgesSinceActivity++; totalNudges++; lastActivityAt = now(); }
-  function snapshot() { return { ...task, steps: steps.slice(-8), totalNudges, nudgesSinceActivity }; }
-  return { set, start, clear, record, touch, resultSent, watchdog, nudged, snapshot, signature };
+  // Plan steps with their state: the first `completed` steps are done, the next one is current, the rest are pending.
+  function planView() { return plan.map((text, i) => ({ text, status: i < completed ? "done" : i === completed && task.state !== "done" ? "current" : "pending" })); }
+  // True once, when the model has done real actions without declaring a plan, so the app can ask for one (once).
+  function needsPlan() { if (plan.length || planAsked || task.state === "idle" || steps.length < 2) return false; planAsked = true; return true; }
+  function snapshot() { return { ...task, plan: planView(), steps: steps.slice(-8), totalNudges, nudgesSinceActivity, lastActivityAt, lastResultAt }; }
+  return { set, start, clear, record, needsPlan, touch, resultSent, watchdog, nudged, snapshot, signature };
 }
 
 module.exports = { createTaskState };

@@ -308,16 +308,16 @@ public static class PInput {
           foreach ($k in @($down.Keys)) { [PInput]::ScanKey([uint16]$k, $true) }
         }
       } elseif ($kind -eq "close") {
-        $h = [IntPtr][int]$op.handle
+        $h = [IntPtr][int64]$op.handle
         if (-not [PInput]::IsWindow($h)) { Fail-With "window-not-found"; return }
         [void][PInput]::PostMessage($h, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
       } elseif ($kind -eq "focus") {
-        $h = [IntPtr][int]$op.handle
+        $h = [IntPtr][int64]$op.handle
         if (-not [PInput]::IsWindow($h)) { Fail-With "window-not-found"; return }
         if ([PInput]::IsIconic($h)) { [void][PInput]::ShowWindow($h, 9) }
         [PInput]::ForceFront($h)
       } elseif ($kind -eq "winstate") {
-        $h = [IntPtr][int]$op.handle
+        $h = [IntPtr][int64]$op.handle
         if (-not [PInput]::IsWindow($h)) { Fail-With "window-not-found"; return }
         $cmd = switch ([string]$op.state) { "maximize" { 3 } "minimize" { 6 } default { 9 } }
         [void][PInput]::ShowWindow($h, $cmd)

@@ -186,8 +186,9 @@
       if(name==="invoke_control")return executeControl({...args,type:"invoke"});
       if(name==="set_text")return executeControl({...args,type:"setText"});
       if(name==="scroll_control")return executeControl({...args,type:"scroll"});
-      if(name==="open_application"){const result=await bridge.agent.launch(String(args.appName||""));void learn(result&&result.appName||args.appName);return result;}
-      if(name==="task_status")return bridge.agent.task({state:String(args.state||""),objective:String(args.objective||""),note:String(args.note||"")});
+      if(name==="open_application"){const result=await bridge.agent.launch(String(args.appName||""),{newWindow:args.new_window===true});void learn(result&&result.appName||args.appName);return result;}
+      if(name==="task_status")return bridge.agent.task({state:String(args.state||""),objective:String(args.objective||""),note:String(args.note||""),plan:Array.isArray(args.plan)?args.plan:undefined,completed:args.completed});
+      if(name==="check_ready")return bridge.agent.checkReady();
       if(name==="wait_for_change")return bridge.agent.waitChange({seconds:args.seconds,reason:String(args.reason||""),sensitivity:args.sensitivity,region:Number.isFinite(args.width)?{x:args.x,y:args.y,width:args.width,height:args.height}:undefined});
       if(name==="mouse_click")return bridge.agent.input({kind:"click",x:args.x,y:args.y,button:args.button,double:args.double===true,realPointer:args.real_pointer===true});
       if(name==="mouse_drag")return bridge.agent.input({kind:"drag",points:args.points});

@@ -1,12 +1,14 @@
-## Live status and a new look
+## Reliable focus, real plans and a ready check
 
-Supacactus now shows what it is really doing, and its windows match Primesupa.
+Fixes the Notepad and chess problems found in testing on Windows.
 
 ### New
-- **Live status panel** — the bar shows what it sees, the objective and plan, the action running now and a list of recent actions as running, done, unsure, failed, waiting or cancelled, with the last error.
+- **Ready check** — Supacactus reads the screen to tell blank, loading and ready apart, instead of guessing that a page is still loading.
+- **Real plan** — the bar lists the plan steps as done, current and pending.
 
 ### Improved
-- **Matching windows** — the bar, setup and settings windows share the web app's colours, buttons and focus rings.
+- **Reuses open apps** — asking for an app that is already open brings its window forward instead of opening another copy.
+- **Honest waiting** — the status shows how long the model has been quiet instead of a fixed idle message.
 
 ### Fixed
-- **Bar exclusion area** — the larger bar is ignored by screen-change checks, so it cannot count as a change on the screen.
+- **Window focus failed** — focusing, closing and resizing windows was rejected for most windows because their handles were checked as if they were coordinates.

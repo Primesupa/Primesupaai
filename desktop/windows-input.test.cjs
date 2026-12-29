@@ -150,3 +150,14 @@ test("cancel stops the helper and then asks it to release every held button and 
   assert.equal(result.ok, true);
   assert.deepEqual(sent, [[{ t: "release" }]]);
 });
+
+test("window handles in the millions are accepted (focus/close/winstate), bad ones are rejected", () => {
+  const { validate } = require("./windows-input");
+  for (const handle of [197918, 2756442, 4294967295]) {
+    assert.deepEqual(validate({ t: "focus", handle }), { t: "focus", handle });
+    assert.deepEqual(validate({ t: "close", handle }), { t: "close", handle });
+    assert.deepEqual(validate({ t: "winstate", handle, state: "maximize" }), { t: "winstate", handle, state: "maximize" });
+  }
+  for (const handle of [0, -5, 4294967296, 1.5, "123", NaN, null]) assert.equal(validate({ t: "focus", handle }), null);
+  assert.equal(validate({ t: "winstate", handle: 5, state: "explode" }), null);
+});

@@ -679,7 +679,7 @@ function showConversation() {
 function showWelcome() {
   conversation.hidden = true;
   welcome.hidden = false;
-  welcome.insertBefore(composerArea, welcome.querySelector(".starter-grid"));
+  welcome.append(composerArea);
 }
 function appendInline(parent, value) {
   const tokenPattern = /(\[[^\]\n]+\]\((?:https:\/\/[^\s)]+|#message-[a-f0-9-]+-research-source-\d+)\)|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|`[^`\n]+`|\*[^*\n]+\*)/g;
@@ -2214,7 +2214,7 @@ function resizeInput() {
 /* Inline MediaRecorder dictation with automatic multilingual transcription. */
 const dictationButton=document.querySelector("#dictationButton"),dictationInline=document.querySelector("#dictationInline"),dictationTimer=document.querySelector("#dictationTimer"),dictationError=document.querySelector("#dictationError"),dictationConfirm=document.querySelector("#dictationConfirm"),dictationCancel=document.querySelector("#dictationCancel"),dictationRetry=document.querySelector("#dictationRetry"),dictationWaveform=document.querySelector("#dictationWaveform"),dictationLivePreview=document.querySelector("#dictationLivePreview"),dictationLiveNote=document.querySelector("#dictationLiveNote");
 let dictationMode="idle",dictationStream=null,mediaRecorder=null,audioChunks=[],recordedAudio=null,dictationStartedAt=0,dictationElapsed=0,dictationClock=null,dictationAnimation=0,dictationAnalyser=null,dictationAudioContext=null,dictationBase="",dictationStart=0,dictationEnd=0,dictationAbort=null,dictationPendingSend=false,dictationStopIntent="insert",dictationLiveState=window.PrimesupaDictationLive?.createSchedulerState?.()||null,dictationLiveTimer=null,dictationLiveAbort=null,dictationLiveTypingTimer=null,dictationLiveTypingToken=0;
-const defaultComposerPlaceholder="Message Primesupa… Ask anything";
+const defaultComposerPlaceholder="Message Primesupa";
 try{localStorage.removeItem("primesupa-dictation-language");}catch(_){}
 function showDictation(mode,message=""){
  dictationMode=mode;const hasAudio=Boolean(recordedAudio),inlineActive=mode==="recording"||mode==="transcribing"||(mode==="error"&&hasAudio);

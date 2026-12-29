@@ -113,6 +113,19 @@ function setRow(id, text, dotState) {
   const dot = row.querySelector(".dot");
   if (dot) dot.dataset.s = dotState || "idle";
 }
+function renderPlan(plans, taskState) {
+  const list = $("st-plan"), steps = plans && Array.isArray(plans.steps) ? plans.steps : [];
+  list.replaceChildren();
+  list.hidden = steps.length === 0;
+  $("st-plans").hidden = steps.length === 0 && !(plans && plans.text) && taskState !== "working" && taskState !== "waiting";
+  setRow("st-plans", steps.length ? steps.filter(step => step.status === "done").length + " of " + steps.length + " steps done" : plans && plans.text || "Asking the model for a plan");
+  for (const step of steps) {
+    const item = document.createElement("li");
+    item.dataset.s = step.status;
+    item.textContent = step.text;
+    list.append(item);
+  }
+}
 function renderStatus() {
   const panel = $("status-panel");
   panel.hidden = !status || !active;
@@ -120,7 +133,7 @@ function renderStatus() {
   setRow("st-sees", status.sees && status.sees.text, status.sees && status.sees.state);
   const objective = status.understands && status.understands.objective;
   setRow("st-understands", objective || "Waiting for a task");
-  setRow("st-plans", status.plans && status.plans.text || "No plan declared yet");
+  renderPlan(status.plans, status.understands && status.understands.taskState);
   setRow("st-doing", status.doing && status.doing.text, status.doing && status.doing.state);
   const p = status.progress || {}, progress = $("st-progress");
   progress.hidden = !p.total;

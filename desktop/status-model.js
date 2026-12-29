@@ -56,12 +56,16 @@ function createStatusModel({ now = Date.now, keep = 6 } = {}) {
     else if (waiting) doing = { state: "waiting", text: "Waiting for " + waiting.reason };
     else if (t.state === "done") doing = { state: "ok", text: "Task completed" };
     else if (t.state === "blocked") doing = { state: "failed", text: "Blocked" + (t.note ? ": " + clean(t.note, 100) : "") };
-    else doing = { state: "idle", text: connected ? "Idle, waiting for the model" : "" };
+    else if (t.state === "working" || t.state === "waiting") {
+      // The app cannot see inside the model, so this is inferred from how long nothing has happened.
+      const quiet = Math.max(0, Math.round((now() - (Number(t.lastActivityAt) || now())) / 1000));
+      doing = quiet < 20 ? { state: "waiting", text: quiet < 3 ? "Working" : "Model is choosing the next step (" + quiet + "s)" } : { state: "stale", text: "Model quiet for " + quiet + "s. The app will prompt it." };
+    } else doing = { state: "idle", text: connected ? "Ready for a task" : "" };
     const total = counts.ok + counts.uncertain + counts.failed;
     return {
       sees,
       understands: { objective: clean(t.objective, 160), taskState: clean(t.state || "idle", 10) },
-      plans: { text: clean(t.note, 160), source: "declared by the model" },
+      plans: { steps: Array.isArray(t.plan) ? t.plan.slice(0, 8).map(step => ({ text: clean(step.text, 90), status: step.status === "done" || step.status === "current" ? step.status : "pending" })) : [], text: clean(t.note, 160), source: "declared by the model" },
       doing,
       actions: actions.slice().reverse().map(({ id, name, target, state, detail, ms }) => ({ id, name, target, state, detail, ms })),
       progress: { total, verified: counts.ok, uncertain: counts.uncertain, failed: counts.failed },

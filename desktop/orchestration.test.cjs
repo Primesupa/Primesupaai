@@ -56,3 +56,24 @@ test("the watchdog cannot run away: it is stopped with the session and rate limi
   const state = createTaskState({ now: () => 0 });
   assert.ok(state.snapshot().totalNudges === 0);
 });
+
+test("check_ready, plan and focus-handle fixes are wired end to end", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const read = (...p) => fs.readFileSync(path.join(__dirname, ...p), "utf8");
+  const main = read("main.js"), pre = read("app-preload.js"), live = read("..", "frontend", "live-agent.js"), java = read("..", "backend", "src", "main", "java", "studio", "uml", "GeminiClient.java");
+  assert.match(main, /ipcMain\.handle\("agent:ready"/); assert.match(main, /assessReadiness\(\{ grids, title, exclude: \[BAR_AREA\] \}\)/);
+  assert.match(pre, /checkReady\(\)/); assert.match(live, /name==="check_ready"/); assert.match(java, /"check_ready"/);
+  assert.match(java, /NEVER GUESS "STILL LOADING"/);
+  assert.match(main, /plan: p\.plan, completed: p\.completed/); assert.match(live, /plan:Array\.isArray\(args\.plan\)/); assert.match(java, /statusProps\.putObject\("completed"\)/);
+  assert.match(main, /taskState\.needsPlan\(\)/);
+  assert.match(read("windows-input.js"), /handleOf/); assert.match(read("windows-input.ps1"), /\[int64\]\$op\.handle/);
+});
+
+test("open_application reuses a window that is already open instead of starting another copy", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const main = fs.readFileSync(path.join(__dirname, "main.js"), "utf8");
+  assert.match(main, /ipcMain\.handle\("agent:launch", async \(event, name, opts\)/);
+  assert.match(main, /opts && opts\.newWindow === true/); assert.match(main, /reused: true/);
+  const live = fs.readFileSync(path.join(__dirname, "..", "frontend", "live-agent.js"), "utf8");
+  assert.match(live, /new_window===true/);
+});

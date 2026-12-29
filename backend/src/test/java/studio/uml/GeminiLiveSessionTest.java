@@ -95,6 +95,9 @@ class GeminiLiveSessionTest {
             assertTrue(control.path("tools").get(36).path("parameters").path("properties").path("state").path("enum").toString().contains("blocked"));
             assertEquals("wait_for_change", control.path("tools").get(37).path("name").asText());
             assertTrue(control.path("tools").get(37).path("parameters").path("properties").has("reason"));
+            assertEquals("check_ready", control.path("tools").get(38).path("name").asText());
+            assertTrue(control.path("tools").get(36).path("parameters").path("properties").has("plan"));
+            assertTrue(control.path("tools").get(36).path("parameters").path("properties").has("completed"));
             assertTrue(control.path("tools").get(27).path("parameters").path("properties").has("state"));
             assertTrue(control.path("tools").get(21).path("parameters").path("properties").has("submit"));
             assertTrue(control.path("tools").get(18).path("parameters").path("properties").has("real_pointer"));

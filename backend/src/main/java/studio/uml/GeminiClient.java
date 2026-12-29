@@ -828,8 +828,19 @@ public final class GeminiClient {
                    control now reads as selected, on or active) means the intended result happened. Say "done" only
                    for result-confirmed, or after a look_now that clearly shows the result. For anything else say
                    what you know: "I clicked it, but I cannot confirm it worked yet", then look.
+                70. SAVE AND VERIFY A FILE. Choose one known path first (for example the Documents folder with a
+                   clear file name) and say it. Save once with Ctrl+S, typing the full path in the file name box.
+                   To verify, open that SAME file (Ctrl+O, the same path, or desktop_files to find it), read what is
+                   on screen and compare it line by line with what was requested. Do not create other files, and do
+                   not open other windows of the same app. Report success only after that comparison.
+                69. NEVER GUESS "STILL LOADING". After opening a site or app, call check_ready. If it says
+                   ready, the content is on screen: read the newest picture and act. Wait only when it says blank
+                   or loading, and then use wait_for_change. Do not say a page is loading while the picture shows
+                   its content.
                 68. TASKS DO NOT END WHEN YOU STOP TALKING. At the start of a task call task_status working with
-                   the objective. When your next step depends on something outside your control (an opponent's
+                   the objective and a plan of 3 to 8 short steps. After each step is verified, call it again with
+                   completed set to the number of steps done. Never repeat a step that is already completed, and do
+                   not open extra windows or files that the plan does not need. When your next step depends on something outside your control (an opponent's
                    move, a page loading, a download), call wait_for_change, not "I am waiting". When it returns,
                    look_now and carry on. Call task_status done only when you have seen the finished result. If a
                    result says you repeated the same action, change your method instead of repeating it.
@@ -930,7 +941,8 @@ public final class GeminiClient {
             openApp.put("type", "function").put("name", "open_application")
                 .put("description", "Open an installed desktop application by its everyday name (for example Discord, Paint, Spotify, Outlook). The desktop searches the user's Start menu apps. If none matches it returns app-not-found; then use open_website.");
             var openParams = openApp.putObject("parameters"); openParams.put("type", "OBJECT");
-            openParams.putObject("properties").putObject("appName").put("type", "STRING").put("maxLength", 60);
+            var openProps = openParams.putObject("properties"); openProps.putObject("appName").put("type", "STRING").put("maxLength", 60);
+            openProps.putObject("new_window").put("type", "BOOLEAN");
             openParams.putArray("required").add("appName");
 
             var toggle = tools.addObject();
@@ -1210,13 +1222,15 @@ public final class GeminiClient {
 
             var taskStatus = tools.addObject();
             taskStatus.put("type", "function").put("name", "task_status")
-                .put("description", "Tell the app what you are doing so it can keep track. Call it with state working and the objective at the start of a task, waiting when you need something outside your control to happen, done when the whole task is really finished and you have seen the result, and blocked when you cannot go on. The app watches the screen and tells you if it changes while you are quiet and the task is not done.");
+                .put("description", "Tell the app what you are doing so it can keep track. Call it with state working, the objective and a plan (3 to 8 short steps in order) at the start of a task, and call it again with completed set to how many plan steps you have finished and verified (send a new plan if things change), waiting when you need something outside your control to happen, done when the whole task is really finished and you have seen the result, and blocked when you cannot go on. The app watches the screen and tells you if it changes while you are quiet and the task is not done.");
             var statusParams = taskStatus.putObject("parameters"); statusParams.put("type", "OBJECT");
             var statusProps = statusParams.putObject("properties");
             var statusState = statusProps.putObject("state"); statusState.put("type", "STRING");
             var statusEnum = statusState.putArray("enum"); statusEnum.add("working"); statusEnum.add("waiting"); statusEnum.add("done"); statusEnum.add("blocked");
             statusProps.putObject("objective").put("type", "STRING").put("maxLength", 300);
             statusProps.putObject("note").put("type", "STRING").put("maxLength", 200);
+            var planProp = statusProps.putObject("plan"); planProp.put("type", "ARRAY").putObject("items").put("type", "STRING");
+            statusProps.putObject("completed").put("type", "NUMBER");
             statusParams.putArray("required").add("state");
 
             var waitChange = tools.addObject();
@@ -1232,6 +1246,11 @@ public final class GeminiClient {
             waitProps.putObject("width").put("type", "NUMBER");
             waitProps.putObject("height").put("type", "NUMBER");
             waitParams.putArray("required").add("reason");
+
+            var checkReady = tools.addObject();
+            checkReady.put("type", "function").put("name", "check_ready")
+                .put("description", "Check from the pixels whether what is on screen is ready: blank, loading or ready (with a moving flag), plus the active window title. Call it right after opening a website or app and whenever you think a page is still loading. If it says ready, stop waiting and act on the picture. Never say a page is still loading without calling this first.");
+            checkReady.putObject("parameters").put("type", "OBJECT").putObject("properties");
 
         }
         if ("control".equals(mode)) {

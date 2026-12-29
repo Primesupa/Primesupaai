@@ -23,6 +23,7 @@ const { confirmControl } = require("./confirm-state");
 const { createTaskState } = require("./task-state");
 const { createStatusModel } = require("./status-model");
 const { waitForChange } = require("./watch");
+const { assess: assessReadiness } = require("./readiness");
 const { changedBox } = require("./frame-diff");
 const taskState = createTaskState();
 // The Supacactus bar and orb sit at the top centre and move on their own, so they are never counted as a screen change.
@@ -628,7 +629,7 @@ function configureScreenShare() {
   ipcMain.handle("agent:task", (event, payload) => {
     if (!isAppSender(event) || !agentActive) return { ok: false, error: "denied" };
     const p = payload && typeof payload === "object" ? payload : {};
-    const snap = taskState.set({ state: String(p.state || ""), objective: String(p.objective || ""), note: String(p.note || "") });
+    const snap = taskState.set({ state: String(p.state || ""), objective: String(p.objective || ""), note: String(p.note || ""), plan: p.plan, completed: p.completed });
     publishPhase(snap.state, (PHASE_LABELS[snap.state] || "Working") + (snap.note ? ": " + snap.note : ""));
     return { ok: true, state: snap.state, objective: snap.objective, note: snap.state === "done" ? "Marked done. Now tell the person briefly what was achieved, based on what you saw." : snap.state === "blocked" ? "Marked blocked. Tell the person what is blocking you." : "Recorded. The app will tell you if the screen changes while you are quiet." };
   });
@@ -674,6 +675,23 @@ function configureScreenShare() {
       note = result.moving ? "The screen kept changing and never settled (animation or video?). Call look_now and decide." : "Nothing changed in " + Math.round(waited / 1000) + " seconds." + (consecutiveWaitTimeouts >= 4 ? " This is the " + consecutiveWaitTimeouts + "th wait in a row with no change: stop waiting, look at the screen, and tell the person what you are waiting for." : " If you still expect something, call look_now, then wait again.");
     }
     return { ok: true, ...result, waitedSeconds: Math.round(waited / 100) / 10, note };
+  });
+  // Says whether what is on screen is usable, from pixels and the window title. The model uses it instead of guessing "still loading".
+  ipcMain.handle("agent:ready", async event => {
+    if (!isAppSender(event) || !agentActive || agentMode !== "control" || !agentLiveConnected || !screenService) return { ok: false, error: "control-session-required" };
+    const grids = [];
+    for (let i = 0; i < 3; i++) {
+      let grid = null;
+      try { grid = await screenService.sampleGrid(); } catch { grid = null; }
+      if (grid && grid.ok) grids.push(grid);
+      if (i < 2) await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    let title = "";
+    try { const front = (await agentWindowSources())[0]; title = front ? front.name : taskWindow ? taskWindow.name : ""; } catch { title = ""; }
+    const result = assessReadiness({ grids, title, exclude: [BAR_AREA] });
+    publishPhase(result.state === "ready" ? "detected" : "waiting", result.state === "ready" ? "Screen content is ready" : "Screen is " + result.state);
+    taskState.touch();
+    return { ok: true, ...result, activeWindow: title.slice(0, 120), samples: grids.length };
   });
   ipcMain.handle("agent:learned:load", event => (isAppSender(event) ? { ok: true, notes: readLearned() } : { ok: false }));
   ipcMain.handle("agent:learned:save", (event, key, text) => {
@@ -879,15 +897,17 @@ function configureScreenShare() {
     taskState.resultSent();
     publishPhase("verifying", verification ? "Verified: " + verification.status : "Action sent");
     telemetry.action({ name: kind, ms: verifyStartedAt - startedAt, verifyMs: verification ? Date.now() - verifyStartedAt : 0, status: verification ? verification.status : "executed", ok: result.ok, reason: result.ok ? (verification && verification.status === "failed" ? verification.note.slice(0, 60) : "") : String(result.error || "input failed") });
+    const planAsk = taskState.needsPlan() ? " The person cannot see your plan yet. Call task_status with state working and a plan of short steps, and completed set to the steps already done." : "";
     const guardNote = refocused ? " The person had switched away, so " + refocused + " was brought back to the front before this action." : "";
+    const guardNoteFullFull = guardNoteFull + planAsk;
     if (closeInfo) {
       const note = closeInfo.dialog
         ? "NOT FINISHED: closing opened a window titled \"" + closeInfo.dialog + "\" (usually a Save changes question). Read it on screen. If the person did not say whether to save, ask them: save, do not save, or cancel. Do not choose Do not save for them."
         : closeInfo.closed ? "The window closed cleanly. No dialog appeared." : "The window is still open, so something is blocking it. Look at the screen: there may be a dialog or the app is busy.";
       return { ok: true, closed: closeInfo.closed, dialog: closeInfo.dialog || null, activeWindow, windows: closeInfo.windows, note };
     }
-    if (verification) return result.ok ? { ok: true, executed: true, verification: { status: verification.status, changedPercent: verification.changedPercent, method: verification.method, ...(verification.repeated ? { repeated: verification.repeated } : {}) }, activeWindow, ...(refocused ? { refocused } : {}), note: verification.note + guardNote } : { ...result, activeWindow };
-    return result.ok ? { ok: true, executed: true, verification: { status: "executed" }, activeWindow, ...(refocused ? { refocused } : {}), note: "Sent. Check the next frame to confirm the screen really changed, then carry straight on with the next step without asking. activeWindow is the front window now." + guardNote } : { ...result, activeWindow };
+    if (verification) return result.ok ? { ok: true, executed: true, verification: { status: verification.status, changedPercent: verification.changedPercent, method: verification.method, ...(verification.repeated ? { repeated: verification.repeated } : {}) }, activeWindow, ...(refocused ? { refocused } : {}), note: verification.note + guardNoteFull } : { ...result, activeWindow };
+    return result.ok ? { ok: true, executed: true, verification: { status: "executed" }, activeWindow, ...(refocused ? { refocused } : {}), note: "Sent. Check the next frame to confirm the screen really changed, then carry straight on with the next step without asking. activeWindow is the front window now." + guardNoteFull } : { ...result, activeWindow };
   }
   ipcMain.handle("agent:input", async (event, input) => {
     const kind = input && typeof input === "object" ? String(input.kind || "input") : "input";
@@ -903,9 +923,23 @@ function configureScreenShare() {
     const windows = await agentWindowTitles();
     return { ok: true, activeWindow: windows[0] || "", windows, note: "The list is front to back. The first one is the window the user is looking at; several windows of one app are told apart by their titles." };
   });
-  ipcMain.handle("agent:launch", async (event, name) => {
+  ipcMain.handle("agent:launch", async (event, name, opts) => {
     if (!isAppSender(event) || !agentActive || agentMode !== "control" || !agentLiveConnected || !agentPermissions.status().permissions.controlMode.ready) return { ok: false, error: "control-session-required" };
-    const before = new Set((await agentWindowSources()).map(item => item.id));
+    const existing = await agentWindowSources();
+    const wanted = String(name || "").trim().toLowerCase();
+    // An app that is already open is reused. Opening a second copy is what produced extra Notepad windows and files.
+    const open = wanted.length >= 3 && !(opts && opts.newWindow === true) ? existing.find(item => item.name.toLowerCase().includes(wanted)) : null;
+    if (open && inputService) {
+      const handle = windowHandle(open);
+      let focused = { ok: false };
+      try { focused = await inputService.run([{ t: "focus", handle }]); } catch { focused = { ok: false }; }
+      if (focused && focused.ok === true) {
+        lastAgentWindow = { name: open.name, nativeWindowHandle: handle }; taskWindow = { ...lastAgentWindow };
+        publishControlResult({ type: "open", targetName: String(name || "app") }, { ok: true }, 0);
+        return { ok: true, reused: true, appName: String(name || ""), window: open.name, windows: await agentWindowTitles(), note: "That app was already open, so its window was brought to the front instead of starting another copy. Work in this window. Only call open_application again with new_window true if you truly need a second window." };
+      }
+    }
+    const before = new Set(existing.map(item => item.id));
     const startedAt = Date.now();
     const result = await agentLauncher.launch(name);
     publishControlResult({ type: "open", targetName: String(name || "app") }, result, Date.now() - startedAt);

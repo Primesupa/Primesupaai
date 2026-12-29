@@ -60,3 +60,30 @@ test("silence without any change nudges once after 20 seconds, only while workin
   c.tick(11000); assert.equal(s.watchdog({ changedCells: 0 }).reason, "quiet");
   s.set({ state: "waiting" }); c.tick(60000); assert.equal(s.watchdog({ changedCells: 0 }).nudge, false);
 });
+
+test("plan: declared steps track completion, replans replace, done completes all", () => {
+  const { createTaskState } = require("./task-state");
+  const ts = createTaskState();
+  ts.start("notepad");
+  assert.deepEqual(ts.snapshot().plan, []);
+  ts.set({ state: "working", plan: ["Open Notepad", "Type three lines", " ", "Save", "Reopen and compare"], completed: 1 });
+  assert.deepEqual(ts.snapshot().plan.map(p => p.status), ["done", "current", "pending", "pending"]);
+  ts.set({ state: "working", completed: 3 });
+  assert.deepEqual(ts.snapshot().plan.map(p => p.status), ["done", "done", "done", "current"]);
+  ts.set({ state: "working", plan: ["a", "b"] });
+  assert.equal(ts.snapshot().plan.length, 2);
+  ts.set({ state: "done" });
+  assert.ok(ts.snapshot().plan.every(p => p.status === "done"));
+  ts.start("new"); assert.deepEqual(ts.snapshot().plan, []);
+});
+test("needsPlan asks once, only after real actions and without a plan", () => {
+  const { createTaskState } = require("./task-state");
+  const ts = createTaskState();
+  assert.equal(ts.needsPlan(), false);
+  ts.start("x"); ts.record("click", { x: 1, y: 1 }, "verified");
+  assert.equal(ts.needsPlan(), false);
+  ts.record("type", { text: "a" }, "verified");
+  assert.equal(ts.needsPlan(), true); assert.equal(ts.needsPlan(), false);
+  const ts2 = createTaskState(); ts2.start("y"); ts2.set({ state: "working", plan: ["one"] }); ts2.record("click", {}, "verified"); ts2.record("click", {}, "verified");
+  assert.equal(ts2.needsPlan(), false);
+});

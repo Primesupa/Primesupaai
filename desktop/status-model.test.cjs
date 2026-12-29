@@ -22,7 +22,7 @@ test("a running action shows as doing, then finishes with its verification", () 
   const { m, tick } = mk(); const id = m.actionStarted("click", "Paint");
   assert.equal(m.snapshot(base).doing.state, "running"); assert.equal(m.snapshot(base).actions[0].state, "running");
   tick(400); m.actionFinished(id, { ok: true, verification: { status: "verified" } });
-  const s = m.snapshot(base); assert.equal(s.actions[0].state, "ok"); assert.equal(s.actions[0].ms, 400); assert.equal(s.progress.verified, 1); assert.equal(s.doing.state, "idle");
+  const s = m.snapshot(base); assert.equal(s.actions[0].state, "ok"); assert.equal(s.actions[0].ms, 400); assert.equal(s.progress.verified, 1); assert.notEqual(s.doing.state, "running");
 });
 test("failed verification and failed actions count and set the error", () => {
   const { m } = mk();
@@ -64,4 +64,18 @@ test("main.js and the bar are wired to the real events, not hardcoded", () => {
   assert.match(main, /frames: telemetry\.snapshot\(\), task: taskState\.snapshot\(\)/);
   assert.match(pre, /onStatus/); assert.match(bar, /window\.agentBar\.onStatus/);
   assert.doesNotMatch(bar, /status\s*=\s*\{\s*sees/); // no placeholder status object in the UI
+});
+
+test("a quiet model is described honestly, never as an invented request", () => {
+  const { m, tick } = mk();
+  const quiet = secs => m.snapshot({ ...base, task: { state: "working", objective: "x", lastActivityAt: 1000 } , }).doing;
+  tick(5000); assert.match(m.snapshot({ ...base, task: { state: "working", lastActivityAt: 1000 } }).doing.text, /choosing the next step \(5s\)/);
+  tick(30000); const d = m.snapshot({ ...base, task: { state: "working", lastActivityAt: 1000 } }).doing;
+  assert.equal(d.state, "stale"); assert.match(d.text, /quiet for 35s/);
+  assert.equal(m.snapshot({ connected: true, task: { state: "idle" } }).doing.text, "Ready for a task");
+});
+test("plan steps pass through with their status", () => {
+  const { m } = mk();
+  const s = m.snapshot({ ...base, task: { state: "working", plan: [{ text: "Open Notepad", status: "done" }, { text: "Type lines", status: "current" }, { text: "Save", status: "pending" }, { text: "x", status: "bogus" }] } });
+  assert.deepEqual(s.plans.steps.map(x => x.status), ["done", "current", "pending", "pending"]);
 });
