@@ -78,7 +78,8 @@ test("Control Mode automatically inspects after every native action without read
 
 test("tool calls run one at a time and a failing tool reports an error instead of ending the session",()=>{
  const live=read("live-agent.js");
- assert.match(live,/\.then\(\(\)=>Promise\.race\(\[runTool\(name,args\|\|\{\}\)/);
+ // A rejected tool call is turned into an error result, so the post-action frame and the model reply still happen.
+ assert.match(live,/\.then\(\(\)=>Promise\.race\(\[Promise\.resolve\(\)\.then\(\(\)=>runTool\(name,args\|\|\{\}\)\)\.catch\(error=>\(\{ok:false,error:"tool-exception"/);
  assert.match(live,/run\.catch\(error=>\(\{ok:false/);
 });
 test("every drawn frame is pushed to the model instead of a fixed one frame per second",()=>{

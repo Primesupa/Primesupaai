@@ -33,5 +33,15 @@ To see the numbers behind any result, type `diagnostics` in the Supacactus bar.
 | 23 | New or closed window detected while waiting | Yes | Ask it to wait for a Save dialog or a download window. | The wait returns changed and names the new window. | not yet |
 | 24 | Animation is ignored | Yes | Ask it to wait while a video plays in a corner. | It does not wake on every frame; a screen that keeps moving returns "never settled" instead of a false change. | not yet |
 | 25 | Task state follows reality | Yes | Give a two-step task and interrupt it with a new typed instruction. | Old objective is replaced; the bar phase changes to "New instruction received". | not yet |
+| 26 | Focus an existing Notepad window | Yes | Open Notepad by hand, then ask it to focus Notepad. | Notepad comes to the front; the panel shows `focus` as Verified or Sent, never `internal-error`. | not yet |
+| 27 | Type into Notepad | Yes | Ask it to type three lines. | The text appears exactly; the action chip is not Failed. | not yet |
+| 28 | Click a known coordinate | Yes | Ask it to click a visible button (for example Notepad's File menu). | The menu opens; verification is Verified. | not yet |
+| 29 | Key and shortcut | Yes | Ask it to press Enter, then Ctrl+S. | A new line appears, then the Save dialog. | not yet |
+| 30 | Held keys and buttons are released | Yes | Start a drag or a held key, then press STOP. | Afterwards Shift and the mouse buttons are not stuck. | not yet |
+| 31 | Browser focus and click | Yes | With Chrome open, ask it to focus the browser and click a visible link. | The link opens; the panel names the browser window. | not yet |
+| 32 | Drag | Yes | In Paint, ask it to drag a line. | A line appears; verification is Verified. | not yet |
+| 33 | A new frame follows every action | Yes | Do any action, then type `diagnostics`. | Frames keep arriving after the action (no "stale" growth); the result carries a fresh frame. If not, the action says so. | not yet |
+| 34 | Open app twice | Yes | Open Notepad, then ask it to open Notepad again. | The same window is reused; a second one opens only when asked for a new window. | not yet |
+| 35 | Panel agrees with itself | Yes | Run any task with one failing action. | The header, the action chips and the counts say the same thing; "Verified" appears only for actions that were verified. | not yet |
 
 Report any row that does not match, with the `diagnostics` text.

@@ -61,7 +61,7 @@ test("check_ready, plan and focus-handle fixes are wired end to end", () => {
   const fs = require("node:fs"), path = require("node:path");
   const read = (...p) => fs.readFileSync(path.join(__dirname, ...p), "utf8");
   const main = read("main.js"), pre = read("app-preload.js"), live = read("..", "frontend", "live-agent.js"), java = read("..", "backend", "src", "main", "java", "studio", "uml", "GeminiClient.java");
-  assert.match(main, /ipcMain\.handle\("agent:ready"/); assert.match(main, /assessReadiness\(\{ grids, title, exclude: \[BAR_AREA\] \}\)/);
+  assert.match(main, /ipcMain\.handle\("agent:ready"/); assert.match(main, /assessReadiness\(\{ grids, title, exclude: \[BAR_AREA\], startedAt \}\)/);
   assert.match(pre, /checkReady\(\)/); assert.match(live, /name==="check_ready"/); assert.match(java, /"check_ready"/);
   assert.match(java, /NEVER GUESS "STILL LOADING"/);
   assert.match(main, /plan: p\.plan, completed: p\.completed/); assert.match(live, /plan:Array\.isArray\(args\.plan\)/); assert.match(java, /statusProps\.putObject\("completed"\)/);

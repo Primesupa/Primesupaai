@@ -1,6 +1,6 @@
 {
   "name": "primesupa-desktop",
-  "version": "1.8.56",
+  "version": "1.8.57",
   "private": true,
   "description": "Primesupa desktop app",
   "author": "Primesupa",
@@ -74,6 +74,8 @@
       "task-state.js",
       "status-model.js",
       "readiness.js",
+      "model-wait.js",
+      "app-reuse.js",
       "watch.js"
     ],
     "publish": [

@@ -2,6 +2,27 @@
 (()=>{
  let active=null;
  const wait=ms=>new Promise(resolve=>window.setTimeout(resolve,ms));
+ // Makes sure the model has been sent a frame captured AFTER `since` (the moment an action finished). A frame already being grabbed may have started before the action, so it is not enough to call nudge() once.
+ async function observeAfter(session,nudge,wait,since){
+  for(let i=0;i<5;i++){
+   if(Number(session.lastFrameCapturedAt)>=since)return true;
+   if(session.grabbing){await wait(120);continue;}
+   await nudge();
+  }
+  return Number(session.lastFrameCapturedAt)>=since;
+ }
+ // end observeAfter
+ // A capture or a decode that never finishes used to leave `grabbing` set forever, which silently stopped every later frame.
+ function withTimeout(promise,ms,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" timed out after "+ms+" ms")),ms);})]).finally(()=>clearTimeout(timer));}
+ // One failed capture must not end the session. Count failures in a row, try to restart the capture at 3 and 6, and only give up at 10.
+ async function handleCaptureFailure(session,reason,restart,report){
+  session.captureFailures=(Number(session.captureFailures)||0)+1;session.lastCaptureError=String(reason||"unknown").slice(0,120);
+  try{report({type:"stale"});}catch{}
+  if(session.captureFailures===3||session.captureFailures===6){try{await restart();}catch{}}
+  return {fatal:session.captureFailures>=10,failures:session.captureFailures};
+ }
+ function captureSucceeded(session){session.captureFailures=0;session.lastCaptureError="";}
+ // end handleCaptureFailure
  function csrfToken(){
   const pair=document.cookie.split(";").map(value=>value.trim()).find(value=>value.startsWith("primesupa_csrf="));
   if(!pair)return "";try{return decodeURIComponent(pair.slice("primesupa_csrf=".length));}catch{return "";}
@@ -91,17 +112,19 @@
    // A fresh frame right after an action, so the model looks at the real result instead of waiting for the next tick.
    // Numbers only go to diagnostics: when each frame was taken, how long taking it lasted, and how stale the newest one is.
    const report=event=>{try{if(bridge.agent.telemetry)bridge.agent.telemetry.report(event);}catch{}};
-   const took=async()=>{const t=Date.now();const f=await bridge.screen.snapshotLive();return{frame:f,ms:Date.now()-t};};
-   const delivered=(frame,ms)=>{session.lastFrameAt=Date.now();report({type:"frame",seq:frame.seq,capturedAt:frame.capturedAt,captureMs:ms});};
+   const took=async()=>{const t=Date.now();const f=await withTimeout(Promise.resolve(bridge.screen.snapshotLive()),5000,"Screen capture");return{frame:f,ms:Date.now()-t};};
+   const restartCapture=()=>bridge.screen.start(options.source.id);
+   const delivered=(frame,ms)=>{session.lastFrameAt=Date.now();session.lastFrameCapturedAt=Number(frame.capturedAt)||Date.now();report({type:"frame",seq:frame.seq,capturedAt:frame.capturedAt,captureMs:ms});};
    const nudge=async()=>{
     if(!session.active||active!==session||session.grabbing)return;
     session.grabbing=true;
     try{
-     let t0=Date.now();let frame=await bridge.screen.snapshotLive();
+     let t0=Date.now();let frame=await withTimeout(Promise.resolve(bridge.screen.snapshotLive()),5000,"Screen capture");
      // The capture service spaces frames 200 ms apart; if the regular tick just took one, wait a moment and take this one right after it.
-     if(frame&&!frame.ok&&frame.error==="too-fast"){await wait(160);t0=Date.now();frame=await bridge.screen.snapshotLive();}
-     if(frame&&frame.ok){await drawFrame(win,canvas,frame.dataUrl);try{client.pushFrame();}catch{}delivered(frame,Date.now()-t0);}
-    }catch{}finally{session.grabbing=false;}
+     if(frame&&!frame.ok&&frame.error==="too-fast"){await wait(160);t0=Date.now();frame=await withTimeout(Promise.resolve(bridge.screen.snapshotLive()),5000,"Screen capture");}
+     if(frame&&frame.ok){await withTimeout(drawFrame(win,canvas,frame.dataUrl),4000,"Drawing the frame");try{client.pushFrame();}catch{}delivered(frame,Date.now()-t0);captureSucceeded(session);}
+     else if(!frame||frame.error!=="too-fast")await handleCaptureFailure(session,frame&&frame.error,restartCapture,report);
+    }catch(error){await handleCaptureFailure(session,error&&error.message,restartCapture,report);}finally{session.grabbing=false;}
    };
    // Dialogs, menus and page loads appear a moment after an action, so look again shortly after without holding up the result.
    const lateLooks=()=>{for(const ms of [450,1100])setTimeout(()=>{void nudge();},ms);};
@@ -127,13 +150,14 @@
     onToolCall:(name,args)=>{
      // One tool at a time, in the order the model asked for them, so two requests never fight over the mouse.
      const issuedAt=Date.now();
+     report({type:"model-response"});
      // Time since the last result went back is how long the model took to decide (it includes the person speaking).
      if(session.lastResultAt)report({type:"gap",ms:Date.now()-session.lastResultAt});
      const run=toolQueue.then(async()=>{
       // If the newest picture the model has is old, take a fresh one before acting on it.
       if(SEES_RESULT.has(name)&&session.lastFrameAt&&Date.now()-session.lastFrameAt>freshLimit(name)){report({type:"stale"});await nudge();}
       try{if(bridge.agent.stamp)bridge.agent.stamp(issuedAt);}catch{}
-     }).then(()=>Promise.race([runTool(name,args||{}),new Promise(resolve=>setTimeout(()=>resolve({ok:false,error:"timed-out"}),name==="wait_for_change"?100000:30000))])).then(async result=>{if(SEES_RESULT.has(name)){await wait(110);await nudge();lateLooks();}session.lastResultAt=Date.now();return result;});
+     }).then(()=>Promise.race([Promise.resolve().then(()=>runTool(name,args||{})).catch(error=>({ok:false,error:"tool-exception",detail:String(error&&error.message||error).slice(0,240)})),new Promise(resolve=>setTimeout(()=>resolve({ok:false,error:"timed-out"}),name==="wait_for_change"?100000:30000))])).then(async result=>{if(SEES_RESULT.has(name)){const since=Date.now();await wait(110);const fresh=await observeAfter(session,nudge,wait,since);lateLooks();if(result&&typeof result==="object"&&!Array.isArray(result)){result.observation={freshFrameAfterAction:fresh};if(!fresh)result.observationNote="No new picture could be captured after this action, so what you last saw may be old. Call look_now before you say whether it worked.";}}session.lastResultAt=Date.now();report({type:"model-request",kind:"tool-result"});return result;});
      toolQueue=run.catch(()=>{});
      return run.catch(error=>({ok:false,error:error instanceof Error?error.message.slice(0,120):"tool-failed"}));
     }
@@ -198,7 +222,7 @@
       if(name==="draw_art")return bridge.agent.input({kind:"art",paths:args.paths,box:{x:args.x,y:args.y,width:args.width,height:args.height}});
       if(name==="draw_template")return drawTemplate(args,bridge);
       if(name==="app_help")return appHelp(args.app);
-      if(name==="look_now"){await nudge();await wait(320);await nudge();return{ok:true,note:"Two fresh frames of the screen were just sent to you. Look at them now. Say only what you can actually see, then continue. If you cannot see what you expected, it did not happen: fix it."};}
+      if(name==="look_now"){const since=Date.now();await nudge();await wait(320);const fresh=await observeAfter(session,nudge,wait,since);if(!fresh)return{ok:false,error:"no-new-frame",lastCaptureError:session.lastCaptureError||"",note:"No new picture of the screen could be captured just now ("+(session.lastCaptureError||"capture is not delivering frames")+"). Do not describe the screen from memory. Tell the person that screen capture is not delivering frames, or wait a moment and call look_now again."};return{ok:true,note:"Fresh frames of the screen were just sent to you. Look at them now. Say only what you can actually see, then continue. If you cannot see what you expected, it did not happen: fix it. of the screen were just sent to you. Look at them now. Say only what you can actually see, then continue. If you cannot see what you expected, it did not happen: fix it."};}
       if(name==="hold_key")return bridge.agent.input({kind:"hold",keys:String(args.key||""),amount:args.milliseconds});
       if(name==="run_actions")return bridge.agent.input({kind:"batch",actions:args.actions});
       if(name==="play_sequence")return bridge.agent.input({kind:"sequence",steps:args.steps});
@@ -229,6 +253,7 @@
    const activeTitle=String(options.active||"").slice(0,120).replace(/[\r\n]+/g," ");
    if(activeTitle)void learn(appFromTitle(activeTitle));
    const where=activeTitle?"ACTIVE WINDOW when the user asked: \""+activeTitle+"\". \"This\", \"here\" and requests with no app name mean this window. If several windows of the same app are open, work in this one: call focus_window with its exact title first.\n\n":"";
+   report({type:"model-request",kind:"text"});
    await client.sendText(where+(recent?"RECENT ACTIVITY on this computer (local memory; use it only if the request refers to earlier work such as go back, reopen, do that again or continue):\n"+recent+"\n\nREQUEST: "+task:(where?"REQUEST: "+task:task)));
    bridge.agent.setLiveState(true);
    try{client.pushFrame();}catch{}
@@ -239,8 +264,16 @@
      session.grabbing=true;
      try{
       const got=await took(),frame=got.frame;
-      if(!frame||!frame.ok){if(frame&&frame.error==="too-fast")continue;throw new Error("Live screen capture stopped. Press STOP and start again.");}
-      await drawFrame(win,canvas,frame.dataUrl);try{client.pushFrame();}catch{}delivered(frame,got.ms);
+      if(!frame||!frame.ok){
+       if(frame&&frame.error==="too-fast")continue;
+       const outcome=await handleCaptureFailure(session,frame&&frame.error,restartCapture,report);
+       if(outcome.fatal)throw new Error("Live screen capture failed "+outcome.failures+" times in a row ("+session.lastCaptureError+"). Press STOP and start again.");
+       continue;
+      }
+      await withTimeout(drawFrame(win,canvas,frame.dataUrl),4000,"Drawing the frame");try{client.pushFrame();}catch{}delivered(frame,got.ms);captureSucceeded(session);
+     }catch(error){
+      const outcome=await handleCaptureFailure(session,error&&error.message,restartCapture,report);
+      if(outcome.fatal)throw new Error("Live screen capture failed "+outcome.failures+" times in a row ("+session.lastCaptureError+"). Press STOP and start again.");
      }finally{session.grabbing=false;}
     }
    })().catch(async error=>{if(session.active&&active===session){if(options.onError)options.onError(error);await stop();}});
@@ -262,7 +295,7 @@
   if(session.micStream)for(const track of session.micStream.getTracks())track.stop();
   if(session.audio&&session.audio.parentNode)session.audio.remove();
  }
- async function sendText(text){if(!active||!active.client)return false;return active.client.sendText(text);}
+ async function sendText(text){if(!active||!active.client)return false;try{active.bridge.agent.telemetry.report({type:"model-request",kind:"text"});}catch{}return active.client.sendText(text);}
  function toggleMic(){
   if(!active||!active.client||!active.micAvailable)return false;
   const enabled=!active.micEnabled;

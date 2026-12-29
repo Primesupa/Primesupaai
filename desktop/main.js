@@ -22,6 +22,8 @@ const { createTelemetry } = require("./agent-telemetry");
 const { confirmControl } = require("./confirm-state");
 const { createTaskState } = require("./task-state");
 const { createStatusModel } = require("./status-model");
+const { createModelWait } = require("./model-wait");
+const { launchOrReuse } = require("./app-reuse");
 const { waitForChange } = require("./watch");
 const { assess: assessReadiness } = require("./readiness");
 const { changedBox } = require("./frame-diff");
@@ -32,10 +34,11 @@ let lastResultGrid = null, prevTickGrid = null, watchTimer = null, watchBusy = f
 const PHASE_LABELS = { working: "Working on the task", waiting: "Waiting for an outside event", blocked: "Blocked", done: "Task completed" };
 const telemetry = createTelemetry();
 const statusModel = createStatusModel();
+const modelWait = createModelWait();
 // Pushes the real agent state to the bar. Throttled, and only while the session is active.
 let statusTimer = null, statusLast = 0, statusPending = false;
 function buildStatus() {
-  return statusModel.snapshot({ frames: telemetry.snapshot(), task: taskState.snapshot(), windowName: taskWindow && taskWindow.name, connected: agentLiveConnected, confirming: pendingControlConfirmations.size > 0 });
+  return statusModel.snapshot({ frames: telemetry.snapshot(), task: taskState.snapshot(), windowName: taskWindow && taskWindow.name, connected: agentLiveConnected, confirming: pendingControlConfirmations.size > 0, model: modelWait.state({ taskOpen: ["working", "waiting"].includes(taskState.snapshot().state) }) });
 }
 function pushStatus() {
   if (!agentBarWindow || agentBarWindow.isDestroyed()) return;
@@ -169,7 +172,7 @@ function resetAgentSession(message) {
   agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; lastInspection = null; lastAgentWindow = null; taskWindow = null; agentDisplayCache = null;
   lastCancelAt = Date.now();
   taskState.clear(); lastResultGrid = null; prevTickGrid = null; waitingNow = false; consecutiveWaitTimeouts = 0;
-  stopStatusTimer();
+  stopStatusTimer(); modelWait.reset();
   if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
   publishPhase("", "");
   if (inputService) void inputService.cancel();
@@ -256,6 +259,25 @@ function isWelcomeSender(event) {
 }
 
 // Only the signed-in app page itself (top frame, our own origin) may use the desktop bridge.
+// A short, safe description of an error: its name and message only (never arguments or user text). The stack is added in development builds.
+function describeError(error) {
+  const name = error && error.name ? String(error.name) : "Error", message = error && error.message ? String(error.message) : String(error || "");
+  const text = (name + ": " + message).replace(/[\r\n]+/g, " ").slice(0, 240);
+  if (app.isPackaged) return text;
+  return (text + " | " + String(error && error.stack || "").split("\n").slice(1, 4).map(line => line.trim()).join(" <- ")).slice(0, 600);
+}
+
+// One sentence about how an action really ended. "Verified" is only said when the screen check confirmed the result.
+function describeOutcome(result) {
+  const r = result && typeof result === "object" ? result : {};
+  if (r.ok !== true) return "Failed: " + String(r.error || "unknown").slice(0, 40);
+  const status = r.verification && r.verification.status;
+  if (status === "verified") return "Verified: the screen changed as expected";
+  if (status === "failed") return "Not verified: no visible change";
+  if (status === "uncertain") return "Not verified: could not confirm the result";
+  return "Sent, not checked";
+}
+
 function isAppSender(event) {
   try {
     const frame = event.senderFrame;
@@ -623,6 +645,8 @@ function configureScreenShare() {
     if (payload.type === "frame") telemetry.frame({ seq: n(payload.seq), capturedAt: n(payload.capturedAt), captureMs: n(payload.captureMs), delivered: payload.delivered !== false });
     else if (payload.type === "gap") telemetry.gap(n(payload.ms));
     else if (payload.type === "stale") telemetry.stale();
+    else if (payload.type === "model-request") modelWait.requested(payload.kind);
+    else if (payload.type === "model-response") modelWait.responded();
   });
   ipcMain.handle("agent:telemetry:snapshot", event => (isAppSender(event) || isAgentBarSender(event) ? { ok: true, ...telemetry.snapshot() } : { ok: false }));
   // The model declares what it is doing, so the app (not the model's memory) knows whether a quiet model has finished or is stuck.
@@ -679,7 +703,7 @@ function configureScreenShare() {
   // Says whether what is on screen is usable, from pixels and the window title. The model uses it instead of guessing "still loading".
   ipcMain.handle("agent:ready", async event => {
     if (!isAppSender(event) || !agentActive || agentMode !== "control" || !agentLiveConnected || !screenService) return { ok: false, error: "control-session-required" };
-    const grids = [];
+    const grids = [], startedAt = Date.now();
     for (let i = 0; i < 3; i++) {
       let grid = null;
       try { grid = await screenService.sampleGrid(); } catch { grid = null; }
@@ -688,7 +712,7 @@ function configureScreenShare() {
     }
     let title = "";
     try { const front = (await agentWindowSources())[0]; title = front ? front.name : taskWindow ? taskWindow.name : ""; } catch { title = ""; }
-    const result = assessReadiness({ grids, title, exclude: [BAR_AREA] });
+    const result = assessReadiness({ grids, title, exclude: [BAR_AREA], startedAt });
     publishPhase(result.state === "ready" ? "detected" : "waiting", result.state === "ready" ? "Screen content is ready" : "Screen is " + result.state);
     taskState.touch();
     return { ok: true, ...result, activeWindow: title.slice(0, 120), samples: grids.length };
@@ -850,12 +874,12 @@ function configureScreenShare() {
     let beforeGrid = null;
     if (verifyKinds.includes(kind) && screenService) { try { beforeGrid = await screenService.sampleGrid(); } catch { beforeGrid = null; } }
     let result;
-    try { result = await inputService.run(ops); } catch { result = { ok: false, error: "input-exception" }; }
+    try { result = await inputService.run(ops); } catch (error) { result = { ok: false, error: "input-exception", detail: describeError(error) }; }
     if (artChunks) {
       for (let i = 1; i < artChunks.length && result.ok && startedAt >= lastCancelAt; i++) {
         if (agentOverlay && artChunks[i].first) { try { agentOverlay.cursor({ x: artChunks[i].first.x, y: artChunks[i].first.y, displayId: screen.getDisplayNearestPoint(artChunks[i].first).id, click: false, label: "" }); } catch { /* cosmetic */ } }
         agentInputUntil = Date.now() + 15000;
-        try { result = await inputService.run(artChunks[i].ops); } catch { result = { ok: false, error: "input-exception" }; }
+        try { result = await inputService.run(artChunks[i].ops); } catch (error) { result = { ok: false, error: "input-exception", detail: describeError(error) }; }
       }
     }
     if (result.ok && endGlide && agentOverlay) {
@@ -895,11 +919,11 @@ function configureScreenShare() {
       if (guard.advice) { verification.note += " " + guard.advice; verification.repeated = guard.repeat; telemetry.retry(); }
     } else taskState.touch();
     taskState.resultSent();
-    publishPhase("verifying", verification ? "Verified: " + verification.status : "Action sent");
+    publishPhase("verifying", "Checking the screen");
     telemetry.action({ name: kind, ms: verifyStartedAt - startedAt, verifyMs: verification ? Date.now() - verifyStartedAt : 0, status: verification ? verification.status : "executed", ok: result.ok, reason: result.ok ? (verification && verification.status === "failed" ? verification.note.slice(0, 60) : "") : String(result.error || "input failed") });
     const planAsk = taskState.needsPlan() ? " The person cannot see your plan yet. Call task_status with state working and a plan of short steps, and completed set to the steps already done." : "";
     const guardNote = refocused ? " The person had switched away, so " + refocused + " was brought back to the front before this action." : "";
-    const guardNoteFullFull = guardNoteFull + planAsk;
+    const guardNoteFull = guardNote + planAsk;
     if (closeInfo) {
       const note = closeInfo.dialog
         ? "NOT FINISHED: closing opened a window titled \"" + closeInfo.dialog + "\" (usually a Save changes question). Read it on screen. If the person did not say whether to save, ask them: save, do not save, or cancel. Do not choose Do not save for them."
@@ -915,8 +939,18 @@ function configureScreenShare() {
     telemetry.begin(kind); startStatusTimer(); pushStatus();
     let result = { ok: false, error: "failed" };
     try { result = await handleAgentInput(event, input); return result; }
-    catch (error) { result = { ok: false, error: "internal-error" }; throw error; }
-    finally { statusModel.actionFinished(id, result); pushStatus(); }
+    catch (error) {
+      // Never let the failure turn into the generic "Error invoking remote method": give the model and the person the real reason.
+      result = { ok: false, error: "internal-error", detail: describeError(error), channel: "agent:input", action: kind };
+      try { telemetry.action({ name: kind, ok: false, reason: "internal-error" }); } catch { /* diagnostics must not throw */ }
+      console.error("[agent:input] " + kind + " failed: " + result.detail);
+      return result;
+    }
+    finally {
+      statusModel.actionFinished(id, result); pushStatus();
+      // The header text comes from the same final result that the action list and the counts use, so they can never disagree.
+      try { publishPhase("verifying", describeOutcome(result)); } catch { /* the bar may be closed */ }
+    }
   });
   ipcMain.handle("agent:windows:list", async event => {
     if (!isAppSender(event) || !agentActive) return { ok: false, error: "denied" };
@@ -926,22 +960,19 @@ function configureScreenShare() {
   ipcMain.handle("agent:launch", async (event, name, opts) => {
     if (!isAppSender(event) || !agentActive || agentMode !== "control" || !agentLiveConnected || !agentPermissions.status().permissions.controlMode.ready) return { ok: false, error: "control-session-required" };
     const existing = await agentWindowSources();
-    const wanted = String(name || "").trim().toLowerCase();
+    const startedAt = Date.now();
     // An app that is already open is reused. Opening a second copy is what produced extra Notepad windows and files.
-    const open = wanted.length >= 3 && !(opts && opts.newWindow === true) ? existing.find(item => item.name.toLowerCase().includes(wanted)) : null;
-    if (open && inputService) {
-      const handle = windowHandle(open);
-      let focused = { ok: false };
-      try { focused = await inputService.run([{ t: "focus", handle }]); } catch { focused = { ok: false }; }
-      if (focused && focused.ok === true) {
-        lastAgentWindow = { name: open.name, nativeWindowHandle: handle }; taskWindow = { ...lastAgentWindow };
-        publishControlResult({ type: "open", targetName: String(name || "app") }, { ok: true }, 0);
-        return { ok: true, reused: true, appName: String(name || ""), window: open.name, windows: await agentWindowTitles(), note: "That app was already open, so its window was brought to the front instead of starting another copy. Work in this window. Only call open_application again with new_window true if you truly need a second window." };
-      }
+    const outcome = await launchOrReuse({
+      name, newWindow: opts && opts.newWindow === true, windows: existing,
+      focus: async item => { if (!inputService) return { ok: false }; const handle = windowHandle(item); const r = await inputService.run([{ t: "focus", handle }]); if (r && r.ok === true) { lastAgentWindow = { name: item.name, nativeWindowHandle: handle }; taskWindow = { ...lastAgentWindow }; } return r; },
+      launch: value => agentLauncher.launch(value)
+    });
+    if (outcome.mode === "reused") {
+      publishControlResult({ type: "open", targetName: String(name || "app") }, { ok: true }, 0);
+      return { ok: true, reused: true, appName: String(name || ""), window: outcome.window.name, windows: await agentWindowTitles(), note: "That app was already open, so its window was brought to the front instead of starting another copy. Work in this window. Only call open_application again with new_window true if you truly need a second window." };
     }
     const before = new Set(existing.map(item => item.id));
-    const startedAt = Date.now();
-    const result = await agentLauncher.launch(name);
+    const result = outcome.result;
     publishControlResult({ type: "open", targetName: String(name || "app") }, result, Date.now() - startedAt);
     if (!result.ok) return { ...result, note: "That app was not found on this computer. Do not give up and do not ask: call app_help for it, open its download page or a web based alternative with open_website, and tell the person in one sentence, with one or two alternatives." };
     remember("Opened app " + String(result.appName || name || "").slice(0, 60));
@@ -1273,7 +1304,7 @@ function configureAgentBar() {
   ipcMain.on("agent:live:message", (event, message) => {
     if (!fromHost(event) || !agentActive) return;
     const safeMessage = typeof message === "string" ? message.slice(0, 3000) : "";
-    if (safeMessage) barSend("agent:live:message", safeMessage);
+    if (safeMessage) { modelWait.responded(); barSend("agent:live:message", safeMessage); }
   });
   ipcMain.on("agent:stop", event => {
     if (!fromBar(event)) return;

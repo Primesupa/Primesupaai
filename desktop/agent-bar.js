@@ -106,7 +106,7 @@ window.agentBar.onControlResult(payload => {
   render();
 });
 
-const STATE_LABEL = { running: "Running", waiting: "Waiting", ok: "Done", uncertain: "Unsure", failed: "Failed", cancelled: "Cancelled" };
+const STATE_LABEL = { running: "Running", waiting: "Waiting", ok: "Verified", sent: "Sent", uncertain: "Unsure", failed: "Failed", cancelled: "Cancelled" };
 function setRow(id, text, dotState) {
   const row = $(id);
   row.querySelector(".txt").textContent = text || "—";
@@ -137,7 +137,7 @@ function renderStatus() {
   setRow("st-doing", status.doing && status.doing.text, status.doing && status.doing.state);
   const p = status.progress || {}, progress = $("st-progress");
   progress.hidden = !p.total;
-  progress.textContent = p.total ? p.total + " action" + (p.total === 1 ? "" : "s") + " · " + p.verified + " verified" + (p.uncertain ? " · " + p.uncertain + " unsure" : "") + (p.failed ? " · " + p.failed + " failed" : "") : "";
+  progress.textContent = p.total ? p.total + " action" + (p.total === 1 ? "" : "s") + " · " + p.verified + " verified" + (p.sent ? " · " + p.sent + " not checked" : "") + (p.uncertain ? " · " + p.uncertain + " unsure" : "") + (p.failed ? " · " + p.failed + " failed" : "") : "";
   const list = $("st-actions");
   list.replaceChildren();
   for (const entry of (status.actions || []).slice(0, 5)) {

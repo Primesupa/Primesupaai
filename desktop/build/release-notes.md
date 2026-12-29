@@ -1,14 +1,13 @@
-## Reliable focus, real plans and a ready check
+## Fixes input errors and lost frames
 
-Fixes the Notepad and chess problems found in testing on Windows.
+Fixes the mouse and keyboard failures from 1.8.56 and makes the status panel honest.
 
 ### New
-- **Ready check** — Supacactus reads the screen to tell blank, loading and ready apart, instead of guessing that a page is still loading.
-- **Real plan** — the bar lists the plan steps as done, current and pending.
+- **Real error reasons** — a failed action now shows why it failed instead of a generic internal error.
 
 ### Improved
-- **Reuses open apps** — asking for an app that is already open brings its window forward instead of opening another copy.
-- **Honest waiting** — the status shows how long the model has been quiet instead of a fixed idle message.
+- **Frame recovery** — one failed screen capture no longer stops the picture; capture retries, restarts and only stops after repeated failures.
+- **Honest status** — the header, action list and counts agree, and Verified only appears for checked results.
 
 ### Fixed
-- **Window focus failed** — focusing, closing and resizing windows was rejected for most windows because their handles were checked as if they were coordinates.
+- **Every action reported internal-error** — a mistyped variable made each mouse and keyboard action throw after it ran; this is fixed and now tested against the real main process code.

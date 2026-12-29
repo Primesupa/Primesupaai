@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.12.28
+
+- Fixed a crash that I introduced in 1.12.27: a mistyped variable (`guardNoteFull`) made every Supacactus mouse and keyboard action throw a ReferenceError after it ran, so actions that worked were reported as `internal-error`. The handler is now covered by a test that runs the real main process code with Electron stubbed.
+- Input errors now carry their real reason (error name and message, and the action) instead of the generic "Error invoking remote method", and the panel shows it.
+- The panel header, action chips and counts come from one result. "Verified" is only said when the screen check confirmed the result; actions that were sent but not checked count as "Sent", not verified.
+- Screen frames: one failed or hung capture no longer silently stops all later frames or ends the session. Captures and frame decoding time out, failures are counted, capture restarts after 3 and 6 failures in a row, and the session only stops after 10. `look_now` no longer says frames were sent when none were, and every action result says whether a new frame was captured after it.
+- `check_ready` samples must be new captures (new sequence numbers, taken after the call started); repeated or older samples are dropped and reported.
+- The app now tracks real model requests: active, slow (8 s), timed out (45 s) and idle are different states in the panel.
+- Updated the local-only visual test for the new welcome screen (no suggestion cards, "Message Primesupa" composer) and fixed a timing race in its Image Studio test. Eight other tests in that file were already failing before this change (sign-in, account menu, command palette, profile, dictation) and were not touched.
+
 ## 1.12.27
 
 - Fixed the Notepad failure `focus · invalid-input`: window handles were checked with the small-number limit meant for coordinates, so any window whose handle was 100000 or more could not be focused, closed, maximised or minimised. They are now validated as real window handles, and the helper accepts the full range.

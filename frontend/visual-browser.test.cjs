@@ -54,6 +54,7 @@ async function preparePage(browser, address, viewport, theme, authenticated = fa
     status: 200,
     contentType: "application/json",
     body: JSON.stringify({
+      ready: true,
       csrfToken: "ci-csrf-token",
       googleEnabled: true,
       googleClientId: "ci-client-id",
@@ -156,116 +157,75 @@ test("capture and verify the requested responsive sign-in and home screens", asy
     const homeDesktopLight = await preparePage(browser, address, { width: 1440, height: 900 }, "light");
     pages.push(homeDesktopLight);
     await revealHomeFixture(homeDesktopLight);
-    await homeDesktopLight.locator(".starter-grid").waitFor({ state: "visible" });
+    await homeDesktopLight.locator("#chatForm").waitFor({ state: "visible" });
     const desktopLight = await homeDesktopLight.evaluate(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
-      const grid = document.querySelector(".starter-grid");
+      const input = document.querySelector("#chatForm textarea");
       return {
         theme: document.documentElement.dataset.theme,
-        columns: getComputedStyle(grid).gridTemplateColumns.trim().split(" ").filter(Boolean).length,
+        removedCards: document.querySelectorAll(".starter-grid, .starter-card, .starter-copy, .starter-preview, .starter-action").length,
+        removedText: /Learn something|Solve a problem|Understand code|Build a UML model/.test(document.querySelector("#welcome").textContent),
+        placeholder: input ? input.getAttribute("placeholder") : null,
         greetingTop: rect("#greeting").top,
         topbarBottom: rect(".topbar").bottom,
         composerTop: rect("#chatForm").top,
         composerBottom: rect("#chatForm").bottom,
-        cardsTop: rect(".starter-grid").top,
-        cardsBottom: rect(".starter-grid").bottom,
-        actionsBottom: Math.max(...Array.from(grid.querySelectorAll(".starter-action")).map(node => node.getBoundingClientRect().bottom)),
-        viewportHeight: window.innerHeight,
-        preview: getComputedStyle(document.querySelector(".starter-preview")).display,
-        action: getComputedStyle(document.querySelector(".starter-action")).display,
-        cardCount: grid.querySelectorAll(".starter-card").length,
-        cardBounds: Array.from(grid.querySelectorAll(".starter-card")).map(card => {
-          const box = card.getBoundingClientRect();
-          const contained = selector => {
-            const child = card.querySelector(selector).getBoundingClientRect();
-            return child.left >= box.left && child.top >= box.top &&
-              child.right <= box.right && child.bottom <= box.bottom;
-          };
-          return {
-            height: box.height,
-            previewContained: contained(".starter-preview"),
-            titleContained: contained(".starter-copy b"),
-            descriptionContained: contained(".starter-copy small"),
-            buttonContained: contained(".starter-action"),
-            buttonBottom: card.querySelector(".starter-action").getBoundingClientRect().bottom,
-            radius: getComputedStyle(card).borderRadius
-          };
-        })
+        composerHeight: rect("#chatForm").height,
+        composerWidth: rect("#chatForm").width,
+        composerVisible: getComputedStyle(document.querySelector("#chatForm")).display !== "none",
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight
       };
     });
     assert.equal(desktopLight.theme, "light");
-    assert.equal(desktopLight.cardCount, 4);
-    assert.equal(desktopLight.cardBounds.length, 4);
-    assert.ok(desktopLight.cardBounds.every(card =>
-      card.previewContained && card.titleContained && card.descriptionContained && card.buttonContained),
-      "each desktop shortcut card must fully contain its preview, title, description and action button");
-    assert.ok(desktopLight.cardBounds.every(card => card.height === desktopLight.cardBounds[0].height),
-      "all desktop shortcut cards must have equal height");
-    assert.ok(desktopLight.cardBounds.every(card => card.radius === "12px"),
-      "desktop shortcut cards must have a 12px radius");
-    assert.ok(desktopLight.cardBounds.every(card => Math.abs(card.buttonBottom - desktopLight.cardBounds[0].buttonBottom) < 1),
-      "desktop shortcut buttons must align along the bottom edge");
-    assert.equal(desktopLight.columns, 4, "desktop shortcut cards should occupy one row");
-    assert.ok(desktopLight.greetingTop >= desktopLight.topbarBottom,
-      "the top bar must not cover the greeting");
-    assert.ok(desktopLight.composerBottom <= desktopLight.cardsTop,
-      "home order must be greeting/title, composer, then shortcut cards");
-    assert.ok(desktopLight.actionsBottom <= desktopLight.viewportHeight,
-      "all desktop shortcut actions must fit in the 1440x900 viewport");
-    assert.notEqual(desktopLight.preview, "none", "desktop cards must show their preview illustrations");
-    assert.notEqual(desktopLight.action, "none", "desktop cards must show their outlined actions");
+    assert.equal(desktopLight.removedCards, 0, "the four welcome suggestion cards must be gone");
+    assert.equal(desktopLight.removedText, false, "the card titles must not appear on the welcome screen");
+    assert.equal(desktopLight.placeholder, "Message Primesupa", "the composer placeholder must be exactly 'Message Primesupa'");
+    assert.equal(desktopLight.composerVisible, true, "the composer must be present on the welcome screen");
+    assert.ok(desktopLight.greetingTop >= desktopLight.topbarBottom, "the top bar must not cover the greeting");
+    assert.ok(desktopLight.greetingTop < desktopLight.composerTop, "home order must be greeting, then composer");
+    assert.ok(desktopLight.composerBottom <= desktopLight.viewportHeight, "the composer must fit in the 1440x900 viewport");
+    assert.ok(desktopLight.composerHeight <= 160, "the composer must stay compact, not a large block: " + desktopLight.composerHeight);
     await homeDesktopLight.screenshot({ path: path.join(screenshotDir, "home-1440x900-light.png") });
 
     const homeDesktopDark = await preparePage(browser, address, { width: 1440, height: 900 }, "dark");
     pages.push(homeDesktopDark);
     await revealHomeFixture(homeDesktopDark);
-    await homeDesktopDark.locator(".starter-grid").waitFor({ state: "visible" });
+    await homeDesktopDark.locator("#chatForm").waitFor({ state: "visible" });
+    assert.equal(await homeDesktopDark.locator(".starter-card").count(), 0);
     assert.equal(await homeDesktopDark.locator("html").getAttribute("data-theme"), "dark");
     await homeDesktopDark.screenshot({ path: path.join(screenshotDir, "home-1440x900-dark.png") });
 
     const homeMobile = await preparePage(browser, address, { width: 390, height: 844 }, "dark");
     pages.push(homeMobile);
     await revealHomeFixture(homeMobile);
-    await homeMobile.locator(".starter-grid").waitFor({ state: "visible" });
+    await homeMobile.locator("#chatForm").waitFor({ state: "visible" });
     const mobileHome = await homeMobile.evaluate(() => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
-      const grid = document.querySelector(".starter-grid");
+      const input = document.querySelector("#chatForm textarea");
       return {
         theme: document.documentElement.dataset.theme,
-        columns: getComputedStyle(grid).gridTemplateColumns.trim().split(" ").filter(Boolean).length,
-        cardCount: grid.querySelectorAll(".starter-card").length,
+        removedCards: document.querySelectorAll(".starter-grid, .starter-card, .starter-copy, .starter-preview, .starter-action").length,
+        removedText: /Learn something|Solve a problem|Understand code|Build a UML model/.test(document.querySelector("#welcome").textContent),
+        placeholder: input ? input.getAttribute("placeholder") : null,
         greetingTop: rect("#greeting").top,
         topbarBottom: rect(".topbar").bottom,
         composerTop: rect("#chatForm").top,
         composerBottom: rect("#chatForm").bottom,
-        cardsTop: rect(".starter-grid").top,
-        cardsBottom: rect(".starter-grid").bottom,
-        copyFits: Array.from(grid.querySelectorAll(".starter-card")).every(card => {
-          const copy = card.querySelector(".starter-copy").getBoundingClientRect();
-          const icon = card.querySelector(".starter-icon").getBoundingClientRect();
-          return copy.bottom <= card.getBoundingClientRect().bottom && copy.left >= icon.right;
-        }),
-        descriptionsVisible: getComputedStyle(document.querySelector(".starter-copy small")).display !== "none",
-        preview: getComputedStyle(document.querySelector(".starter-preview")).display,
-        action: getComputedStyle(document.querySelector(".starter-action")).display,
+        composerHeight: rect("#chatForm").height,
+        composerWidth: rect("#chatForm").width,
+        composerVisible: getComputedStyle(document.querySelector("#chatForm")).display !== "none",
+        viewportWidth: window.innerWidth,
         viewportHeight: window.innerHeight
       };
     });
     assert.equal(mobileHome.theme, "dark");
-    assert.equal(mobileHome.cardCount, 4);
-    assert.equal(mobileHome.columns, 2, "mobile shortcuts must be a compact 2x2 grid");
-    assert.ok(mobileHome.greetingTop >= mobileHome.topbarBottom,
-      "the top bar must not cover the mobile greeting");
-    assert.ok(mobileHome.cardsBottom <= mobileHome.composerTop,
-      "the shortcut grid must sit above the fixed mobile composer");
-    assert.ok(mobileHome.composerBottom <= mobileHome.viewportHeight - 4,
-      "the composer itself must sit above the mobile safe-area edge");
-    assert.equal(mobileHome.preview, "none", "mobile cards must hide illustrations");
-    assert.equal(mobileHome.action, "none", "mobile cards must hide action buttons");
-    assert.equal(mobileHome.copyFits, true, "mobile card titles and descriptions must stay inside their tiles");
-    assert.equal(mobileHome.descriptionsVisible, true, "mobile shortcut tiles should retain compact descriptions");
-    assert.ok(mobileHome.cardsBottom <= mobileHome.viewportHeight,
-      "the complete 2x2 shortcut grid must fit within the 390x844 viewport");
+    assert.equal(mobileHome.removedCards, 0, "no suggestion cards on mobile");
+    assert.equal(mobileHome.removedText, false);
+    assert.equal(mobileHome.placeholder, "Message Primesupa");
+    assert.ok(mobileHome.greetingTop >= mobileHome.topbarBottom, "the top bar must not cover the mobile greeting");
+    assert.ok(mobileHome.composerBottom <= mobileHome.viewportHeight - 4, "the composer must sit above the mobile safe-area edge");
+    assert.ok(mobileHome.composerWidth <= mobileHome.viewportWidth, "the composer must not overflow the mobile width");
     await homeMobile.screenshot({ path: path.join(screenshotDir, "home-390x844-dark.png") });
 
     const screenshots = fs.readdirSync(screenshotDir).filter(name => name.endsWith(".png"));
@@ -277,6 +237,52 @@ test("capture and verify the requested responsive sign-in and home screens", asy
   }
 });
 
+
+test("welcome screen has no suggestion cards and shows the compact Message Primesupa composer in both themes and on mobile", async () => {
+  const server = await startStaticServer();
+  const browser = await chromium.launch({ headless: true });
+  const address = server.address();
+  const pages = [];
+  try {
+    for (const [viewport, theme] of [[{ width: 1440, height: 900 }, "light"], [{ width: 1440, height: 900 }, "dark"], [{ width: 900, height: 600 }, "dark"], [{ width: 390, height: 844 }, "dark"]]) {
+      const page = await preparePage(browser, address, viewport, theme);
+      pages.push(page);
+      await revealHomeFixture(page);
+      await page.locator("#chatForm").waitFor({ state: "visible" });
+      const info = await page.evaluate(() => {
+        const rect = selector => document.querySelector(selector).getBoundingClientRect();
+        const input = document.querySelector("#chatForm textarea");
+        return {
+          theme: document.documentElement.dataset.theme,
+          cards: document.querySelectorAll(".starter-grid, .starter-card, .starter-copy, .starter-preview, .starter-action").length,
+          titles: /Learn something|Solve a problem|Understand code|Build a UML model/.test(document.querySelector("#welcome").textContent),
+          placeholder: input.getAttribute("placeholder"),
+          label: input.getAttribute("aria-label"),
+          greetingTop: rect("#greeting").top, topbarBottom: rect(".topbar").bottom,
+          composerTop: rect("#chatForm").top, composerBottom: rect("#chatForm").bottom, composerHeight: rect("#chatForm").height,
+          composerLeft: rect("#chatForm").left, composerRight: rect("#chatForm").right,
+          viewportWidth: window.innerWidth, viewportHeight: window.innerHeight,
+          overflowX: document.documentElement.scrollWidth > window.innerWidth
+        };
+      });
+      const where = `${viewport.width}x${viewport.height} ${theme}`;
+      assert.equal(info.theme, theme, where);
+      assert.equal(info.cards, 0, "the four suggestion cards must be absent at " + where);
+      assert.equal(info.titles, false, "no suggestion card titles at " + where);
+      assert.equal(info.placeholder, "Message Primesupa", where); assert.equal(info.label, "Message Primesupa", where);
+      assert.ok(info.greetingTop >= info.topbarBottom, "heading clear of the top bar at " + where);
+      assert.ok(info.greetingTop < info.composerTop, "heading above the composer at " + where);
+      assert.ok(info.composerLeft >= 0 && info.composerRight <= info.viewportWidth && info.composerBottom <= info.viewportHeight, "composer inside the window at " + where);
+      assert.ok(info.composerHeight <= 160, "composer stays compact at " + where + ": " + info.composerHeight);
+      assert.equal(info.overflowX, false, "no horizontal overflow at " + where);
+      assert.equal(page.__pageErrors.filter(e => /ReferenceError|TypeError|Uncaught/i.test(e)).length, 0, page.__pageErrors.join("; "));
+    }
+  } finally {
+    await Promise.all(pages.map(page => page.close()));
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
 
 test("desktop welcome logo clears the header at compact viewport heights", async () => {
   const server = await startStaticServer();
@@ -294,33 +300,27 @@ test("desktop welcome logo clears the header at compact viewport heights", async
       await revealHomeFixture(page);
       const layout = await page.evaluate(() => {
         const header = document.querySelector(".topbar").getBoundingClientRect();
-        const logo = document.querySelector(".welcome-mark").getBoundingClientRect();
-        const grid = document.querySelector(".starter-grid");
-        const cards = Array.from(grid.querySelectorAll(".starter-card"));
-        const cardHeights = cards.map(card => card.getBoundingClientRect().height);
-        const description = cards[0].querySelector(".starter-copy small").getBoundingClientRect();
-        const action = cards[0].querySelector(".starter-action").getBoundingClientRect();
+        const logo = document.querySelector("#greeting").getBoundingClientRect();
+        const composer = document.querySelector("#chatForm").getBoundingClientRect();
         return {
           headerBottom: header.bottom,
           logoTop: logo.top,
           logoBottom: logo.bottom,
           logoIntersectsHeader: logo.left < header.right && logo.right > header.left &&
             logo.top < header.bottom && logo.bottom > header.top,
-          cardHeights,
-          descriptionToButtonGap: action.top - description.bottom,
+          composerTop: composer.top,
+          composerBottom: composer.bottom,
+          cardsLeft: document.querySelectorAll(".starter-grid, .starter-card").length,
           viewportHeight: window.innerHeight
         };
       });
       assert.equal(layout.logoIntersectsHeader, false,
         `welcome logo must not intersect the header at ${viewport.width}x${viewport.height}`);
-      assert.ok(layout.logoTop >= layout.headerBottom + 32,
-        `welcome logo must have at least 32px clearance below the header at ${viewport.width}x${viewport.height}`);
-      assert.ok(layout.cardHeights.every(height => height > 140 && height < 360),
-        `shortcut cards must size to content, not a fixed 360px height at ${viewport.width}x${viewport.height}`);
-      assert.ok(layout.cardHeights.every(height => height === layout.cardHeights[0]),
-        `shortcut cards must stretch to equal heights at ${viewport.width}x${viewport.height}`);
-      assert.ok(Math.abs(layout.descriptionToButtonGap - 16) < 1,
-        `shortcut buttons must have a 16px gap after the description at ${viewport.width}x${viewport.height}`);
+      assert.ok(layout.logoTop >= layout.headerBottom + 16,
+        `the welcome heading must have at least 16px clearance below the header at ${viewport.width}x${viewport.height}`);
+      assert.equal(layout.cardsLeft, 0, `no suggestion cards at ${viewport.width}x${viewport.height}`);
+      assert.ok(layout.logoBottom <= layout.composerTop, `the welcome heading must sit above the composer at ${viewport.width}x${viewport.height}`);
+      assert.ok(layout.composerBottom <= layout.viewportHeight, `the composer must fit in the window at ${viewport.width}x${viewport.height}`);
     }
   } finally {
     await Promise.all(pages.map(page => page.close()));
@@ -670,7 +670,7 @@ test("profile editor presents a polished responsive layout and validates oversiz
 
 test("Image Studio edits a local image and attaches the edited result directly to the composer",async()=>{
  const server=await startStaticServer(),browser=await chromium.launch({headless:true}),address=server.address();let page;
- try{page=await preparePage(browser,address,{width:1280,height:850},"dark",true);await page.locator("#appLoading").waitFor({state:"hidden"});await page.locator("#openImageStudio").click();await page.locator("#imageStudioEmptyChoose").click();await page.locator("#filePicker").setInputFiles({name:"sample.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGP4z8DA8J8BAAf/Af8Bf4mnAAAAAElFTkSuQmCC","base64")});await page.locator("#imageCanvas").waitFor({state:"visible"});await page.locator("#rotateImageRight").click();assert.equal(await page.locator("#undoImage").isEnabled(),true);await page.locator("#undoImage").click();await page.locator("#attachEditedImage").click();await page.locator("#pendingAttachment").waitFor({state:"visible"});assert.match(await page.locator("#pendingAttachmentName").textContent(),/sample-edited\.jpg/);assert.equal(await page.locator("#imageStudio").isVisible(),false);assert.equal(await page.locator(".send-button").isEnabled(),true);assert.equal(page.__pageErrors.filter(e=>/ReferenceError|TypeError|Uncaught/i.test(e)).length,0,page.__pageErrors.join("; "));}
+ try{page=await preparePage(browser,address,{width:1280,height:850},"dark",true);await page.locator("#appLoading").waitFor({state:"hidden"});await page.locator("#openImageStudio").click();await page.locator("#imageStudioEmptyChoose").click();await page.locator("#filePicker").setInputFiles({name:"sample.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGP4z8DA8J8BAAf/Af8Bf4mnAAAAAElFTkSuQmCC","base64")});await page.locator("#imageCanvas").waitFor({state:"visible"});await page.locator("#rotateImageRight").click();assert.equal(await page.locator("#undoImage").isEnabled(),true);await page.locator("#undoImage").click();await page.locator("#attachEditedImage").click();await page.locator("#pendingAttachment").waitFor({state:"visible"});await page.locator("#imageStudio").waitFor({state:"hidden"});assert.match(await page.locator("#pendingAttachmentName").textContent(),/sample-edited\.jpg/);assert.equal(await page.locator("#imageStudio").isVisible(),false);assert.equal(await page.locator(".send-button").isEnabled(),true);assert.equal(page.__pageErrors.filter(e=>/ReferenceError|TypeError|Uncaught/i.test(e)).length,0,page.__pageErrors.join("; "));}
  finally{if(page)await page.close();await browser.close();await new Promise(r=>server.close(r));}
 });
 test("research sources expand with page previews and citation links",async()=>{
@@ -1024,22 +1024,20 @@ test("dictation removes language settings and retains no stray newline or viewpo
 });
 
 
-test("mobile home keeps the composer at the safe-area bottom, 2x2 shortcuts and assistant chip visible",async()=>{
+test("mobile home keeps the composer at the safe-area bottom, has no suggestion cards and keeps the assistant chip visible",async()=>{
  const server=await startStaticServer(),browser=await chromium.launch({headless:true});let page;
  try{
   page=await preparePage(browser,server.address(),{width:390,height:844},"dark",true);await revealHomeFixture(page);
   const layout=await page.evaluate(()=>{
-   const box=s=>document.querySelector(s).getBoundingClientRect(),grid=document.querySelector(".starter-grid"),composer=box("#chatForm"),area=box(".welcome>.composer-area"),welcome=box(".welcome");
-   const greeting=box("#greeting"),topbar=box(".topbar"),gridBottom=box(".starter-grid").bottom;
-   return {composerTop:composer.top,composerBottom:composer.bottom,composerLeft:composer.left,composerRight:composer.right,areaBottom:area.bottom,viewport:innerHeight,columns:getComputedStyle(grid).gridTemplateColumns.split(" ").length,cardCount:grid.children.length,descriptions:Array.from(grid.querySelectorAll(".starter-copy small")).map(n=>({clamp:getComputedStyle(n).webkitLineClamp,lines:n.getBoundingClientRect().height/parseFloat(getComputedStyle(n).lineHeight)})),context:getComputedStyle(document.querySelector(".composer-context")).display,gridBottom,welcomeTop:welcome.top,welcomeBottom:welcome.bottom,contentCenter:(greeting.top+gridBottom)/2,availableCenter:(topbar.bottom+composer.top)/2,scrollHeight:document.documentElement.scrollHeight};
+   const box=s=>document.querySelector(s).getBoundingClientRect(),composer=box("#chatForm"),area=box(".welcome>.composer-area"),welcome=box(".welcome");
+   const greeting=box("#greeting"),topbar=box(".topbar");
+   return {composerTop:composer.top,composerBottom:composer.bottom,composerLeft:composer.left,composerRight:composer.right,areaBottom:area.bottom,viewport:innerHeight,cards:document.querySelectorAll(".starter-grid,.starter-card").length,placeholder:document.querySelector("#chatForm textarea").getAttribute("placeholder"),context:getComputedStyle(document.querySelector(".composer-context")).display,welcomeTop:welcome.top,welcomeBottom:welcome.bottom,greetingBottom:greeting.bottom,contentCenter:greeting.top,availableCenter:(topbar.bottom+composer.top)/2,scrollHeight:document.documentElement.scrollHeight};
   });
   assert.ok(layout.composerBottom<=layout.viewport-4,"mobile composer must sit above the safe-area edge");
   assert.ok(Math.abs(layout.composerLeft-12)<1&&Math.abs(layout.composerRight-(390-12))<1,"composer must have 12px side margins");
-  assert.equal(layout.columns,2);assert.equal(layout.cardCount,4);
-  assert.ok(layout.descriptions.every(d=>d.clamp==="2"&&d.lines<=2.1),"shortcut descriptions must clamp to two lines");
+  assert.equal(layout.cards,0,"the suggestion cards must be absent on mobile");assert.equal(layout.placeholder,"Message Primesupa");
   assert.notEqual(layout.context,"none","General assistant chip must remain visible");
-  assert.ok(layout.gridBottom<layout.composerTop,"shortcut cards must remain above the fixed composer");
-  assert.ok(Math.abs(layout.contentCenter-layout.availableCenter)<=24,"greeting and shortcut cards must be vertically centered above the composer");
+  assert.ok(layout.greetingBottom<layout.composerTop,"greeting must sit above the composer");
   assert.equal(layout.scrollHeight,layout.viewport,"mobile home must not overflow vertically");
   await page.screenshot({path:path.join(screenshotDir,"mobile-home-390x844.png")});
   assert.equal(page.__pageErrors.length,0,page.__pageErrors.join("; "));
