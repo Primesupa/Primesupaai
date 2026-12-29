@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.12.26
+
+- Message editing: your own messages now have Edit next to Copy. Editing opens the message in place, and saving cuts the conversation back to that message, removes the replies after it and asks again.
+- Stop generating: the send button turns into a Stop square while a reply is being made. Click it or press Esc to cancel the request at once. Your message and attachments come back into the box.
+- Toasts replace browser alert pop-ups, with success, info, warning and error styles. Tooltips show on hover and keyboard focus, with shortcuts where they exist. The chat history and opened chats show loading skeletons.
+- Image Studio has a new layout: header, history bar, canvas, an inspector with Transform, Adjust and Filter, and a footer with Download and Attach. It fits phones. The editor itself is unchanged (this repository has no miniPaint; Image Studio is the built-in canvas editor). Ctrl+Z, Ctrl+Y and Esc work inside it.
+- Supacactus (desktop 1.8.55): a live status panel in the bar showing what it sees (window and frames sent), the objective and plan the model declared, what it is doing now, the latest actions as running, done, unsure, failed, waiting or cancelled, and the last error. Every line comes from real agent events.
+- Supacactus bar, setup and settings windows use the same colours, buttons and focus rings as the web app.
+
 ## 1.12.25
 
 - Supacactus can now wait properly. A new wait_for_change tool watches the screen and the window list and returns when something meaningful changes and settles (an opponent moves, a page loads, a dialog opens). Animations and blinking cursors are ignored.

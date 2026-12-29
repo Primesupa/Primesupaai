@@ -1,0 +1,46 @@
+/* Primesupa look for the desktop windows (bar, setup, settings). Same tokens as the web app (frontend/chatgpt-ui.css). Loaded after each window's own CSS. */
+:root{--gpt-bg:#0b0b0c;--gpt-surface:#262626;--gpt-surface-2:#303030;--gpt-hover:rgba(255,255,255,.07);--gpt-line:rgba(255,255,255,.09);--gpt-text:#ececec;--gpt-muted:#b4b4b4;--gpt-subtle:#8e8e8e;--gpt-focus:#6ea8ff;--gpt-ok:#4ade80;--gpt-warn:#facc15;--gpt-bad:#f87171;--gpt-accent:#f6821f}
+html,body{color:var(--gpt-text);font-family:Inter,"Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--gpt-focus);outline-offset:2px}
+/* Shared window shell */
+.shell{background:var(--gpt-bg);border:1px solid var(--gpt-line);border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.6)}
+.icon{border-radius:0 16px 0 0;color:var(--gpt-subtle)}
+.icon:hover{color:var(--gpt-text);background:var(--gpt-hover)}
+h1,.copy h1{letter-spacing:-.015em}
+/* Buttons: soft pills, and one solid light pill for the main action, like the web app */
+.btn,select{border:1px solid var(--gpt-line);border-radius:999px;background:var(--gpt-surface);color:var(--gpt-text);padding:6px 14px;font-size:12.5px}
+select{border-radius:10px;padding:6px 10px}
+.btn:hover,select:hover{background:var(--gpt-surface-2)}
+.btn.primary,.primary,.allow{border:0;border-radius:999px;background:var(--gpt-text);color:var(--gpt-bg);font-weight:600}
+.btn.primary:hover,.primary:hover:not(:disabled),.allow:hover:not(:disabled){background:#fff;color:#000}
+.allow.on{background:rgba(74,222,128,.16);color:#86efac}
+.ghost{border-radius:999px;background:var(--gpt-surface);color:var(--gpt-text)}
+.ghost:hover{background:var(--gpt-surface-2)}
+/* Settings */
+.sub,.label span,.editor-foot{color:var(--gpt-subtle)}
+h2{color:var(--gpt-muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase;font-weight:600}
+.list{border-top:1px solid var(--gpt-line)}
+.item,.editor{border-bottom:1px solid var(--gpt-line)}
+textarea{background:var(--gpt-surface);border:1px solid var(--gpt-line);border-radius:12px;color:var(--gpt-text)}
+.saved{color:var(--gpt-ok)}
+/* Setup */
+.row{background:var(--gpt-surface);border:1px solid var(--gpt-line);border-radius:14px}
+.row-copy span,.copy p,.copy.two ul{color:var(--gpt-muted)}
+.row-icon svg{stroke:var(--gpt-text)}
+.dots i{background:var(--gpt-surface-2)}.dots i.on{background:var(--gpt-text)}
+.perm .note{color:#ffb67a}
+.fine a{color:var(--gpt-focus)}
+/* Bar */
+.panel{background:rgba(11,11,12,.9);border:1px solid var(--gpt-line);border-radius:24px}
+.pill input::placeholder{color:var(--gpt-subtle)}
+.round:hover:not(:disabled){background:var(--gpt-hover)}
+.round.go{background:var(--gpt-text);color:var(--gpt-bg)}
+.round.go:hover:not(:disabled){background:#fff;color:#000}
+.round.stop{background:var(--gpt-bad);color:#1a0505}
+#mic.on{background:rgba(255,255,255,.1);color:var(--gpt-text);border-color:rgba(255,255,255,.3)}
+.card,.live-output,.status-panel{background:var(--gpt-surface);border-color:var(--gpt-line)}
+.card.warn{border-color:rgba(246,130,31,.65);background:rgba(246,130,31,.1)}
+.card button.primary{background:var(--gpt-text);color:var(--gpt-bg);border-color:var(--gpt-text)}
+.badge{background:rgba(11,11,12,.9);border-color:var(--gpt-line)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+select{flex:none;width:190px}

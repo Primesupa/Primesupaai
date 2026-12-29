@@ -1,6 +1,6 @@
 {
   "name": "primesupa-desktop",
-  "version": "1.8.54",
+  "version": "1.8.55",
   "private": true,
   "description": "Primesupa desktop app",
   "author": "Primesupa",
@@ -46,6 +46,7 @@
       "package.json",
       "agent-bar.html",
       "agent-bar.css",
+      "agent-theme.css",
       "agent-bar.js",
       "agent-bar-orb.js",
       "agent-bar-preload.js",
@@ -71,6 +72,7 @@
       "agent-telemetry.js",
       "confirm-state.js",
       "task-state.js",
+      "status-model.js",
       "watch.js"
     ],
     "publish": [

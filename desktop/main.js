@@ -21,14 +21,30 @@ const { compareGrids, verdict } = require("./frame-diff");
 const { createTelemetry } = require("./agent-telemetry");
 const { confirmControl } = require("./confirm-state");
 const { createTaskState } = require("./task-state");
+const { createStatusModel } = require("./status-model");
 const { waitForChange } = require("./watch");
 const { changedBox } = require("./frame-diff");
 const taskState = createTaskState();
 // The Supacactus bar and orb sit at the top centre and move on their own, so they are never counted as a screen change.
-const BAR_AREA = { x: 300, y: 0, width: 400, height: 300 };
+const BAR_AREA = { x: 300, y: 0, width: 400, height: 600 };
 let lastResultGrid = null, prevTickGrid = null, watchTimer = null, watchBusy = false, waitingNow = false, consecutiveWaitTimeouts = 0;
 const PHASE_LABELS = { working: "Working on the task", waiting: "Waiting for an outside event", blocked: "Blocked", done: "Task completed" };
 const telemetry = createTelemetry();
+const statusModel = createStatusModel();
+// Pushes the real agent state to the bar. Throttled, and only while the session is active.
+let statusTimer = null, statusLast = 0, statusPending = false;
+function buildStatus() {
+  return statusModel.snapshot({ frames: telemetry.snapshot(), task: taskState.snapshot(), windowName: taskWindow && taskWindow.name, connected: agentLiveConnected, confirming: pendingControlConfirmations.size > 0 });
+}
+function pushStatus() {
+  if (!agentBarWindow || agentBarWindow.isDestroyed()) return;
+  const wait = 250 - (Date.now() - statusLast);
+  if (wait > 0) { if (!statusPending) { statusPending = true; setTimeout(() => { statusPending = false; pushStatus(); }, wait); } return; }
+  statusLast = Date.now();
+  try { barSend("agent:status", buildStatus()); } catch { /* the bar may be closed */ }
+}
+function startStatusTimer() { if (!statusTimer) statusTimer = setInterval(pushStatus, 1000); }
+function stopStatusTimer() { if (statusTimer) { clearInterval(statusTimer); statusTimer = null; } statusModel.reset(); }
 const { createAgentSettings } = require("./agent-settings-store");
 const { createAgentMemory } = require("./agent-memory");
 const { createAppLauncher } = require("./app-launcher");
@@ -60,7 +76,7 @@ let perceptionService = null;
 let inputService = null;
 // Anything the model asked for before this moment is obsolete once the person stops it or gives a new instruction.
 let lastCancelAt = 0;
-function publishPhase(phase, label) { try { barSend("agent:phase", { phase: String(phase || "").slice(0, 20), label: String(label || "").slice(0, 90) }); } catch { /* the bar may be closed */ } }
+function publishPhase(phase, label) { pushStatus(); try { barSend("agent:phase", { phase: String(phase || "").slice(0, 20), label: String(label || "").slice(0, 90) }); } catch { /* the bar may be closed */ } }
 function cancelAgentWork() {
   lastCancelAt = Date.now();
   if (inputService) void inputService.cancel();
@@ -152,6 +168,7 @@ function resetAgentSession(message) {
   agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; lastInspection = null; lastAgentWindow = null; taskWindow = null; agentDisplayCache = null;
   lastCancelAt = Date.now();
   taskState.clear(); lastResultGrid = null; prevTickGrid = null; waitingNow = false; consecutiveWaitTimeouts = 0;
+  stopStatusTimer();
   if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
   publishPhase("", "");
   if (inputService) void inputService.cancel();
@@ -525,7 +542,7 @@ function configureScreenShare() {
     if (!isAgentBarSender(event) || !payload || typeof payload.id !== "string") return;
     const pending = pendingControlConfirmations.get(payload.id);
     if (!pending) return;
-    pendingControlConfirmations.delete(payload.id);
+    pendingControlConfirmations.delete(payload.id); pushStatus();
     clearTimeout(pending.timer);
     pending.resolve(payload.approved === true);
   });
@@ -551,9 +568,9 @@ function configureScreenShare() {
       const label = String(checked.action.targetName || checked.action.appName || checked.action.key || "selected control").slice(0, 100);
       const decision = new Promise(resolve => {
         const timer = setTimeout(() => { pendingControlConfirmations.delete(id); resolve(false); }, 30000);
-        pendingControlConfirmations.set(id, { resolve, timer });
+        pendingControlConfirmations.set(id, { resolve, timer }); pushStatus();
       });
-      barSend("agent:control:confirmation", { id, action: checked.action.type, target: label });
+      barSend("agent:control:confirmation", { id, action: checked.action.type, target: label }); pushStatus();
       approved = await decision;
       if (!approved || !agentActive || agentMode !== "control" || !agentLiveConnected) {
         const cancelled = { ok: false, error: "cancelled" };
@@ -625,7 +642,7 @@ function configureScreenShare() {
     const reason = String(p.reason || "the screen to change").replace(/[\r\n\t]+/g, " ").slice(0, 80);
     const region = p.region && [num(p.region.x), num(p.region.y), num(p.region.width), num(p.region.height)].every(v => v !== null) ? { x: num(p.region.x), y: num(p.region.y), width: num(p.region.width), height: num(p.region.height) } : null;
     const begun = Date.now(), before = taskState.snapshot();
-    waitingNow = true;
+    waitingNow = true; statusModel.waitStarted(reason);
     taskState.set({ state: "waiting", note: reason });
     publishPhase("waiting", "Waiting for " + reason);
     let result;
@@ -638,7 +655,7 @@ function configureScreenShare() {
         timeoutMs: seconds * 1000, minCells: p.sensitivity === "high" ? 8 : 20, settleMs: 600,
         isCancelled: () => begun < lastCancelAt || !agentActive
       });
-    } finally { waitingNow = false; }
+    } finally { waitingNow = false; statusModel.waitEnded(); pushStatus(); }
     const waited = Date.now() - begun;
     telemetry.waited("external-event", waited);
     if (result.status === "cancelled") return { ok: false, error: "cancelled", note: "The person stopped or changed the task. Follow their newest instruction." };
@@ -679,7 +696,7 @@ function configureScreenShare() {
     publishControlResult({ type: String(input.action || "file").slice(0, 12), targetName: String(input.name || input.folder || "files").slice(0, 60) }, result);
     return result;
   });
-  ipcMain.handle("agent:input", async (event, input) => {
+  async function handleAgentInput(event, input) {
     if (!isAppSender(event) || !agentActive || agentMode !== "control" || !agentLiveConnected || !inputService) return { ok: false, error: "control-session-required" };
     const permissions = agentPermissions.status().permissions;
     if (!permissions.screenRecording.ready || !permissions.accessibility.ready || !permissions.controlMode.ready) return { ok: false, error: "permission-required" };
@@ -871,6 +888,15 @@ function configureScreenShare() {
     }
     if (verification) return result.ok ? { ok: true, executed: true, verification: { status: verification.status, changedPercent: verification.changedPercent, method: verification.method, ...(verification.repeated ? { repeated: verification.repeated } : {}) }, activeWindow, ...(refocused ? { refocused } : {}), note: verification.note + guardNote } : { ...result, activeWindow };
     return result.ok ? { ok: true, executed: true, verification: { status: "executed" }, activeWindow, ...(refocused ? { refocused } : {}), note: "Sent. Check the next frame to confirm the screen really changed, then carry straight on with the next step without asking. activeWindow is the front window now." + guardNote } : { ...result, activeWindow };
+  }
+  ipcMain.handle("agent:input", async (event, input) => {
+    const kind = input && typeof input === "object" ? String(input.kind || "input") : "input";
+    const id = statusModel.actionStarted(kind, input && (input.targetName || input.window || input.appName));
+    telemetry.begin(kind); startStatusTimer(); pushStatus();
+    let result = { ok: false, error: "failed" };
+    try { result = await handleAgentInput(event, input); return result; }
+    catch (error) { result = { ok: false, error: "internal-error" }; throw error; }
+    finally { statusModel.actionFinished(id, result); pushStatus(); }
   });
   ipcMain.handle("agent:windows:list", async event => {
     if (!isAppSender(event) || !agentActive) return { ok: false, error: "denied" };
@@ -1180,6 +1206,7 @@ function configureAgentBar() {
     if (agentLiveConnected) {
       if (agentStartTimer) { clearTimeout(agentStartTimer); agentStartTimer = null; }
       barSend("agent:live:state", true);
+      startStatusTimer(); pushStatus();
       barSend("agent:state", { active: true, message: "" });
       return;
     }
@@ -1236,7 +1263,7 @@ function configureAgentBar() {
       // Typing while it works: steer the running session instead of starting a new one.
       if (voice) { hostSend("desktop-agent:mic-toggle"); return; }
       cancelAgentWork();
-      taskState.start(task); consecutiveWaitTimeouts = 0; publishPhase("working", "New instruction received");
+      taskState.start(task); statusModel.clearError(); consecutiveWaitTimeouts = 0; publishPhase("working", "New instruction received");
       await adoptFrontWindow();
       hostSend("desktop-agent:live-text", { text: task });
       return;

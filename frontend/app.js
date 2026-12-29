@@ -946,6 +946,7 @@ const MESSAGE_ACTION_PATHS = {
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 19h14"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>'
 };
 function messageActionIcon(name) {
@@ -1338,6 +1339,61 @@ function createMessageToolbar(article, text, options = {}) {
   return toolbar;
 }
 
+function createUserToolbar(article, text) {
+  const toolbar = document.createElement("div");
+  toolbar.className = "message-toolbar user-toolbar";
+  toolbar.setAttribute("aria-label", "Your message actions");
+  const copy = messageActionButton("copy", "Copy", () => copyMessageText(article, text, copy));
+  const edit = messageActionButton("edit", "Edit message", () => editUserMessage(article));
+  toolbar.append(copy, edit);
+  return toolbar;
+}
+// Editing cuts the conversation at this message, then asks again with the new text, so the reply always matches the edit.
+function editUserMessage(article) {
+  if (sending) { PrimesupaToast.show("Wait for the reply, or stop it, before editing.", { type: "warning" }); return; }
+  if (article.classList.contains("is-editing")) return;
+  const id = article.dataset.messageId;
+  const index = conversationHistory.findIndex(item => item.messageId === id && item.role === "user");
+  if (index < 0) { PrimesupaToast.show("This message is too old to edit here.", { type: "warning" }); return; }
+  const original = conversationHistory[index];
+  const body = article.querySelector(".message-body");
+  if (!body) return;
+  article.classList.add("is-editing");
+  const editor = document.createElement("form");
+  editor.className = "message-editor";
+  const field = document.createElement("textarea");
+  field.className = "message-editor-input"; field.value = String(original.content || ""); field.rows = 3; field.maxLength = 12000;
+  field.setAttribute("aria-label", "Edit your message");
+  const actions = document.createElement("div"); actions.className = "message-editor-actions";
+  const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "message-editor-cancel"; cancel.textContent = "Cancel";
+  const save = document.createElement("button"); save.type = "submit"; save.className = "message-editor-save"; save.textContent = "Save and submit";
+  actions.append(cancel, save); editor.append(field, actions);
+  body.hidden = true; article.querySelector(".user-toolbar")?.setAttribute("hidden", "");
+  body.after(editor);
+  const grow = () => { field.style.height = "auto"; field.style.height = Math.min(320, field.scrollHeight) + "px"; };
+  const close = () => { editor.remove(); body.hidden = false; article.querySelector(".user-toolbar")?.removeAttribute("hidden"); article.classList.remove("is-editing"); };
+  field.addEventListener("input", () => { grow(); save.disabled = !field.value.trim(); });
+  field.addEventListener("keydown", event => {
+    if (event.key === "Escape") { event.preventDefault(); close(); }
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); editor.requestSubmit(); }
+  });
+  cancel.addEventListener("click", close);
+  editor.addEventListener("submit", async event => {
+    event.preventDefault();
+    const next = field.value.trim();
+    if (!next) return;
+    if (next === String(original.content || "").trim()) { close(); return; }
+    if (sending) return;
+    conversationHistory = conversationHistory.slice(0, index);
+    let node = article; const stale = [];
+    while (node) { if (node.classList?.contains("message")) stale.push(node); node = node.nextElementSibling; }
+    stopAssistantSpeech();
+    stale.forEach(item => item.remove());
+    if (!messages.querySelector(".message")) showWelcome();
+    await submit(next, original.attachments || (original.attachment ? [original.attachment] : null));
+  });
+  grow(); field.focus(); field.setSelectionRange(field.value.length, field.value.length);
+}
 function isNearMessageBottom(threshold = 180) {
   return messages.scrollHeight - messages.clientHeight - messages.scrollTop < threshold;
 }
@@ -1545,6 +1601,7 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
       image: Array.isArray(imageIds) && imageIds.length > 0
     }));
   }
+  if (role === "user" && messageOptions.messageId) article.append(createUserToolbar(article, text));
   messages.append(article);
   refreshAssistantToolbarStates();
   if (followLatest) scrollMessagesToBottom();
@@ -1615,13 +1672,30 @@ function addUmlWorkspace(article,text){
   exportSource.addEventListener("click",()=>download(new Blob([source],{type:"text/plain;charset=utf-8"}),"primesupa-diagram.puml"));
   renderPlantUmlPreview(card,source,status);
 }
+// While a reply is on its way, the send button becomes a Stop button.
+let generationStop = null, generationStopRequested = false;
+function stopGeneration() {
+  if (!sending || !generationStop || generationStopRequested) return false;
+  generationStopRequested = true;
+  generationStop.abort();
+  return true;
+}
+function combineSignals(...signals) {
+  const live = signals.filter(Boolean);
+  if (typeof AbortSignal.any === "function") return AbortSignal.any(live);
+  const controller = new AbortController();
+  for (const signal of live) { if (signal.aborted) { controller.abort(); break; } signal.addEventListener("abort", () => controller.abort(), { once: true }); }
+  return controller.signal;
+}
 function updateSendButtonState() {
-  sendButton.disabled = sending || (dictationMode === "idle" && !input.value.trim() && !pendingAttachments.length);
+  sendButton.disabled = !sending && (dictationMode === "idle" && !input.value.trim() && !pendingAttachments.length);
 }
 function setBusy(busy) {
   sending = busy;
   updateSendButtonState();
-  sendButton.setAttribute("aria-label", busy ? "Sending message" : "Send message");
+  sendButton.setAttribute("aria-label", busy ? "Stop generating" : "Send message");
+  sendButton.dataset.mode = busy ? "stop" : "send";
+  sendButton.title = busy ? "Stop generating (Esc)" : "Send message (Enter)";
   form.setAttribute("aria-busy", String(busy));
 }
 function isExplicitSaveRequest(text) {
@@ -1877,6 +1951,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
   messages.classList.add("is-generating");
   refreshAssistantToolbarStates();
   setBusy(true);
+  generationStop = new AbortController(); generationStopRequested = false;
   const failImageGeneration=async message=>{
     if(imageOrbPanel){
       imageGenerationPanel=await imageOrbPanel.fail(message);imageOrbPanel=null;
@@ -1913,7 +1988,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-CSRF-Token": window.primesupaCsrfToken || "", "X-Requested-With": "XMLHttpRequest" },
       body: JSON.stringify({ message: messageText, userMessageId, mode: requestMode, history: requestHistory, attachments, ...(requestChatId ? { chatId: requestChatId } : {}) }),
-      signal: imageOrbPanel?.signal || imageGenerationPanel?.signal || AbortSignal.timeout(125000)
+      signal: combineSignals(imageOrbPanel?.signal || imageGenerationPanel?.signal || AbortSignal.timeout(125000), generationStop.signal)
     });
     const data = await response.json().catch(() => ({}));
     if(data.chatId&&activeUser){
@@ -2007,6 +2082,20 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
     persistCurrentChat();
     if(activeChatId&&activeChatTitleSource!=="user"&&activeChatTitleSource!=="ai") pollChatTitle(activeChatId);
   } catch (error) {
+    if (generationStopRequested && !window.primesupaSessionExpired) {
+      // The person pressed Stop: nothing is kept, and their message goes back into the box so it can be changed or sent again.
+      try { stopThinkingOrb({ reason: "cancel" }); } catch { /* the orb may not be running */ }
+      try { imageOrbPanel?.dispose(); } catch { /* already gone */ }
+      imageGenerationPanel?.element?.remove();
+      pending.remove();
+      userMessage.remove();
+      pendingAttachments = attachments;
+      updatePendingAttachment();
+      input.value = messageText; resizeInput(); persistDraft(messageText);
+      if (!messages.querySelector(".message")) showWelcome();
+      PrimesupaToast.show("Stopped. Your message is back in the box.", { type: "info" });
+      return;
+    }
     if (imageGenerationPanel && !window.primesupaSessionExpired) {
       if(imageOrbPanel?.signal.aborted&&!imageOrbPanel.timedOut){pending.remove();return;}
       await failImageGeneration(error?.name === "TimeoutError" || error?.name === "AbortError"
@@ -2271,6 +2360,7 @@ window.addEventListener("pagehide",()=>{resetDictation(false);stopAssistantSpeec
 
 form.addEventListener("submit", event => {
   event.preventDefault();
+  if (sending) { stopGeneration(); return; }
   if(dictationMode==="recording"){stopDictationRecording("send");return;}
   if(dictationMode==="transcribing"){dictationPendingSend=true;return;}
   if(dictationMode==="error"&&recordedAudio){transcribeDictation(true);return;}
@@ -2278,7 +2368,14 @@ form.addEventListener("submit", event => {
 });
 input.addEventListener("input", () => { resizeInput(); updateSendButtonState(); persistDraft(); });
 updateSendButtonState();
+// Esc stops a reply from anywhere, unless a dialog or menu is open (Esc closes those first).
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || !sending || event.defaultPrevented) return;
+  if (document.querySelector(".command-palette:not([hidden]), .account-panel:not([hidden]), .message-more-menu, .mode-picker:not([hidden]), dialog[open]")) return;
+  stopGeneration();
+});
 input.addEventListener("keydown", event => {
+  if (event.key === "Escape" && sending) { event.preventDefault(); stopGeneration(); return; }
   if (event.key === "Enter" && !event.shiftKey && (dictationMode!=="idle" || window.matchMedia("(min-width:681px)").matches)) {
     event.preventDefault(); form.requestSubmit();
   }
@@ -2476,11 +2573,25 @@ async function migrateLegacyChats(legacyChats) {
     renderChatHistory();
   }
 }
+// Grey placeholder rows while the chat list loads, so the sidebar never looks empty or broken.
+function showHistorySkeleton() {
+  const host = document.querySelector("#chatHistory");
+  if (!host || host.children.length) return;
+  host.dataset.loading = "true";
+  for (let i = 0; i < 3; i++) { const row = document.createElement("div"); row.className = "skeleton-row"; row.setAttribute("aria-hidden", "true"); host.append(row); }
+}
+function clearHistorySkeleton() {
+  const host = document.querySelector("#chatHistory");
+  if (!host || host.dataset.loading !== "true") return;
+  delete host.dataset.loading; host.querySelectorAll(".skeleton-row").forEach(row => row.remove());
+}
 async function loadSavedChats() {
   let legacyChats = [];
   try { legacyChats = Startup.normalizeLegacyChats(localStorage.getItem(activeStoreKey) || "[]"); }
   catch (_) { legacyChats = []; }
-  const data = await chatApi("/api/chats");
+  showHistorySkeleton();
+  let data;
+  try { data = await chatApi("/api/chats"); } finally { clearHistorySkeleton(); }
   const serverChats = Array.isArray(data.chats) ? data.chats : [];
   savedChats = serverChats.filter(chat => chat && typeof chat.id === "string")
     .slice(0, 13).map(chat => ({ ...chat, history: [], pinned: false, archived: false, serverCreated: true }));
@@ -2691,7 +2802,7 @@ function createHistoryRow(chat) {
           savedChats = savedChats.filter(item => item.id !== chat.id);
           if (activeChatId === chat.id) { stopThinkingOrb({reason:"chatSwitch"}); activeChatId = null; activeChatTitle = "New chat"; activeChatTitleSource = "auto-first-message"; document.title = "Primesupa — AI assistant"; conversationHistory = []; messages.replaceChildren(); showWelcome(); }
           saveChatCollection(); renderChatHistory();
-        } catch (error) { alert(error.message); }
+        } catch (error) { PrimesupaToast.alert(error.message); }
       }
     });
   }, true);
@@ -2753,8 +2864,17 @@ async function openSavedChat(id) {
   if (sending) return;
   let chat = savedChats.find(item => item.id === id);
   if (!chat) return;
+  // If the chat takes a moment to arrive, show message placeholders instead of a frozen screen.
+  const skeletonTimer = window.setTimeout(() => {
+    if (messages.querySelector(".messages-skeleton")) return;
+    messages.replaceChildren();
+    const sk = document.createElement("div"); sk.className = "messages-skeleton"; sk.setAttribute("aria-hidden", "true");
+    sk.innerHTML = '<div class="skeleton-line wide"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div>';
+    messages.append(sk); showConversation();
+  }, 180);
   try { if (serverChatReady) { const stored = await chatApi("/api/chats/" + encodeURIComponent(id)); chat = { ...chat, ...stored }; savedChats = savedChats.map(item => item.id === id ? chat : item); } }
-  catch (error) { console.warn("Could not load chat:", error.message); return; }
+  catch (error) { window.clearTimeout(skeletonTimer); messages.querySelector(".messages-skeleton")?.remove(); PrimesupaToast.show("Couldn't open that chat. Check your connection and try again.", { type: "error" }); return; }
+  window.clearTimeout(skeletonTimer); messages.querySelector(".messages-skeleton")?.remove();
   activeChatId = chat.id; activeChatTitle = chat.title || "New chat";
   activeChatTitleSource = chat.titleSource || "auto-first-message";
   document.title = activeChatTitle + " · Primesupa";
@@ -3023,7 +3143,7 @@ historyClear?.addEventListener("click", () => {
         savedChats = []; activeChatId = null; activeChatTitle = "New chat"; conversationHistory = [];
         messages.replaceChildren(); showWelcome();
         saveChatCollection(); renderChatHistory();
-      } catch (error) { alert(error.message); }
+      } catch (error) { PrimesupaToast.alert(error.message); }
     }
   });
 });
@@ -3105,8 +3225,8 @@ function restoreImageSnapshot(index){const snapshot=imageHistory[index];if(!snap
 function updateImageHistoryControls(){document.querySelector("#undoImage").disabled=imageHistoryIndex<=0;document.querySelector("#redoImage").disabled=imageHistoryIndex<0||imageHistoryIndex>=imageHistory.length-1;}
 function showImageStudio(){imageStudio.hidden=false;document.body.classList.add("editor-open");requestAnimationFrame(()=>document.querySelector("#closeImageStudio")?.focus());}
 function closeImageStudio(){imageStudio.hidden=true;document.body.classList.remove("editor-open");}
-function loadImageIntoStudio(file){if(!file||!file.type.startsWith("image/"))return;if(file.size>3*1024*1024){alert("Please choose an image smaller than 3 MB.");return;}activeFile=file;activeImage=true;document.querySelector("#imageStudioFileName").textContent=file.name||"Attached image";const url=URL.createObjectURL(file),image=new Image();image.onload=()=>{const scale=Math.min(1,1800/Math.max(image.naturalWidth,image.naturalHeight)),source=document.createElement("canvas");source.width=Math.max(1,Math.round(image.naturalWidth*scale));source.height=Math.max(1,Math.round(image.naturalHeight*scale));source.getContext("2d").drawImage(image,0,0,source.width,source.height);originalImage=new Image();originalImage.onload=()=>{imageRotation=0;imageFlip=false;imageGray=false;imageBrightness=100;imageContrast=100;imageSaturation=100;imageFilter="none";document.querySelector("#imageBrightness").value="100";document.querySelector("#imageContrast").value="100";document.querySelector("#imageSaturation").value="100";document.querySelector("#imageFilter").value="none";redrawImage();imageHistory=[imageCanvas.toDataURL("image/webp",.82)];imageHistoryIndex=0;updateImageHistoryControls();document.querySelector("#imageStudioEmpty").hidden=true;imageEditorPane.hidden=false;document.querySelector("#saveEditedFile").disabled=false;document.querySelector("#attachEditedImage").disabled=false;URL.revokeObjectURL(url);};originalImage.src=source.toDataURL("image/png");};image.onerror=()=>{URL.revokeObjectURL(url);alert("This image could not be opened.");};image.src=url;showImageStudio();}
-async function openImageStudioFromAttachment(attachment){try{const blob=await(await fetch(attachment.data)).blob();loadImageIntoStudio(new File([blob],attachment.name||"chat-image.png",{type:attachment.mimeType||blob.type||"image/png"}));}catch(_){alert("This image could not be opened in Image Studio.");}}
+function loadImageIntoStudio(file){if(!file||!file.type.startsWith("image/"))return;if(file.size>3*1024*1024){PrimesupaToast.alert("Please choose an image smaller than 3 MB.");return;}activeFile=file;activeImage=true;document.querySelector("#imageStudioFileName").textContent=file.name||"Attached image";const url=URL.createObjectURL(file),image=new Image();image.onload=()=>{const scale=Math.min(1,1800/Math.max(image.naturalWidth,image.naturalHeight)),source=document.createElement("canvas");source.width=Math.max(1,Math.round(image.naturalWidth*scale));source.height=Math.max(1,Math.round(image.naturalHeight*scale));source.getContext("2d").drawImage(image,0,0,source.width,source.height);originalImage=new Image();originalImage.onload=()=>{imageRotation=0;imageFlip=false;imageGray=false;imageBrightness=100;imageContrast=100;imageSaturation=100;imageFilter="none";document.querySelector("#imageBrightness").value="100";document.querySelector("#imageContrast").value="100";document.querySelector("#imageSaturation").value="100";document.querySelector("#imageFilter").value="none";redrawImage();imageHistory=[imageCanvas.toDataURL("image/webp",.82)];imageHistoryIndex=0;updateImageHistoryControls();document.querySelector("#imageStudioEmpty").hidden=true;imageEditorPane.hidden=false;document.querySelector("#saveEditedFile").disabled=false;document.querySelector("#attachEditedImage").disabled=false;URL.revokeObjectURL(url);};originalImage.src=source.toDataURL("image/png");};image.onerror=()=>{URL.revokeObjectURL(url);PrimesupaToast.alert("This image could not be opened.");};image.src=url;showImageStudio();}
+async function openImageStudioFromAttachment(attachment){try{const blob=await(await fetch(attachment.data)).blob();loadImageIntoStudio(new File([blob],attachment.name||"chat-image.png",{type:attachment.mimeType||blob.type||"image/png"}));}catch(_){PrimesupaToast.show("This image could not be opened in Image Studio.",{type:"error"});}}
 const attachMenu=document.querySelector("#attachMenu"),attachTrigger=document.querySelector("#openFileEditor");
 function closeAttachMenu(){attachMenu.hidden=true;attachTrigger.setAttribute("aria-expanded","false");}
 attachTrigger.addEventListener("click",event=>{event.stopPropagation();attachMenu.hidden=!attachMenu.hidden;attachTrigger.setAttribute("aria-expanded",String(!attachMenu.hidden));});
@@ -3123,12 +3243,12 @@ filePicker.addEventListener("change",async()=>{
     return;
   }
   const file=files[0];
-  if(file.size>3*1024*1024){alert("Please choose a file smaller than 3 MB.");filePicker.value="";return;}
+  if(file.size>3*1024*1024){PrimesupaToast.alert("Please choose a file smaller than 3 MB.");filePicker.value="";return;}
   activeFile=file;
   if(file.type.startsWith("image/")){loadImageIntoStudio(file);filePicker.value="";return;}
   if(/^(text\/|application\/(json|xml|javascript))/.test(file.type)||/\.(txt|md|json|csv|xml|html|css|js|jsx|ts|tsx|java|py|sql|yml|yaml|toml|log|properties|sh|c|h|cpp|cs|go|rs|php|rb)$/i.test(file.name)){
     textFileEditor.value=await file.text();activeImage=false;document.querySelector("#fileEditorTitle").textContent=file.name;document.querySelector("#sendFileToAI").hidden=false;showFileEditor();
-  }else{alert("Primesupa can edit text files and common images (PNG, JPG, WebP, GIF).");filePicker.value="";}
+  }else{PrimesupaToast.alert("Primesupa can edit text files and common images (PNG, JPG, WebP, GIF).");filePicker.value="";}
 });
 document.querySelector("#closeFileEditor").addEventListener("click",closeFileEditor);document.querySelector("#closeImageStudio").addEventListener("click",closeImageStudio);document.querySelector("#openImageStudio").addEventListener("click",showImageStudio);
 function openImageStudioFilePicker(){filePickerPurpose="studio";filePicker.multiple=false;filePicker.click();}
@@ -4165,7 +4285,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     if(action==="usage"){openSettingsSection("usage","usage");return;}
     if(action==="delete"){openAccountPanel("account",{focusTarget:"delete"});return;}
     if(action==="logout"){
-      const logout=async()=>{closeAccountMenu();try{await authRequest("/api/auth/logout");activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();document.querySelector(".auth-account")?.remove();resetCaptcha();showAuthScreen();setMode(false);updateAccountPill(null);}catch(error){alert(error.message);}};
+      const logout=async()=>{closeAccountMenu();try{await authRequest("/api/auth/logout");activeUser=null;savedChats=[];conversationHistory=[];messages.replaceChildren();document.querySelector(".auth-account")?.remove();resetCaptcha();showAuthScreen();setMode(false);updateAccountPill(null);}catch(error){PrimesupaToast.alert(error.message);}};
       closeAccountMenu();
       if(input.value.trim())openChatDialog({title:"Log out with an unsent message?",description:"You have text in the composer that has not been sent. Log out anyway?",confirmLabel:"Log out",danger:false,onConfirm:logout,returnFocus:accountMenuButton});
       else logout();

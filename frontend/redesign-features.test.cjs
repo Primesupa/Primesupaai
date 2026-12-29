@@ -1,0 +1,46 @@
+"use strict";
+// Non-visual pins for message editing, stop generation, toasts, tooltips, skeletons and the Image Studio shell.
+// Behaviour was also checked in a real browser by hand; these keep the wiring from being removed by accident.
+const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
+const read = f => fs.readFileSync(path.join(__dirname, f), "utf8");
+const app = read("app.js"), html = read("index.html"), css = read("chatgpt-ui.css");
+
+test("message editing truncates history, drops later messages and resubmits", () => {
+  assert.match(app, /function editUserMessage\(article\)/);
+  assert.match(app, /function createUserToolbar/);
+  assert.match(app, /form\.message-editor|message-editor/);
+  assert.match(app, /conversationHistory\.length\s*=|conversationHistory\s*=\s*conversationHistory\.slice/);
+  assert.match(app, /Save and submit/);
+});
+test("stop generation aborts the request, restores the draft and is reachable by Esc", () => {
+  assert.match(app, /function stopGeneration\(\)/);
+  assert.match(app, /generationStop/); assert.match(app, /AbortSignal\.any/);
+  assert.match(app, /Stop generating/); assert.match(app, /dataset\.mode\s*=\s*busy \? "stop"/);
+  assert.match(app, /Your message is back in the box/);
+  assert.match(css, /\.send-button\[data-mode="stop"\]/);
+});
+test("window.alert is replaced by the toast system", () => {
+  assert.doesNotMatch(app.replace(/PrimesupaToast\.alert\(/g, ""), /(^|[^.\w])alert\(/m);
+});
+test("toast.js exposes typed toasts, caps and dedupes them, and never uses innerHTML", () => {
+  const src = read("toast.js");
+  for (const name of ["show", "success", "error", "warning", "alert"]) assert.match(src, new RegExp(name));
+  assert.match(src, /role.{0,20}alert|"alert"/); assert.doesNotMatch(src, /innerHTML/);
+  assert.match(html, /src="\/toast\.js\?v=/);
+});
+test("tooltips.js is delegated, keyboard-reachable and moves title to avoid a native duplicate", () => {
+  const src = read("tooltips.js");
+  assert.match(src, /focusin/); assert.match(src, /data-tip/); assert.match(src, /removeAttribute\("title"\)/); assert.doesNotMatch(src, /innerHTML/);
+  assert.match(html, /src="\/tooltips\.js\?v=/);
+});
+test("loading skeletons exist for the history list and opened chats", () => {
+  assert.match(app, /showHistorySkeleton/); assert.match(app, /clearHistorySkeleton/); assert.match(app, /messages-skeleton/);
+  assert.match(css, /\.messages-skeleton|\.skeleton/);
+});
+test("Image Studio keeps every editor control id and the shell has header, inspector and footer", () => {
+  for (const id of ["imageCanvas", "undoImage", "redoImage", "resetImage", "rotateImageLeft", "rotateImageRight", "flipImage", "cropImage", "imageCropRatio", "imageBrightness", "imageContrast", "imageSaturation", "imageFilter", "saveEditedFile", "attachEditedImage", "closeImageStudio", "imageStudioOpenFile", "imageStudioEmptyChoose", "imageStudioFileName"]) assert.match(html, new RegExp('id="' + id + '"'), id);
+  assert.match(html, /studio-inspector/); assert.match(html, /image-studio-footer/);
+  assert.doesNotMatch(html, /miniPaint/i);
+  assert.match(html, /src="\/image-studio-ui\.js\?v=/);
+  assert.match(css, /@media \(max-width:860px\)/);
+});

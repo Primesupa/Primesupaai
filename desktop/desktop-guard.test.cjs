@@ -268,7 +268,9 @@ test("every release ships readable What's new notes in the updater feed", () => 
 test("real mouse and keyboard input is gated by the live Control session and ships its fixed helper", () => {
   const main = read("main.js"), preload = read("app-preload.js");
   const pkg = JSON.parse(read("package.json"));
-  assert.match(main, /ipcMain\.handle\("agent:input"[\s\S]{0,400}agentMode !== "control" \|\| !agentLiveConnected/);
+  // The IPC handler wraps handleAgentInput (for the live status), and the gate lives at the top of that function.
+  assert.match(main, /ipcMain\.handle\("agent:input"[\s\S]{0,700}await handleAgentInput\(event, input\)/);
+  assert.match(main, /async function handleAgentInput\(event, input\) \{[\s\S]{0,400}agentMode !== "control" \|\| !agentLiveConnected/);
   assert.match(main, /agentInputUntil/);
   assert.match(main, /dipToScreenPoint/);
   assert.match(preload, /agent:input/);

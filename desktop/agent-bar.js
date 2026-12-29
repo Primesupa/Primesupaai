@@ -13,6 +13,7 @@ let statusNote = "";
 let phaseNote = "";
 let lastTask = "";
 let badgeShown = null;
+let status = null;
 
 function renderActionLog() {
   const section = $("action-log"), list = $("action-log-list");
@@ -23,7 +24,7 @@ function renderActionLog() {
     item.textContent = status + " · " + entry.actionType + " · " + entry.target + (entry.error && entry.error !== "cancelled" ? " · " + entry.error : "") + (entry.ms > 0 ? " · " + (entry.ms / 1000).toFixed(1) + "s" : "");
     list.append(item);
   }
-  section.hidden = actionLog.length === 0;
+  section.hidden = actionLog.length === 0 || Boolean(status);
 }
 function orbState() {
   if (speaking) return "speaking";
@@ -56,6 +57,7 @@ function render() {
   micButton.setAttribute("aria-label", micButton.title);
   micButton.setAttribute("aria-pressed", String(liveConnected && micEnabled));
   $("stop").hidden = !active;
+  renderStatus();
   $("send").hidden = active && !$("task").value.trim();
   if (!expanded && badgeShown !== showBadge) { badgeShown = showBadge; window.agentBar.badge(showBadge); }
   if (expanded) { badgeShown = null; requestAnimationFrame(() => window.agentBar.resize($("panel").offsetHeight + 80)); }
@@ -104,6 +106,46 @@ window.agentBar.onControlResult(payload => {
   render();
 });
 
+const STATE_LABEL = { running: "Running", waiting: "Waiting", ok: "Done", uncertain: "Unsure", failed: "Failed", cancelled: "Cancelled" };
+function setRow(id, text, dotState) {
+  const row = $(id);
+  row.querySelector(".txt").textContent = text || "—";
+  const dot = row.querySelector(".dot");
+  if (dot) dot.dataset.s = dotState || "idle";
+}
+function renderStatus() {
+  const panel = $("status-panel");
+  panel.hidden = !status || !active;
+  if (panel.hidden) return;
+  setRow("st-sees", status.sees && status.sees.text, status.sees && status.sees.state);
+  const objective = status.understands && status.understands.objective;
+  setRow("st-understands", objective || "Waiting for a task");
+  setRow("st-plans", status.plans && status.plans.text || "No plan declared yet");
+  setRow("st-doing", status.doing && status.doing.text, status.doing && status.doing.state);
+  const p = status.progress || {}, progress = $("st-progress");
+  progress.hidden = !p.total;
+  progress.textContent = p.total ? p.total + " action" + (p.total === 1 ? "" : "s") + " · " + p.verified + " verified" + (p.uncertain ? " · " + p.uncertain + " unsure" : "") + (p.failed ? " · " + p.failed + " failed" : "") : "";
+  const list = $("st-actions");
+  list.replaceChildren();
+  for (const entry of (status.actions || []).slice(0, 5)) {
+    const item = document.createElement("li");
+    item.dataset.s = entry.state;
+    const label = document.createElement("span"); label.className = "chip"; label.textContent = STATE_LABEL[entry.state] || entry.state;
+    const text = document.createElement("span"); text.className = "what";
+    text.textContent = entry.name + (entry.target ? " · " + entry.target : "") + (entry.detail && entry.state !== "ok" ? " · " + entry.detail : "") + (entry.ms > 0 && entry.state !== "running" ? " · " + (entry.ms / 1000).toFixed(1) + "s" : "");
+    item.append(label, text);
+    list.append(item);
+  }
+  const error = $("st-error");
+  error.hidden = !status.error;
+  error.textContent = status.error || "";
+}
+window.agentBar.onStatus(payload => {
+  status = payload && typeof payload === "object" ? payload : null;
+  renderStatus();
+  if (expanded) requestAnimationFrame(() => window.agentBar.resize($("panel").offsetHeight + 80));
+});
+
 function send() {
   const task = $("task").value.trim();
   if (!task) return;
@@ -131,7 +173,7 @@ window.agentBar.onState(state => {
   statusNote = typeof state.message === "string" ? state.message.slice(0, 140) : "";
   active = Boolean(state.active);
   if (statusNote && !expanded) { expanded = true; window.agentBar.expand(); }
-  if (!active) { liveConnected = false; micAvailable = false; micEnabled = false; speaking = false; if (!state.needsSetup) $("live-output").textContent = ""; }
+  if (!active) { status = null; liveConnected = false; micAvailable = false; micEnabled = false; speaking = false; if (!state.needsSetup) $("live-output").textContent = ""; }
   render();
 });
 window.agentBar.onMusic(on => { $("bar").dataset.music = on ? "on" : "off"; });

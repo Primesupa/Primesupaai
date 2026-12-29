@@ -1,0 +1,74 @@
+"use strict";
+// The live status the Supacactus panel shows. Every field comes from a real event in the agent (an action starting or finishing,
+// a wait, the task state the model declared, or the frame counters), and nothing is invented here.
+// Only tool names, short window titles and short reasons are kept, in memory. Never typed text, prompts, or screen contents.
+
+const STATES = ["running", "waiting", "ok", "uncertain", "failed", "cancelled"];
+
+function createStatusModel({ now = Date.now, keep = 6 } = {}) {
+  let seq = 0, actions = [], waiting = null, lastError = "", counts = { ok: 0, uncertain: 0, failed: 0 };
+
+  const clean = (value, max) => String(value === undefined || value === null ? "" : value).replace(/[\r\n\t]+/g, " ").slice(0, max);
+  const trim = () => { if (actions.length > keep) actions = actions.slice(-keep); };
+
+  function actionStarted(name, target) {
+    const id = ++seq;
+    actions.push({ id, name: clean(name, 24) || "action", target: clean(target, 60), state: "running", detail: "", startedAt: now(), ms: 0 });
+    trim();
+    return id;
+  }
+  // result: { ok, error, verification:{status,note} } as returned to the model.
+  function actionFinished(id, result) {
+    const item = actions.find(entry => entry.id === id);
+    if (!item) return;
+    const r = result && typeof result === "object" ? result : {};
+    const status = r.verification && r.verification.status;
+    item.ms = Math.max(0, now() - item.startedAt);
+    if (r.ok === true) {
+      item.state = status === "failed" ? "failed" : status === "uncertain" ? "uncertain" : "ok";
+      item.detail = clean(status || "executed", 20);
+      if (item.state === "failed") lastError = clean(item.name + ": " + (r.verification && r.verification.note || "no visible change"), 120);
+    } else {
+      item.state = r.error === "cancelled" ? "cancelled" : r.error === "user-is-using-the-computer" ? "waiting" : "failed";
+      item.detail = clean(r.error || "failed", 40);
+      if (item.state === "failed") lastError = clean(item.name + ": " + (r.error || "failed"), 120);
+    }
+    if (item.state === "ok") counts.ok++; else if (item.state === "uncertain") counts.uncertain++; else if (item.state === "failed") counts.failed++;
+  }
+  function waitStarted(reason) { waiting = { reason: clean(reason, 80), since: now() }; }
+  function waitEnded() { waiting = null; }
+  function clearError() { lastError = ""; }
+  function reset() { actions = []; waiting = null; lastError = ""; counts = { ok: 0, uncertain: 0, failed: 0 }; }
+
+  // frames: telemetry snapshot. task: task-state snapshot. windowName: front window the agent is working in.
+  function snapshot({ frames, task, windowName, connected, confirming } = {}) {
+    const f = frames || {}, t = task || {};
+    const running = actions.find(entry => entry.state === "running") || null;
+    const age = Number.isFinite(f.lastFrameAgeMs) ? Math.round(f.lastFrameAgeMs) : null;
+    let sees;
+    if (!connected) sees = { state: "off", text: "Not connected yet" };
+    else if (age === null) sees = { state: "none", text: "No frame captured yet" };
+    else if (age > 2500) sees = { state: "stale", text: "Last frame is " + (age / 1000).toFixed(1) + "s old" };
+    else sees = { state: "live", text: (clean(windowName, 60) ? clean(windowName, 60) + " · " : "") + (f.deliveredFps || 0) + " frames/s sent" };
+    let doing;
+    if (confirming) doing = { state: "waiting", text: "Waiting for your approval" };
+    else if (running) doing = { state: "running", text: running.name + (running.target ? " · " + running.target : "") };
+    else if (waiting) doing = { state: "waiting", text: "Waiting for " + waiting.reason };
+    else if (t.state === "done") doing = { state: "ok", text: "Task completed" };
+    else if (t.state === "blocked") doing = { state: "failed", text: "Blocked" + (t.note ? ": " + clean(t.note, 100) : "") };
+    else doing = { state: "idle", text: connected ? "Idle, waiting for the model" : "" };
+    const total = counts.ok + counts.uncertain + counts.failed;
+    return {
+      sees,
+      understands: { objective: clean(t.objective, 160), taskState: clean(t.state || "idle", 10) },
+      plans: { text: clean(t.note, 160), source: "declared by the model" },
+      doing,
+      actions: actions.slice().reverse().map(({ id, name, target, state, detail, ms }) => ({ id, name, target, state, detail, ms })),
+      progress: { total, verified: counts.ok, uncertain: counts.uncertain, failed: counts.failed },
+      error: lastError
+    };
+  }
+  return { actionStarted, actionFinished, waitStarted, waitEnded, clearError, reset, snapshot, STATES };
+}
+
+module.exports = { createStatusModel };

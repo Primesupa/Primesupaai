@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Supacactus</title><link rel="stylesheet" href="agent-bar.css"></head>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Supacactus</title><link rel="stylesheet" href="agent-bar.css"><link rel="stylesheet" href="agent-theme.css"></head>
 <body><main id="bar" class="bar" data-state="idle" aria-label="Supacactus">
   <button id="orb" class="orb" title="Supacactus" aria-label="Open or close the typing bar"><canvas id="orb-canvas" width="64" height="64"></canvas></button>
   <div id="badge" class="badge" hidden><span id="badge-text">Listening</span><button id="badge-stop" class="badge-stop" type="button" title="Stop" aria-label="Stop"></button></div>
@@ -14,6 +14,17 @@
     </div>
     <div id="state" class="state" aria-live="polite" hidden></div>
     <div id="live-output" class="live-output" hidden aria-live="polite"></div>
+    <section id="status-panel" class="status-panel" hidden aria-label="Live status">
+      <dl class="status-rows">
+        <div class="status-row" id="st-sees"><dt>Sees</dt><dd><span class="dot" data-s="off"></span><span class="txt"></span></dd></div>
+        <div class="status-row" id="st-understands"><dt>Understands</dt><dd><span class="txt"></span></dd></div>
+        <div class="status-row" id="st-plans"><dt>Plans</dt><dd><span class="txt"></span></dd></div>
+        <div class="status-row" id="st-doing"><dt>Doing</dt><dd><span class="dot" data-s="idle"></span><span class="txt"></span></dd></div>
+      </dl>
+      <div id="st-progress" class="status-progress" hidden></div>
+      <ol id="st-actions" class="status-actions" aria-label="Recent actions"></ol>
+      <p id="st-error" class="status-error" role="status" hidden></p>
+    </section>
     <section id="control-confirm" class="card warn" hidden role="alertdialog" aria-modal="true" aria-labelledby="control-confirm-title"><strong id="control-confirm-title">Confirm computer action</strong><p id="control-confirm-note">Supacactus wants to interact with this control.</p><div class="row"><button id="control-cancel" type="button">Cancel</button><button id="control-allow" type="button" class="primary">Allow once</button></div></section>
     <section id="action-log" class="action-log" hidden aria-label="Recent computer actions"><ol id="action-log-list"></ol></section>
   </section>

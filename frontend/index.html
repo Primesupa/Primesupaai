@@ -11,13 +11,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="/theme-init.js?v=20261213-ui-audit-1"></script>
-  <link rel="stylesheet" href="/styles.css?v=1.12.25">
-  <link rel="stylesheet" href="/auth.css?v=1.12.25">
-  <link rel="stylesheet" href="/orb.css?v=1.12.25">
-  <link rel="stylesheet" href="/desktop-signin.css?v=1.12.25">
-  <link rel="stylesheet" href="/desktop-shell.css?v=1.12.25">
-  <link rel="stylesheet" href="/desktop-screen.css?v=1.12.25">
-  <link rel="stylesheet" href="/chatgpt-ui.css?v=1.12.25">
+  <link rel="stylesheet" href="/styles.css?v=1.12.26">
+  <link rel="stylesheet" href="/auth.css?v=1.12.26">
+  <link rel="stylesheet" href="/orb.css?v=1.12.26">
+  <link rel="stylesheet" href="/desktop-signin.css?v=1.12.26">
+  <link rel="stylesheet" href="/desktop-shell.css?v=1.12.26">
+  <link rel="stylesheet" href="/desktop-screen.css?v=1.12.26">
+  <link rel="stylesheet" href="/chatgpt-ui.css?v=1.12.26">
   <link rel="stylesheet" href="/pdf-viewer.css?v=20261216-pdf-viewer-2">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
   <script src="/auth-motion.js?v=20261216-auth-art-1" defer></script>
@@ -48,7 +48,7 @@
         </a>
         <button class="sidebar-mobile-close" id="sidebarClose" type="button" aria-label="Close navigation"><span aria-hidden="true">×</span></button>
       </div>
-      <button class="new-chat" id="newChat" type="button">
+      <button class="new-chat" id="newChat" type="button" title="New chat (Ctrl+Shift+O)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         <span>New chat</span><kbd>Ctrl ⇧ O</kbd>
       </button>
@@ -57,7 +57,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
         Chat home
       </a>
-      <button class="side-link tool-link" id="openImageStudio" type="button" title="Open the miniPaint image editor">
+      <button class="side-link tool-link" id="openImageStudio" type="button" title="Open Image Studio">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>
         Image Studio <span class="nav-badge">New</span>
       </button>
@@ -126,7 +126,7 @@
           <button class="mobile-brand" id="homeButtonMobile" type="button" aria-label="Return to Primesupa home"><img src="/brand-mark-sm.svg" alt="">Primesupa</button>
           <button class="model-pill" id="homeButton" type="button" aria-label="Return to Primesupa home">Primesupa <span class="model-caption">· AI assistant</span><span class="chevron">⌄</span></button>
         </div>
-        <button class="command-trigger" id="commandTrigger" type="button" aria-haspopup="dialog" aria-controls="commandPalette"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><span>Search or jump to…</span><kbd>Ctrl K</kbd></button>
+        <button class="command-trigger" id="commandTrigger" type="button" title="Search chats and actions (Ctrl+K)" aria-haspopup="dialog" aria-controls="commandPalette"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><span>Search or jump to…</span><kbd>Ctrl K</kbd></button>
         <div class="top-actions">
           <button class="mobile-new" id="newChatMobile" type="button" aria-label="New chat" title="New chat">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -565,24 +565,43 @@
   </section>
   <section class="file-editor image-studio" id="imageStudio" hidden aria-label="Image Studio">
     <div class="file-editor-dialog image-studio-dialog" role="dialog" aria-modal="true" aria-labelledby="imageStudioTitle">
-      <header class="file-editor-header"><div><span class="editor-kicker">PRIVATE IN BROWSER EDITOR</span><h2 id="imageStudioTitle">Image Studio</h2></div>
-        <div class="image-studio-header-actions"><button id="imageStudioOpenFile" class="editor-secondary" type="button">Choose image</button><button id="closeImageStudio" class="editor-close" type="button" aria-label="Close Image Studio">×</button></div>
+      <header class="file-editor-header studio-header">
+        <div class="studio-title"><span class="studio-mark" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></span><div><h2 id="imageStudioTitle">Image Studio</h2><span id="imageStudioFileName" class="studio-file">No image selected</span></div></div>
+        <div class="image-studio-header-actions"><button id="imageStudioOpenFile" class="editor-secondary" type="button" title="Choose another image from your device">Choose image</button><button id="closeImageStudio" class="editor-close" type="button" aria-label="Close Image Studio" title="Close (Esc)">×</button></div>
       </header>
-      <p class="image-studio-hint">Edit an image locally, then attach the finished result straight to your next message or download a copy. Your image is not uploaded until you send it in chat.</p>
-      <div id="imageStudioEmpty" class="image-studio-empty"><span aria-hidden="true">▧</span><h3>Start with an image</h3><p>Choose a photo from your device, or open an image from one of your chat messages.</p><button id="imageStudioEmptyChoose" class="editor-primary" type="button">Choose an image</button></div>
+      <p class="image-studio-hint">Edit an image on this device, then attach the result to your next message or download a copy. Nothing is uploaded until you send it in chat.</p>
+      <div id="imageStudioEmpty" class="image-studio-empty"><span aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></span><h3>Start with an image</h3><p>Choose a photo from your device, or open an image from one of your chat messages. PNG, JPG, WebP or GIF up to 3 MB.</p><button id="imageStudioEmptyChoose" class="editor-primary" type="button">Choose an image</button></div>
       <div id="imageEditorPane" class="image-editor-pane image-studio-workspace" hidden>
-        <div class="image-tools image-studio-tools">
-          <div class="image-tool-group"><button id="undoImage" type="button" title="Undo">↶ Undo</button><button id="redoImage" type="button" title="Redo">↷ Redo</button><button id="resetImage" type="button">Reset</button></div>
-          <div class="image-tool-group"><button id="rotateImageLeft" type="button">↶ Rotate</button><button id="rotateImageRight" type="button">↷ Rotate</button><button id="flipImage" type="button">⇋ Flip</button><button id="cropImage" type="button">Crop</button></div>
-          <label>Crop ratio <select id="imageCropRatio"><option value="free">Free</option><option value="1:1">1:1</option><option value="4:3">4:3</option><option value="16:9">16:9</option></select></label>
-          <label>Filter <select id="imageFilter"><option value="none">Original</option><option value="grayscale">Black &amp; white</option><option value="sepia">Sepia</option><option value="warm">Warm</option><option value="invert">Invert</option></select></label>
-          <label>Brightness <input id="imageBrightness" type="range" min="50" max="150" value="100"></label>
-          <label>Contrast <input id="imageContrast" type="range" min="50" max="150" value="100"></label>
-          <label>Saturation <input id="imageSaturation" type="range" min="0" max="200" value="100"></label>
+        <div class="studio-stage">
+          <div class="studio-historybar" role="toolbar" aria-label="History">
+            <button id="undoImage" type="button" title="Undo (Ctrl Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Undo</span></button>
+            <button id="redoImage" type="button" title="Redo (Ctrl Y)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg><span>Redo</span></button>
+            <button id="resetImage" type="button" title="Undo every edit and start over">Reset</button>
+          </div>
+          <div class="image-canvas-wrap"><canvas id="imageCanvas"></canvas></div>
+          <p class="image-studio-local-note">All edits are processed on this device. Undo and redo work while this editor stays open.</p>
         </div>
-        <div class="image-canvas-wrap"><canvas id="imageCanvas"></canvas></div><p class="image-studio-local-note">All edits are processed on this device. Undo and redo are available while this editor stays open.</p>
+        <aside class="image-tools image-studio-tools studio-inspector" aria-label="Edit tools">
+          <section class="studio-section"><h3>Transform</h3>
+            <div class="studio-grid">
+              <button id="rotateImageLeft" type="button" title="Rotate 90° left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>Rotate left</span></button>
+              <button id="rotateImageRight" type="button" title="Rotate 90° right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg><span>Rotate right</span></button>
+              <button id="flipImage" type="button" title="Flip horizontally"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M8 7 3 12l5 5V7Z"/><path d="m16 7 5 5-5 5V7Z"/></svg><span>Flip</span></button>
+              <button id="cropImage" type="button" title="Crop to the chosen ratio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg><span>Crop</span></button>
+            </div>
+            <label class="studio-field"><span>Crop ratio</span><select id="imageCropRatio"><option value="free">Free</option><option value="1:1">1:1</option><option value="4:3">4:3</option><option value="16:9">16:9</option></select></label>
+          </section>
+          <section class="studio-section"><h3>Adjust</h3>
+            <label class="studio-slider"><span>Brightness</span><output data-for="imageBrightness">100%</output><input id="imageBrightness" type="range" min="50" max="150" value="100"></label>
+            <label class="studio-slider"><span>Contrast</span><output data-for="imageContrast">100%</output><input id="imageContrast" type="range" min="50" max="150" value="100"></label>
+            <label class="studio-slider"><span>Saturation</span><output data-for="imageSaturation">100%</output><input id="imageSaturation" type="range" min="0" max="200" value="100"></label>
+          </section>
+          <section class="studio-section"><h3>Filter</h3>
+            <label class="studio-field"><span>Style</span><select id="imageFilter"><option value="none">Original</option><option value="grayscale">Black &amp; white</option><option value="sepia">Sepia</option><option value="warm">Warm</option><option value="invert">Invert</option></select></label>
+          </section>
+        </aside>
       </div>
-      <footer class="file-editor-footer image-studio-footer"><span id="imageStudioFileName">No image selected</span><div><button id="saveEditedFile" type="button" class="editor-secondary" disabled>Download PNG</button><button id="attachEditedImage" type="button" class="editor-primary" disabled>Attach to chat</button></div></footer>
+      <footer class="file-editor-footer image-studio-footer"><span class="studio-footer-note">Your image stays in your browser.</span><div><button id="saveEditedFile" type="button" class="editor-secondary" disabled>Download PNG</button><button id="attachEditedImage" type="button" class="editor-primary" disabled>Attach to chat</button></div></footer>
     </div>
   </section>
   <div class="drop-overlay" id="dropOverlay" hidden aria-hidden="true">
@@ -599,26 +618,29 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js"></script>
   <script defer src="/startup-core.js"></script>
-  <script defer src="/desktop-signin.js?v=1.12.25"></script>
-  <script defer src="/chat-follow.js?v=1.12.25"></script>
-  <script defer src="/gemini-live.bundle.js?v=1.12.25"></script>
-  <script defer src="/live-agent.js?v=1.12.25"></script>
-  <script defer src="/desktop-screen.js?v=1.12.25"></script>
-  <script defer src="/supacactus-launcher.js?v=1.12.25"></script>
-  <script defer src="/auth-mode-state.js?v=1.12.25"></script>
+  <script defer src="/desktop-signin.js?v=1.12.26"></script>
+  <script defer src="/chat-follow.js?v=1.12.26"></script>
+  <script defer src="/gemini-live.bundle.js?v=1.12.26"></script>
+  <script defer src="/live-agent.js?v=1.12.26"></script>
+  <script defer src="/desktop-screen.js?v=1.12.26"></script>
+  <script defer src="/supacactus-launcher.js?v=1.12.26"></script>
+  <script defer src="/auth-mode-state.js?v=1.12.26"></script>
   <script defer src="/generated-image-state.js?v=20261215-image-card-1"></script>
   <script defer src="/generation-loader-state.js?v=20261215-image-loader-1"></script>
   <script defer src="/generation-loader.js?v=20261215-image-loader-1"></script>
   <script defer src="/workspace-space.js?v=20261217-ui-fixes-1"></script>
-  <script defer src="/orb-layout.js?v=1.12.25"></script>
-  <script defer src="/orb-shapes.js?v=1.12.25"></script>
-  <script defer src="/orb-fallback-shapes.js?v=1.12.25"></script>
-  <script defer src="/orb.js?v=1.12.25"></script>
+  <script defer src="/orb-layout.js?v=1.12.26"></script>
+  <script defer src="/orb-shapes.js?v=1.12.26"></script>
+  <script defer src="/orb-fallback-shapes.js?v=1.12.26"></script>
+  <script defer src="/orb.js?v=1.12.26"></script>
   <script defer src="/chat-scroll-rail.js?v=20261217-logo-scroll-1"></script>
   <script defer src="/chat-failure-state.js?v=20261218-chat-failure-6"></script>
-<script defer src="/dictation-live.js?v=1.12.25"></script>
-<script defer src="/code-highlight.js?v=1.12.25"></script>
-<script defer src="/app.js?v=1.12.25"></script>
-<script defer src="/sidebar-links.js?v=1.12.25"></script>
+<script defer src="/dictation-live.js?v=1.12.26"></script>
+<script defer src="/toast.js?v=1.12.26"></script>
+<script defer src="/image-studio-ui.js?v=1.12.26"></script>
+<script defer src="/tooltips.js?v=1.12.26"></script>
+<script defer src="/code-highlight.js?v=1.12.26"></script>
+<script defer src="/app.js?v=1.12.26"></script>
+<script defer src="/sidebar-links.js?v=1.12.26"></script>
 </body>
 </html>

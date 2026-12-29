@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld("agentBar",Object.freeze({
  onEmergencyStop:fn=>ipcRenderer.on("agent:emergency-stop",()=>fn()),
  onControlConfirmation:fn=>ipcRenderer.on("agent:control:confirmation",(_e,payload)=>fn(payload)),
  onPhase:fn=>ipcRenderer.on("agent:phase",(_e,payload)=>fn(payload)),
+ onStatus:fn=>ipcRenderer.on("agent:status",(_e,payload)=>fn(payload)),
  onControlResult:fn=>ipcRenderer.on("agent:control:result",(_e,payload)=>fn(payload)),
  decideControl:(id,approved)=>ipcRenderer.send("agent:control:decision",{id:String(id),approved:Boolean(approved)}),
  onLiveMessage:fn=>ipcRenderer.on("agent:live:message",(_e,text)=>fn(text)),
