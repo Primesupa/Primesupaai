@@ -1,13 +1,14 @@
-## Fixes input errors and lost frames
+## Silent desktop notes
 
-Fixes the mouse and keyboard failures from 1.8.56 and makes the status panel honest.
+Supacactus no longer speaks. It works quietly and tells you things in small notes beside the capsule.
 
 ### New
-- **Real error reasons** — a failed action now shows why it failed instead of a generic internal error.
+- **Silent notes** — a compact animated bubble appears beside the capsule only for permission requests, real problems, questions and verified completion.
+- **Capsule position memory** — the capsule remembers where you left it and returns to a visible screen if a monitor is unplugged.
 
 ### Improved
-- **Frame recovery** — one failed screen capture no longer stops the picture; capture retries, restarts and only stops after repeated failures.
-- **Honest status** — the header, action list and counts agree, and Verified only appears for checked results.
+- **Light and dark** — notes follow the Primesupa theme and switch immediately while open.
+- **Quiet capsule** — three subtle dots while working instead of status text.
 
 ### Fixed
-- **Every action reported internal-error** — a mistyped variable made each mouse and keyboard action throw after it ran; this is fixed and now tested against the real main process code.
+- **No sound** — model audio is muted at every layer; the microphone still works.

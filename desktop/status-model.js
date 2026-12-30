@@ -36,6 +36,12 @@ function createStatusModel({ now = Date.now, keep = 6 } = {}) {
     }
     if (item.state === "ok") counts.ok++; else if (item.state === "sent") counts.sent++; else if (item.state === "uncertain") counts.uncertain++; else if (item.state === "failed") counts.failed++;
   }
+  // The newest action that has finished, and whether anything is still running. Used to decide if a task may be called done.
+  function lastFinished() {
+    const finished = actions.filter(entry => entry.state !== "running");
+    const last = finished[finished.length - 1];
+    return { running: actions.some(entry => entry.state === "running"), state: last ? last.state : "", at: last ? last.startedAt + last.ms : 0, verified: counts.ok };
+  }
   function waitStarted(reason) { waiting = { reason: clean(reason, 80), since: now() }; }
   function waitEnded() { waiting = null; }
   function clearError() { lastError = ""; }
@@ -80,7 +86,7 @@ function createStatusModel({ now = Date.now, keep = 6 } = {}) {
       error: lastError || (model && model.state === "timed-out" ? "The model did not reply within " + Math.round((model.waitedMs || 0) / 1000) + "s." : "")
     };
   }
-  return { actionStarted, actionFinished, waitStarted, waitEnded, clearError, reset, snapshot, STATES };
+  return { actionStarted, actionFinished, lastFinished, waitStarted, waitEnded, clearError, reset, snapshot, STATES };
 }
 
 module.exports = { createStatusModel };

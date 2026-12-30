@@ -149,7 +149,9 @@ test("desktop bridge is minimal and every call is checked against the app origin
   assert.match(main, /agentWorkspaceAllowed/);
   assert.match(main, /agent:workspace:agent-write/);
   assert.match(main, /ipcMain\.handle\("agent:control:execute"/);
-  assert.match(main, /agent:control:confirmation/);
+  // Permission requests are persistent notes beside the capsule (comm hub), answered through the note window's own buttons.
+  assert.match(main, /category: "permission"/);
+  assert.match(main, /settleConfirmation\(/);
   assert.match(main, /agent:control:decision/);
   assert.match(main, /controlExecutorAvailable: process\.platform === "win32"/);
   assert.match(main, /agentMode = permissions\.controlMode\.ready \? "control" : "guide"/);

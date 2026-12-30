@@ -5,13 +5,7 @@ let active = false;
 let liveConnected = false;
 let micAvailable = false;
 let micEnabled = false;
-let speaking = false;
-let speakTimer = null;
-let pendingConfirmation = null;
 let actionLog = [];
-let statusNote = "";
-let phaseNote = "";
-let lastTask = "";
 let badgeShown = null;
 let status = null;
 
@@ -27,28 +21,16 @@ function renderActionLog() {
   section.hidden = actionLog.length === 0 || Boolean(status);
 }
 function orbState() {
-  if (speaking) return "speaking";
   if (liveConnected && micEnabled) return "listening";
   if (active) return "thinking";
   return "idle";
 }
-function badgeText() {
-  if (speaking) return "Speaking";
-  if (liveConnected && micEnabled) return "Listening";
-  if (liveConnected) return "Working";
-  return "Starting";
-}
+// No words while it works: a quiet animated indicator on the capsule's badge is the only sign (see agent-bar.css .think).
 function render() {
   const showBadge = !expanded && active;
   $("panel").hidden = !expanded;
   $("bar").dataset.state = orbState();
   $("badge").hidden = !showBadge;
-  $("badge-text").textContent = badgeText();
-  $("control-confirm").hidden = !pendingConfirmation;
-  const line = statusNote || (active && phaseNote ? phaseNote : active && lastTask ? "Working · " + lastTask : "");
-  $("state").textContent = line;
-  $("state").hidden = !line;
-  $("live-output").hidden = !$("live-output").textContent;
   const micButton = $("mic");
   micButton.classList.toggle("on", liveConnected && micEnabled);
   micButton.classList.toggle("muted", liveConnected && !micEnabled);
@@ -64,7 +46,6 @@ function render() {
 }
 
 function submitTask(task, voice) {
-  lastTask = task;
   window.agentBar.submit({ task, voice: Boolean(voice) });
 }
 function expand() { expanded = true; window.agentBar.expand(); render(); $("task").focus(); }
@@ -75,29 +56,12 @@ $("settings").addEventListener("click", () => window.agentBar.openSettings());
 $("hide").addEventListener("click", () => { if (active) stopAll(); expanded = false; badgeShown = null; window.agentBar.hide(); render(); });
 
 function stopAll() {
-  active = false; liveConnected = false; micEnabled = false; micAvailable = false; speaking = false;
-  if (pendingConfirmation) window.agentBar.decideControl(pendingConfirmation.id, false);
-  pendingConfirmation = null;
+  active = false; liveConnected = false; micEnabled = false; micAvailable = false;
   window.agentBar.stop();
   render();
 }
 $("stop").addEventListener("click", stopAll);
 $("badge-stop").addEventListener("click", stopAll);
-$("control-cancel").addEventListener("click", () => { if (pendingConfirmation) window.agentBar.decideControl(pendingConfirmation.id, false); pendingConfirmation = null; render(); });
-$("control-allow").addEventListener("click", () => { if (pendingConfirmation) window.agentBar.decideControl(pendingConfirmation.id, true); pendingConfirmation = null; render(); });
-window.agentBar.onControlConfirmation(payload => {
-  if (!payload || typeof payload.id !== "string") return;
-  pendingConfirmation = payload;
-  expanded = true;
-  window.agentBar.expand();
-  $("control-confirm-note").textContent = "Allow Supacactus to " + String(payload.action || "interact with") + " “" + String(payload.target || "selected control").slice(0, 100) + "”? This approval applies to this action only.";
-  render();
-  $("control-allow").focus();
-});
-window.agentBar.onPhase(payload => {
-  phaseNote = payload && typeof payload.label === "string" ? payload.label.slice(0, 90) : "";
-  render();
-});
 window.agentBar.onControlResult(payload => {
   if (!payload || typeof payload !== "object") return;
   actionLog.unshift({ actionType: String(payload.actionType || "action").slice(0, 24), target: String(payload.target || "selected window").slice(0, 80), ok: payload.ok === true, error: String(payload.error || "").slice(0, 60), ms: Number(payload.ms) || 0 });
@@ -162,7 +126,6 @@ window.agentBar.onStatus(payload => {
 function send() {
   const task = $("task").value.trim();
   if (!task) return;
-  statusNote = "";
   submitTask(task, false);
   $("task").value = "";
   render();
@@ -175,7 +138,6 @@ $("task").addEventListener("keydown", event => {
 });
 $("mic").addEventListener("click", () => {
   if (liveConnected) { window.agentBar.toggleMic(); return; }
-  statusNote = "";
   submitTask("", true);
 });
 
@@ -183,20 +145,13 @@ window.agentBar.onToggle(() => { if (expanded) collapse(); else expand(); });
 window.agentBar.onOpen(() => { if (!expanded) expand(); else $("task").focus(); });
 window.agentBar.onState(state => {
   state = state || {};
-  statusNote = typeof state.message === "string" ? state.message.slice(0, 140) : "";
   active = Boolean(state.active);
-  if (statusNote && !expanded) { expanded = true; window.agentBar.expand(); }
-  if (!active) { status = null; liveConnected = false; micAvailable = false; micEnabled = false; speaking = false; if (!state.needsSetup) $("live-output").textContent = ""; }
+  if (!active) { status = null; liveConnected = false; micAvailable = false; micEnabled = false; }
   render();
 });
 window.agentBar.onMusic(on => { $("bar").dataset.music = on ? "on" : "off"; });
 window.agentBar.onVoiceLevel(level => { $("bar").dataset.voice = String(Math.max(0, Math.min(1, level)).toFixed(2)); });
-window.agentBar.onLiveState(connected => { liveConnected = Boolean(connected); if (liveConnected) statusNote = ""; render(); });
-window.agentBar.onLiveMessage(message => {
-  $("live-output").textContent = String(message || "").slice(0, 3000);
-  speaking = true; clearTimeout(speakTimer); speakTimer = setTimeout(() => { speaking = false; render(); }, 1800);
-  render();
-});
+window.agentBar.onLiveState(connected => { liveConnected = Boolean(connected); render(); });
 window.agentBar.onMicState(state => { micAvailable = Boolean(state.available); micEnabled = Boolean(state.enabled); render(); });
-window.agentBar.onEmergencyStop(() => { active = false; liveConnected = false; speaking = false; if (pendingConfirmation) window.agentBar.decideControl(pendingConfirmation.id, false); pendingConfirmation = null; render(); });
+window.agentBar.onEmergencyStop(() => { active = false; liveConnected = false; render(); });
 render();

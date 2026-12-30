@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.29
+
+- Supacactus is now silent. Model audio is muted at the connection, the audio element and the host window, and the model's own words are no longer shown anywhere. Microphone input is unchanged.
+- New structured note system: a communication hub (priority, de-duplication, one bubble at a time) feeds a single reused transparent, non-focusable overlay window beside the capsule. Permission requests and critical problems persist until answered; information notes dismiss themselves or on click. Completion notes appear only after the result is verified.
+- New `notify_user` tool for the live model (discovery, approach, question, error, explanation). The capsule remembers its position and recovers when a monitor is unplugged.
+
 ## 1.12.28
 
 - Fixed a crash that I introduced in 1.12.27: a mistyped variable (`guardNoteFull`) made every Supacactus mouse and keyboard action throw a ReferenceError after it ran, so actions that worked were reported as `internal-error`. The handler is now covered by a test that runs the real main process code with Electron stubbed.

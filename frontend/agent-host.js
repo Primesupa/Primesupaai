@@ -34,7 +34,7 @@
         speed: typeof payload.speed === "string" ? payload.speed : "fastest", instructions: typeof payload.instructions === "string" ? payload.instructions.slice(0, 600) : "",
         active: typeof payload.active === "string" ? payload.active.slice(0, 120) : "",
         memory: typeof payload.memory === "string" ? payload.memory.slice(0, 1200) : "",
-        onError: error => { agent.publishLiveMessage(friendly(error)); }
+        onError: error => { agent.publishNotice({ text: friendly(error), category: "error", key: "live-start" }); }
       };
       try {
         await window.PrimesupaLiveAgent.start(options);
@@ -44,7 +44,7 @@
         // A missing or blocked microphone should never stop typing: retry without voice.
         if (micReady && /microphone|audio|getUserMedia|NotAllowed|NotFound|Permission/i.test(String(error && error.message))) {
           await window.PrimesupaLiveAgent.start({ ...options, includeMic: false });
-          agent.publishLiveMessage("Your microphone isn't available, so you can type to me instead.");
+          agent.publishNotice({ text: "Your microphone isn't available, so you can type to me instead.", category: "intervention", key: "mic-unavailable" });
         } else throw error;
       }
     } catch (error) {
@@ -56,7 +56,7 @@
   agent.onStop(() => { generation += 1; void window.PrimesupaLiveAgent.stop(); });
   agent.onLiveText(payload => {
     const text = payload && typeof payload.text === "string" ? payload.text : "";
-    if (text) window.PrimesupaLiveAgent.sendText(text).catch(() => agent.publishLiveMessage("I couldn't send that message. Please try again."));
+    if (text) window.PrimesupaLiveAgent.sendText(text).catch(() => agent.publishNotice({ text: "I couldn't send that message. Please try again.", category: "error", key: "send-failed" }));
   });
   agent.onMicToggle(() => { window.PrimesupaLiveAgent.toggleMic(); });
   agent.onMicDisable(() => { window.PrimesupaLiveAgent.disableMic(); });

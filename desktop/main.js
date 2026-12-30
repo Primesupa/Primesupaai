@@ -1,6 +1,6 @@
 "use strict";
 
-const { app, BrowserWindow, Menu, dialog, session, shell, screen, ipcMain, desktopCapturer, systemPreferences, globalShortcut, safeStorage } = require("electron");
+const { app, BrowserWindow, Menu, dialog, session, shell, screen, ipcMain, desktopCapturer, systemPreferences, globalShortcut, safeStorage, nativeTheme } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -25,16 +25,45 @@ const { createStatusModel } = require("./status-model");
 const { createModelWait } = require("./model-wait");
 const { launchOrReuse } = require("./app-reuse");
 const { waitForChange } = require("./watch");
+const { createCommHub } = require("./comm-events");
+const { createNoteOverlay } = require("./note-overlay");
+const { restoreBarPosition, keepOnScreen } = require("./note-geometry");
 const { assess: assessReadiness } = require("./readiness");
 const { changedBox } = require("./frame-diff");
 const taskState = createTaskState();
 // The Supacactus bar and orb sit at the top centre and move on their own, so they are never counted as a screen change.
 const BAR_AREA = { x: 300, y: 0, width: 400, height: 600 };
 let lastResultGrid = null, prevTickGrid = null, watchTimer = null, watchBusy = false, waitingNow = false, consecutiveWaitTimeouts = 0;
+let lastLookAt = 0, taskStartedAt = 0;
+function completionGate() {
+  const last = statusModel.lastFinished();
+  if (last.running) return { ok: false, reason: "an action is still running. Wait for its result, then call look_now and check the finished result." };
+  if (last.state === "failed" || last.state === "uncertain") return { ok: false, reason: "the last action " + (last.state === "failed" ? "failed" : "could not be confirmed") + ". Fix it or call look_now and confirm the result on screen before saying done." };
+  if (last.state === "ok") return { ok: true };
+  if (lastLookAt > 0 && lastLookAt >= last.at && lastLookAt >= taskStartedAt) return { ok: true };
+  return { ok: false, reason: "the result has not been checked. Call look_now, compare what you see with what was asked, then call task_status done again." };
+}
 const PHASE_LABELS = { working: "Working on the task", waiting: "Waiting for an outside event", blocked: "Blocked", done: "Task completed" };
 const telemetry = createTelemetry();
 const statusModel = createStatusModel();
 const modelWait = createModelWait();
+// Everything Supacactus wants the person to know goes through this hub (see comm-events.js). The agent never speaks.
+// Informational notes are dismissible; permission requests and critical problems stay until answered.
+let noteOverlay = null;
+const commHub = createCommHub({
+  onChange: (note) => {
+    if (!noteOverlay) return;
+    try { if (note) noteOverlay.show(note); else noteOverlay.hide(); } catch { /* the overlay must never break the agent */ }
+  }
+});
+// The confirmation id behind a permission note: its key is "perm:<id>".
+function commHubKeyFor(noteId) {
+  for (const id of pendingControlConfirmations.keys()) if (commHub.idOf("perm:" + id) === noteId) return id;
+  return "";
+}
+function notify(info) { try { return commHub.publish(info); } catch { return { status: "rejected" }; } }
+// The state the capsule needs (is a task running, does setup need finishing). No message text goes to the capsule any more.
+function agentState(active, extra) { barSend("agent:state", { active: Boolean(active), ...(extra && extra.needsSetup ? { needsSetup: true } : {}) }); }
 // Pushes the real agent state to the bar. Throttled, and only while the session is active.
 let statusTimer = null, statusLast = 0, statusPending = false;
 function buildStatus() {
@@ -80,7 +109,8 @@ let perceptionService = null;
 let inputService = null;
 // Anything the model asked for before this moment is obsolete once the person stops it or gives a new instruction.
 let lastCancelAt = 0;
-function publishPhase(phase, label) { pushStatus(); try { barSend("agent:phase", { phase: String(phase || "").slice(0, 20), label: String(label || "").slice(0, 90) }); } catch { /* the bar may be closed */ } }
+// Phases feed the optional status panel only. They are internal task events and are never shown as notes or text on the capsule.
+function publishPhase() { pushStatus(); }
 function cancelAgentWork() {
   lastCancelAt = Date.now();
   if (inputService) void inputService.cancel();
@@ -106,7 +136,18 @@ let userActiveUntil = 0;
 let pendingAgentRequest = null;
 const pendingControlConfirmations = new Map();
 function cancelPendingControlConfirmations() {
-  for (const [id, pending] of pendingControlConfirmations) { clearTimeout(pending.timer); pending.resolve(false); pendingControlConfirmations.delete(id); }
+  for (const [id, pending] of pendingControlConfirmations) { clearTimeout(pending.timer); pending.resolve(false); pendingControlConfirmations.delete(id); commHub.resolve("perm:" + id); }
+}
+// A permission request is answered once, from the note's buttons, by timeout, or by stopping the task. The note goes away in every case.
+function settleConfirmation(id, approved) {
+  const pending = pendingControlConfirmations.get(id);
+  if (!pending) return false;
+  pendingControlConfirmations.delete(id);
+  clearTimeout(pending.timer);
+  commHub.resolve("perm:" + id);
+  pushStatus();
+  pending.resolve(approved === true);
+  return true;
 }
 function hostSend(channel, payload) {
   if (!agentHostWindow || agentHostWindow.isDestroyed()) return false;
@@ -134,6 +175,9 @@ function ensureAgentHost() {
   });
   agentHostWindow = win;
   agentRendererReady = false;
+  // Supacactus is silent: whatever the live model streams as audio is muted at the window, so no code path in the page can make a sound.
+  // Microphone INPUT is not affected by this.
+  try { win.webContents.setAudioMuted(true); } catch { /* not supported */ }
   win.webContents.on("did-start-loading", () => { if (agentHostWindow === win) agentRendererReady = false; });
   win.once("ready-to-show", () => { if (!win.isDestroyed()) win.showInactive(); });
   win.on("closed", () => { if (agentHostWindow === win) { agentHostWindow = null; agentRendererReady = false; } });
@@ -166,12 +210,12 @@ async function watchTick() {
     hostSend("desktop-agent:live-text", { text: decision.text });
   } catch { /* try again on the next tick */ } finally { watchBusy = false; }
 }
-function resetAgentSession(message) {
+function resetAgentSession(message, category) {
   if (agentStartTimer) { clearTimeout(agentStartTimer); agentStartTimer = null; }
   cancelPendingControlConfirmations();
   agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; lastInspection = null; lastAgentWindow = null; taskWindow = null; agentDisplayCache = null;
   lastCancelAt = Date.now();
-  taskState.clear(); lastResultGrid = null; prevTickGrid = null; waitingNow = false; consecutiveWaitTimeouts = 0;
+  taskState.clear(); lastLookAt = 0; taskStartedAt = 0; lastResultGrid = null; prevTickGrid = null; waitingNow = false; consecutiveWaitTimeouts = 0;
   stopStatusTimer(); modelWait.reset();
   if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
   publishPhase("", "");
@@ -182,7 +226,9 @@ function resetAgentSession(message) {
   barSend("agent:live:state", false);
   barSend("agent:music", false);
   barSend("agent:mic-state", { available: false, enabled: false });
-  barSend("agent:state", { active: false, message: message || "" });
+  agentState(false);
+  commHub.clear();
+  if (message) notify({ text: message, category: category || "error", key: "session-end", diag: "session-reset" });
   hostSend("desktop-agent:mic-disable");
   hostSend("desktop-agent:stop");
 }
@@ -495,7 +541,7 @@ async function runFastCommand(task) {
       if (!pattern.test(text) || !inputService) continue;
       const result = await inputService.run([{ t: "keys", keys: key }]);
       if (!result.ok) return false;
-      barSend("agent:state", { active: false, message: label + " done." });
+      notify({ text: label + " done.", category: "explanation", key: "quick" });
       return true;
     }
     const search = /^(?:google|search(?: google)?(?: for)?|search youtube for|youtube search|search on youtube for)\s+(.{2,70})$/i.exec(text);
@@ -504,14 +550,14 @@ async function runFastCommand(task) {
       const url = (onYoutube ? "https://www.youtube.com/results?search_query=" : "https://www.google.com/search?q=") + encodeURIComponent(search[1].trim());
       await shell.openExternal(url);
       remember("Searched " + (onYoutube ? "YouTube" : "Google") + " for " + search[1].trim().slice(0, 50));
-      barSend("agent:state", { active: false, message: "Searching for " + search[1].trim().slice(0, 40) + "." });
+      notify({ text: "Searching for " + search[1].trim().slice(0, 40) + ".", category: "explanation", key: "quick" });
       return true;
     }
     const site = FAST_SITES[text.replace(/^(?:open|go to|launch|start)\s+/i, "").trim().toLowerCase()];
     if (site && /^(?:open|go to|launch|start)\s+/i.test(text)) {
       await shell.openExternal(site);
       remember("Opened website " + new URL(site).hostname);
-      barSend("agent:state", { active: false, message: "Opened " + new URL(site).hostname.replace(/^www\./, "") + "." });
+      notify({ text: "Opened " + new URL(site).hostname.replace(/^www\./, "") + ".", category: "explanation", key: "quick" });
       return true;
     }
     const open = /^(?:open|launch|start)\s+(?:the\s+)?([\w][\w .+&'-]{0,50})$/i.exec(text);
@@ -520,13 +566,13 @@ async function runFastCommand(task) {
     if (/\.(?:com|net|org|io|app|tv|gg|dev|ai)$/i.test(target) && !/\s/.test(target)) {
       await shell.openExternal("https://" + target.toLowerCase());
       remember("Opened website " + target.slice(0, 50));
-      barSend("agent:state", { active: false, message: "Opened " + target + "." });
+      notify({ text: "Opened " + target + ".", category: "explanation", key: "quick" });
       return true;
     }
     const result = await agentLauncher.launch(target);
     if (!result || !result.ok) return false;
     remember("Opened app " + String(result.appName || target).slice(0, 60));
-    barSend("agent:state", { active: false, message: "Opened " + String(result.appName || target).slice(0, 40) + "." });
+    notify({ text: "Opened " + String(result.appName || target).slice(0, 40) + ".", category: "explanation", key: "quick" });
     return true;
   } catch { return false; }
 }
@@ -563,11 +609,7 @@ function configureScreenShare() {
   });
   ipcMain.on("agent:control:decision", (event, payload) => {
     if (!isAgentBarSender(event) || !payload || typeof payload.id !== "string") return;
-    const pending = pendingControlConfirmations.get(payload.id);
-    if (!pending) return;
-    pendingControlConfirmations.delete(payload.id); pushStatus();
-    clearTimeout(pending.timer);
-    pending.resolve(payload.approved === true);
+    settleConfirmation(payload.id, payload.approved === true);
   });
   ipcMain.handle("agent:control:execute", async (event, action) => {
     if (!isAppSender(event) || !agentActive || agentMode !== "control" || !agentLiveConnected) return { ok: false, error: "control-session-required" };
@@ -590,10 +632,11 @@ function configureScreenShare() {
       const id = crypto.randomUUID();
       const label = String(checked.action.targetName || checked.action.appName || checked.action.key || "selected control").slice(0, 100);
       const decision = new Promise(resolve => {
-        const timer = setTimeout(() => { pendingControlConfirmations.delete(id); resolve(false); }, 30000);
+        const timer = setTimeout(() => { pendingControlConfirmations.delete(id); commHub.resolve("perm:" + id); resolve(false); }, 30000);
         pendingControlConfirmations.set(id, { resolve, timer }); pushStatus();
       });
-      barSend("agent:control:confirmation", { id, action: checked.action.type, target: label }); pushStatus();
+      // The request is a persistent note beside the capsule with its own buttons; the capsule itself does not open.
+      notify({ text: "Allow Supacactus to " + String(checked.action.type || "use").slice(0, 24) + " “" + label.slice(0, 80) + "”? This applies to this action only.", category: "permission", key: "perm:" + id, diag: "confirm-" + String(checked.action.type || "").slice(0, 20), actions: [{ id: "deny", label: "Not now" }, { id: "allow", label: "Allow once", primary: true }] }); pushStatus();
       approved = await decision;
       if (!approved || !agentActive || agentMode !== "control" || !agentLiveConnected) {
         const cancelled = { ok: false, error: "cancelled" };
@@ -637,6 +680,25 @@ function configureScreenShare() {
       return out;
     } catch { return {}; }
   };
+  // notify_user: the model's structured way to tell the person something. It picks a kind; the app decides priority, de-duplication and whether to show.
+  // Completion and "blocked" are not available here: they come from task_status so they can be checked first.
+  const MODEL_KINDS = new Set(["discovery", "approach", "question", "error", "explanation"]);
+  ipcMain.handle("agent:notify", (event, payload) => {
+    if (!isAppSender(event) || !agentActive) return { ok: false, error: "denied" };
+    const p = payload && typeof payload === "object" ? payload : {};
+    const kind = String(p.kind || "");
+    if (!MODEL_KINDS.has(kind)) return { ok: false, error: "kind-not-allowed", note: "Use kind discovery, approach, question, error or explanation. Finish a task with task_status done, and report a dead end with task_status blocked." };
+    const category = kind === "error" && p.critical === true ? "critical" : kind;
+    const result = notify({ text: String(p.text || ""), category, diag: "model-" + kind });
+    if (result.status === "rejected") return { ok: false, error: "empty-text" };
+    return { ok: true, note: result.status === "duplicate" ? "The person already has this note. Do not repeat it." : "The person has been told. Do not narrate; carry on working." };
+  });
+  // Notices from the app's own windows (a failed send, a missing microphone). Never model text.
+  ipcMain.on("agent:notice", (event, payload) => {
+    if (!isAppSender(event) || !payload || typeof payload !== "object") return;
+    const category = ["error", "explanation", "intervention", "blocked"].includes(payload.category) ? payload.category : "error";
+    notify({ text: String(payload.text || ""), category, key: String(payload.key || "").slice(0, 60) || undefined, diag: "app-notice" });
+  });
   // Frame and model-wait numbers come from the agent window. Only numbers are accepted.
   ipcMain.on("agent:telemetry:report", (event, payload) => {
     if (!isAppSender(event) || !payload || typeof payload !== "object") return;
@@ -647,15 +709,23 @@ function configureScreenShare() {
     else if (payload.type === "stale") telemetry.stale();
     else if (payload.type === "model-request") modelWait.requested(payload.kind);
     else if (payload.type === "model-response") modelWait.responded();
+    else if (payload.type === "look") lastLookAt = Date.now();
   });
   ipcMain.handle("agent:telemetry:snapshot", event => (isAppSender(event) || isAgentBarSender(event) ? { ok: true, ...telemetry.snapshot() } : { ok: false }));
   // The model declares what it is doing, so the app (not the model's memory) knows whether a quiet model has finished or is stuck.
   ipcMain.handle("agent:task", (event, payload) => {
     if (!isAppSender(event) || !agentActive) return { ok: false, error: "denied" };
     const p = payload && typeof payload === "object" ? payload : {};
-    const snap = taskState.set({ state: String(p.state || ""), objective: String(p.objective || ""), note: String(p.note || ""), plan: p.plan, completed: p.completed });
+    let requested = String(p.state || "");
+    // "Done" is accepted only after the result was verified: nothing still running, the last action did not fail, and either the screen check confirmed it or the model looked at the screen after it.
+    let refused = "";
+    if (requested === "done") { const gate = completionGate(); if (!gate.ok) { requested = "working"; refused = gate.reason; } }
+    const snap = taskState.set({ state: requested, objective: String(p.objective || ""), note: String(p.note || ""), plan: p.plan, completed: p.completed });
     publishPhase(snap.state, (PHASE_LABELS[snap.state] || "Working") + (snap.note ? ": " + snap.note : ""));
-    return { ok: true, state: snap.state, objective: snap.objective, note: snap.state === "done" ? "Marked done. Now tell the person briefly what was achieved, based on what you saw." : snap.state === "blocked" ? "Marked blocked. Tell the person what is blocking you." : "Recorded. The app will tell you if the screen changes while you are quiet." };
+    if (snap.state === "done") notify({ text: snap.note || "Done. I checked the result on screen.", category: "completion", key: "completion", diag: "task-done-verified" });
+    else if (snap.state === "blocked") notify({ text: snap.note || "I can't continue with this task.", category: "blocked", key: "task-blocked", diag: "task-blocked" });
+    if (refused) return { ok: true, state: snap.state, objective: snap.objective, note: "Not marked done yet: " + refused };
+    return { ok: true, state: snap.state, objective: snap.objective, note: snap.state === "done" ? "Marked done and the person has been told. Do not narrate; nothing more is needed." : snap.state === "blocked" ? "Marked blocked and the person has been told. Wait for their answer." : "Recorded. The app will tell you if the screen changes while you are quiet." };
   });
   // Active waiting: watches the screen and the window list until something real changes and settles, instead of ending the turn.
   ipcMain.handle("agent:wait-change", async (event, payload) => {
@@ -1095,7 +1165,7 @@ function revokeAgentKey(key) {
     hostSend("desktop-agent:mic-disable");
     barSend("agent:mic-state", { available: false, enabled: false });
   }
-  if (["screenRecording", "controlMode", "accessibility"].includes(key) && agentActive) resetAgentSession("Access turned off, so Supacactus stopped.");
+  if (["screenRecording", "controlMode", "accessibility"].includes(key) && agentActive) resetAgentSession("Access turned off, so Supacactus stopped.", "blocked");
   return result;
 }
 function configureSupacactusWindows() {
@@ -1159,11 +1229,61 @@ function configureSupacactusWindows() {
   ipcMain.on("agent:open-settings", event => { if (isAgentBarSender(event)) showAgentSettings(); });
 }
 
+// ---- Note overlay support: theme, capsule position memory, and following the capsule across monitors ----
+let appTheme = "";
+const themePath = () => path.join(app.getPath("userData"), "note-theme.json");
+const barPosPath = () => path.join(app.getPath("userData"), "agent-bar-pos.json");
+function loadAppTheme() { try { const t = JSON.parse(fs.readFileSync(themePath(), "utf8")).theme; if (t === "light" || t === "dark") appTheme = t; } catch { /* first run */ } }
+function setAppTheme(theme) {
+  const next = theme === "light" ? "light" : "dark";
+  if (next === appTheme) return;
+  appTheme = next;
+  try { fs.writeFileSync(themePath(), JSON.stringify({ theme: next })); } catch { /* not critical */ }
+  if (noteOverlay) noteOverlay.setTheme(next); // applies at once, even while a note is on screen
+}
+const currentNoteTheme = () => appTheme || (nativeTheme.shouldUseDarkColors === false ? "light" : "dark");
+function noteAnchor() {
+  if (agentBarWindow && !agentBarWindow.isDestroyed() && agentBarWindow.isVisible()) return agentBarWindow.getBounds();
+  const a = screen.getPrimaryDisplay().workArea;
+  return { x: Math.round(a.x + (a.width - 84) / 2), y: a.y + 8, width: 84, height: 84 };
+}
+let barSaveTimer = null;
+function saveBarPosition() {
+  if (barSaveTimer) clearTimeout(barSaveTimer);
+  barSaveTimer = setTimeout(() => {
+    barSaveTimer = null;
+    if (!agentBarWindow || agentBarWindow.isDestroyed()) return;
+    const b = agentBarWindow.getBounds();
+    try { fs.writeFileSync(barPosPath(), JSON.stringify({ cx: Math.round(b.x + b.width / 2), y: b.y })); } catch { /* not critical */ }
+  }, 500);
+}
+function readBarPosition() {
+  try { const v = JSON.parse(fs.readFileSync(barPosPath(), "utf8")); return Number.isFinite(v.cx) && Number.isFinite(v.y) ? { cx: v.cx, y: v.y } : null; } catch { return null; }
+}
+// A monitor was unplugged or its resolution/scale changed: bring the capsule back onto a screen and move the note with it.
+function onDisplaysChanged() {
+  try {
+    if (agentBarWindow && !agentBarWindow.isDestroyed()) {
+      const fix = keepOnScreen({ bounds: agentBarWindow.getBounds(), displays: screen.getAllDisplays(), primary: screen.getPrimaryDisplay() });
+      if (fix) agentBarWindow.setPosition(fix.x, fix.y);
+    }
+    if (noteOverlay) noteOverlay.reposition();
+  } catch { /* displays are changing; the next event will try again */ }
+}
+let displayWatchBound = false;
+function watchDisplays() {
+  if (displayWatchBound) return;
+  displayWatchBound = true;
+  for (const name of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(name, onDisplaysChanged);
+  nativeTheme.on("updated", () => { if (!appTheme && noteOverlay) noteOverlay.setTheme(currentNoteTheme()); });
+}
+
 function createAgentBar() {
   const area = screen.getPrimaryDisplay().workArea;
+  const spot = restoreBarPosition({ saved: readBarPosition(), displays: screen.getAllDisplays(), primary: screen.getPrimaryDisplay() });
   const win = new BrowserWindow({
     width: 84, height: 84, minWidth: 84, minHeight: 84, maxWidth: 520, maxHeight: 640,
-    x: Math.round(area.x + (area.width - 84) / 2), y: area.y + 8,
+    x: spot.x, y: spot.y,
     show: false, frame: false, transparent: true, backgroundColor: "#00000000",
     resizable: false, movable: true, alwaysOnTop: true, skipTaskbar: false,
     hasShadow: false, autoHideMenuBar: true, title: "Primesupa Agent",
@@ -1175,11 +1295,26 @@ function createAgentBar() {
   win.setAlwaysOnTop(true, "floating");
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
   // The bar stays hidden until the person opens Supacactus (hotkey or the button in the app).
-  win.on("closed", () => { if (agentBarWindow === win) agentBarWindow = null; });
+  win.on("closed", () => { if (agentBarWindow === win) { agentBarWindow = null; if (noteOverlay) noteOverlay.reposition(); } });
+  // The note follows the capsule while it is dragged, resized or hidden, and the capsule remembers where it was left.
+  for (const name of ["move", "resize", "show", "hide"]) win.on(name, () => { if (noteOverlay) noteOverlay.reposition(); if (name === "move" || name === "resize") saveBarPosition(); });
   win.loadFile(path.join(__dirname, "agent-bar.html")).catch(() => win.destroy());
 }
 function configureAgentBar() {
   const workspace = createLocalWorkspace({ root: path.join(app.getPath("userData"), "agent-workspace") });
+  loadAppTheme();
+  noteOverlay = createNoteOverlay({
+    BrowserWindow, screen, preloadPath: path.join(__dirname, "agent-note-preload.js"), htmlPath: path.join(__dirname, "agent-note.html"), getAnchor: noteAnchor, initialTheme: currentNoteTheme(),
+    // The close button: an informational note just goes away; for a permission request it means "not now". Neither touches the running task.
+    onDismiss: id => { const note = commHub.current(); if (note && note.id === id && note.category === "permission") { const key = commHubKeyFor(id); if (key) settleConfirmation(key, false); } commHub.dismiss(id); },
+    onAction: (id, action) => {
+      const key = commHubKeyFor(id);
+      if (key && (action === "allow" || action === "deny")) { settleConfirmation(key, action === "allow"); return; }
+      commHub.acknowledge(id);
+    }
+  });
+  noteOverlay.bind(ipcMain);
+  watchDisplays();
   agentOverlay = createAgentOverlay({ BrowserWindow, screen, preloadPath: path.join(__dirname, "agent-overlay-preload.js"), htmlPath: path.join(__dirname, "agent-overlay.html") });
   ipcMain.handle("agent:overlay:show", (event, payload) => {
     if (!isAppSender(event) || !agentActive || !agentPermissions.isGranted("screenRecording")) return { ok: false, error: "guide-session-required" };
@@ -1262,7 +1397,7 @@ function configureAgentBar() {
   });
   ipcMain.on("agent:request-state", (event, payload) => {
     if (!fromHost(event) || !payload || payload.active !== false) return;
-    resetAgentSession(String(payload.message || "Primesupa couldn't start. Please try again.").slice(0, 160));
+    resetAgentSession(String(payload.message || "Primesupa couldn't start. Please try again.").slice(0, 160), "blocked");
   });
   ipcMain.on("agent:live:state", (event, connected) => {
     if (!fromHost(event)) return;
@@ -1272,10 +1407,10 @@ function configureAgentBar() {
       if (agentStartTimer) { clearTimeout(agentStartTimer); agentStartTimer = null; }
       barSend("agent:live:state", true);
       startStatusTimer(); pushStatus();
-      barSend("agent:state", { active: true, message: "" });
+      agentState(true);
       return;
     }
-    if (agentActive && wasConnected) resetAgentSession("Session ended.");
+    if (agentActive && wasConnected) resetAgentSession("The session ended unexpectedly.", "error");
     else barSend("agent:live:state", false);
   });
   // Moving the real mouse hands control back to the person immediately.
@@ -1303,8 +1438,8 @@ function configureAgentBar() {
   });
   ipcMain.on("agent:live:message", (event, message) => {
     if (!fromHost(event) || !agentActive) return;
-    const safeMessage = typeof message === "string" ? message.slice(0, 3000) : "";
-    if (safeMessage) { modelWait.responded(); barSend("agent:live:message", safeMessage); }
+    // The model's own words are never displayed or spoken. Only the fact that it answered is used (for the quiet-model timer).
+    if (typeof message === "string" && message) modelWait.responded();
   });
   ipcMain.on("agent:stop", event => {
     if (!fromBar(event)) return;
@@ -1317,28 +1452,29 @@ function configureAgentBar() {
     if (!task && voice) task = "The user will talk to you by voice. Stay quiet until they speak, then help them.";
     if (!task) return;
     // Typing "diagnostics" shows how the agent is really performing. It is numbers only.
-    if (!voice && /^\/?(diagnostics|diag|agent stats)$/i.test(task)) { barSend("agent:state", { active: agentActive, message: telemetry.report().split("\n").join(" · ") }); return; }
+    if (!voice && /^\/?(diagnostics|diag|agent stats)$/i.test(task)) { notify({ text: telemetry.report().split("\n").join(" · "), category: "explanation", key: "diagnostics", ttlMs: 15000, diag: "diagnostics-command" }); return; }
     const permissions = agentPermissions.status().permissions;
     if (!permissions.screenRecording.ready) {
       showAgentOnboarding({ startAtPermissions: true });
-      barSend("agent:state", { active: false, needsSetup: true, message: "Finish the one-time setup, then ask again." });
+      agentState(false, { needsSetup: true });
+      notify({ text: "Finish the one-time setup, then ask again.", category: "intervention", key: "setup", diag: "setup-required" });
       return;
     }
     if (agentLiveConnected) {
       // Typing while it works: steer the running session instead of starting a new one.
       if (voice) { hostSend("desktop-agent:mic-toggle"); return; }
       cancelAgentWork();
-      taskState.start(task); statusModel.clearError(); consecutiveWaitTimeouts = 0; publishPhase("working", "New instruction received");
+      taskState.start(task); taskStartedAt = Date.now(); lastLookAt = 0; statusModel.clearError(); consecutiveWaitTimeouts = 0; publishPhase("working", "New instruction received");
       await adoptFrontWindow();
       hostSend("desktop-agent:live-text", { text: task });
       return;
     }
-    if (agentActive) { barSend("agent:state", { active: true, message: "Still starting. One moment…" }); return; }
+    if (agentActive) return; // still starting: the capsule already shows it is working
     // Typed commands that need no thinking run straight away, without waiting for the model.
     if (!voice && !agentActive && permissions.controlMode.ready && process.platform === "win32" && await runFastCommand(task)) return;
     agentActive = true;
     telemetry.reset();
-    taskState.start(task); lastResultGrid = null; prevTickGrid = null; consecutiveWaitTimeouts = 0;
+    taskState.start(task); taskStartedAt = Date.now(); lastLookAt = 0; lastResultGrid = null; prevTickGrid = null; consecutiveWaitTimeouts = 0;
     publishPhase("working", "Starting");
     startWatchdog();
     agentMode = permissions.controlMode.ready ? "control" : "guide";
@@ -1353,13 +1489,13 @@ function configureAgentBar() {
     pendingAgentRequest = { task, mode: agentMode, voice, speed: prefs.modelSpeed, instructions: prefs.customInstructions, memory: recent, active };
     if (!voice || task.length < 80) remember("Asked: " + task);
     ensureAgentHost();
-    barSend("agent:state", { active: true, message: "Starting…" });
+    agentState(true);
     dispatchPendingAgentRequest();
     if (!agentRendererReady) { try { agentHostWindow.webContents.reloadIgnoringCache(); } catch { /* it will load on its own */ } }
     if (agentStartTimer) clearTimeout(agentStartTimer);
     agentStartTimer = setTimeout(() => {
       agentStartTimer = null;
-      if (agentActive && !agentLiveConnected) resetAgentSession("Primesupa couldn't connect. Check your internet connection and try again.");
+      if (agentActive && !agentLiveConnected) resetAgentSession("Primesupa couldn't connect. Check your internet connection and try again.", "blocked");
     }, 25000);
   });
   registerAgentHotkey();
@@ -1367,9 +1503,9 @@ function configureAgentBar() {
   const escapeStop = () => {
     if (!agentActive) return;
     const now = Date.now();
-    if (now - lastEscape <= 1000) { lastEscape = 0; resetAgentSession("Stopped."); return; }
+    if (now - lastEscape <= 1000) { lastEscape = 0; resetAgentSession("Stopped.", "explanation"); return; }
     lastEscape = now;
-    barSend("agent:state", { active: true, message: "Press Esc again to stop." });
+    notify({ text: "Press Esc again to stop.", category: "explanation", key: "esc", ttlMs: 2500 });
   };
   let escapeRegistered = false;
   setInterval(() => {
@@ -1408,6 +1544,7 @@ function keepOverlayInSyncWithTheme(win) {
     if (win.isDestroyed()) return;
     try {
       const theme = await win.webContents.executeJavaScript('document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark"', true);
+      setAppTheme(theme);
       if (theme === last) return;
       last = theme;
       win.setTitleBarOverlay({ color: "#00000000", symbolColor: theme === "light" ? "#1c1b20" : "#f6f5f8", height: OVERLAY_HEIGHT });
@@ -1440,7 +1577,7 @@ function createWindow() {
       pendingAgentRequest = null;
       agentActive = false;
       agentLiveConnected = false;
-      if (agentBarWindow && !agentBarWindow.isDestroyed()) agentBarWindow.webContents.send("agent:state", { active: false, message: "Primesupa could not open the workspace. Reconnect and try again." });
+      notify({ text: "Primesupa could not open the workspace. Reconnect and try again.", category: "blocked", key: "workspace", diag: "workspace-open-failed" });
     }
     win.loadFile(path.join(__dirname, "offline.html"), { query: { u: APP_URL } }).catch(() => {});
   });

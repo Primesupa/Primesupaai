@@ -426,7 +426,7 @@
     if(agentBridge&&typeof agentBridge.onLiveText==="function"){
       agentBridge.onLiveText(payload=>{
         const text=String(payload&&payload.text||"").trim();
-        if(text&&win.PrimesupaLiveAgent)win.PrimesupaLiveAgent.sendText(text).catch(()=>agentBridge.publishLiveMessage("The live session could not send that message."));
+        if(text&&win.PrimesupaLiveAgent)win.PrimesupaLiveAgent.sendText(text).catch(()=>(agentBridge.publishNotice?agentBridge.publishNotice({text:"The live session could not send that message.",category:"error",key:"send-failed"}):0));
       });
     }
     if(agentBridge&&typeof agentBridge.onMicToggle==="function"){

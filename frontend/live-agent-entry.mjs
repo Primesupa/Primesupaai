@@ -15,10 +15,19 @@ export class LiveVisionClient {
     if(audioStream&&typeof audioStream.getAudioTracks==="function")for(const track of audioStream.getAudioTracks())this.mediaStream.addTrack(track);
     const ai=new GoogleGenAI({apiKey:authToken,apiVersion:"v1beta"});
     this.transport=new InteractionWebRTCTransport({mediaStream:this.mediaStream,audioElement});
+    this.silenceRemoteAudio();
     try{
       this.session=await ai.interactions.connect(interactionId,{transport:this.transport,api_version:"v1beta"},{timeout_ms:30000});
-      this.onStatus("connected");this.receiveTask=this.receiveLoop();return true;
+      this.silenceRemoteAudio();this.onStatus("connected");this.receiveTask=this.receiveLoop();return true;
     }catch(error){this.releaseMedia();this.onStatus("offline");throw error;}
+  }
+  // Supacactus never speaks: whatever audio the model streams back is switched off at the connection, so it is silent even before it reaches any speaker.
+  // Only the incoming audio is touched; the microphone track that goes out is left alone.
+  silenceRemoteAudio(){
+    const pc=this.transport&&this.transport.peerConnection;if(!pc)return;
+    const off=()=>{try{for(const receiver of pc.getReceivers())if(receiver.track&&receiver.track.kind==="audio")receiver.track.enabled=false;}catch{}};
+    off();
+    if(!this.silenced){this.silenced=true;try{pc.addEventListener("track",event=>{if(event.track&&event.track.kind==="audio")event.track.enabled=false;});}catch{}}
   }
   pushFrame(){const track=this.videoTrack;if(track&&typeof track.requestFrame==='function'){try{track.requestFrame();return true;}catch{}}return false;}
   async sendText(text){const value=String(text||"").trim();if(!value||!this.session||this.closing)return false;await this.session.send(value);return true;}

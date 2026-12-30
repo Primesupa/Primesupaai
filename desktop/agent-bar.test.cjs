@@ -13,12 +13,12 @@ test("agent bar is only the orb until it is clicked, then a small typing pill, w
  assert.doesNotMatch(preload,/agent:permissions/);
 });
 
-test("the orb shows a Listening badge with a stop button while Supacactus is working",()=>{
+test("the capsule shows quiet thinking dots with a stop button while Supacactus is working, and no words",()=>{
  const html=read("agent-bar.html"),js=read("agent-bar.js"),preload=read("agent-bar-preload.js");
- assert.match(html,/id="badge-stop"/);
- for (const word of ["Listening","Speaking","Working"]) assert.ok(js.includes('"'+word+'"'),word);
- assert.match(js,/onLiveMessage/);
- assert.match(preload,/agent:live:message/);assert.match(preload,/agent:live:state/);assert.match(preload,/agent:badge/);
+ assert.match(html,/id="badge-stop"/);assert.match(html,/id="think"/);
+ for (const word of ["Listening","Speaking","Working","Starting"]) assert.ok(!js.includes('"'+word+'"'),word);
+ assert.doesNotMatch(js,/onLiveMessage|live-output/);
+ assert.doesNotMatch(preload,/agent:live:message/);assert.match(preload,/agent:live:state/);assert.match(preload,/agent:badge/);
 });
 
 test("the microphone button doubles as the mute control and is gated on availability",()=>{
@@ -29,20 +29,17 @@ test("the microphone button doubles as the mute control and is gated on availabi
  assert.match(preload,/agent:mic-toggle/);assert.match(preload,/agent:mic-state/);
 });
 
-test("floating agent exposes a per-action Control Mode confirmation and cancellation surface",()=>{
- const html=read("agent-bar.html"),js=read("agent-bar.js"),preload=read("agent-bar-preload.js");
- assert.match(html,/id="control-confirm"/);
- assert.match(html,/id="control-allow"/);
- assert.match(html,/id="control-cancel"/);
- assert.match(js,/onControlConfirmation/);
- assert.match(js,/decideControl\(pendingConfirmation\.id, ?true\)/);
- assert.match(js,/decideControl\(pendingConfirmation\.id, ?false\)/);
- assert.match(preload,/agent:control:decision/);
+test("Control Mode confirmation is a persistent note beside the capsule with Allow once and Not now buttons",()=>{
+ const html=read("agent-bar.html"),main=read("main.js");
+ assert.doesNotMatch(html,/control-confirm/);
+ assert.match(main,/category: "permission"/);
+ assert.match(main,/id: "allow", label: "Allow once"/);assert.match(main,/id: "deny", label: "Not now"/);
+ assert.match(main,/ipcMain\.on\("agent:control:decision"/);
 });
 
 test("Control confirmation copy is scoped to the approved action, not just screen clicks",()=>{
- const js=read("agent-bar.js");
- assert.match(js,/This approval applies to this action only/);
+ const js=read("main.js");
+ assert.match(js,/This applies to this action only/);
  assert.doesNotMatch(js,/in the selected window/);
 });
 

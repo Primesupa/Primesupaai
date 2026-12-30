@@ -47,7 +47,8 @@ test("the wiring exists: tools, handlers, watchdog, phase display and cancellati
   assert.match(preload, /agent:wait-change/); assert.match(preload, /agent:task/);
   assert.match(live, /name==="wait_for_change"/); assert.match(live, /name==="task_status"/);
   assert.match(live, /name==="wait_for_change"\?100000:30000/);
-  assert.match(read("agent-bar.js"), /onPhase/); assert.match(read("agent-bar-preload.js"), /agent:phase/);
+  // Phases are internal task events: they feed the status panel and are never pushed to the capsule as text.
+  assert.doesNotMatch(read("agent-bar.js"), /onPhase/); assert.doesNotMatch(read("agent-bar-preload.js"), /agent:phase/);
 });
 
 test("the watchdog cannot run away: it is stopped with the session and rate limited", () => {

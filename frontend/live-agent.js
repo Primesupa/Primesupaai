@@ -13,6 +13,12 @@
  }
  // end observeAfter
  // A capture or a decode that never finishes used to leave `grabbing` set forever, which silently stopped every later frame.
+ // Anything that tries to make the model's audio audible is stopped here: the element is muted and paused whenever it is touched.
+ function silenceAudio(el){
+  const hush=()=>{try{el.muted=true;el.volume=0;if(!el.paused)el.pause();}catch{}};
+  for(const type of ["play","playing","volumechange","loadedmetadata"])el.addEventListener(type,hush);
+  hush();return el;
+ }
  function withTimeout(promise,ms,label){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" timed out after "+ms+" ms")),ms);})]).finally(()=>clearTimeout(timer));}
  // One failed capture must not end the session. Count failures in a row, try to restart the capture at 3 and 6, and only give up at 10.
  async function handleCaptureFailure(session,reason,restart,report){
@@ -48,6 +54,7 @@
   await stop();
   const win=options.window||window,doc=options.document||document,bridge=options.bridge;
   if(!bridge||!bridge.screen||!bridge.agent)throw new Error("Desktop bridge is unavailable.");
+  const notice=(text,key)=>{try{if(typeof bridge.agent.publishNotice==="function")bridge.agent.publishNotice({text,category:"error",key});}catch{}};
   if(!win.PrimesupaLiveBundle||!win.PrimesupaLiveBundle.LiveVisionClient)throw new Error("Live vision is not included in this build.");
   let screenStarted=false,audio=null,client=null,micStream=null;
   const canvas=doc.createElement("canvas");canvas.width=768;canvas.height=432;
@@ -92,7 +99,8 @@
    const token=await response.json().catch(()=>({}));
    if(!response.ok||!token.interactionId||!token.authToken)throw new Error(token.error||"Live vision could not start. Please try again.");
    ensureActive();
-   audio=doc.createElement("audio");audio.autoplay=true;audio.playsInline=true;audio.setAttribute("aria-hidden","true");audio.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;bottom:-10px";doc.body.append(audio);session.audio=audio;
+   // Supacactus is silent. This element only exists because the live connection wants somewhere to attach its audio; it is muted, never autoplays, and is paused the moment anything tries to play it. The window itself is muted by the app as well.
+   audio=doc.createElement("audio");audio.autoplay=false;audio.muted=true;audio.defaultMuted=true;audio.volume=0;audio.playsInline=true;audio.setAttribute("aria-hidden","true");audio.style.cssText="position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px;bottom:-10px";silenceAudio(audio);doc.body.append(audio);session.audio=audio;
    const inspectAfterAction=async (result,windowTitle)=>{
     if(!result||result.ok!==true)return result;
     try{
@@ -144,9 +152,10 @@
    const freshLimit=name=>/^(mouse_drag|draw_|mouse_click|hold_key|play_sequence|run_actions)/.test(name)?800:/^(press_keys|type_text|mouse_scroll|select_control|invoke_control|toggle_control|set_text)/.test(name)?1500:2500;
    let toolQueue=Promise.resolve();
    client=new win.PrimesupaLiveBundle.LiveVisionClient({
-    onMessage:text=>bridge.agent.publishLiveMessage(text),
+    // The model's words are never displayed or spoken. Hearing from it only tells the app that it is alive.
+    onMessage:()=>bridge.agent.publishLiveMessage("."),
     onStatus:status=>{bridge.agent.setLiveState(status==="connected");if(status==="ended"||status==="offline")void stop();},
-    onError:message=>{bridge.agent.publishLiveMessage("Live vision: "+String(message).slice(0,300));void stop();},
+    onError:message=>{notice("The live connection had a problem and stopped. Try again in a moment.","live-error");void stop();},
     onToolCall:(name,args)=>{
      // One tool at a time, in the order the model asked for them, so two requests never fight over the mouse.
      const issuedAt=Date.now();
@@ -203,6 +212,7 @@
    const runTool=async(name,args)=>{
      if(name==="draw_guide_annotations")return bridge.agent.overlay.show({...args,displayId:options.source&&options.source.displayId});
      if(name==="clear_guide_annotations")return bridge.agent.overlay.clear();
+     if(name==="notify_user")return bridge.agent.notify({kind:String(args.kind||""),text:String(args.text||""),critical:args.critical===true});
      if(options.mode==="control"){
       if(name==="look_up")return lookUp(args.query);
       if(name==="list_windows")return bridge.agent.windows.list();
@@ -222,7 +232,7 @@
       if(name==="draw_art")return bridge.agent.input({kind:"art",paths:args.paths,box:{x:args.x,y:args.y,width:args.width,height:args.height}});
       if(name==="draw_template")return drawTemplate(args,bridge);
       if(name==="app_help")return appHelp(args.app);
-      if(name==="look_now"){const since=Date.now();await nudge();await wait(320);const fresh=await observeAfter(session,nudge,wait,since);if(!fresh)return{ok:false,error:"no-new-frame",lastCaptureError:session.lastCaptureError||"",note:"No new picture of the screen could be captured just now ("+(session.lastCaptureError||"capture is not delivering frames")+"). Do not describe the screen from memory. Tell the person that screen capture is not delivering frames, or wait a moment and call look_now again."};return{ok:true,note:"Fresh frames of the screen were just sent to you. Look at them now. Say only what you can actually see, then continue. If you cannot see what you expected, it did not happen: fix it. of the screen were just sent to you. Look at them now. Say only what you can actually see, then continue. If you cannot see what you expected, it did not happen: fix it."};}
+      if(name==="look_now"){const since=Date.now();await nudge();await wait(320);const fresh=await observeAfter(session,nudge,wait,since);if(fresh)report({type:"look"});if(!fresh)return{ok:false,error:"no-new-frame",lastCaptureError:session.lastCaptureError||"",note:"No new picture of the screen could be captured just now ("+(session.lastCaptureError||"capture is not delivering frames")+"). Do not describe the screen from memory. Tell the person that screen capture is not delivering frames, or wait a moment and call look_now again."};return{ok:true,note:"Fresh frames of the screen were just sent to you. Look at them now. Say only what you can actually see, then continue. If you cannot see what you expected, it did not happen: fix it. of the screen were just sent to you. Look at them now. Say only what you can actually see, then continue. If you cannot see what you expected, it did not happen: fix it."};}
       if(name==="hold_key")return bridge.agent.input({kind:"hold",keys:String(args.key||""),amount:args.milliseconds});
       if(name==="run_actions")return bridge.agent.input({kind:"batch",actions:args.actions});
       if(name==="play_sequence")return bridge.agent.input({kind:"sequence",steps:args.steps});

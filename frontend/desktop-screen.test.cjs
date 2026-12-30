@@ -156,5 +156,6 @@ test("floating agent cancellation releases the active state and the hidden host 
  assert.match(host,/setRequestState\(false,/);
  assert.match(preload,/agent:request-state/);
  assert.match(main,/ipcMain\.on\("agent:request-state"/);
- assert.match(main,/resetAgentSession\("Session ended\."\)/);
+ assert.match(main,/resetAgentSession\("The session ended unexpectedly\.", "error"\)/);
+ assert.match(host,/publishNotice\(/);
 });

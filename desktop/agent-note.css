@@ -1,0 +1,62 @@
+/* One bubble beside the capsule. The bubble colour and its text colour are always set together in the theme blocks below, never separately. */
+*{box-sizing:border-box}
+:root,:root[data-app-theme=dark]{
+  --bubble:#f5f5f2;--ink:#18181b;--ink-soft:#585b61;--hairline:rgba(0,0,0,.07);--accent:#c75f08;--btn:#18181b;--btn-ink:#f5f5f2;--btn-ghost:rgba(0,0,0,.07);--btn-ghost-ink:#18181b;--dot:#18181b;
+  --shadow:0 1px 2px rgba(0,0,0,.28),0 10px 28px rgba(0,0,0,.34)}
+:root[data-app-theme=light]{
+  --bubble:#1c1c20;--ink:#f4f4f1;--ink-soft:#b3b6bc;--hairline:rgba(255,255,255,.1);--accent:#ff9a3d;--btn:#f4f4f1;--btn-ink:#1c1c20;--btn-ghost:rgba(255,255,255,.1);--btn-ghost-ink:#f4f4f1;--dot:#f4f4f1;
+  --shadow:0 1px 2px rgba(0,0,0,.2),0 10px 26px rgba(20,20,30,.28)}
+:root{--ease:cubic-bezier(.22,1,.36,1);--t-open:.46s;--t-swap:.22s;--t-close:.26s}
+html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden;font:13.5px/1.42 Inter,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;user-select:none;cursor:default}
+[hidden]{display:none!important}
+.stage{position:fixed;inset:0;display:flex;justify-content:center;padding:6px 10px;align-items:flex-start}
+.stage[data-placement=above]{align-items:flex-end}
+.note{position:relative;width:100%;transform-origin:calc(var(--tail-x,180px) - 10px) 0;will-change:transform,opacity}
+.stage[data-placement=above] .note{transform-origin:calc(var(--tail-x,180px) - 10px) 100%}
+.body{position:relative;display:grid;align-items:center;min-height:34px;padding:9px 34px 9px 15px;border-radius:20px;background:var(--bubble);color:var(--ink);box-shadow:var(--shadow);border:1px solid var(--hairline);
+  transition:padding var(--t-open) var(--ease)}
+.tail{position:absolute;left:calc(var(--tail-x,180px) - 17px);top:-5px;width:14px;height:14px;border-radius:3px;background:var(--bubble);transform:rotate(45deg);border-left:1px solid var(--hairline);border-top:1px solid var(--hairline)}
+.stage[data-placement=above] .tail{top:auto;bottom:-5px;transform:rotate(225deg)}
+.text{margin:0;color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}
+.text .w{display:inline;opacity:0;filter:blur(3px);transition:opacity .3s ease,filter .3s ease;transition-delay:calc(var(--i) * 22ms)}
+.note[data-phase=open] .text .w{opacity:1;filter:none}
+.dots{display:none;gap:4px;align-items:center;justify-content:center;height:16px;padding:0 3px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--dot);opacity:.35;animation:dot 1.05s var(--ease) infinite}
+.dots i:nth-child(2){animation-delay:.14s}.dots i:nth-child(3){animation-delay:.28s}
+@keyframes dot{0%,70%,100%{transform:translateY(0);opacity:.35}35%{transform:translateY(-3px);opacity:.95}}
+/* typing: a small pill with three dots, then it grows into the message */
+.note[data-phase=typing] .body{padding:9px 15px;width:fit-content;margin:0 auto}
+.note[data-phase=open] .body{width:fit-content;margin:0 auto}
+.note[data-phase=typing] .dots{display:flex}
+.note[data-phase=typing] .content,.note[data-phase=typing] .close{display:none}
+.note[data-phase=typing]{animation:enter var(--t-open) var(--ease) both}
+.note[data-phase=closing]{animation:leave var(--t-close) cubic-bezier(.4,0,.8,.4) both;pointer-events:none}
+@keyframes enter{from{opacity:0;transform:translateY(-6px) scale(.55)}to{opacity:1;transform:none}}
+@keyframes leave{from{opacity:1;transform:none}to{opacity:0;transform:scale(.6) translateY(-4px)}}
+.stage[data-placement=above] .note[data-phase=typing]{animation-name:enter-up}
+.stage[data-placement=above] .note[data-phase=closing]{animation-name:leave-up}
+@keyframes enter-up{from{opacity:0;transform:translateY(6px) scale(.55)}to{opacity:1;transform:none}}
+@keyframes leave-up{from{opacity:1;transform:none}to{opacity:0;transform:scale(.6) translateY(4px)}}
+/* update in place: the old words ease out and the new ones ease in, no flash and no second bubble */
+.content{transition:opacity var(--t-swap) ease,transform var(--t-swap) var(--ease)}
+.note[data-swap=out] .content{opacity:0;transform:translateY(2px)}
+.close{position:absolute;top:7px;right:7px;width:22px;height:22px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink-soft);cursor:pointer;opacity:.0;transition:opacity .18s ease,background .18s ease}
+.close svg{width:10px;height:10px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.note:hover .close,.note[data-important=true] .close,.close:focus-visible{opacity:.85}
+.close:hover{background:var(--btn-ghost);color:var(--ink)}
+/* important notes (permission, critical error): they stay, with a quiet accent and their own buttons */
+.note[data-important=true] .body{box-shadow:var(--shadow),0 0 0 1.5px color-mix(in srgb,var(--accent) 70%,transparent)}
+.note[data-important=true] .body:before{content:"";position:absolute;left:6px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:var(--accent);animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+.actions{display:flex;gap:7px;justify-content:flex-end;margin-top:9px}
+.actions button{height:28px;padding:0 13px;border:0;border-radius:14px;background:var(--btn-ghost);color:var(--btn-ghost-ink);font:inherit;font-size:12.5px;font-weight:560;cursor:pointer;transition:transform .15s var(--ease),filter .15s ease}
+.actions button.primary{background:var(--btn);color:var(--btn-ink)}
+.actions button:hover{filter:brightness(1.08)}.actions button:active{transform:scale(.96)}
+.actions button:focus-visible,.close:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+/* the Windows "show animations" switch arrives here as reduced motion: everything is instant and still readable */
+@media (prefers-reduced-motion:reduce){
+  .note[data-phase=typing],.note[data-phase=closing]{animation:none}
+  .note[data-phase=closing]{opacity:0}
+  .text .w{transition:none;filter:none;opacity:1}
+  .dots i{animation:none;opacity:.7}.content,.body,.close,.actions button{transition:none}.note[data-important=true] .body:before{animation:none}
+}
