@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.33
+
+- Chat: make the conversation wrapper a flex scroll viewport, pause auto-follow on every real upward scroll (even within the near-bottom tolerance), and synchronize the Help Center asset cache with the release version.
+
+
 ## 1.12.32
 
 - Chat: make the message pane the single vertical scroll owner, allow wheel/touchpad/keyboard/scrollbar input over all message content, and follow streamed replies only while the reader remains near the bottom. Code panes retain horizontal scrolling without trapping vertical page movement.

@@ -25,8 +25,8 @@
   // Scroll events are the source of truth for manual input. This covers wheel,
   // touchpad, touch, keyboard and native scrollbar dragging without intercepting them.
   function updateFollowState(follow,delta,remaining){
-    if(remaining<=NEAR_BOTTOM)return true;
     if(delta< -SCROLL_EPSILON)return false;
+    if(remaining<=NEAR_BOTTOM)return true;
     return follow;
   }
 

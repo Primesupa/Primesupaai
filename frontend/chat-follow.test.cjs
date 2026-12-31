@@ -31,6 +31,11 @@ test("manual upward scrolling pauses following", () => {
   assert.equal(updateFollowState(true, -35, 300), false);
 });
 
+test("any real upward movement pauses following, including inside the bottom tolerance", () => {
+  assert.equal(updateFollowState(true, -20, 20), false);
+  assert.equal(updateFollowState(true, -35, 300), false);
+});
+
 test("downward browsing does not resume following until near the bottom", () => {
   assert.equal(updateFollowState(false, 40, NEAR_BOTTOM + 1), false);
   assert.equal(updateFollowState(false, 40, NEAR_BOTTOM), true);
@@ -52,6 +57,7 @@ test("scroll management relies on actual container scroll events, not wheel inte
 
 test("the conversation owns vertical scrolling and code panes only scroll horizontally", () => {
   const css = read("styles.css");
+  assert.match(css, /\.conversation\s*\{[^}]*display:flex;\s*flex-direction:column/s);
   assert.match(css, /\.messages\s*\{[^}]*overflow-x:hidden;\s*overflow-y:auto/s);
   assert.match(css, /\.messages\s*\{[^}]*min-height:0;[^}]*touch-action:pan-y/s);
   assert.match(css, /\.code-block pre\s*\{[^}]*overflow-x:auto;\s*overflow-y:hidden/s);
