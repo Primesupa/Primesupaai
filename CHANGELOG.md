@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.31
+
+- Agents: the composer now has an agent selector (Auto, Research, Coding, Computer, Planning, Security, Creative) in place of the old mode picker. Auto reads the intent of each request with a short routing call and picks one specialist, or several coordinated by the Planning Agent; a manual choice stays until you change it. The reply shows which agents, specialists and skills ran.
+- Plugins: a new Plugins entry in the sidebar (below Image Studio) opens a workspace with Explore, Installed, Agents, Skills and Tools & Integrations. Install, uninstall, turn on or off, and add custom instructions to an agent. State is saved on your account and read by the agent runtime on every chat.
+- 54 skills and 23 specialists adapted from Everything Claude Code (MIT) are available, with a safety scan on import. Only their written instructions are used; no scripts, hooks or commands from it run. Two were refused by the scan.
+- Turning a built-in tool off (for example Web search) removes it from what the model can call.
+- American Era is removed everywhere: the picker, the settings, the backend prompt and mode update, and the help text. Older chats still load.
+
 ## 1.12.30
 
 - Supacactus notes are now a plain floating text bubble with one small dot on its edge. While the words are being written the dot travels around the edge; when the text is complete it glides to a resting place beside the note and stays still. No icons, labels or close button (clicking an information note dismisses it; permission requests use plain-text answers).

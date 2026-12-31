@@ -313,6 +313,16 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
         updateProfile(userId, displayName, null);
     }
 
+    /** Plugin state lives on the account record, so account deletion already removes it. */
+    public String loadPluginState(String userId) {
+        Document user = collection("users").find(Filters.eq("_id", userId)).first();
+        return user == null ? null : user.getString("plugins");
+    }
+
+    public void savePluginState(String userId, String json) {
+        collection("users").updateOne(Filters.eq("_id", userId), Updates.set("plugins", json));
+    }
+
     public void saveMemory(String ownerId, String key, String content) {
         java.util.Date now = new java.util.Date();
         String normalizedKey = key == null || key.isBlank() ? content.toLowerCase(java.util.Locale.ROOT) : key.strip().toLowerCase(java.util.Locale.ROOT);
@@ -553,13 +563,6 @@ public final class MongoDatabaseService implements AutoCloseable, ChatTitleServi
         collection("conversations").updateOne(Filters.and(Filters.eq("_id", conversationId),
             Filters.eq("ownerId", ownerId), Filters.nin("titleSource", java.util.List.of("user", "ai"))),
             Updates.combine(updates));
-    }
-
-    public void updateConversationMode(String ownerId, String conversationId, String mode) {
-        Document owned = findConversation(ownerId, conversationId);
-        if (owned == null) throw new SecurityException("Conversation not found.");
-        collection("conversations").updateOne(Filters.and(Filters.eq("_id", conversationId), Filters.eq("ownerId", ownerId)),
-            Updates.set("mode", "american".equals(mode) ? "american" : "general"));
     }
 
     public boolean deleteConversation(String ownerId, String conversationId) {

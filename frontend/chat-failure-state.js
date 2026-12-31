@@ -8,7 +8,7 @@
     const stable={
       message:String(payload.message||""),
       userMessageId:String(payload.userMessageId||""),
-      mode:String(payload.mode||"general"),
+      agent:String(payload.agent||"auto"),
       history:Array.isArray(payload.history)?payload.history.slice():[],
       attachments:Array.isArray(payload.attachments)?payload.attachments.slice():[],
       chatId:payload.chatId||null

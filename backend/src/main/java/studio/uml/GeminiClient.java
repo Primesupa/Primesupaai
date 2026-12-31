@@ -201,6 +201,13 @@ public final class GeminiClient {
             imageData == null ? List.of() : List.of(imageData), tools);
     }
 
+    /** One tool-free call, used for routing. */
+    public String completeSimple(String systemPrompt, String userText) throws Exception {
+        if (key.isBlank()) throw new IllegalStateException("GEMINI_NOT_CONFIGURED");
+        ArrayNode contents = buildContentsWithImages(JSON.createArrayNode(), userText, List.of());
+        return extractText(request(systemPrompt, contents, null, false, new RetryBudget()));
+    }
+
     public String completeWithAttachments(String systemPrompt, JsonNode history, String userText,
                                           List<String> imageData, AgentToolRegistry tools) throws Exception {
         if (key.isBlank()) throw new IllegalStateException("GEMINI_NOT_CONFIGURED");

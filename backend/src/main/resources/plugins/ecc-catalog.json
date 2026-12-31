@@ -1,0 +1,1340 @@
+{
+ "source": "Everything Claude Code (ECC)",
+ "repository": "https://github.com/affaan-m/ECC",
+ "license": "MIT",
+ "version": "2.2.3",
+ "items": [
+  {
+   "id": "skill:deep-research",
+   "kind": "skill",
+   "name": "Deep Research",
+   "description": "Produce cited research reports from multiple web sources using firecrawl and exa MCP tools — plan sub-questions, search and deep-read sources, then synthesize findings with inline citations and confidence levels. Use when the user asks to research a topic in depth, run a deep div",
+   "agent": "research",
+   "category": "research",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": true,
+   "resource": "ecc/skills/deep-research.md"
+  },
+  {
+   "id": "skill:search-first",
+   "kind": "skill",
+   "name": "Search First",
+   "description": "Research-before-coding workflow: search npm/PyPI, MCP servers, skills, and GitHub for existing tools before writing custom code, then adopt, extend, or build. Launches the researcher agent for non-trivial needs. Use when starting a feature, adding a dependency or integration, or ",
+   "agent": "research",
+   "category": "research",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": true,
+   "resource": "ecc/skills/search-first.md"
+  },
+  {
+   "id": "skill:market-research",
+   "kind": "skill",
+   "name": "Market Research",
+   "description": "Conduct market research, competitive analysis, investor due diligence, and industry intelligence with source attribution and decision-oriented summaries. Use when the user wants market sizing, competitor comparisons, fund research, technology scans, or research that informs busin",
+   "agent": "research",
+   "category": "research",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/market-research.md"
+  },
+  {
+   "id": "skill:research-ops",
+   "kind": "skill",
+   "name": "Research Ops",
+   "description": "Evidence-first current-state research workflow for ECC. Use when the user wants fresh facts, comparisons, enrichment, or a recommendation built from current public evidence and any supplied local context.",
+   "agent": "research",
+   "category": "research",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/research-ops.md"
+  },
+  {
+   "id": "skill:documentation-lookup",
+   "kind": "skill",
+   "name": "Documentation Lookup",
+   "description": "Use up-to-date library and framework docs via Context7 MCP instead of training data. Activates for setup questions, API references, code examples, or when the user names a framework (e.g. React, Next.js, Prisma).",
+   "agent": "research",
+   "category": "research",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/documentation-lookup.md"
+  },
+  {
+   "id": "skill:iterative-retrieval",
+   "kind": "skill",
+   "name": "Iterative Retrieval",
+   "description": "Pattern for progressively refining context retrieval to solve the subagent context problem. Use when a subagent lacks the context it needs and retrieval must be refined across passes.",
+   "agent": "research",
+   "category": "research",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/iterative-retrieval.md"
+  },
+  {
+   "id": "skill:scientific-thinking-literature-review",
+   "kind": "skill",
+   "name": "Scientific Thinking Literature Review",
+   "description": "Systematic literature-review workflow for academic, biomedical, technical, and scientific topics, including search planning, source screening, synthesis, citation checks, and evidence logging. Use when the task is to find, screen, synthesize, and cite a body of academic or techni",
+   "agent": "research",
+   "category": "research",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/scientific-thinking-literature-review.md"
+  },
+  {
+   "id": "skill:scientific-thinking-scholar-evaluation",
+   "kind": "skill",
+   "name": "Scientific Thinking Scholar Evaluation",
+   "description": "Structured scholarly-work evaluation for papers, proposals, literature reviews, methods sections, evidence quality, citation support, and research-writing feedback. Use when evaluating academic or scientific work — papers, proposals, methods sections, or evidence quality — agains",
+   "agent": "research",
+   "category": "research",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/scientific-thinking-scholar-evaluation.md"
+  },
+  {
+   "id": "skill:competitive-platform-analysis",
+   "kind": "skill",
+   "name": "Competitive Platform Analysis",
+   "description": "Use when scoping a competitive landscape — identifying, categorising, and score-filtering a competitor set before any benchmarking begins. Decides who counts as a competitor, which tier they belong to, and which sources to mine. First step in the three-skill competitive pipeline;",
+   "agent": "research",
+   "category": "research",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/competitive-platform-analysis.md"
+  },
+  {
+   "id": "skill:competitive-report-structure",
+   "kind": "skill",
+   "name": "Competitive Report Structure",
+   "description": "Assemble scored competitor profile cards (from benchmark-methodology) into a decision-grade competitive report with landscape map, competitor tiers, benchmarking matrix, white-space analysis, strategic recommendations, and team alignment trigger questions. Use when presenting com",
+   "agent": "research",
+   "category": "research",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/competitive-report-structure.md"
+  },
+  {
+   "id": "specialist:docs-lookup",
+   "kind": "specialist",
+   "name": "Docs Lookup",
+   "description": "When the user asks how to use a library, framework, or API or needs up-to-date code examples, use Context7 MCP to fetch current documentation and return answers with examples. Invoke for docs/API/setup questions.",
+   "agent": "research",
+   "category": "research",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": true,
+   "resource": "ecc/agents/docs-lookup.md"
+  },
+  {
+   "id": "skill:coding-standards",
+   "kind": "skill",
+   "name": "Coding Standards",
+   "description": "Baseline cross-project coding conventions for naming, readability, immutability, and code-quality review. Use detailed frontend or backend skills for framework-specific patterns. Use when reviewing code quality or naming with no framework-specific skill that applies.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": true,
+   "resource": "ecc/skills/coding-standards.md"
+  },
+  {
+   "id": "skill:verification-loop",
+   "kind": "skill",
+   "name": "Verification Loop",
+   "description": "Verify coding changes with project-pinned build, type, lint, test, security, and diff checks. Use when verifying work after completing a feature or refactor, before creating a PR, or when quality gates must pass.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": true,
+   "resource": "ecc/skills/verification-loop.md"
+  },
+  {
+   "id": "skill:git-workflow",
+   "kind": "skill",
+   "name": "Git Workflow",
+   "description": "Git workflow patterns including branching strategies, commit conventions, keeping history clean and readable, tidying local commits before merging, merge vs rebase, conflict resolution, and collaborative development best practices for teams of all sizes. Use when choosing a branc",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/git-workflow.md"
+  },
+  {
+   "id": "skill:backend-patterns",
+   "kind": "skill",
+   "name": "Backend Patterns",
+   "description": "Backend architecture patterns, API design, database optimization, and server-side best practices for Node.js, Express, and Next.js API routes. Use when building or reviewing Node.js, Express, or Next.js API routes and their data access.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/backend-patterns.md"
+  },
+  {
+   "id": "skill:frontend-patterns",
+   "kind": "skill",
+   "name": "Frontend Patterns",
+   "description": "Frontend development patterns for React, Next.js, state management, performance optimization, and UI best practices. Use when building or reviewing React or Next.js components, state, or render performance.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/frontend-patterns.md"
+  },
+  {
+   "id": "skill:api-design",
+   "kind": "skill",
+   "name": "API Design",
+   "description": "REST API design patterns including resource naming, status codes, pagination, filtering, error responses, versioning, and rate limiting for production APIs. Use when designing or reviewing REST endpoints, resource names, status codes, pagination, or versioning.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/api-design.md"
+  },
+  {
+   "id": "skill:database-migrations",
+   "kind": "skill",
+   "name": "Database Migrations",
+   "description": "Safe, reversible database migration patterns: forward-only production changes, expand-contract zero-downtime renames, concurrent indexes, batched backfills, and per-tool workflows for PostgreSQL, Prisma, Drizzle, Kysely, Django, and golang-migrate. Use when writing a schema or da",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/database-migrations.md"
+  },
+  {
+   "id": "skill:postgres-patterns",
+   "kind": "skill",
+   "name": "Postgres Patterns",
+   "description": "PostgreSQL database patterns for query optimization, schema design, indexing, and security. Based on Supabase best practices. Use when designing PostgreSQL schemas, indexes, or RLS policies, or when a query is too slow.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/postgres-patterns.md"
+  },
+  {
+   "id": "skill:python-patterns",
+   "kind": "skill",
+   "name": "Python Patterns",
+   "description": "Pythonic idioms, PEP 8 standards, type hints, and best practices for building robust, efficient, and maintainable Python applications. Use when writing or reviewing Python code and idiomatic structure, typing, or PEP 8 is in question.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/python-patterns.md"
+  },
+  {
+   "id": "skill:typescript-patterns",
+   "kind": "skill",
+   "name": "Typescript Patterns",
+   "description": "TypeScript patterns for strict, type-safe, maintainable code in modern TypeScript and JavaScript applications. Covers strict compiler configuration, type design, narrowing, discriminated unions, generics, async and error handling, module boundaries, dependency hygiene, and type-l",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/typescript-patterns.md"
+  },
+  {
+   "id": "skill:java-coding-standards",
+   "kind": "skill",
+   "name": "Java Coding Standards",
+   "description": "Java coding standards for Spring Boot and Quarkus services: naming, immutability, Optional usage, streams, exceptions, generics, CDI, reactive patterns, and project layout. Automatically applies framework-specific conventions. Use when writing or reviewing Java in a Spring Boot o",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/java-coding-standards.md"
+  },
+  {
+   "id": "skill:docker-patterns",
+   "kind": "skill",
+   "name": "Docker Patterns",
+   "description": "Docker and Docker Compose patterns for local development, hardened CLI installer harnesses, container security, networking, volumes, and multi-service orchestration. Use when creating or reviewing Dockerfiles and Compose services, testing installers across Linux distributions, or",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/docker-patterns.md"
+  },
+  {
+   "id": "skill:deployment-patterns",
+   "kind": "skill",
+   "name": "Deployment Patterns",
+   "description": "Deployment workflows, CI/CD pipeline patterns, Docker containerization, health checks, rollback strategies, and production readiness checklists for web applications. Use when setting up CI/CD, containerizing an app, or checking production readiness before a release.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/deployment-patterns.md"
+  },
+  {
+   "id": "skill:error-handling",
+   "kind": "skill",
+   "name": "Error Handling",
+   "description": "Patterns for robust error handling across TypeScript, Python, and Go. Covers typed errors, error boundaries, retries, circuit breakers, and user-facing error messages. Use when designing error types, retries, circuit breakers, or user-facing failure messages in TypeScript, Python",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/error-handling.md"
+  },
+  {
+   "id": "skill:react-patterns",
+   "kind": "skill",
+   "name": "React Patterns",
+   "description": "React 18/19 patterns including hooks discipline, server/client component boundaries, Suspense + error boundaries, form actions, data fetching, state management decision trees, and accessibility-first composition. Use when writing or reviewing React components.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/react-patterns.md"
+  },
+  {
+   "id": "skill:redis-patterns",
+   "kind": "skill",
+   "name": "Redis Patterns",
+   "description": "Redis data structure patterns, caching strategies, distributed locks, rate limiting, pub/sub, and connection management for production applications. Use when adding caching, a distributed lock, rate limiting, or pub/sub with Redis, or when key design needs review.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/redis-patterns.md"
+  },
+  {
+   "id": "skill:e2e-testing",
+   "kind": "skill",
+   "name": "E2E Testing",
+   "description": "Playwright E2E testing patterns, Page Object Model, configuration, CI/CD integration, artifact management, and flaky test strategies. Use when writing Playwright tests, structuring page objects, or fixing flaky E2E runs in CI.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/e2e-testing.md"
+  },
+  {
+   "id": "skill:hexagonal-architecture",
+   "kind": "skill",
+   "name": "Hexagonal Architecture",
+   "description": "Design, implement, and refactor Ports & Adapters systems with clear domain boundaries, dependency inversion, and testable use-case orchestration across TypeScript, Java, Kotlin, and Go services. Use when introducing or refactoring toward Ports and Adapters, or when domain logic h",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/hexagonal-architecture.md"
+  },
+  {
+   "id": "skill:codebase-onboarding",
+   "kind": "skill",
+   "name": "Codebase Onboarding",
+   "description": "Analyze an unfamiliar codebase and generate a structured onboarding guide with architecture map, key entry points, conventions, and a starter CLAUDE.md. Use when joining a new project or setting up Claude Code for the first time in a repo.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/codebase-onboarding.md"
+  },
+  {
+   "id": "skill:golang-patterns",
+   "kind": "skill",
+   "name": "Golang Patterns",
+   "description": "Idiomatic Go patterns, best practices, and conventions for building robust, efficient, and maintainable Go applications. Use when writing or reviewing Go code and idiomatic structure or conventions are in question.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/golang-patterns.md"
+  },
+  {
+   "id": "skill:rust-patterns",
+   "kind": "skill",
+   "name": "Rust Patterns",
+   "description": "Idiomatic Rust patterns, ownership, error handling, traits, concurrency, and best practices for building safe, performant applications. Use when writing or reviewing Rust code and ownership, error handling, traits, or concurrency is in question.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/rust-patterns.md"
+  },
+  {
+   "id": "specialist:code-reviewer",
+   "kind": "specialist",
+   "name": "Code Reviewer",
+   "description": "Expert code review specialist. Proactively reviews code for quality, security, and maintainability. Use immediately after writing or modifying code. MUST BE USED for all code changes.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": true,
+   "resource": "ecc/agents/code-reviewer.md"
+  },
+  {
+   "id": "specialist:tdd-guide",
+   "kind": "specialist",
+   "name": "TDD Guide",
+   "description": "Test-Driven Development specialist enforcing write-tests-first methodology. Use PROACTIVELY when writing new features, fixing bugs, or refactoring code. Ensures 80%+ test coverage.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/tdd-guide.md"
+  },
+  {
+   "id": "specialist:build-error-resolver",
+   "kind": "specialist",
+   "name": "Build Error Resolver",
+   "description": "Build and TypeScript error resolution specialist. Use PROACTIVELY when build fails or type errors occur. Fixes build/type errors only with minimal diffs, no architectural edits. Focuses on getting the build green quickly.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/build-error-resolver.md"
+  },
+  {
+   "id": "specialist:database-reviewer",
+   "kind": "specialist",
+   "name": "Database Reviewer",
+   "description": "PostgreSQL database specialist for query optimization, schema design, security, and performance. Use PROACTIVELY when writing SQL, creating migrations, designing schemas, or troubleshooting database performance. Incorporates Supabase best practices.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/database-reviewer.md"
+  },
+  {
+   "id": "specialist:refactor-cleaner",
+   "kind": "specialist",
+   "name": "Refactor Cleaner",
+   "description": "Dead code cleanup and consolidation specialist. Use PROACTIVELY for removing unused code, duplicates, and refactoring. Runs analysis tools (knip, depcheck, ts-prune) to identify dead code and safely removes it.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/refactor-cleaner.md"
+  },
+  {
+   "id": "specialist:performance-optimizer",
+   "kind": "specialist",
+   "name": "Performance Optimizer",
+   "description": "Performance analysis and optimization specialist. Use PROACTIVELY for identifying bottlenecks, optimizing slow code, reducing bundle sizes, and improving runtime performance. Profiling, memory leaks, render optimization, and algorithmic improvements.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/performance-optimizer.md"
+  },
+  {
+   "id": "specialist:silent-failure-hunter",
+   "kind": "specialist",
+   "name": "Silent Failure Hunter",
+   "description": "Review code for silent failures, swallowed errors, bad fallbacks, and missing error propagation.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/silent-failure-hunter.md"
+  },
+  {
+   "id": "specialist:code-explorer",
+   "kind": "specialist",
+   "name": "Code Explorer",
+   "description": "Deeply analyzes existing codebase features by tracing execution paths, mapping architecture layers, and documenting dependencies to inform new development.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/code-explorer.md"
+  },
+  {
+   "id": "specialist:doc-updater",
+   "kind": "specialist",
+   "name": "Doc Updater",
+   "description": "Documentation and codemap specialist. Use PROACTIVELY for updating codemaps and documentation. Generates docs/CODEMAPS/*, updates READMEs and guides. Backs the /update-codemaps and /update-docs commands.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/doc-updater.md"
+  },
+  {
+   "id": "specialist:typescript-reviewer",
+   "kind": "specialist",
+   "name": "Typescript Reviewer",
+   "description": "Expert TypeScript/JavaScript code reviewer specializing in type safety, async correctness, Node/web security, and idiomatic patterns. Use for all TypeScript and JavaScript code changes. MUST BE USED for TypeScript/JavaScript projects.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/typescript-reviewer.md"
+  },
+  {
+   "id": "specialist:python-reviewer",
+   "kind": "specialist",
+   "name": "Python Reviewer",
+   "description": "Expert Python code reviewer specializing in PEP 8 compliance, Pythonic idioms, type hints, security, and performance. Use for all Python code changes. MUST BE USED for Python projects.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/python-reviewer.md"
+  },
+  {
+   "id": "specialist:java-reviewer",
+   "kind": "specialist",
+   "name": "Java Reviewer",
+   "description": "Expert Java code reviewer for Spring Boot and Quarkus projects. Automatically detects the framework and applies the appropriate review rules. Covers layered architecture, JPA/Panache, MongoDB, security, and concurrency. MUST BE USED for all Java code changes.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/java-reviewer.md"
+  },
+  {
+   "id": "specialist:react-reviewer",
+   "kind": "specialist",
+   "name": "React Reviewer",
+   "description": "Expert React/JSX code reviewer specializing in hook correctness, render performance, server/client component boundaries, accessibility, and React-specific security. Use for any change touching .tsx/.jsx files or React component logic. MUST BE USED for React projects.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/react-reviewer.md"
+  },
+  {
+   "id": "specialist:code-architect",
+   "kind": "specialist",
+   "name": "Code Architect",
+   "description": "Designs feature architectures by analyzing existing codebase patterns and conventions, then providing implementation blueprints with concrete files, interfaces, data flow, and build order.",
+   "agent": "coding",
+   "category": "coding",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/code-architect.md"
+  },
+  {
+   "id": "skill:terminal-ops",
+   "kind": "skill",
+   "name": "Terminal Ops",
+   "description": "Evidence-first repo execution workflow for ECC. Use when the user wants a command run, a repo checked, a CI failure debugged, or a narrow fix pushed with exact proof of what was executed and verified.",
+   "agent": "computer",
+   "category": "computer",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": true,
+   "resource": "ecc/skills/terminal-ops.md"
+  },
+  {
+   "id": "skill:safety-guard",
+   "kind": "skill",
+   "name": "Safety Guard",
+   "description": "Guard against destructive operations with three modes: Careful intercepts dangerous commands (rm -rf, git push --force, DROP TABLE) for confirmation, Freeze locks writes to one directory, and Guard combines both. Advisory: the agent applies these rules itself; no hook ships with ",
+   "agent": "computer",
+   "category": "computer",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": true,
+   "resource": "ecc/skills/safety-guard.md"
+  },
+  {
+   "id": "skill:browser-qa",
+   "kind": "skill",
+   "name": "Browser QA",
+   "description": "Run automated post-deploy UI verification with a browser automation MCP (claude-in-chrome, Playwright, or Puppeteer): console-error and Core Web Vitals smoke checks, form and auth-flow interaction tests, screenshot visual regression across three breakpoints, and axe-core accessib",
+   "agent": "computer",
+   "category": "computer",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/browser-qa.md"
+  },
+  {
+   "id": "specialist:e2e-runner",
+   "kind": "specialist",
+   "name": "E2E Runner",
+   "description": "End-to-end testing specialist using Vercel Agent Browser (preferred) with Playwright fallback. Use PROACTIVELY for generating, maintaining, and running E2E tests. Manages test journeys, quarantines flaky tests, uploads artifacts (screenshots, videos, traces), and ensures critical",
+   "agent": "computer",
+   "category": "computer",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/e2e-runner.md"
+  },
+  {
+   "id": "skill:blueprint",
+   "kind": "skill",
+   "name": "Blueprint",
+   "description": "Turn a one-line objective into a step-by-step construction plan for multi-session, multi-agent engineering projects: one-PR-sized steps with self-contained context briefs, dependency graph with parallel-step detection, adversarial review gate, and plan mutation protocol. Use when",
+   "agent": "planning",
+   "category": "planning",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": true,
+   "resource": "ecc/skills/blueprint.md"
+  },
+  {
+   "id": "skill:intent-driven-development",
+   "kind": "skill",
+   "name": "Intent Driven Development",
+   "description": "Turn ambiguous or high-impact product and engineering changes into scoped, verifiable acceptance criteria before or alongside implementation. Use when a user asks to clarify a feature, define acceptance criteria, de-risk a security/data/migration/integration change, prepare imple",
+   "agent": "planning",
+   "category": "planning",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/intent-driven-development.md"
+  },
+  {
+   "id": "skill:product-lens",
+   "kind": "skill",
+   "name": "Product Lens",
+   "description": "Validate the why before building through four product diagnostics — a YC-style product diagnostic that produces PRODUCT-BRIEF.md with a go/no-go recommendation, a founder review scoring product-market-fit signals, a user journey audit measuring time-to-value, and ICE feature prio",
+   "agent": "planning",
+   "category": "planning",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/product-lens.md"
+  },
+  {
+   "id": "skill:architecture-decision-records",
+   "kind": "skill",
+   "name": "Architecture Decision Records",
+   "description": "Capture architectural decisions as numbered ADR markdown files in docs/adr/ with context, alternatives considered, consequences, and an index README. Use when the user says 'record this decision' or 'ADR this', chooses between frameworks or databases, discusses trade-offs, or ask",
+   "agent": "planning",
+   "category": "planning",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/architecture-decision-records.md"
+  },
+  {
+   "id": "skill:context-and-decisions",
+   "kind": "skill",
+   "name": "Context And Decisions",
+   "description": ">-",
+   "agent": "planning",
+   "category": "planning",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/context-and-decisions.md"
+  },
+  {
+   "id": "specialist:planner",
+   "kind": "specialist",
+   "name": "Planner",
+   "description": "Expert planning specialist for complex features and refactoring. Use PROACTIVELY when users request feature implementation, architectural changes, or complex refactoring. Automatically activated for planning tasks.",
+   "agent": "planning",
+   "category": "planning",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": true,
+   "resource": "ecc/agents/planner.md"
+  },
+  {
+   "id": "specialist:architect",
+   "kind": "specialist",
+   "name": "Architect",
+   "description": "Software architecture specialist for system design, scalability, and technical decision-making. Use PROACTIVELY when planning new features, refactoring large systems, or making architectural decisions.",
+   "agent": "planning",
+   "category": "planning",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/architect.md"
+  },
+  {
+   "id": "specialist:chief-of-staff",
+   "kind": "specialist",
+   "name": "Chief Of Staff",
+   "description": "Personal communication chief of staff that triages email, Slack, LINE, and Messenger. Classifies messages into 4 tiers (skip/info_only/meeting_info/action_required), generates draft replies, and enforces post-send follow-through via hooks. Use when managing multi-channel communic",
+   "agent": "planning",
+   "category": "planning",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/chief-of-staff.md"
+  },
+  {
+   "id": "skill:security-review",
+   "kind": "skill",
+   "name": "Security Review",
+   "description": "Security review checklist and patterns for adding authentication, handling user input, managing secrets, creating API endpoints, or implementing payment and sensitive features.",
+   "agent": "security",
+   "category": "security",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": true,
+   "resource": "ecc/skills/security-review.md"
+  },
+  {
+   "id": "skill:security-scan",
+   "kind": "skill",
+   "name": "Security Scan",
+   "description": "Scan your Claude Code configuration (.claude/ directory) for security vulnerabilities, misconfigurations, and injection risks using AgentShield. Checks CLAUDE.md, settings.json, MCP servers, hooks, and agent definitions. Use when auditing a .claude/ directory — CLAUDE.md, setting",
+   "agent": "security",
+   "category": "security",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/security-scan.md"
+  },
+  {
+   "id": "skill:agent-security-hardening",
+   "kind": "skill",
+   "name": "Agent Security Hardening",
+   "description": "Security hardening guidance for AI agent frameworks that process untrusted content, invoke tools, write workspace files, manage runtime identifiers, or handle credentials. Use when building or reviewing an agent runtime, autonomous worker, tool gateway, memory service, or multi-t",
+   "agent": "security",
+   "category": "security",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/agent-security-hardening.md"
+  },
+  {
+   "id": "skill:mcp-dependency-review",
+   "kind": "skill",
+   "name": "Mcp Dependency Review",
+   "description": "Statically review MCP configuration for mutable package references before approval or CI, without executing discovered MCP servers. Use when reviewing .mcp.json, Cursor, VS Code, Claude, Windsurf, or other repo-scoped MCP config.",
+   "agent": "security",
+   "category": "security",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/mcp-dependency-review.md"
+  },
+  {
+   "id": "skill:springboot-security",
+   "kind": "skill",
+   "name": "Springboot Security",
+   "description": "Spring Security best practices for authn/authz, validation, CSRF, secrets, headers, rate limiting, and dependency security in Java Spring Boot services. Use when reviewing Spring Security authn/authz, validation, CSRF, secrets, headers, or rate limiting.",
+   "agent": "security",
+   "category": "security",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/springboot-security.md"
+  },
+  {
+   "id": "specialist:security-reviewer",
+   "kind": "specialist",
+   "name": "Security Reviewer",
+   "description": "Security vulnerability detection and remediation specialist. Use PROACTIVELY after writing code that handles user input, authentication, API endpoints, or sensitive data. Flags secrets, SSRF, injection, unsafe crypto, and OWASP Top 10 vulnerabilities.",
+   "agent": "security",
+   "category": "security",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": true,
+   "resource": "ecc/agents/security-reviewer.md"
+  },
+  {
+   "id": "skill:frontend-design-direction",
+   "kind": "skill",
+   "name": "Frontend Design Direction",
+   "description": "Set an ECC-specific frontend design direction for production UI work. Use when building or improving websites, dashboards, applications, components, landing pages, visual tools, or any web UI that needs stronger product-specific design judgment.",
+   "agent": "creative",
+   "category": "creative",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": true,
+   "resource": "ecc/skills/frontend-design-direction.md"
+  },
+  {
+   "id": "skill:brand-voice",
+   "kind": "skill",
+   "name": "Brand Voice",
+   "description": "Build a source-derived writing style profile from real posts, essays, launch notes, docs, or site copy, then reuse that profile across content, outreach, and social workflows. Use when the user wants voice consistency without generic AI writing tropes.",
+   "agent": "creative",
+   "category": "creative",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": true,
+   "resource": "ecc/skills/brand-voice.md"
+  },
+  {
+   "id": "skill:brand-discovery",
+   "kind": "skill",
+   "name": "Brand Discovery",
+   "description": "Run a structured, resumable multi-session brand identity interview across 8 modules (purpose, positioning, audience, personality, voice, narrative, founder tension) using laddering, 5 Whys, and projective techniques, persisting answers to disk and producing a master brandbook (90",
+   "agent": "creative",
+   "category": "creative",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/brand-discovery.md"
+  },
+  {
+   "id": "skill:article-writing",
+   "kind": "skill",
+   "name": "Article Writing",
+   "description": "Write articles, guides, blog posts, tutorials, newsletter issues, and other long-form content in a distinctive voice derived from supplied examples or brand guidance. Use when the user wants polished written content longer than a paragraph, especially when voice consistency, stru",
+   "agent": "creative",
+   "category": "creative",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/article-writing.md"
+  },
+  {
+   "id": "skill:content-engine",
+   "kind": "skill",
+   "name": "Content Engine",
+   "description": "Create platform-native content systems for X, LinkedIn, TikTok, YouTube, newsletters, and repurposed multi-platform campaigns. Use when the user wants social posts, threads, scripts, content calendars, or one source asset adapted cleanly across platforms.",
+   "agent": "creative",
+   "category": "creative",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/content-engine.md"
+  },
+  {
+   "id": "skill:frontend-a11y",
+   "kind": "skill",
+   "name": "Frontend A11y",
+   "description": "Accessibility patterns for React and Next.js — semantic HTML, ARIA attributes, form labeling, keyboard navigation, focus management, and screen reader support. Use when building or reviewing forms, modals, dropdowns, tooltips, or tabs, fixing a11y lint or code-review findings, or",
+   "agent": "creative",
+   "category": "creative",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/frontend-a11y.md"
+  },
+  {
+   "id": "skill:make-interfaces-feel-better",
+   "kind": "skill",
+   "name": "Make Interfaces Feel Better",
+   "description": "Apply concrete design-engineering details that make interfaces feel polished. Use when reviewing or improving UI spacing, typography, borders, shadows, motion, hit areas, icons, text wrapping, and interaction states.",
+   "agent": "creative",
+   "category": "creative",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/make-interfaces-feel-better.md"
+  },
+  {
+   "id": "skill:design-system",
+   "kind": "skill",
+   "name": "Design System",
+   "description": "Generate a design system from an existing codebase or audit one for visual consistency: extract tokens (colors, typography, spacing, shadows) into design-tokens.json and CSS custom properties with DESIGN.md rationale and an interactive HTML preview, score the UI across 10 dimensi",
+   "agent": "creative",
+   "category": "creative",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/design-system.md"
+  },
+  {
+   "id": "skill:seo",
+   "kind": "skill",
+   "name": "SEO",
+   "description": "Audit, plan, and implement SEO improvements across technical SEO, on-page optimization, structured data, Core Web Vitals, and content strategy. Use when the user wants better search visibility, SEO remediation, schema markup, sitemap/robots work, or keyword mapping.",
+   "agent": "creative",
+   "category": "creative",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/seo.md"
+  },
+  {
+   "id": "skill:motion-foundations",
+   "kind": "skill",
+   "name": "Motion Foundations",
+   "description": "Motion tokens, spring presets, performance rules, device adaptation, accessibility enforcement, and SSR safety for React / Next.js using motion/react. Foundation layer — all other motion skills depend on this. Use when setting up motion tokens, spring presets, reduced-motion hand",
+   "agent": "creative",
+   "category": "creative",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/skills/motion-foundations.md"
+  },
+  {
+   "id": "specialist:seo-specialist",
+   "kind": "specialist",
+   "name": "SEO Specialist",
+   "description": "SEO specialist for technical SEO audits, on-page optimization, structured data, Core Web Vitals, and content/keyword mapping. Use for site audits, meta tag reviews, schema markup, sitemap and robots issues, and SEO remediation plans.",
+   "agent": "creative",
+   "category": "creative",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/seo-specialist.md"
+  },
+  {
+   "id": "specialist:marketing-agent",
+   "kind": "specialist",
+   "name": "Marketing Agent",
+   "description": "Marketing strategist and copywriter for campaign planning, audience research, positioning, copy creation, and content review. Covers landing pages, email sequences, social posts, ad copy, short-form video scripts, and content calendars. Use when the user wants to plan or execute ",
+   "agent": "creative",
+   "category": "creative",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/marketing-agent.md"
+  },
+  {
+   "id": "specialist:a11y-architect",
+   "kind": "specialist",
+   "name": "A11y Architect",
+   "description": "Accessibility Architect specializing in WCAG 2.2 compliance for Web and Native platforms. Use PROACTIVELY when designing UI components, establishing design systems, or auditing code for inclusive user experiences.",
+   "agent": "creative",
+   "category": "creative",
+   "source": "Everything Claude Code",
+   "license": "MIT",
+   "version": "2.2.3",
+   "permissions": [
+    "instructions",
+    "delegate"
+   ],
+   "builtin": false,
+   "defaultInstalled": false,
+   "resource": "ecc/agents/a11y-architect.md"
+  }
+ ]
+}

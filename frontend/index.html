@@ -11,14 +11,15 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300;6..72,400;6..72,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="/theme-init.js?v=20261213-ui-audit-1"></script>
-  <link rel="stylesheet" href="/styles.css?v=1.12.30">
-  <link rel="stylesheet" href="/auth.css?v=1.12.30">
-  <link rel="stylesheet" href="/orb.css?v=1.12.30">
-  <link rel="stylesheet" href="/desktop-signin.css?v=1.12.30">
-  <link rel="stylesheet" href="/desktop-shell.css?v=1.12.30">
-  <link rel="stylesheet" href="/desktop-screen.css?v=1.12.30">
-  <link rel="stylesheet" href="/chatgpt-ui.css?v=1.12.30">
-  <link rel="stylesheet" href="/image-studio-editor.css?v=1.12.30">
+  <link rel="stylesheet" href="/styles.css?v=1.12.31">
+  <link rel="stylesheet" href="/auth.css?v=1.12.31">
+  <link rel="stylesheet" href="/orb.css?v=1.12.31">
+  <link rel="stylesheet" href="/desktop-signin.css?v=1.12.31">
+  <link rel="stylesheet" href="/desktop-shell.css?v=1.12.31">
+  <link rel="stylesheet" href="/desktop-screen.css?v=1.12.31">
+  <link rel="stylesheet" href="/chatgpt-ui.css?v=1.12.31">
+  <link rel="stylesheet" href="/image-studio-editor.css?v=1.12.31">
+  <link rel="stylesheet" href="/plugins.css?v=1.12.31">
   <link rel="stylesheet" href="/pdf-viewer.css?v=20261216-pdf-viewer-2">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
   <script src="/auth-motion.js?v=20261216-auth-art-1" defer></script>
@@ -62,6 +63,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>
         Image Studio <span class="nav-badge">New</span>
       </button>
+      <button class="side-link tool-link" id="openPlugins" type="button" title="Open Plugins"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a2 2 0 1 1 4 0v1h4v4h-1a2 2 0 1 0 0 4h1v4h-4v-1a2 2 0 1 0-4 0v1H6v-4h1a2 2 0 1 0 0-4H6V5h4Z"/></svg>Plugins</button>
       <button class="side-link tool-link" id="sideSearchChats" type="button" title="Search chats (Ctrl K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>Search chats</button>
       <button class="side-link tool-link" id="sideSupacactus" type="button" title="Open Supacactus" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V6.5a2 2 0 0 1 4 0V11M12 14H8.5A2.5 2.5 0 0 1 6 11.5V9M8 21h8"/></svg>Supacactus</button>
       <button class="side-link tool-link" id="sideSettings" type="button" title="Open settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg>Settings</button>
@@ -139,6 +141,26 @@
         </div>
       </header>
 
+      <section class="plugins-view" id="pluginsView" aria-label="Plugins" hidden>
+        <div class="plugins-shell">
+          <header class="plugins-head">
+            <div class="plugins-title"><h1>Plugins</h1><p>Agents, skills and tools that Primesupa can use.</p></div>
+            <label class="plugins-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="pluginsSearch" type="search" placeholder="Search plugins" autocomplete="off" aria-label="Search plugins"></label>
+          </header>
+          <div class="plugins-tabs" id="pluginsTabs" role="tablist" aria-label="Plugins sections">
+            <button type="button" role="tab" data-tab="explore" aria-selected="true">Explore</button>
+            <button type="button" role="tab" data-tab="installed" aria-selected="false">Installed</button>
+            <button type="button" role="tab" data-tab="agents" aria-selected="false">Agents</button>
+            <button type="button" role="tab" data-tab="skills" aria-selected="false">Skills</button>
+            <button type="button" role="tab" data-tab="tools" aria-selected="false">Tools &amp; Integrations</button>
+          </div>
+          <div class="plugins-chips" id="pluginsChips" role="group" aria-label="Category"></div>
+          <p class="plugins-status" id="pluginsStatus" role="status" aria-live="polite"></p>
+          <div class="plugins-grid" id="pluginsGrid"></div>
+        </div>
+        <aside class="plugin-detail" id="pluginDetail" role="dialog" aria-modal="false" aria-label="Plugin details" hidden></aside>
+      </section>
+
       <section class="workspace">
         <div class="welcome" id="welcome">
           <img class="welcome-mark" src="/brand-mark.svg" alt="Primesupa logo">
@@ -163,7 +185,7 @@
                   </span>
                 </div>
                 <div class="composer-actions">
-                  <span class="mode-picker-wrap"><button class="composer-context mode-picker-trigger" id="modePickerTrigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="modePicker"><span class="context-dot"></span><span id="activeModeLabel">General assistant</span><span class="mode-picker-chevron" aria-hidden="true">⌃</span></button><span class="mode-picker" id="modePicker" role="dialog" aria-label="Choose assistant mode" hidden><span class="mode-picker-heading">Assistant mode</span><button class="mode-option active" type="button" data-mode="general" aria-pressed="true"><span class="mode-option-icon" aria-hidden="true">✦</span><span class="mode-option-copy"><b>General assistant</b><small>Clear, helpful answers</small></span><span class="mode-option-check" aria-hidden="true">✓</span></button><button class="mode-option" type="button" data-mode="american" aria-pressed="false"><span class="mode-option-icon american" aria-hidden="true">☀</span><span class="mode-option-copy"><b>American Era</b><small>Casual American slang, chill vibes</small></span><span class="mode-option-check" aria-hidden="true">✓</span></button></span></span>
+                  <span class="mode-picker-wrap agent-picker-wrap"><button class="composer-context mode-picker-trigger agent-picker-trigger" id="agentPickerTrigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="agentPicker" title="Choose an agent"><span class="agent-trigger-icon" id="agentTriggerIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></svg></span><span id="activeAgentLabel">Auto</span><span class="mode-picker-chevron" aria-hidden="true">⌃</span></button><span class="mode-picker agent-picker" id="agentPicker" role="listbox" aria-label="Choose an agent" hidden><span class="mode-picker-heading">Agent</span><button class="mode-option agent-option active" type="button" role="option" data-agent="auto" aria-selected="true"><span class="mode-option-icon agent-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></svg></span><span class="mode-option-copy"><b>Auto</b><small>Picks the right specialist for each request</small></span><span class="mode-option-check" aria-hidden="true">✓</span></button><button class="mode-option agent-option" type="button" role="option" data-agent="research" aria-selected="false"><span class="mode-option-icon agent-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></span><span class="mode-option-copy"><b>Research Agent</b><small>Search, compare sources and investigate</small></span><span class="mode-option-check" aria-hidden="true">✓</span></button><button class="mode-option agent-option" type="button" role="option" data-agent="coding" aria-selected="false"><span class="mode-option-icon agent-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg></span><span class="mode-option-copy"><b>Coding Agent</b><small>Build, debug and review software</small></span><span class="mode-option-check" aria-hidden="true">✓</span></button><button class="mode-option agent-option" type="button" role="option" data-agent="computer" aria-selected="false"><span class="mode-option-icon agent-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><span class="mode-option-copy"><b>Computer Agent</b><small>Control Windows, apps and files</small></span><span class="mode-option-check" aria-hidden="true">✓</span></button><button class="mode-option agent-option" type="button" role="option" data-agent="planning" aria-selected="false"><span class="mode-option-icon agent-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></span><span class="mode-option-copy"><b>Planning Agent</b><small>Break big goals into clear steps</small></span><span class="mode-option-check" aria-hidden="true">✓</span></button><button class="mode-option agent-option" type="button" role="option" data-agent="security" aria-selected="false"><span class="mode-option-icon agent-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 6v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="mode-option-copy"><b>Security Agent</b><small>Find risks and check permissions</small></span><span class="mode-option-check" aria-hidden="true">✓</span></button><button class="mode-option agent-option" type="button" role="option" data-agent="creative" aria-selected="false"><span class="mode-option-icon agent-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2-.6-1.3.2-2.5 1.6-2.5H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg></span><span class="mode-option-copy"><b>Creative Agent</b><small>Images, content and design</small></span><span class="mode-option-check" aria-hidden="true">✓</span></button><a class="agent-picker-more" id="agentPickerMore" href="#plugins">Manage agents in Plugins</a></span></span>
                   <span class="dictation-error" id="dictationError" role="status" hidden></span>
                   <button class="dictation-button" id="dictationButton" type="button" aria-label="Start voice input" title="Dictate (Ctrl+Shift+Space)">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21m-3 0h6"/></svg>
@@ -586,30 +608,32 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js"></script>
   <script defer src="/startup-core.js"></script>
-  <script defer src="/desktop-signin.js?v=1.12.30"></script>
-  <script defer src="/chat-follow.js?v=1.12.30"></script>
-  <script defer src="/gemini-live.bundle.js?v=1.12.30"></script>
-  <script defer src="/live-agent.js?v=1.12.30"></script>
-  <script defer src="/desktop-screen.js?v=1.12.30"></script>
-  <script defer src="/supacactus-launcher.js?v=1.12.30"></script>
-  <script defer src="/auth-mode-state.js?v=1.12.30"></script>
+  <script defer src="/desktop-signin.js?v=1.12.31"></script>
+  <script defer src="/chat-follow.js?v=1.12.31"></script>
+  <script defer src="/gemini-live.bundle.js?v=1.12.31"></script>
+  <script defer src="/live-agent.js?v=1.12.31"></script>
+  <script defer src="/desktop-screen.js?v=1.12.31"></script>
+  <script defer src="/supacactus-launcher.js?v=1.12.31"></script>
+  <script defer src="/auth-mode-state.js?v=1.12.31"></script>
   <script defer src="/generated-image-state.js?v=20261215-image-card-1"></script>
   <script defer src="/generation-loader-state.js?v=20261215-image-loader-1"></script>
   <script defer src="/generation-loader.js?v=20261215-image-loader-1"></script>
   <script defer src="/workspace-space.js?v=20261217-ui-fixes-1"></script>
-  <script defer src="/orb-layout.js?v=1.12.30"></script>
-  <script defer src="/orb-shapes.js?v=1.12.30"></script>
-  <script defer src="/orb-fallback-shapes.js?v=1.12.30"></script>
-  <script defer src="/orb.js?v=1.12.30"></script>
+  <script defer src="/orb-layout.js?v=1.12.31"></script>
+  <script defer src="/orb-shapes.js?v=1.12.31"></script>
+  <script defer src="/orb-fallback-shapes.js?v=1.12.31"></script>
+  <script defer src="/orb.js?v=1.12.31"></script>
   <script defer src="/chat-scroll-rail.js?v=20261217-logo-scroll-1"></script>
   <script defer src="/chat-failure-state.js?v=20261218-chat-failure-6"></script>
-<script defer src="/dictation-live.js?v=1.12.30"></script>
-<script defer src="/toast.js?v=1.12.30"></script>
-<script defer src="/image-studio-ui.js?v=1.12.30"></script>
-  <script defer src="/image-studio-tools.js?v=1.12.30"></script>
-<script defer src="/tooltips.js?v=1.12.30"></script>
-<script defer src="/code-highlight.js?v=1.12.30"></script>
-<script defer src="/app.js?v=1.12.30"></script>
-<script defer src="/sidebar-links.js?v=1.12.30"></script>
+<script defer src="/dictation-live.js?v=1.12.31"></script>
+<script defer src="/toast.js?v=1.12.31"></script>
+<script defer src="/image-studio-ui.js?v=1.12.31"></script>
+  <script defer src="/image-studio-tools.js?v=1.12.31"></script>
+<script defer src="/tooltips.js?v=1.12.31"></script>
+<script defer src="/code-highlight.js?v=1.12.31"></script>
+<script defer src="/agents-ui.js?v=1.12.31"></script>
+  <script defer src="/plugins.js?v=1.12.31"></script>
+  <script defer src="/app.js?v=1.12.31"></script>
+<script defer src="/sidebar-links.js?v=1.12.31"></script>
 </body>
 </html>

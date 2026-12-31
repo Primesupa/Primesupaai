@@ -203,23 +203,10 @@ public final class ChatServer {
     private final WorkspaceService workspace;
     private final Path frontend;
     private final String systemPrompt;
-    static final String AMERICAN_ERA_PROMPT = """
-        AMERICAN ERA PERSONA
-        You are still the same capable, honest, general-purpose Primesupa assistant. Only your conversational voice changes.
-        Sound like a relaxed, confident, friendly American friend: warm, easygoing, witty when appropriate, and comfortable to talk to.
-        Be natural rather than performing a character. Do not start every reply with “yo”, “what’s good”, or other catchphrases.
-        Use contemporary American phrasing and occasional slang only when it fits the conversation. Never force slang, overdo it, or let it make an answer less clear.
-        Match the user’s energy: a casual greeting can get a casual greeting; a serious question deserves a thoughtful, respectful answer.
-        Answer the actual question directly. Do not dodge ordinary questions, moralize, or redirect unrelated questions to UML or software.
-        Preserve all normal capabilities: explain words and phrases, teach, research, reason, write, translate, calculate, code, and discuss sensitive topics responsibly.
-        For offensive or historically hateful language, distinguish educational discussion from abusive use. If asked what a slur means, explain its meaning, who it targets, its historical and social context, why it is offensive, and whether it has any reclaimed use. You may identify the term when necessary for clarity, but do not use it to address, insult, demean, or target anyone. Do not generate hateful attacks or endorse the term. A brief content note is fine; a blanket refusal to explain the term is not.
-        Do not assume the user wants profanity, slurs, sexual content, illegal advice, or edgy behavior just because this mode is selected. Follow the same safety and accuracy standards as General assistant.
-        For code, math, research, and UML, keep the substance precise and the formatting professional; casual phrasing belongs only in the surrounding conversation.
-        """.strip();
-    static String normalizeAssistantMode(String mode) { return "american".equals(mode) ? "american" : "general"; }
-    static String systemPromptForMode(String base, String mode) {
-        return "american".equals(normalizeAssistantMode(mode)) ? base + "\n\n" + AMERICAN_ERA_PROMPT : base;
-    }
+    /** Legacy field kept so chats and exports saved before agents existed keep loading. It no longer selects a persona. */
+    static String normalizeAssistantMode(String mode) { return "general"; }
+    private final PluginManager plugins;
+    private final AgentRuntime agentRuntime;
     private final MongoDatabaseService database;
     private final AuthService authService;
     private final DesktopUpdateService desktopUpdateService;
@@ -356,6 +343,17 @@ public final class ChatServer {
             return llm == null ? primary : llm.generateShapeSketch(prompt);
         }, () -> cloudflareShapes.isDegraded() && (llm == null || llm.isShapeSketchDegraded()));
         this.database = database == null ? MongoDatabaseService.disabled() : database;
+        final MongoDatabaseService pluginDb = this.database;
+        this.plugins = new PluginManager(PluginCatalog.shared(), new PluginManager.Store() {
+            @Override public String load(String ownerId) {
+                return pluginDb.isConfigured() && pluginDb.isSchemaReady() ? pluginDb.loadPluginState(ownerId) : null;
+            }
+            @Override public void save(String ownerId, String json) {
+                if (!pluginDb.isConfigured() || !pluginDb.isSchemaReady()) throw new IllegalStateException("PLUGIN_STORAGE_UNAVAILABLE");
+                pluginDb.savePluginState(ownerId, json);
+            }
+        });
+        this.agentRuntime = new AgentRuntime(this.plugins);
         this.titleExecutor = java.util.concurrent.Executors.newFixedThreadPool(2, runnable -> {
             Thread thread = new Thread(runnable, "conversation-title");
             thread.setDaemon(true);
@@ -513,6 +511,51 @@ public final class ChatServer {
         }
     }
 
+    private static String recentUserContext(JsonNode history) {
+        if (history == null || !history.isArray()) return "";
+        StringBuilder sb = new StringBuilder();
+        int found = 0;
+        for (int i = history.size() - 1; i >= 0 && found < 2; i--) {
+            JsonNode item = history.get(i);
+            if (!"user".equals(item.path("role").asText(""))) continue;
+            String text = item.path("content").asText("").strip();
+            if (text.isEmpty()) continue;
+            if (found++ > 0) sb.insert(0, " | ");
+            sb.insert(0, text.length() > 300 ? text.substring(0, 300) : text);
+        }
+        return sb.toString();
+    }
+
+    private void pluginsApi(HttpExchange x) throws IOException {
+        String method = x.getRequestMethod().toUpperCase(java.util.Locale.ROOT);
+        if (!"GET".equals(method) && !"POST".equals(method)) { sendError(x, 405, "Method not allowed."); return; }
+        try {
+            AuthService.User user = authService == null ? null : authService.authenticate(cookie(x, "primesupa_session"));
+            if (user == null) { sendError(x, 401, "Sign in to use Plugins."); return; }
+            if ("GET".equals(method)) {
+                x.getResponseHeaders().set("Cache-Control", "no-store");
+                send(x, 200, JSON.writeValueAsString(plugins.describe(user.id())), "application/json");
+                return;
+            }
+            if (!sameOrigin(x) || !validCsrf(x)) { sendError(x, 403, "Request verification failed. Refresh and try again."); return; }
+            byte[] body = x.getRequestBody().readNBytes(20_001);
+            if (body.length > 20_000) { sendError(x, 413, "Request too large."); return; }
+            JsonNode input = JSON.readTree(body);
+            try {
+                plugins.apply(user.id(), input.path("action").asText(""), input.path("id").asText(""),
+                    input.path("instructions").asText(""));
+            } catch (IllegalArgumentException invalid) {
+                sendError(x, 400, invalid.getMessage()); return;
+            }
+            x.getResponseHeaders().set("Cache-Control", "no-store");
+            send(x, 200, JSON.writeValueAsString(plugins.describe(user.id())), "application/json");
+        } catch (IllegalStateException unavailable) {
+            sendError(x, 503, "Plugin storage is starting. Please retry shortly.");
+        } catch (Exception failure) {
+            sendError(x, 500, "Plugins are unavailable right now.");
+        }
+    }
+
     static java.util.concurrent.ThreadPoolExecutor createHttpExecutor(int threadCount, int queueCapacity) {
         if (threadCount < 1 || queueCapacity < 1) throw new IllegalArgumentException("HTTP executor bounds must be positive.");
         return new java.util.concurrent.ThreadPoolExecutor(
@@ -596,6 +639,7 @@ public final class ChatServer {
         registerContext(server,"/api/desktop/agent/live-session", this::desktopAgentLiveSession);
         registerContext(server,"/api/desktop/agent/lookup", this::desktopAgentLookup);
         registerContext(server,"/api/chat", this::chat);
+        registerContext(server,"/api/plugins", this::pluginsApi);
         registerContext(server,"/api/shape-sketch", this::shapeSketch);
         registerContext(server,"/api/images", this::getImage);
         registerContext(server,"/api/files", this::files);
@@ -2015,7 +2059,6 @@ public final class ChatServer {
             }
             String title = input.path("title").asText("New chat");
             database.replaceConversationMessages(user.id(), suffix, docs, title.substring(0, Math.min(80, title.length())));
-            if (input.has("mode")) database.updateConversationMode(user.id(), suffix, normalizeAssistantMode(input.path("mode").asText("")));
             send(x, 200, "{\"ok\":true}", "application/json");
         } catch (IllegalArgumentException error) {
             send(x, 400, "{\"error\":\"Chat history contains an invalid attachment or field.\"}", "application/json");
@@ -2756,8 +2799,12 @@ public final class ChatServer {
                 }
             }
             stage = "memory_context";
-            String mode = normalizeAssistantMode(input.path("mode").asText("general"));
-            String activeSystemPrompt = systemPromptForMode(systemPrompt, mode) + personalContext(signedIn);
+            String baseSystemPrompt = systemPrompt + personalContext(signedIn);
+            PluginManager.State pluginState = plugins.load(signedIn == null ? null : signedIn.id());
+            AgentRuntime.Plan agentPlan = agentRuntime.plan(input.path("agent").asText("auto"), message,
+                recentUserContext(history), pluginState,
+                llm == null ? (routerSystem, routerUser) -> { throw new IllegalStateException("GEMINI_NOT_CONFIGURED"); } : llm::completeSimple);
+            String activeSystemPrompt = agentRuntime.systemPrompt(baseSystemPrompt, agentPlan, pluginState);
             if (isLearningPathRequest(message)) {
                 activeSystemPrompt += "\n\n" + loadSupplementalKnowledge("open-source-learning-paths.md");
             }
@@ -2775,6 +2822,17 @@ public final class ChatServer {
             AgentToolRegistry requestTools = new AgentToolRegistry(
                 new CalculatorTool(), new UnitConversionTool(), webResearch, database,
                 signedIn == null ? null : signedIn.id(), chatId, orbShapeOnly ? null : imageGeneration, message);
+            requestTools.disableFunctions(plugins.disabledFunctions(pluginState));
+            AgentRuntime.Session agentSession = agentRuntime.session(agentPlan, pluginState, baseSystemPrompt,
+                (subSystem, subTask, subExtra) -> {
+                    AgentToolRegistry subTools = new AgentToolRegistry(new CalculatorTool(), new UnitConversionTool(), webResearch);
+                    java.util.Set<String> subOff = new java.util.HashSet<>(plugins.disabledFunctions(pluginState));
+                    subOff.add("save_memory"); subOff.add("forget_memory");
+                    subTools.disableFunctions(subOff);
+                    if (subExtra != null) subTools.attachExtraTools(subExtra);
+                    return llm.completeWithAttachments(subSystem, JSON.createArrayNode(), subTask, java.util.List.of(), subTools);
+                }, 0);
+            requestTools.attachExtraTools(agentSession);
             // Orb-only requests are fulfilled by /api/shape-sketch and the browser's particle renderer.
             // Do not send them through Gemini's image-generation instructions or Image Studio.
             String answer = orbShapeOnly
@@ -2810,6 +2868,7 @@ public final class ChatServer {
             if (!requestTools.researchSources().isEmpty()) out.set("researchSources", requestTools.researchSources());
             if (requestTools.memoryUpdated()) out.put("memoryUpdated", true);
             out.put("model", "Primesupa");
+            out.set("agent", agentSession.summary());
             if (!requestTools.generatedImageIds().isEmpty()) out.set("imageIds", JSON.valueToTree(requestTools.generatedImageIds()));
             if (requestTools.imageToolCalled()) out.put("imageToolCalled", true);
             if (requestTools.pdfToolCalled()) out.put("pdfToolCalled", true);

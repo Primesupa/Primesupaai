@@ -5,7 +5,7 @@
 window.PRIMESUPA_HELP_CONTENT = {
   collections: [
     {slug:"getting-started",icon:"✦",title:"Getting started",description:"The essentials for using Primesupa with confidence."},
-    {slug:"chat-modes",icon:"◌",title:"Chat and modes",description:"Start conversations and get more from replies."},
+    {slug:"chat-modes",icon:"◌",title:"Chat and agents",description:"Start conversations and get more from replies."},
     {slug:"images",icon:"▧",title:"Images",description:"Create, edit and use images in your chats."},
     {slug:"pdfs-files",icon:"▤",title:"PDFs and files",description:"Upload documents and create polished PDFs."},
     {slug:"uml-diagrams",icon:"◇",title:"UML diagrams",description:"Plan systems and work with diagram previews."},
@@ -26,10 +26,11 @@ window.PRIMESUPA_HELP_CONTENT = {
       {type:"steps",items:["Open the Primesupa app and sign in if you want your conversations saved to your account.","Choose New chat or select an existing conversation from the sidebar.","Type your request in the message box. Add supported files when they help explain the task.","Press Enter or select Send. Use Shift + Enter to add a new line.","Continue with follow-up questions in the same conversation."]},
       {type:"paragraph",text:"Your recent conversations appear in the sidebar. Primesupa creates a short conversation label to help you find a chat later."}
     ]},
-    {slug:"chat-modes",collection:"chat-modes",title:"Choose a chat mode",summary:"Understand General assistant and American Era.",updated:"15 December 2026",blocks:[
-      {type:"paragraph",text:"The mode picker is in the message composer. Your choice is saved with the conversation."},
-      {type:"list",items:["General assistant: the default mode for clear, helpful responses across topics.","American Era: a more casual style with American slang and relaxed phrasing."]},
-      {type:"note",text:"A mode changes the response style, not the underlying safety rules or the accuracy of an answer."}
+    {slug:"chat-modes",collection:"chat-modes",title:"Choose an agent",summary:"Let Primesupa pick a specialist, or choose one yourself.",updated:"31 December 2026",blocks:[
+      {type:"paragraph",text:"The agent selector sits in the message composer. It starts on Auto, where Primesupa reads what you are trying to do and picks the right specialist for each request."},
+      {type:"list",items:["Auto: chooses a specialist, or a team of them, again for every request.","Research, Coding, Computer, Planning, Security and Creative: stays active until you switch it or go back to Auto."]},
+      {type:"paragraph",text:"A specialist still answers every question, from its own professional point of view. Open Plugins in the sidebar to turn agents, skills and tools on or off, add instructions for an agent, or install more skills."},
+      {type:"note",text:"Real control of your computer happens only in Supacactus in the desktop app. An agent in chat can plan the steps, but it cannot click or type for you."}
     ]},
     {slug:"edit-regenerate-copy-replies",collection:"chat-modes",title:"Edit, regenerate and copy replies",summary:"Use the message actions to refine or reuse a response.",updated:"15 December 2026",blocks:[
       {type:"paragraph",text:"Use the action controls beneath a reply to copy its text, give feedback or ask Primesupa to try again when that action is available."},
@@ -254,7 +255,7 @@ window.PRIMESUPA_HELP_CONTENT = {
     {date:"2026-12-05",title:"Expanded UML help and chat modes",items:[
       "UML guidance and validation cover more diagram types and clearer model relationships.",
       "Diagram previews receive stronger input checks before processing.",
-      "Choose the General assistant or American Era style for a conversation."
+      "Choose an agent from the composer, or leave it on Auto."
     ]}
   ]
 };

@@ -8,10 +8,10 @@ const state=require("./chat-failure-state.js");
 test("failure state retries the same payload and reuses the existing user bubble",()=>{
  const history=[{role:"user",content:"older turn"}];
  const attachments=[{id:"file-1",mimeType:"text/plain"}];
- const failure=state.create({message:"what is ddos mean",userMessageId:"user-123",mode:"general",history,attachments,chatId:"chat-123"});
+ const failure=state.create({message:"what is ddos mean",userMessageId:"user-123",agent:"coding",history,attachments,chatId:"chat-123"});
  assert.equal(failure.errorText,"Primesupa couldn't answer this time.");
  const first=failure.beginRetry();
- assert.deepEqual(first,{message:"what is ddos mean",userMessageId:"user-123",mode:"general",history,attachments,chatId:"chat-123",reuseExistingUserMessage:true});
+ assert.deepEqual(first,{message:"what is ddos mean",userMessageId:"user-123",agent:"coding",history,attachments,chatId:"chat-123",reuseExistingUserMessage:true});
  assert.equal(failure.beginRetry(),null,"a double click cannot launch a second retry while one is active");
  failure.retryFinished();
  assert.deepEqual(failure.beginRetry(),first,"a later retry after another failure keeps the same request payload");

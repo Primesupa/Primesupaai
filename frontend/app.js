@@ -1202,16 +1202,15 @@ async function branchMessageInNewChat(article) {
     const title = "Branch of " + (activeChatTitle || "chat");
     stopAssistantSpeech();
     const created = await chatApi("/api/chats", "POST", {
-      title, mode: activeChatMode, branchFrom: activeChatId, throughMessageId: id
+      title, branchFrom: activeChatId, throughMessageId: id
     });
     const branch = await chatApi("/api/chats/" + encodeURIComponent(created.id));
     const copied = (Array.isArray(branch.history) ? branch.history : []).map(item => ({
       ...item, messageId: item.messageId || crypto.randomUUID(), timestamp: item.timestamp || Date.now()
     }));
     activeChatId = created.id; activeChatTitle = branch.title || created.title || title; activeChatTitleSource = branch.titleSource || created.titleSource || "auto-first-message"; document.title = activeChatTitle + " · Primesupa";
-    activeChatMode = branch.mode === "american" ? "american" : "general";
     conversationHistory = copied;
-    savedChats = [{ id: created.id, title: activeChatTitle, titleSource: activeChatTitleSource, mode: activeChatMode, history: copied,
+    savedChats = [{ id: created.id, title: activeChatTitle, titleSource: activeChatTitleSource, history: copied,
       updatedAt: Date.now(), pinned: false, archived: false, serverCreated: true },
       ...savedChats.filter(chat => chat.id !== created.id)].slice(0, 13);
     stopThinkingOrb({reason:"chatSwitch"});
@@ -1220,7 +1219,7 @@ async function branchMessageInNewChat(article) {
       const priorUser = [...copied.slice(0, indexInChat)].reverse().find(entry => entry.role === "user");
       addMessage(item.role, item.content, null, false, item.attachments || item.attachment || null, false, false,
         item.sources || null, item.imageIds || [], priorUser?.content || item.content,
-        { messageId: item.messageId, feedback: item.feedback, timestamp: item.timestamp, mode: item.mode, model: item.model, pdf: item.pdf });
+        { messageId: item.messageId, feedback: item.feedback, timestamp: item.timestamp, model: item.model, pdf: item.pdf });
     });
     showConversation(); renderChatHistory(); saveChatCollection();
     messages.scrollTop = messages.scrollHeight;
@@ -1244,7 +1243,7 @@ async function exportChatAsPdf(){
     const reply="Your chat export is ready.";
     const id=crypto.randomUUID();
     addMessage("assistant",reply,null,false,null,false,true,null,[],"",{messageId:id,pdf:result});
-    conversationHistory.push({role:"assistant",content:reply,messageId:id,timestamp:Date.now(),mode:activeChatMode,model:"Primesupa PDF renderer",pdf:result});
+    conversationHistory.push({role:"assistant",content:reply,messageId:id,timestamp:Date.now(),model:"Primesupa PDF renderer",pdf:result});
     if(conversationHistory.length>16)conversationHistory=conversationHistory.slice(-16);
     persistCurrentChat();
   }catch(error){
@@ -1275,8 +1274,7 @@ function createMessageMoreMenu(article, trigger, text, options) {
   const divider = document.createElement("div"); divider.className = "message-more-divider"; divider.setAttribute("role", "separator");
   const info = document.createElement("div"); info.className = "message-more-info"; info.setAttribute("role", "none");
   const date = new Date(Number(options.timestamp) || Date.now());
-  const messageMode = options.mode === "american" ? "American Era" : options.mode === "general" ? "General assistant" : (activeChatMode === "american" ? "American Era" : "General assistant");
-  info.textContent = date.toLocaleString() + " · " + ("Primesupa") + " · " + messageMode;
+  info.textContent = date.toLocaleString() + " · Primesupa";
   menu.append(divider, info);
   positionMessagePopover(menu, trigger, 230);
   const items = [...menu.querySelectorAll('[role="menuitem"]')];
@@ -1597,7 +1595,7 @@ function addMessage(role, text, savedFile, saveRequested = false, imageAttachmen
     addResearchSources(article, researchSources);
     addUmlWorkspace(article, text);
     if (!messageOptions.suppressToolbar) article.append(createMessageToolbar(article, text, {
-      feedback: messageOptions.feedback || "", timestamp: messageOptions.timestamp || Date.now(), mode: messageOptions.mode,
+      feedback: messageOptions.feedback || "", timestamp: messageOptions.timestamp || Date.now(),
       image: Array.isArray(imageIds) && imageIds.length > 0
     }));
   }
@@ -1901,7 +1899,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
   const userMessageId = retryOptions?.userMessageId || crypto.randomUUID();
   const userMessage = retryOptions?.userMessage || addMessage("user", messageText, null, false, attachments, false, false, null, [], "", { messageId: userMessageId });
   const requestHistory = compactHistoryForRequest(retryOptions?.history || conversationHistory.slice(-16));
-  const requestMode = retryOptions?.mode || activeChatMode;
+  const requestAgent = retryOptions?.agent || (window.PrimesupaAgents ? window.PrimesupaAgents.selected() : "auto");
   const requestChatId = retryOptions && Object.prototype.hasOwnProperty.call(retryOptions,"chatId")
     ? retryOptions.chatId : activeChatId;
   pendingAttachments = [];
@@ -1961,10 +1959,10 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
   };
   try {
     if (activeUser && !activeChatId && hasPdf) {
-      const created = await chatApi("/api/chats", "POST", { title: messageText, mode: activeChatMode });
+      const created = await chatApi("/api/chats", "POST", { title: messageText });
       if (created?.id) {
         activeChatId = created.id; activeChatTitle = created.title || summarizeConversationTitle([{role:"user",content:messageText}]); activeChatTitleSource = created.titleSource || "auto-first-message";
-        savedChats = [{id:created.id,title:activeChatTitle,titleSource:activeChatTitleSource,mode:activeChatMode,history:[],updatedAt:Date.now(),serverCreated:true}, ...savedChats].slice(0,13);
+        savedChats = [{id:created.id,title:activeChatTitle,titleSource:activeChatTitleSource,history:[],updatedAt:Date.now(),serverCreated:true}, ...savedChats].slice(0,13);
       } else throw new Error("Save this chat before attaching a PDF.");
     }
     if (hasPdf) {
@@ -1987,7 +1985,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
     const response = await fetch("/api/chat", {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-CSRF-Token": window.primesupaCsrfToken || "", "X-Requested-With": "XMLHttpRequest" },
-      body: JSON.stringify({ message: messageText, userMessageId, mode: requestMode, history: requestHistory, attachments, ...(requestChatId ? { chatId: requestChatId } : {}) }),
+      body: JSON.stringify({ message: messageText, userMessageId, agent: requestAgent, history: requestHistory, attachments, ...(requestChatId ? { chatId: requestChatId } : {}) }),
       signal: combineSignals(imageOrbPanel?.signal || imageGenerationPanel?.signal || AbortSignal.timeout(125000), generationStop.signal)
     });
     const data = await response.json().catch(() => ({}));
@@ -1997,7 +1995,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
       activeChatTitleSource=activeChatTitleSource||"auto-first-message";
       const known=savedChats.find(chat=>chat.id===data.chatId);
       if(known){known.serverCreated=true;}
-      else savedChats=[{id:data.chatId,title:activeChatTitle,titleSource:activeChatTitleSource,mode:requestMode,history:[],updatedAt:Date.now(),serverCreated:true},...savedChats].slice(0,13);
+      else savedChats=[{id:data.chatId,title:activeChatTitle,titleSource:activeChatTitleSource,history:[],updatedAt:Date.now(),serverCreated:true},...savedChats].slice(0,13);
       document.title=activeChatTitle+" · Primesupa";
     }
     if (!response.ok) throw new Error(data.error || "The request could not be completed.");
@@ -2009,7 +2007,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
       activeChatTitleSource=data.titleSource||"auto-first-message";
       const known=savedChats.find(chat=>chat.id===data.chatId);
       if(known){known.title=activeChatTitle;known.titleSource=activeChatTitleSource;known.serverCreated=true;}
-      else savedChats=[{id:data.chatId,title:activeChatTitle,titleSource:activeChatTitleSource,mode:activeChatMode,history:[],updatedAt:Date.now(),serverCreated:true},...savedChats].slice(0,13);
+      else savedChats=[{id:data.chatId,title:activeChatTitle,titleSource:activeChatTitleSource,history:[],updatedAt:Date.now(),serverCreated:true},...savedChats].slice(0,13);
       document.title=activeChatTitle+" · Primesupa";
     }
     if(data.imageToolCalled&&!orbShapeOnly){
@@ -2063,6 +2061,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
       const assistantMark=assistantMessage.querySelector(".assistant-message-mark");
       if(!(imageOrbPanel&&data.imageToolCalled))finishThinkingOrb(assistantMessage,assistantMark);
       pending.remove();
+      if (window.PrimesupaAgents) window.PrimesupaAgents.annotate(assistantMessage, data.agent);
     }
     if (!orbShapeOnly && !activeOrbUsedForTurn && !imageGenerationPanel && !data.imageToolCalled && !data.pdfToolCalled) {
       const arrival=window.PrimesupaSpace?.arriveAt(assistantMark);
@@ -2073,8 +2072,8 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
       retry.addEventListener("click", () => { retry.disabled = true; const previous = assistantMessage.previousElementSibling; if (previous?.classList.contains("user")) previous.remove(); assistantMessage.remove(); submit(messageText, attachments); });
       assistantMessage.append(retry);
     }
-    conversationHistory.push({ role: "user", content: messageText, messageId: userMessageId, timestamp: Date.now(), mode: activeChatMode, ...(attachments.length ? { attachments } : {}) },
-      { role: "assistant", content: reply, messageId: assistantMessageId, timestamp: Date.now(), mode: activeChatMode, model: "Primesupa",
+    conversationHistory.push({ role: "user", content: messageText, messageId: userMessageId, timestamp: Date.now(), ...(attachments.length ? { attachments } : {}) },
+      { role: "assistant", content: reply, messageId: assistantMessageId, timestamp: Date.now(), model: "Primesupa",
         ...(Array.isArray(data.researchSources) && data.researchSources.length ? { sources: data.researchSources } : {}),
         ...(!orbShapeOnly && Array.isArray(data.imageIds) && data.imageIds.length ? { imageIds: data.imageIds } : {}),
         ...(data.pdf ? { pdf: data.pdf } : {}) });
@@ -2113,7 +2112,7 @@ async function submit(text, attachmentOverride = null, retryOptions = null) {
       return;
     }
     const failureState = retryOptions?.failureState || window.PrimesupaChatFailureState.create({
-      message:messageText,userMessageId,mode:requestMode,history:requestHistory,
+      message:messageText,userMessageId,agent:requestAgent,history:requestHistory,
       attachments,chatId:activeChatId
     });
     failureState.retryFinished();
@@ -2371,7 +2370,7 @@ updateSendButtonState();
 // Esc stops a reply from anywhere, unless a dialog or menu is open (Esc closes those first).
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape" || !sending || event.defaultPrevented) return;
-  if (document.querySelector(".command-palette:not([hidden]), .account-panel:not([hidden]), .message-more-menu, .mode-picker:not([hidden]), dialog[open]")) return;
+  if (document.querySelector(".command-palette:not([hidden]), .account-panel:not([hidden]), .message-more-menu, .agent-picker:not([hidden]), dialog[open]")) return;
   stopGeneration();
 });
 input.addEventListener("keydown", event => {
@@ -2446,41 +2445,6 @@ let savedChats = [];
 let activeChatId = null;
 let activeChatTitle = "New chat";
 let activeChatTitleSource = "auto-first-message";
-let activeChatMode = "general";
-const modePickerTrigger = document.querySelector("#modePickerTrigger");
-const modePicker = document.querySelector("#modePicker");
-const activeModeLabel = document.querySelector("#activeModeLabel");
-function setChatMode(mode, persist = true) {
-  activeChatMode = mode === "american" ? "american" : "general";
-  activeModeLabel.textContent = activeChatMode === "american" ? "American Era" : "General assistant";
-  modePickerTrigger.classList.toggle("is-american", activeChatMode === "american");
-  modePicker.querySelectorAll("[data-mode]").forEach(option => {
-    const selected = option.dataset.mode === activeChatMode;
-    option.classList.toggle("active", selected);
-    option.setAttribute("aria-pressed", String(selected));
-  });
-  if (persist) persistCurrentChat();
-}
-function closeModePicker(returnFocus = false) {
-  if (modePicker.hidden) return;
-  modePicker.hidden = true;
-  modePickerTrigger.setAttribute("aria-expanded", "false");
-  document.body.classList.remove("mode-picker-open");
-  if (returnFocus) modePickerTrigger.focus();
-}
-modePickerTrigger.addEventListener("click", () => {
-  const opening = modePicker.hidden;
-  modePicker.hidden = !opening;
-  modePickerTrigger.setAttribute("aria-expanded", String(opening));
-  document.body.classList.toggle("mode-picker-open", opening);
-  if (opening) modePicker.querySelector('[data-mode="' + activeChatMode + '"]').focus();
-});
-modePicker.querySelectorAll("[data-mode]").forEach(option => option.addEventListener("click", () => {
-  setChatMode(option.dataset.mode);
-  closeModePicker(true);
-}));
-document.addEventListener("keydown", event => { if (event.key === "Escape") closeModePicker(true); });
-document.addEventListener("click", event => { if (!event.target.closest(".mode-picker-wrap")) closeModePicker(); });
 let showArchivedChats = false;
 const historyClear = document.querySelector("#clearChatHistory");
 const chatDialog = document.querySelector("#chatDialog");
@@ -2694,7 +2658,7 @@ function persistCurrentChat() {
     ...item, messageId: item.messageId || crypto.randomUUID(), timestamp: item.timestamp || Date.now()
   }));
   conversationHistory = history;
-  const record = { id: activeChatId || crypto.randomUUID(), title, titleSource, mode: activeChatMode, history,
+  const record = { id: activeChatId || crypto.randomUUID(), title, titleSource, history,
     updatedAt: Date.now(), pinned: existing?.pinned || false, archived: existing?.archived || false,
     serverCreated: existing?.serverCreated || false };
   activeChatId = record.id; activeChatTitle = title; activeChatTitleSource = titleSource;
@@ -2704,7 +2668,7 @@ function persistCurrentChat() {
     await chatBootstrapPromise;
     if (!serverChatReady) return;
     if (!record.serverCreated) {
-      const localId = record.id; const created = await chatApi("/api/chats", "POST", { title, mode: record.mode });
+      const localId = record.id; const created = await chatApi("/api/chats", "POST", { title });
       if (activeChatId === localId) activeChatId = created.id;
       record.id = created.id; record.title = created.title || record.title;
       record.titleSource = created.titleSource || record.titleSource; record.serverCreated = true;
@@ -2714,7 +2678,7 @@ function persistCurrentChat() {
       }
     }
     await chatApi("/api/chats/" + encodeURIComponent(record.id), "PUT", {
-      title: record.title, titleSource: record.titleSource, mode: record.mode, history: record.history
+      title: record.title, titleSource: record.titleSource, history: record.history
     });
     saveChatCollection();
   }).catch(error => console.warn("Chat sync unavailable:", error.message));
@@ -2878,7 +2842,6 @@ async function openSavedChat(id) {
   activeChatId = chat.id; activeChatTitle = chat.title || "New chat";
   activeChatTitleSource = chat.titleSource || "auto-first-message";
   document.title = activeChatTitle + " · Primesupa";
-  setChatMode(chat.mode, false);
   stopAssistantSpeech();
   stopThinkingOrb({reason:"chatSwitch"});
   conversationHistory = Array.isArray(chat.history) ? chat.history.slice(-100).map(item => ({
@@ -2887,7 +2850,7 @@ async function openSavedChat(id) {
   messages.replaceChildren(); conversationHistory.forEach((item, index) => {
     const previousUser = [...conversationHistory.slice(0, index)].reverse().find(entry => entry.role === "user");
     addMessage(item.role, item.content, null, false, Array.isArray(item.attachments) ? item.attachments : (item.attachment ? [item.attachment] : null), false, false, item.sources || null, item.imageIds || [], previousUser?.content || item.content,
-      { messageId: item.messageId, feedback: item.feedback, timestamp: item.timestamp, mode: item.mode, model: item.model });
+      { messageId: item.messageId, feedback: item.feedback, timestamp: item.timestamp, model: item.model });
   });
   if (conversationHistory.length) { showConversation(); messages.scrollTop = messages.scrollHeight; } else showWelcome();
   refreshAssistantToolbarStates();
@@ -3155,7 +3118,7 @@ document.querySelector("#newChat").addEventListener("click", () => {
   stopAssistantSpeech();
   stopThinkingOrb({reason:"chatSwitch"});
   messages.classList.remove("is-generating");
-  messages.replaceChildren(); conversationHistory = []; activeChatId = null; activeChatTitle = "New chat"; activeChatTitleSource = "auto-first-message"; document.title = "Primesupa — AI assistant"; setChatMode("general", false);
+  messages.replaceChildren(); conversationHistory = []; activeChatId = null; activeChatTitle = "New chat"; activeChatTitleSource = "auto-first-message"; document.title = "Primesupa — AI assistant";
   showWelcome(); input.value = ""; clearDraft(); resizeInput(); updateSendButtonState(); renderChatHistory(); input.focus();
 });
 
@@ -3169,7 +3132,7 @@ document.querySelectorAll(".brand[href='/'], .side-link[href='/'], #homeButton, 
 const appShell = document.querySelector(".app-shell");
 const sidebarToggle=document.querySelector("#sidebarToggle"),mobileSidebarQuery=window.matchMedia("(max-width: 680px)"),mainPanel=appShell?.querySelector(".main-panel"),mobileDrawer=document.querySelector("#mainSidebar"),drawerCloseButton=document.querySelector("#sidebarClose");
 function syncOrbOverlaySuppression(){
- const open=Boolean(appShell?.classList.contains("mobile-sidebar-open")||document.body.classList.contains("account-panel-open")||document.body.classList.contains("editor-open")||document.body.classList.contains("account-sheet-open")||document.querySelector("#accountMenu:not([hidden]),#accountHelpMenu:not([hidden]),#profileDialog:not([hidden]),#profileCropDialog:not([hidden]),#accountPanel:not([hidden]),#chatDialog:not([hidden]),#commandPalette:not([hidden]),#fileEditor:not([hidden]),#imageStudio:not([hidden]),#generatedImageLightbox:not([hidden]),#pdfPreviewModal:not([hidden]),#attachMenu:not([hidden]),#modePicker:not([hidden]),.history-menu:not([hidden])"));
+ const open=Boolean(appShell?.classList.contains("mobile-sidebar-open")||document.body.classList.contains("account-panel-open")||document.body.classList.contains("editor-open")||document.body.classList.contains("account-sheet-open")||document.querySelector("#accountMenu:not([hidden]),#accountHelpMenu:not([hidden]),#profileDialog:not([hidden]),#profileCropDialog:not([hidden]),#accountPanel:not([hidden]),#chatDialog:not([hidden]),#commandPalette:not([hidden]),#fileEditor:not([hidden]),#imageStudio:not([hidden]),#generatedImageLightbox:not([hidden]),#pdfPreviewModal:not([hidden]),#attachMenu:not([hidden]),#agentPicker:not([hidden]),.history-menu:not([hidden])"));
  document.body.classList.toggle("orb-overlay-suppressed",open);
  if(activeOrbClip){activeOrbClip.style.visibility=open?"hidden":"visible";if(open)activeOrbRenderer?.stop();else if(activeOrbPending?.isConnected||activeOrbExitMessage)activeOrbRenderer?.start();}
 }
@@ -3933,7 +3896,7 @@ imageStudio.addEventListener("click",event=>{if(event.target===imageStudio)close
     activeUser=user;
     draftStorageKey=DRAFT_STORE_KEY+":"+user.id;
     restoreDraft();
-    activeStoreKey=CHAT_STORE_KEY+":"+user.id;savedChats=[];activeChatId=null;activeChatTitle="New chat";activeChatTitleSource="auto-first-message";activeChatMode="general";document.title="Primesupa — AI assistant";
+    activeStoreKey=CHAT_STORE_KEY+":"+user.id;savedChats=[];activeChatId=null;activeChatTitle="New chat";activeChatTitleSource="auto-first-message";document.title="Primesupa — AI assistant";
     const firstName=(user.displayName||"there").trim().split(/\s+/)[0];
     document.querySelector("#greeting").textContent="Welcome back, "+firstName+".";
     conversationHistory=[];messages.replaceChildren();showWelcome();chatBootstrapPromise=Promise.resolve();screen.hidden=true;

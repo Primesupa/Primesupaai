@@ -30,6 +30,8 @@ public final class AgentToolRegistry {
     private boolean pdfToolCalled;
     private ArrayNode researchSources = JSON.createArrayNode();
     private ObjectNode generatedPdf;
+    private ExtraTools extraTools;
+    private java.util.Set<String> disabledFunctions = java.util.Set.of();
 
     public AgentToolRegistry(CalculatorTool calculator, UnitConversionTool unitConverter,
                              WebResearchTool webResearch) {
@@ -57,6 +59,11 @@ public final class AgentToolRegistry {
     public boolean imageToolCalled() { return imageToolCalled; }
     public boolean pdfToolCalled() { return pdfToolCalled; }
     public boolean memoryUpdated() { return memoryUpdated; }
+    /** Skill loading and delegation from the agent runtime. */
+    public void attachExtraTools(ExtraTools extra) { this.extraTools = extra; }
+    /** Model functions switched off in Plugins; they are neither offered nor executed. */
+    public void disableFunctions(java.util.Set<String> names) { this.disabledFunctions = names == null ? java.util.Set.of() : java.util.Set.copyOf(names); }
+
     public ArrayNode researchSources() { return researchSources.deepCopy(); }
     public ObjectNode generatedPdf() { return generatedPdf == null ? null : generatedPdf.deepCopy(); }
 
@@ -151,6 +158,11 @@ public final class AgentToolRegistry {
             schema.putArray("required").add("title").add("blocks");
             declarations.add(pdf);
         }
+        if (extraTools != null) for (JsonNode extra : extraTools.declarations()) declarations.add(extra);
+        if (!disabledFunctions.isEmpty()) {
+            for (int index = declarations.size() - 1; index >= 0; index--)
+                if (disabledFunctions.contains(declarations.get(index).path("name").asText(""))) declarations.remove(index);
+        }
         return tools;
     }
 
@@ -159,6 +171,11 @@ public final class AgentToolRegistry {
         try {
             JsonNode args = arguments == null || !arguments.isObject()
                 ? JSON.createObjectNode() : arguments;
+            if (name != null && disabledFunctions.contains(name)) {
+                result.put("error", "This tool is turned off in Plugins.");
+                return result;
+            }
+            if (extraTools != null && extraTools.handles(name)) return extraTools.execute(name, args);
             switch (name == null ? "" : name) {
                 case "search_web" -> {
                     String query = requiredText(args, "query", 500);

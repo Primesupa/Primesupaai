@@ -1,0 +1,32 @@
+{
+  "source": "Everything Claude Code (ECC)",
+  "repository": "https://github.com/affaan-m/ECC",
+  "license": "MIT",
+  "agents": {
+    "research": {
+      "skills": ["deep-research*", "search-first*", "market-research", "research-ops", "documentation-lookup", "iterative-retrieval", "scientific-thinking-literature-review", "scientific-thinking-scholar-evaluation", "competitive-platform-analysis", "competitive-report-structure"],
+      "specialists": ["docs-lookup*"]
+    },
+    "coding": {
+      "skills": ["coding-standards*", "verification-loop*", "git-workflow", "backend-patterns", "frontend-patterns", "api-design", "database-migrations", "postgres-patterns", "tdd-workflow", "python-patterns", "typescript-patterns", "java-coding-standards", "docker-patterns", "deployment-patterns", "error-handling", "react-patterns", "redis-patterns", "e2e-testing", "hexagonal-architecture", "codebase-onboarding", "golang-patterns", "rust-patterns"],
+      "specialists": ["code-reviewer*", "tdd-guide", "build-error-resolver", "database-reviewer", "refactor-cleaner", "performance-optimizer", "silent-failure-hunter", "code-explorer", "doc-updater", "typescript-reviewer", "python-reviewer", "java-reviewer", "react-reviewer", "code-architect"]
+    },
+    "computer": {
+      "skills": ["terminal-ops*", "safety-guard*", "browser-qa"],
+      "specialists": ["e2e-runner"]
+    },
+    "planning": {
+      "skills": ["blueprint*", "intent-driven-development", "product-lens", "architecture-decision-records", "context-and-decisions"],
+      "specialists": ["planner*", "architect", "chief-of-staff"]
+    },
+    "security": {
+      "skills": ["security-review*", "security-scan", "agent-security-hardening", "mcp-dependency-review", "web-perimeter-owasp-2025-audit", "springboot-security"],
+      "specialists": ["security-reviewer*"]
+    },
+    "creative": {
+      "skills": ["frontend-design-direction*", "brand-voice*", "brand-discovery", "article-writing", "content-engine", "frontend-a11y", "make-interfaces-feel-better", "design-system", "seo", "motion-foundations"],
+      "specialists": ["seo-specialist", "marketing-agent", "a11y-architect"]
+    }
+  },
+  "note": "An asterisk marks the entries installed by default. Everything else is installed from Plugins. Only the instruction text of ECC skills and agents is imported; bundled scripts, hooks, slash commands and MCP configs are not."
+}
