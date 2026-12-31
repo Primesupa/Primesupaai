@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.30
+
+- Supacactus notes are now a plain floating text bubble with one small dot on its edge. While the words are being written the dot travels around the edge; when the text is complete it glides to a resting place beside the note and stays still. No icons, labels or close button (clicking an information note dismisses it; permission requests use plain-text answers).
+- Conversation versus action: the live model decides from intent (not keywords) whether to answer in a note (`notify_user` kind `answer`, up to 600 characters) or work silently. Mixed requests act first, then answer. Notes can also sit left or right of the capsule and avoid the mouse pointer.
+- The capsule is smaller, and its X now quits: it stops any running task and hides the capsule.
+- Image Studio is now a full-screen editor: top bar (Image, Fit, Download, Share, Adjust, Close), a floating tool bar (Markup, Comment, Remove BG, Erase, Resize, Undo, Redo, Reset) and a Describe edits composer that sends the picture to chat. All earlier controls (rotate, flip, crop, sliders, filters) live in the Adjust panel.
+
 ## 1.12.29
 
 - Supacactus is now silent. Model audio is muted at the connection, the audio element and the host window, and the model's own words are no longer shown anywhere. Microphone input is unchanged.

@@ -7,10 +7,10 @@
 const PRIORITY = Object.freeze({ HIGH: "high", NORMAL: "normal", LOW: "low" });
 const CATEGORIES = Object.freeze({
   permission: PRIORITY.HIGH, security: PRIORITY.HIGH, intervention: PRIORITY.HIGH, question: PRIORITY.HIGH, blocked: PRIORITY.HIGH, critical: PRIORITY.HIGH,
-  error: PRIORITY.NORMAL, discovery: PRIORITY.NORMAL, approach: PRIORITY.NORMAL, explanation: PRIORITY.NORMAL, completion: PRIORITY.NORMAL,
+  answer: PRIORITY.NORMAL, error: PRIORITY.NORMAL, discovery: PRIORITY.NORMAL, approach: PRIORITY.NORMAL, explanation: PRIORITY.NORMAL, completion: PRIORITY.NORMAL,
   commentary: PRIORITY.LOW
 });
-const MAX_TEXT = 220, MAX_QUEUE = 4, MAX_LOG = 60, REPEAT_QUIET_MS = 30000;
+const MAX_TEXT = 220, MAX_ANSWER = 600, MAX_QUEUE = 4, MAX_LOG = 60, REPEAT_QUIET_MS = 30000;
 
 function createCommHub({ now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, onChange = () => {} } = {}) {
   let seq = 0, current = null, queue = [], timer = null;
@@ -18,7 +18,7 @@ function createCommHub({ now = Date.now, setTimer = setTimeout, clearTimer = cle
   const log = [];
   const counts = { shown: 0, suppressedLow: 0, duplicate: 0, updated: 0, queued: 0, dismissed: 0, acknowledged: 0, resolved: 0, expired: 0, rejected: 0 };
 
-  const cleanText = value => String(value === undefined || value === null ? "" : value).replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, MAX_TEXT);
+  const cleanText = (value, max = MAX_TEXT) => String(value === undefined || value === null ? "" : value).replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
   const norm = text => text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const keyOf = (category, text) => category + ":" + norm(text).slice(0, 80);
   const record = (id, category, priority, outcome, diag) => { log.push({ id, category, priority, outcome, diag: diag || "", at: now() }); if (log.length > MAX_LOG) log.shift(); };
@@ -47,13 +47,14 @@ function createCommHub({ now = Date.now, setTimer = setTimeout, clearTimer = cle
     if (index >= 0) { const [entry] = queue.splice(index, 1); record(id, entry.category, entry.priority, outcome, entry.diag); changed(); return true; }
     return false;
   }
-  function ttlFor(text, category) { return Math.min(12000, 4200 + text.length * 50) + (category === "completion" ? 1500 : 0); }
+  // A conversational answer stays long enough to read (and until clicked away); short notes go quickly.
+  function ttlFor(text, category) { if (category === "answer") return Math.min(60000, 9000 + text.length * 80); return Math.min(12000, 4200 + text.length * 50) + (category === "completion" ? 1500 : 0); }
 
   // info: { text, category, key?, diag?, ttlMs?, actions?: [{id,label,primary}] }. Returns { shown|queued|updated|duplicate|suppressed|rejected, id? }.
   function publish(info) {
     const i = info && typeof info === "object" ? info : {};
     const category = Object.prototype.hasOwnProperty.call(CATEGORIES, i.category) ? i.category : "";
-    const text = cleanText(i.text);
+    const text = cleanText(i.text, i.category === "answer" ? MAX_ANSWER : MAX_TEXT);
     if (!category || !text) { counts.rejected++; return { status: "rejected" }; }
     const priority = CATEGORIES[category];
     const diag = String(i.diag || "").slice(0, 60);
@@ -61,7 +62,7 @@ function createCommHub({ now = Date.now, setTimer = setTimeout, clearTimer = cle
     const key = String(i.key || "").slice(0, 80) || keyOf(category, text);
     const high = priority === PRIORITY.HIGH;
     const ack = high;
-    const ttlMs = high ? 0 : Math.max(1500, Math.min(15000, Number(i.ttlMs) || ttlFor(text, category)));
+    const ttlMs = high ? 0 : Math.max(1500, Math.min(60000, Number(i.ttlMs) || ttlFor(text, category)));
     const actions = Array.isArray(i.actions) ? i.actions.slice(0, 2).map(a => ({ id: String(a && a.id || "").slice(0, 20), label: String(a && a.label || "").slice(0, 24), primary: Boolean(a && a.primary) })).filter(a => a.id && a.label) : [];
     // The same issue is one bubble. Same words: nothing changes. New words under the same key: the bubble updates in place.
     for (const entry of [current, ...queue]) {
@@ -112,4 +113,4 @@ function createCommHub({ now = Date.now, setTimer = setTimeout, clearTimer = cle
   return { publish, dismiss, acknowledge, resolve, clear, snapshot, current: () => view(current), idOf, PRIORITY, CATEGORIES };
 }
 
-module.exports = { createCommHub, PRIORITY, CATEGORIES, MAX_TEXT };
+module.exports = { createCommHub, PRIORITY, CATEGORIES, MAX_TEXT, MAX_ANSWER };

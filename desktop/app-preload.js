@@ -43,7 +43,7 @@ contextBridge.exposeInMainWorld("primesupaDesktop", Object.freeze({
       inspect(windowTitle) { return ipcRenderer.invoke("agent:perception:inspect", String(windowTitle || "")); }
     }),
     // Structured, user-facing notes only. The model's own words are never shown or spoken.
-    notify(payload) { return ipcRenderer.invoke("agent:notify", payload && typeof payload === "object" ? { kind: String(payload.kind || "").slice(0, 20), text: String(payload.text || "").slice(0, 220), critical: payload.critical === true } : {}); },
+    notify(payload) { return ipcRenderer.invoke("agent:notify", payload && typeof payload === "object" ? { kind: String(payload.kind || "").slice(0, 20), text: String(payload.text || "").slice(0, 600), critical: payload.critical === true } : {}); },
     publishNotice(payload) { ipcRenderer.send("agent:notice", payload && typeof payload === "object" ? { text: String(payload.text || "").slice(0, 220), category: String(payload.category || "error").slice(0, 20), key: String(payload.key || "").slice(0, 60) } : {}); },
     publishLiveMessage(message) { ipcRenderer.send("agent:live:message", String(message || "").slice(0, 3000)); },
     setLiveState(connected) { ipcRenderer.send("agent:live:state", Boolean(connected)); },

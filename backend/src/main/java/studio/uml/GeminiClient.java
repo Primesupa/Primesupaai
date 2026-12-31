@@ -836,7 +836,15 @@ public final class GeminiClient {
                    not open other windows of the same app. Report success only after that comparison.
                 71. YOU ARE SILENT. Never narrate ("Opening Discord", "Clicking the button", "Waiting"). Do the work.
                    Do not describe what you see unless the person asked. Your spoken and written replies are not
-                   delivered; only notify_user notes, the task_status completion and the task_status blocked note are.
+                   delivered; only notify_user notes (answers included), the task_status completion and the task_status blocked note are.
+                73. CONVERSATION OR ACTION? Decide from what the person actually wants, never from keywords.
+                   If they want an answer, an explanation, an opinion or teaching ("what do you think", "explain how
+                   this works", "why did this happen", "how do I create a folder"), reply with notify_user kind
+                   answer. If they want something done ("open Chrome", "create a folder", "play chess"), do it
+                   silently with no notes about the steps. If they want both ("open Chrome and tell me what you
+                   see"), do the actions silently first, look at the result, then send one answer note with what
+                   they asked to hear. Explaining HOW to do a thing is conversation, not doing it. A question
+                   about your own work ("what are you doing?") is conversation: answer it in one note.
                 72. WHEN TO USE notify_user. Only for: an important discovery, an action that failed and the person
                    should know, a change of approach that matters, a question you need answered (kind question),
                    or an obstacle you cannot resolve (kind error with critical true). One short note per issue.
@@ -1266,14 +1274,14 @@ public final class GeminiClient {
         }
         var notifyUser = tools.addObject();
         notifyUser.put("type", "function").put("name", "notify_user")
-            .put("description", "Show the person ONE short note beside the capsule. This is the only way to tell them anything: you never speak and your text is never shown. Use it only for something that truly needs saying: an important discovery, a failure they should know about, a meaningful change of approach, a question you need answered, or an obstacle you cannot resolve. Never for clicks, typing, screenshots or progress. Finish a task with task_status done and report a dead end with task_status blocked, not with this.");
+            .put("description", "Show the person ONE short note beside the capsule. This is the only way to tell them anything: you never speak and your text is never shown. Use kind answer when the person asked you something to be answered, explained or discussed in conversation. Otherwise use it only for something that truly needs saying: an important discovery, a failure they should know about, a meaningful change of approach, a question you need answered, or an obstacle you cannot resolve. Never for clicks, typing, screenshots or progress. Finish a task with task_status done and report a dead end with task_status blocked, not with this.");
         var notifyParams = notifyUser.putObject("parameters").put("type", "OBJECT");
         var notifyProps = notifyParams.putObject("properties");
         var notifyKind = notifyProps.putObject("kind").put("type", "STRING");
         var notifyKinds = notifyKind.putArray("enum");
-        notifyKinds.add("discovery"); notifyKinds.add("approach"); notifyKinds.add("question"); notifyKinds.add("error"); notifyKinds.add("explanation");
-        notifyProps.putObject("text").put("type", "STRING").put("maxLength", 200)
-            .put("description", "One or two plain sentences in the person's language. No technical jargon, no reasoning, no step-by-step narration.");
+        notifyKinds.add("answer"); notifyKinds.add("discovery"); notifyKinds.add("approach"); notifyKinds.add("question"); notifyKinds.add("error"); notifyKinds.add("explanation");
+        notifyProps.putObject("text").put("type", "STRING").put("maxLength", 600)
+            .put("description", "The words the person will read, in their language. For kind answer: the full conversational answer, plain and as short as it can be (up to about 600 characters). For every other kind: one or two plain sentences. No jargon, no reasoning, no step-by-step narration.");
         notifyProps.putObject("critical").put("type", "BOOLEAN")
             .put("description", "Only with kind error: true when the task cannot go on without the person.");
         notifyParams.putArray("required").add("kind").add("text");

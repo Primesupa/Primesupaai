@@ -12,14 +12,17 @@ button:focus-visible,input:focus-visible{outline:2px solid #f6821f;outline-offse
 .bar[data-state=speaking] .orb{filter:drop-shadow(0 0 16px rgba(56,189,248,.6))}
 .bar[data-state=thinking] .orb{filter:drop-shadow(0 0 12px rgba(56,189,248,.45))}
 @media (prefers-reduced-motion:reduce){.orb{transition:none}}
-.panel{width:100%;margin-top:4px;padding:6px 8px;border:1px solid rgba(255,255,255,.14);border-radius:22px;background:rgba(16,16,19,.86);box-shadow:0 18px 50px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.07);-webkit-backdrop-filter:blur(30px) saturate(150%);backdrop-filter:blur(30px) saturate(150%)}
-.pill{display:flex;align-items:center;gap:6px;-webkit-app-region:drag}
+.panel{width:100%;margin-top:4px;padding:3px 4px 3px 12px;border:1px solid rgba(255,255,255,.12);border-radius:20px;background:rgba(18,18,21,.9);box-shadow:0 8px 28px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(30px) saturate(150%);backdrop-filter:blur(30px) saturate(150%)}
+.pill{display:flex;align-items:center;gap:2px;-webkit-app-region:drag}
 .pill button,.pill input{-webkit-app-region:no-drag}
-.pill input{min-width:0;flex:1;border:0;background:transparent;color:#fff;font-size:14px;padding:10px 6px;outline:none}
+.pill input{min-width:0;flex:1;border:0;background:transparent;color:#fff;font-size:13px;padding:7px 4px;outline:none}
 .pill input::placeholder{color:#80868a}
-.round{height:34px;min-width:34px;border:1px solid transparent;border-radius:17px;background:transparent;color:#9aa0a4;font-size:12px;padding:0 10px}
+.round{height:28px;min-width:28px;border:1px solid transparent;border-radius:14px;background:transparent;color:#9aa0a4;font-size:12px;padding:0 10px}
 .round:hover:not(:disabled){background:rgba(255,255,255,.09);color:#fff}
-.round.go{background:#f6821f;color:#1a0e03;font-size:17px;font-weight:700;padding:0}
+.round.go{background:#f6821f;color:#1a0e03;font-size:15px;font-weight:700;padding:0}
+#settings{opacity:.55}#settings:hover{opacity:1}
+/* The X closes Supacactus: it stops any running task and hides the capsule (the tray brings it back). */
+#hide{font-size:17px;line-height:1;padding:0}#hide:hover:not(:disabled){background:rgba(179,57,47,.85);color:#fff}
 .round.go:hover:not(:disabled){background:#ff913a;color:#1a0e03}
 .round.stop{background:#b3392f;color:#fff;font-weight:620}
 #mic.on{background:rgba(246,130,31,.18);color:#ffb67a;border-color:rgba(246,130,31,.6)}

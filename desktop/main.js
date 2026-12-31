@@ -682,12 +682,12 @@ function configureScreenShare() {
   };
   // notify_user: the model's structured way to tell the person something. It picks a kind; the app decides priority, de-duplication and whether to show.
   // Completion and "blocked" are not available here: they come from task_status so they can be checked first.
-  const MODEL_KINDS = new Set(["discovery", "approach", "question", "error", "explanation"]);
+  const MODEL_KINDS = new Set(["discovery", "approach", "question", "error", "explanation", "answer"]);
   ipcMain.handle("agent:notify", (event, payload) => {
     if (!isAppSender(event) || !agentActive) return { ok: false, error: "denied" };
     const p = payload && typeof payload === "object" ? payload : {};
     const kind = String(p.kind || "");
-    if (!MODEL_KINDS.has(kind)) return { ok: false, error: "kind-not-allowed", note: "Use kind discovery, approach, question, error or explanation. Finish a task with task_status done, and report a dead end with task_status blocked." };
+    if (!MODEL_KINDS.has(kind)) return { ok: false, error: "kind-not-allowed", note: "Use kind answer, discovery, approach, question, error or explanation. Finish a task with task_status done, and report a dead end with task_status blocked." };
     const category = kind === "error" && p.critical === true ? "critical" : kind;
     const result = notify({ text: String(p.text || ""), category, diag: "model-" + kind });
     if (result.status === "rejected") return { ok: false, error: "empty-text" };
@@ -1387,6 +1387,9 @@ function configureAgentBar() {
   });
   ipcMain.on("agent:hide", event => {
     if (!fromBar(event)) return;
+    // The X quits from the capsule itself: anything running is stopped first, then the capsule hides (the tray restores it).
+    if (agentActive) { try { resetAgentSession(""); } catch { /* already stopping */ } }
+    commHub.clear();
     resizeAgentBar(84, 84);
     agentBarWindow.hide();
   });

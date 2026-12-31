@@ -134,3 +134,20 @@ test("after a monitor is unplugged the capsule is moved back onto a screen", () 
   assert.equal(keepOnScreen({ bounds: { x: 100, y: 100, width: 84, height: 84 }, displays: [primary], primary }), null);
   assert.deepEqual(keepOnScreen({ bounds: { x: 1850, y: 100, width: 84, height: 84 }, displays: [primary], primary }), { x: 1836, y: 100 });
 });
+
+test("a conversational answer keeps up to 600 characters, stays long enough to read, and is dismissible", () => {
+  const { hub, advance } = harness();
+  const long = "word ".repeat(200);
+  const r = hub.publish({ text: long, category: "answer" });
+  assert.equal(r.status, "shown"); assert.ok(hub.current().text.length <= 600 && hub.current().text.length > 400);
+  assert.equal(hub.current().persistent, false);
+  advance(20000); assert.ok(hub.current(), "still readable after 20 seconds");
+  hub.dismiss(r.id); assert.equal(hub.current(), null);
+  assert.ok(hub.publish({ text: "x".repeat(300), category: "error" }) && hub.current().text.length <= 220, "other notes stay short");
+});
+test("the pointer is avoided: a note moves to another side rather than sit under the mouse", () => {
+  const area = { x: 0, y: 0, width: 1920, height: 1040 }, bar = { x: 918, y: 8, width: 84, height: 84 };
+  assert.equal(placeNote({ bar, area }).placement, "below");
+  assert.notEqual(placeNote({ bar, area, avoid: { x: 960, y: 150 } }).placement, "below");
+  assert.equal(placeNote({ bar, area, avoid: { x: 100, y: 900 } }).placement, "below", "a far-away pointer changes nothing");
+});

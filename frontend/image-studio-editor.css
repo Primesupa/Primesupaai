@@ -1,0 +1,93 @@
+/* Image Studio: a full-screen editor. Dark stage, a slim top bar, a floating tool bar and a "Describe edits" composer at the bottom. */
+.studio{position:fixed;inset:0;z-index:90;display:block;background:radial-gradient(120% 90% at 50% 0%,#17181c 0%,#0b0b0d 62%);color:#ececea;font:14px/1.4 Inter,"Segoe UI Variable","Segoe UI",system-ui,sans-serif;animation:studio-in .28s cubic-bezier(.22,1,.36,1) both}
+.studio[hidden]{display:none}
+@keyframes studio-in{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
+.studio-dialog{position:absolute;inset:0;display:flex;flex-direction:column;min-height:0}
+.studio button{font:inherit;color:inherit;cursor:pointer}
+.studio svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.studio :focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
+.studio-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;position:relative;z-index:5}
+.studio-top-left,.studio-top-right{display:flex;align-items:center;gap:8px}
+.studio-pill,.studio-share,.studio-icon{height:38px;border:0;border-radius:19px;background:#1f2024;color:#ececea;display:inline-flex;align-items:center;gap:8px;padding:0 14px;transition:background .18s ease,transform .18s ease}
+.studio-icon{width:38px;padding:0;justify-content:center;border-radius:50%}
+.studio-share{background:#2a2b30;font-weight:560}
+.studio-pill:hover,.studio-share:hover,.studio-icon:hover{background:#2c2d33}
+.studio-pill:active,.studio-share:active,.studio-icon:active{transform:scale(.96)}
+.studio-pill .chev{width:14px;height:14px;opacity:.7;transition:transform .2s ease}
+.studio-pill[aria-expanded=true] .chev{transform:rotate(180deg)}
+.studio-icon[aria-expanded=true]{background:#34353b}
+.studio-menu-wrap{position:relative}
+.studio-popover{position:absolute;z-index:8;min-width:190px;padding:6px;border:1px solid rgba(255,255,255,.09);border-radius:14px;background:#1d1e22;box-shadow:0 14px 40px rgba(0,0,0,.55);transform-origin:top left;animation:studio-pop .18s cubic-bezier(.22,1,.36,1) both}
+.studio-popover.right{right:0;left:auto;transform-origin:top right}
+.studio-popover[hidden]{display:none}
+.studio-menu-wrap>.studio-popover{top:calc(100% + 8px);left:0}
+@keyframes studio-pop{from{opacity:0;transform:scale(.94) translateY(-4px)}to{opacity:1;transform:none}}
+.studio-popover button{display:block;width:100%;text-align:left;padding:9px 12px;border:0;border-radius:9px;background:none}
+.studio-popover button:hover{background:#2a2b30}
+.studio-popover button[aria-checked=true]{background:#2f3036}
+.studio-file{display:block;padding:7px 12px 9px;color:#9a9ea5;font-size:12px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.studio-empty{margin:auto;text-align:center;max-width:380px;padding:24px}
+.studio-empty h3{margin:0 0 6px;font-size:18px;font-weight:620}.studio-empty p{margin:0 0 18px;color:#9a9ea5}
+.studio-primary{border:0;border-radius:18px;background:#ececea;color:#111;font-weight:620;padding:9px 18px}
+.studio-primary:hover{background:#fff}
+.studio-pane{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.studio-pane[hidden]{display:none}
+.studio-viewport{flex:1;min-height:0;display:grid;place-items:center;overflow:auto;padding:8px 24px 150px}
+.studio-canvas-wrap{position:relative;display:inline-block;line-height:0;border-radius:6px;background-color:#2a2a2e;background-image:linear-gradient(45deg,#34353a 25%,transparent 25%,transparent 75%,#34353a 75%),linear-gradient(45deg,#34353a 25%,transparent 25%,transparent 75%,#34353a 75%);background-size:16px 16px;background-position:0 0,8px 8px;box-shadow:0 20px 60px rgba(0,0,0,.55);animation:studio-img .4s cubic-bezier(.22,1,.36,1) both}
+@keyframes studio-img{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.studio-canvas-wrap canvas{display:block}
+.studio-canvas-wrap[data-zoom=fit] #imageCanvas{max-width:calc(100vw - 48px);max-height:calc(100vh - 250px);width:auto;height:auto}
+.studio-overlay{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none}
+.studio-canvas-wrap[data-tool=markup] .studio-overlay{cursor:crosshair}
+.studio-canvas-wrap[data-tool=erase] .studio-overlay{cursor:cell}
+.studio-canvas-wrap[data-tool=comment] .studio-overlay{cursor:copy}
+.studio-pins{position:absolute;inset:0;pointer-events:none}
+.studio-pin{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid #fff;border-radius:50%;background:#ff4d3d;color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;pointer-events:auto;box-shadow:0 2px 8px rgba(0,0,0,.5);animation:studio-pop .2s cubic-bezier(.22,1,.36,1) both}
+/* floating tool bar */
+.studio-toolbar{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:6px 8px;border-radius:18px;background:#1f2024;border:1px solid rgba(255,255,255,.07);box-shadow:0 12px 36px rgba(0,0,0,.5);animation:studio-rise .34s .06s cubic-bezier(.22,1,.36,1) both;max-width:calc(100vw - 24px);overflow-x:auto}
+@keyframes studio-rise{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translateX(-50%)}}
+.studio-grip{display:grid;place-items:center;width:22px;color:#6f737a}.studio-grip svg{width:16px;height:16px;fill:currentColor;stroke:none}
+.studio-tool{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 12px;border:0;border-radius:12px;background:transparent;color:#d9dbde;white-space:nowrap;transition:background .16s ease,color .16s ease,transform .16s ease}
+.studio-tool.compact{padding:0;width:36px;justify-content:center}
+.studio-tool:hover:not(:disabled){background:#2b2c31;color:#fff}
+.studio-tool:active:not(:disabled){transform:scale(.96)}
+.studio-tool[aria-pressed=true]{background:#3a3b42;color:#fff}
+.studio-tool:disabled{opacity:.35;cursor:not-allowed}
+.studio-sep{width:1px;height:22px;background:rgba(255,255,255,.1);margin:0 6px}
+/* composer */
+.studio-composer{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(720px,calc(100vw - 32px));height:54px;display:flex;align-items:center;gap:6px;padding:0 8px;border-radius:28px;background:#26272b;border:1px solid rgba(255,255,255,.06);box-shadow:0 10px 30px rgba(0,0,0,.4);animation:studio-rise2 .34s .1s cubic-bezier(.22,1,.36,1) both}
+@keyframes studio-rise2{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translateX(-50%)}}
+.studio-composer-btn{width:38px;height:38px;border:0;border-radius:50%;background:transparent;display:grid;place-items:center;color:#c9ccd0}
+.studio-composer-btn:hover{background:#34353a}
+.studio-composer input{flex:1;min-width:0;height:100%;border:0;background:transparent;color:#ececea;font-size:15px;padding:0 6px;outline:none}
+.studio-composer input::placeholder{color:#8b8f96}
+.studio-send{width:38px;height:38px;border:0;border-radius:50%;background:#ececea;color:#111;display:grid;place-items:center;transition:transform .16s ease,background .16s ease}
+.studio-send:hover{background:#fff}.studio-send:active{transform:scale(.93)}
+/* comment and resize panels */
+.studio-resize,.studio-comment{left:50%;bottom:164px;transform:translateX(-50%);min-width:260px;padding:12px;animation:studio-rise .22s cubic-bezier(.22,1,.36,1) both}
+.studio-resize label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;color:#c9ccd0}
+.studio-resize input[type=number]{width:96px;height:32px;border:1px solid rgba(255,255,255,.12);border-radius:9px;background:#141518;color:#fff;padding:0 8px}
+.studio-resize .lock{justify-content:flex-start}.studio-resize .lock input{width:auto;height:auto}
+.studio .row{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.studio-resize .row button,.studio-comment .row button{width:auto;display:inline-block;padding:7px 14px;border-radius:16px}
+.studio-comment{left:auto;bottom:auto;transform:none;width:260px;animation:studio-pop .18s cubic-bezier(.22,1,.36,1) both}
+.studio-comment textarea{width:100%;resize:none;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:#141518;color:#fff;padding:8px 10px;font:inherit}
+/* the Adjust panel keeps every earlier control: rotate, flip, crop, sliders and filters */
+.studio-adjust{position:absolute;top:58px;right:16px;width:290px;max-height:calc(100vh - 260px);overflow:auto;padding:12px;transform-origin:top right}
+.studio-adjust h3{margin:6px 4px 8px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#8b8f96;font-weight:600}
+.studio-adjust .studio-section{margin-bottom:10px}
+.studio-adjust .studio-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.studio-adjust .studio-grid button{display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;border-radius:10px;background:#27282d;width:auto}
+.studio-adjust .studio-grid button:hover{background:#33343a}
+.studio-adjust .studio-field,.studio-adjust .studio-slider{display:grid;grid-template-columns:1fr auto;gap:4px 8px;margin:8px 4px;color:#c9ccd0;font-size:13px}
+.studio-adjust .studio-slider input{grid-column:1/-1;width:100%}.studio-adjust .studio-field select{grid-column:1/-1;width:100%;height:32px;border:1px solid rgba(255,255,255,.12);border-radius:9px;background:#141518;color:#fff;padding:0 8px}
+.studio-adjust output{color:#8b8f96}
+@media (max-width:640px){.studio-tool span{display:none}.studio-tool{padding:0 10px}.studio-share{padding:0 10px}.studio-viewport{padding:8px 10px 160px}.studio-canvas-wrap[data-zoom=fit] #imageCanvas{max-width:calc(100vw - 20px)}}
+@media (prefers-reduced-motion:reduce){.studio,.studio-canvas-wrap,.studio-toolbar,.studio-composer,.studio-popover,.studio-pin{animation:none}.studio-pill,.studio-tool,.studio-send,.studio-icon,.studio-share{transition:none}}
+body.editor-open{overflow:hidden}
+body.editor-open .toast-region{bottom:auto;top:66px}
+.studio .studio-adjust .studio-section h3{color:#8b8f96;font-size:11px}
+.studio .studio-adjust .studio-section+.studio-section{border-top:1px solid rgba(255,255,255,.08)}
+.studio .studio-adjust .studio-field,.studio .studio-adjust .studio-slider{background:none;border:0;padding:0;color:#c9ccd0}
+.studio .studio-adjust .studio-slider output{color:#e6e7e9}
+.studio .studio-adjust .studio-slider input{accent-color:#ececea}

@@ -198,59 +198,72 @@ test("hide collapses in the renderer first, then hides the window without destro
 // ---- the renderer in a fake DOM ----
 function runNote({ reduced = false } = {}) {
   class El {
-    constructor(tag = "div") { this.tag = tag; this.dataset = {}; this.style = { setProperty: (k, v) => { this.style[k] = v; } }; this.children = []; this.hidden = false; this.className = ""; this.listeners = {}; this.textContent = ""; this.offsetWidth = 100; this.offsetHeight = 30; this.type = ""; }
-    replaceChildren(...c) { this.children = c.flatMap(x => (x && x.isFrag ? x.children : [x])); } append(...c) { this.children.push(...c.flatMap(x => (x && x.isFrag ? x.children : [x]))); }
-    addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); } closest(sel) { return sel === ".hit" && /\bhit\b/.test(this.className) ? this : null; }
+    constructor(tag = "div") { this.tag = tag; this.dataset = {}; this.style = { setProperty: (k, v) => { this.style[k] = v; } }; this.children = []; this.hidden = false; this.className = ""; this.listeners = {}; this.textContent = ""; this.offsetWidth = 240; this.offsetHeight = 40; this.type = ""; }
+    replaceChildren(...c) { this.children = c; } append(...c) { this.children.push(...c); }
+    addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); } closest(sel) { return sel === ".hit" && /\bhit\b/.test(this.className) ? this : sel === ".body" && this.isBody ? this : null; }
   }
   const els = {}; const get = id => (els[id] = els[id] || new El());
-  const timers = []; let now = 0; const docL = {};
+  const timers = []; let now = 0, rafs = []; const docL = {};
   const calls = { interactive: [], dismissed: [], hidden: 0, ready: 0, acts: [] }; const cb = {};
+  get("note").hidden = true; get("actions").hidden = true; get("body").isBody = true;
   const ctx = {
-    Element: El, console, document: { getElementById: get, documentElement: { dataset: {} }, createDocumentFragment: () => { const f = new El(); f.isFrag = true; return f; }, createElement: t => new El(t), createTextNode: t => { const e = new El("#text"); e.textContent = t; return e; }, addEventListener: (t, f) => { (docL[t] = docL[t] || []).push(f); } },
+    Element: El, console, Math, document: { getElementById: get, documentElement: { dataset: {} }, createElement: t => new El(t), addEventListener: (t, f) => { (docL[t] = docL[t] || []).push(f); } },
+    performance: { now: () => now },
     window: { matchMedia: () => ({ matches: reduced }), agentNote: { onShow: f => { cb.show = f; }, onHide: f => { cb.hide = f; }, onPlace: f => { cb.place = f; }, onTheme: f => { cb.theme = f; }, dismiss: id => calls.dismissed.push(id), act: (id, a) => calls.acts.push([id, a]), interactive: v => calls.interactive.push(v), hidden: () => { calls.hidden++; }, ready: () => { calls.ready++; } } },
-    setTimeout: (f, ms) => { const t = { f, at: now + ms }; timers.push(t); return t; }, clearTimeout: t => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); }, requestAnimationFrame: f => f(0)
+    setTimeout: (f, ms) => { const t = { f, at: now + ms }; timers.push(t); return t; }, clearTimeout: t => { const i = timers.indexOf(t); if (i >= 0) timers.splice(i, 1); },
+    requestAnimationFrame: f => { rafs.push(f); return rafs.length; }, cancelAnimationFrame: () => { rafs = []; }
   };
-  get("note").hidden = true; get("actions").hidden = true;
-  ctx.window.document = ctx.document; vm.runInNewContext(read("agent-note.js"), ctx);
-  const advance = ms => { now += ms; for (const t of timers.slice().sort((a, b) => a.at - b.at)) if (t.at <= now) { timers.splice(timers.indexOf(t), 1); t.f(); } };
-  return { els, get, cb, calls, advance, docL, El, ctxDoc: ctx.document };
+  vm.runInNewContext(read("agent-note.js"), ctx);
+  const dotAt = () => get("dot").style.transform;
+  const advance = ms => { const end = now + ms; while (now < end) { now = Math.min(end, now + 16); const run = rafs; rafs = []; run.forEach(f => f(now)); for (const t of timers.slice()) if (t.at <= now) { timers.splice(timers.indexOf(t), 1); t.f(); } } };
+  return { els, get, cb, calls, advance, docL, El, dotAt, ctxDoc: ctx.document, loopRunning: () => rafs.length > 0 };
 }
-test("renderer: typing dots first, then the message opens; one ready signal and one listener per channel", () => {
+test("renderer: only text; the words are typed in progressively while the dot travels the edge, then it settles and the loop stops", () => {
   const r = runNote(); assert.equal(r.calls.ready, 1);
-  r.cb.show({ note: note(1, "The document is saved and all three lines match."), placement: "below", tailX: 180 });
-  assert.equal(r.get("note").hidden, false); assert.equal(r.get("note").dataset.phase, "typing");
-  r.advance(1500); assert.equal(r.get("note").dataset.phase, "open");
-  assert.ok(r.get("text").children.filter(c => c.className === "w").length >= 8, "words reveal one by one");
+  const text = "The document is saved and all three lines match.";
+  r.cb.show({ note: note(1, text), placement: "below", tailX: 180 });
+  assert.equal(r.get("note").hidden, false);
+  r.advance(200); const partial = r.get("shown").textContent; assert.ok(partial.length > 0 && partial.length < text.length, "typing: " + partial);
+  assert.equal(partial + r.get("rest").textContent, text, "the whole text is laid out from the start, so the bubble never changes size");
+  const d1 = r.dotAt(); r.advance(150); const d2 = r.dotAt(); assert.notEqual(d1, d2, "the dot moves while writing");
+  assert.ok(r.loopRunning());
+  r.advance(6000); assert.equal(r.get("shown").textContent, text); assert.equal(r.get("rest").textContent, "");
+  const resting = r.dotAt(); r.advance(500); assert.equal(r.dotAt(), resting, "stationary once finished"); assert.equal(r.loopRunning(), false, "no animation loop is left running");
+  assert.match(resting, /translate\(0\.0px,/, "it rests on the left edge");
 });
-test("renderer: new text for a visible bubble swaps in place, never a second bubble", () => {
-  const r = runNote(); r.cb.show({ note: note(1, "First."), placement: "below", tailX: 100 }); r.advance(1500);
-  r.cb.show({ note: note(1, "Second words.", { rev: 1 }), placement: "below", tailX: 100 });
-  assert.equal(r.get("note").dataset.swap, "out"); r.advance(250);
-  assert.equal(r.get("note").dataset.swap, ""); assert.equal(r.get("note").dataset.phase, "open");
-  assert.equal(r.get("text").children.map(c => c.textContent || "").join("").trim(), "Second words.");
+test("renderer: there is nothing but text in the page (no icons, labels, headers, timestamps, close button)", () => {
+  const html = read("agent-note.html");
+  assert.doesNotMatch(html, /<svg|<img|<h\d|<button|<time|<header|<footer/);
+  assert.equal((html.match(/<p /g) || []).length, 1); assert.equal((html.match(/<i /g) || []).length, 1, "one dot");
 });
-test("renderer: dismissal collapses, then reports hidden once", () => {
-  const r = runNote(); r.cb.show({ note: note(1, "Bye."), placement: "above", tailX: 100 }); r.advance(1500);
-  r.cb.hide(); assert.equal(r.get("note").dataset.phase, "closing"); assert.equal(r.calls.hidden, 0);
+test("renderer: changed words are written again in the same bubble, the dot carries on from where it is", () => {
+  const r = runNote(); r.cb.show({ note: note(1, "First."), placement: "below", tailX: 100 }); r.advance(3000);
+  r.cb.show({ note: note(1, "Second words.", { rev: 1 }), placement: "below", tailX: 100 }); r.advance(100);
+  assert.equal(r.get("note").hidden, false); assert.equal(r.get("note").dataset.phase, "in", "same bubble, no restart of the pop-in or a second bubble");
+  r.advance(3000); assert.equal(r.get("shown").textContent, "Second words.");
+});
+test("renderer: dismissal fades, then reports hidden once", () => {
+  const r = runNote(); r.cb.show({ note: note(1, "Bye."), placement: "above", tailX: 100 }); r.advance(2000);
+  r.cb.hide(); assert.equal(r.get("note").dataset.phase, "out"); assert.equal(r.calls.hidden, 0);
   r.advance(400); assert.equal(r.get("note").hidden, true); assert.equal(r.calls.hidden, 1);
 });
-test("renderer: important notes show buttons, take the mouse over the bubble, and send the chosen answer", () => {
+test("renderer: a permission note has plain text answers and no click-to-dismiss; an information note is dismissed by clicking it", () => {
   const r = runNote(); r.cb.show({ note: note(9, "Allow it?", { category: "permission", priority: "high", persistent: true, ack: true, actions: [{ id: "deny", label: "Not now" }, { id: "allow", label: "Allow once", primary: true }] }), placement: "below", tailX: 100 });
-  assert.equal(r.get("note").dataset.important, "true"); assert.equal(r.get("actions").hidden, false); assert.equal(r.get("actions").children.length, 2);
-  const allow = r.get("actions").children[1]; allow.listeners.click[0](); assert.deepEqual(r.calls.acts, [[9, "allow"]]);
-  const body = new r.El(); body.closest = sel => (sel === ".body" ? body : null); r.docL.pointerover[0]({ target: body }); assert.deepEqual(r.calls.interactive, [true]);
+  r.advance(2000);
+  assert.equal(r.get("actions").hidden, false); assert.equal(r.get("actions").children.length, 2);
+  r.get("actions").children[1].listeners.click[0]({ stopPropagation() {} }); assert.deepEqual(r.calls.acts, [[9, "allow"]]);
+  r.get("body").listeners.click[0](); assert.deepEqual(r.calls.dismissed, [], "answering is the only way out of a permission request");
+  const r2 = runNote(); r2.cb.show({ note: note(2, "FYI."), placement: "below", tailX: 100 }); r2.get("body").listeners.click[0](); assert.deepEqual(r2.calls.dismissed, [2]);
+});
+test("renderer: clicks pass through everywhere except over the bubble", () => {
+  const r = runNote(); r.cb.show({ note: note(2, "FYI."), placement: "left", tailX: 100 });
+  r.docL.pointerover[0]({ target: new r.El() }); assert.deepEqual(r.calls.interactive, []);
+  r.docL.pointerover[0]({ target: r.get("body") }); assert.deepEqual(r.calls.interactive, [true]);
   r.docL.pointerover[0]({ target: new r.El() }); assert.deepEqual(r.calls.interactive, [true, false]);
 });
-test("renderer: an informational note lets clicks through except on its own close button", () => {
-  const r = runNote(); r.cb.show({ note: note(2, "FYI."), placement: "below", tailX: 100 });
-  const body = new r.El(); body.closest = sel => (sel === ".body" ? body : null); r.docL.pointerover[0]({ target: body }); assert.deepEqual(r.calls.interactive, [], "the bubble itself is transparent to the mouse");
-  const close = new r.El(); close.className = "hit"; r.docL.pointerover[0]({ target: close }); assert.deepEqual(r.calls.interactive, [true]);
-  r.get("close").listeners.click[0](); assert.deepEqual(r.calls.dismissed, [2]);
-});
-test("renderer: reduced motion skips the typing phase and the swap delay", () => {
+test("renderer: reduced motion shows the whole text at once with the dot already at rest and no loop", () => {
   const r = runNote({ reduced: true }); r.cb.show({ note: note(1, "Quiet."), placement: "below", tailX: 100 });
-  assert.equal(r.get("note").dataset.phase, "open");
-  r.cb.show({ note: note(1, "Quieter.", { rev: 1 }), placement: "below", tailX: 100 }); assert.equal(r.get("note").dataset.phase, "open"); assert.notEqual(r.get("note").dataset.swap, "out");
+  assert.equal(r.get("shown").textContent, "Quiet."); assert.equal(r.loopRunning(), false); assert.match(r.dotAt(), /translate\(0\.0px,/);
 });
 test("renderer: the theme is applied to the page the moment it changes", () => {
   const r = runNote(); r.cb.theme("light"); assert.equal(r.ctxDoc.documentElement.dataset.appTheme, "light"); r.cb.theme("dark"); assert.equal(r.ctxDoc.documentElement.dataset.appTheme, "dark");
@@ -275,7 +288,7 @@ test("both themes set the bubble colour and its text colour together, with stron
   const css = read("agent-note.css");
   const block = sel => { const m = new RegExp(sel.replace(/[[\]]/g, "\\$&") + "\\{([^}]*)\\}").exec(css); assert.ok(m, sel); return Object.fromEntries([...m[1].matchAll(/--([\w-]+):([^;]+)/g)].map(x => [x[1], x[2].trim()])); };
   const dark = block(":root[data-app-theme=dark]"), light = block(":root[data-app-theme=light]");
-  for (const t of [dark, light]) { assert.ok(t.bubble && t.ink && t["ink-soft"] && t.btn && t["btn-ink"]); assert.ok(contrast(t.bubble, t.ink) >= 12, "text on bubble"); assert.ok(contrast(t.bubble, t["ink-soft"]) >= 4.5); assert.ok(contrast(t.btn, t["btn-ink"]) >= 7); }
+  for (const t of [dark, light]) { assert.ok(t.bubble && t.ink && t["ink-soft"] && t.dot); assert.ok(contrast(t.bubble, t.ink) >= 12, "text on bubble"); assert.ok(contrast(t.bubble, t["ink-soft"]) >= 4.5); assert.ok(contrast(t.bubble, t.dot) >= 12, "the dot reads on the bubble"); }
   assert.ok(luminance(dark.bubble) > 0.8, "dark app theme: light bubble"); assert.ok(luminance(light.bubble) < 0.05, "light app theme: dark bubble");
   const outside = css.replace(/:root[^{]*\{[^}]*\}/g, "");
   assert.doesNotMatch(outside, /(^|[;{\s])(color|background)\s*:\s*#/m, "no colour is hard-coded outside the theme blocks");
@@ -285,4 +298,16 @@ test("the overlay files are packaged and the capsule has no per-action text", ()
   const pkg = JSON.parse(read("package.json")).build.files.join("\n");
   for (const f of ["agent-note.html", "agent-note.css", "agent-note.js", "agent-note-preload.js", "comm-events.js", "note-geometry.js", "note-overlay.js"]) assert.match(pkg, new RegExp(f.replace(".", "\\.")), f);
   assert.match(read("agent-note.html"), /Content-Security-Policy/);
+});
+
+test("a conversational answer from the model is accepted, and the model is told how to tell conversation from action", async () => {
+  const r = await m.handlers["agent:notify"](event, { kind: "answer", text: "The attack is usually set in the instrument's envelope panel." });
+  assert.equal(r.ok, true); assert.equal(snap().current.category, "answer");
+  m.hook("commHub.clear()");
+  const java = fs.readFileSync(path.join(__dirname, "..", "backend", "src", "main", "java", "studio", "uml", "GeminiClient.java"), "utf8");
+  assert.match(java, /CONVERSATION OR ACTION\?/); assert.match(java, /never from keywords/); assert.match(java, /open Chrome and tell me what you/);
+});
+test("the capsule's X stops a running task and hides the capsule", () => {
+  const main = read("main.js"); const i = main.indexOf('ipcMain.on("agent:hide"');
+  assert.match(main.slice(i, i + 500), /resetAgentSession\(""\)/);
 });

@@ -1,14 +1,14 @@
-## Silent desktop notes
+## Minimal notes and a smaller capsule
 
-Supacactus no longer speaks. It works quietly and tells you things in small notes beside the capsule.
+Supacactus notes are now just text with one small moving dot, and the capsule has an X to quit from.
 
 ### New
-- **Silent notes** — a compact animated bubble appears beside the capsule only for permission requests, real problems, questions and verified completion.
-- **Capsule position memory** — the capsule remembers where you left it and returns to a visible screen if a monitor is unplugged.
+- **Moving dot** — while a note is being written a small dot travels along its edge, then settles beside it when the text is done.
+- **Answers in notes** — ask a question and the answer appears in a note; ask for an action and it works silently.
 
 ### Improved
-- **Light and dark** — notes follow the Primesupa theme and switch immediately while open.
-- **Quiet capsule** — three subtle dots while working instead of status text.
+- **Smaller capsule** — a compact pill; the X stops the task and closes it.
+- **Smarter placement** — notes can sit beside the capsule and stay out from under the mouse pointer.
 
 ### Fixed
-- **No sound** — model audio is muted at every layer; the microphone still works.
+- **Note content** — notes no longer carry icons, labels or buttons (permission requests use plain text answers).

@@ -29,7 +29,9 @@ function createNoteOverlay({ BrowserWindow, screen, preloadPath, htmlPath, getAn
   function geometry() {
     const bar = getAnchor();
     const display = screen.getDisplayMatching(bar);
-    return placeNote({ bar, area: display.workArea });
+    let avoid = null;
+    try { avoid = screen.getCursorScreenPoint ? screen.getCursorScreenPoint() : null; } catch { /* no pointer position */ }
+    return placeNote({ bar, area: display.workArea, avoid });
   }
   function place() {
     if (!win || win.isDestroyed()) return null;

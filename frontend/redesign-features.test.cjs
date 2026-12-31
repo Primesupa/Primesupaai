@@ -37,12 +37,15 @@ test("loading skeletons exist for the history list and opened chats", () => {
   assert.match(app, /showHistorySkeleton/); assert.match(app, /clearHistorySkeleton/); assert.match(app, /messages-skeleton/);
   assert.match(css, /\.messages-skeleton|\.skeleton/);
 });
-test("Image Studio keeps every editor control id and the shell has header, inspector and footer", () => {
+test("Image Studio is a full-screen editor with a top bar, floating tool bar and Describe edits composer, and keeps every earlier control id", () => {
   for (const id of ["imageCanvas", "undoImage", "redoImage", "resetImage", "rotateImageLeft", "rotateImageRight", "flipImage", "cropImage", "imageCropRatio", "imageBrightness", "imageContrast", "imageSaturation", "imageFilter", "saveEditedFile", "attachEditedImage", "closeImageStudio", "imageStudioOpenFile", "imageStudioEmptyChoose", "imageStudioFileName"]) assert.match(html, new RegExp('id="' + id + '"'), id);
-  assert.match(html, /studio-inspector/); assert.match(html, /image-studio-footer/);
+  for (const id of ["studioModeBtn", "studioFitBtn", "studioDownload", "studioShare", "studioAdjustBtn", "studioToolbar", "studioRemoveBg", "resizeApply", "studioComposer", "studioPrompt", "studioSend", "studioOverlay"]) assert.match(html, new RegExp('id="' + id + '"'), id);
+  for (const tool of ["markup", "comment", "erase", "resize"]) assert.match(html, new RegExp('data-tool="' + tool + '"'), tool);
+  assert.match(html, /placeholder="Describe edits"/);
   assert.doesNotMatch(html, /miniPaint/i);
-  assert.match(html, /src="\/image-studio-ui\.js\?v=/);
-  assert.match(css, /@media \(max-width:860px\)/);
+  assert.match(html, /src="\/image-studio-ui\.js\?v=/); assert.match(html, /src="\/image-studio-tools\.js\?v=/); assert.match(html, /href="\/image-studio-editor\.css\?v=/);
+  const editorCss = fs.readFileSync(path.join(__dirname, "image-studio-editor.css"), "utf8");
+  assert.match(editorCss, /prefers-reduced-motion:reduce/); assert.match(editorCss, /\.studio-toolbar/); assert.match(editorCss, /\.studio-composer/);
 });
 
 test("welcome screen has no suggestion cards, a clean placeholder and keeps the sidebar quick start", () => {
