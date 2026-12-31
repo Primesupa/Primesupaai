@@ -9,30 +9,33 @@
   }
 })(typeof globalThis!=="undefined"?globalThis:this,function(){
   "use strict";
-  const PAD=24;          // breathing room under the newest message
-  const TOP_GAP=16;      // gap above a message that is taller than the viewport
-  const NEAR_BOTTOM=80;  // distance that counts as "reading the latest message"
+  const PAD=24;
+  const NEAR_BOTTOM=80;
+  const SCROLL_EPSILON=2;
 
-  // Where should the chat scroll so the newest message is visible? Returns null when nothing needs to move.
+  // Keep the newest content in view, including replies taller than the viewport.
   function computeFollowTarget(m){
     const maxTop=Math.max(0,m.scrollHeight-m.clientHeight);
-    const viewport=m.containerBottom-m.containerTop;
-    const height=m.articleBottom-m.articleTop;
     const hiddenBelow=m.articleBottom-m.containerBottom+PAD;
     if(hiddenBelow<=0)return null;
-    // A very long answer starts at the top of the view so it can be read from the first line.
-    const delta=height+PAD>viewport?m.articleTop-m.containerTop-TOP_GAP:hiddenBelow;
-    const target=Math.min(maxTop,Math.max(0,m.scrollTop+delta));
+    const target=Math.min(maxTop,Math.max(0,m.scrollTop+hiddenBelow));
     return target>m.scrollTop+1?target:null;
+  }
+
+  // Scroll events are the source of truth for manual input. This covers wheel,
+  // touchpad, touch, keyboard and native scrollbar dragging without intercepting them.
+  function updateFollowState(follow,delta,remaining){
+    if(remaining<=NEAR_BOTTOM)return true;
+    if(delta< -SCROLL_EPSILON)return false;
+    return follow;
   }
 
   function init(win){
     const doc=win&&win.document;
     const messages=doc&&doc.getElementById("messages");
     if(!messages)return;
-    let follow=true,programmaticUntil=0,frame=0,lastTop=messages.scrollTop,observed=null;
-    const now=()=>(win.performance&&win.performance.now?win.performance.now():Date.now());
-    const distance=()=>messages.scrollHeight-messages.clientHeight-messages.scrollTop;
+    let follow=true,frame=0,lastTop=messages.scrollTop,expectedScrollTop=null,observed=null;
+    const distance=()=>Math.max(0,messages.scrollHeight-messages.clientHeight-messages.scrollTop);
 
     function latest(){
       const all=messages.querySelectorAll(".message");
@@ -47,11 +50,11 @@
       const box=messages.getBoundingClientRect(),rect=article.getBoundingClientRect();
       const target=computeFollowTarget({
         scrollTop:messages.scrollTop,clientHeight:messages.clientHeight,scrollHeight:messages.scrollHeight,
-        containerTop:box.top,containerBottom:box.bottom,articleTop:rect.top,articleBottom:rect.bottom
+        containerBottom:box.bottom,articleBottom:rect.bottom
       });
       if(target===null)return;
-      programmaticUntil=now()+200;
       messages.scrollTo({top:target,behavior:"instant"});
+      expectedScrollTop=messages.scrollTop;
       lastTop=messages.scrollTop;
     }
 
@@ -60,18 +63,18 @@
       frame=win.requestAnimationFrame(run);
     }
 
-    // Following starts when you send a message and stops as soon as you scroll up to read something else.
+    // Sending resumes following only if the reader was already near the bottom.
     const form=doc.getElementById("chatForm");
-    if(form)form.addEventListener("submit",()=>{follow=true;schedule();},true);
-    messages.addEventListener("wheel",event=>{if(event.deltaY<0)follow=false;},{passive:true});
-    messages.addEventListener("touchmove",()=>{if(distance()>NEAR_BOTTOM)follow=false;},{passive:true});
-    messages.addEventListener("keydown",event=>{if(["ArrowUp","PageUp","Home"].includes(event.key))follow=false;});
+    if(form)form.addEventListener("submit",()=>{
+      if(distance()<=NEAR_BOTTOM)follow=true;
+      schedule();
+    },true);
+
     messages.addEventListener("scroll",()=>{
       const moved=messages.scrollTop;
-      if(now()>programmaticUntil){
-        if(distance()<=NEAR_BOTTOM)follow=true;
-        else if(moved<lastTop-2)follow=false;
-      }
+      const isExpected=expectedScrollTop!==null&&Math.abs(moved-expectedScrollTop)<=SCROLL_EPSILON;
+      if(isExpected)expectedScrollTop=null;
+      else follow=updateFollowState(follow,moved-lastTop,distance());
       lastTop=moved;
     },{passive:true});
 
@@ -79,7 +82,8 @@
       new win.MutationObserver(()=>{watchLatest();schedule();})
         .observe(messages,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["class"]});
     }
-    // Images, diagrams and code blocks change height after they are inserted.
+
+    // Observe the active message so streamed text, images and diagrams keep following.
     let resizer=null;
     function watchLatest(){
       if(!win.ResizeObserver)return;
@@ -93,5 +97,5 @@
     watchLatest();
   }
 
-  return {computeFollowTarget,init,PAD,TOP_GAP,NEAR_BOTTOM};
+  return {computeFollowTarget,updateFollowState,init,PAD,NEAR_BOTTOM};
 });

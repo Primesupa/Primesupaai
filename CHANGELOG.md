@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.32
+
+- Chat: make the message pane the single vertical scroll owner, allow wheel/touchpad/keyboard/scrollbar input over all message content, and follow streamed replies only while the reader remains near the bottom. Code panes retain horizontal scrolling without trapping vertical page movement.
+
+
 ## 1.12.31
 
 - Agents: the composer now has an agent selector (Auto, Research, Coding, Computer, Planning, Security, Creative) in place of the old mode picker. Auto reads the intent of each request with a short routing call and picks one specialist, or several coordinated by the Planning Agent; a manual choice stays until you change it. The reply shows which agents, specialists and skills ran.
