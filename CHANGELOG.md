@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.37
+
+- Fix: synchronize the standalone Help Center content cache key with VERSION; add a regression-checked release commit.
+
 ## 1.12.36
 
 - Release: include the chat auto-follow reliability changes in a versioned frontend commit so the required build guard can validate the release.
