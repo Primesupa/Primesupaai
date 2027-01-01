@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.12.39
+
+- Fix: synchronize the Help Center content cache key and frontend asset cache keys with VERSION after CI exposed a stale Help Center reference.
 ## 1.12.38
 
 - Fix: synchronize all frontend asset cache keys with VERSION, including the live dictation bundle; CI exposed a stale cache key in the dictation regression test.
