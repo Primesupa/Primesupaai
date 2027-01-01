@@ -1,14 +1,16 @@
-## Minimal notes and a smaller capsule
+## Agents, Plugins and a compact composer
 
-Supacactus notes are now just text with one small moving dot, and the capsule has an X to quit from.
+Primesupa now has six agents, a Plugins workspace and a smaller, cleaner message bar.
 
 ### New
-- **Moving dot** — while a note is being written a small dot travels along its edge, then settles beside it when the text is done.
-- **Answers in notes** — ask a question and the answer appears in a note; ask for an action and it works silently.
+- **Agents** — pick Auto or one of six agents (Research, Coding, Computer, Planning, Security, Creative) from the message bar.
+- **Plugins** — a new sidebar page to install, turn on and configure agents, skills and tools.
 
 ### Improved
-- **Smaller capsule** — a compact pill; the X stops the task and closes it.
-- **Smarter placement** — notes can sit beside the capsule and stay out from under the mouse pointer.
+- **Compact composer** — a slimmer message bar with smaller controls; long messages scroll inside it.
+- **Wider conversation** — messages use the window more naturally.
+- **Agent menu** — opens above or below the bar and always stays inside the window.
 
 ### Fixed
-- **Note content** — notes no longer carry icons, labels or buttons (permission requests use plain text answers).
+- **Old glow line and orb** on the right of the conversation are gone.
+- **Disclaimer** — the diagram warning now only appears in chats that contain a diagram.
