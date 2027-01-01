@@ -34,7 +34,7 @@
     const doc=win&&win.document;
     const messages=doc&&doc.getElementById("messages");
     if(!messages)return;
-    let follow=true,frame=0,lastTop=messages.scrollTop,expectedScrollTop=null,observed=null;
+    let follow=true,frame=0,lastTop=messages.scrollTop,expectedScrollTop=null,observed=null,resizer=null;
     const distance=()=>Math.max(0,messages.scrollHeight-messages.clientHeight-messages.scrollTop);
 
     function latest(){
@@ -56,6 +56,9 @@
       messages.scrollTo({top:target,behavior:"instant"});
       expectedScrollTop=messages.scrollTop;
       lastTop=messages.scrollTop;
+      // Clear the programmatic-scroll marker after the browser has dispatched
+      // its scroll event. A later user gesture must never be mistaken for it.
+      win.requestAnimationFrame(()=>{expectedScrollTop=null;});
     }
 
     function schedule(){
@@ -84,17 +87,25 @@
     }
 
     // Observe the active message so streamed text, images and diagrams keep following.
-    let resizer=null;
     function watchLatest(){
       if(!win.ResizeObserver)return;
+      if(!resizer)resizer=new win.ResizeObserver(schedule);
+      // Observe the viewport as well as the newest message. This catches
+      // viewport resizing and late image or markdown layout changes.
+      if(!resizer.__messagesObserved){
+        resizer.observe(messages);
+        resizer.__messagesObserved=true;
+      }
       const article=latest();
       if(!article||article===observed)return;
-      if(!resizer)resizer=new win.ResizeObserver(schedule);
       if(observed)resizer.unobserve(observed);
       observed=article;
       resizer.observe(article);
     }
     watchLatest();
+    // Schedule an initial layout pass without taking over a reader who has
+    // already moved away from the bottom.
+    schedule();
   }
 
   return {computeFollowTarget,updateFollowState,init,PAD,NEAR_BOTTOM};
