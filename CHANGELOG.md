@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.35
+
+- Chat: harden automatic following after viewport and message layout changes, and prevent stale programmatic-scroll tracking from masking later manual input.
+
 ## 1.12.34
 
 - Desktop: synchronize the download page asset cache versions with the current release.
