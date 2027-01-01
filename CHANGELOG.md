@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.36
+
+- Release: include the chat auto-follow reliability changes in a versioned frontend commit so the required build guard can validate the release.
+
 ## 1.12.35
 
 - Chat: harden automatic following after viewport and message layout changes, and prevent stale programmatic-scroll tracking from masking later manual input.
