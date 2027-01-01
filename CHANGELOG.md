@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.40
+
+- Fix: synchronize the desktop download page JavaScript and CSS cache keys with VERSION; keep the existing regression test enforcing both references.
+
 ## 1.12.39
 
 - Fix: synchronize the Help Center content cache key and frontend asset cache keys with VERSION after CI exposed a stale Help Center reference.
