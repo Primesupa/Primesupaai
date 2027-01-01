@@ -50,6 +50,8 @@ test("scroll management relies on actual container scroll events, not wheel inte
   assert.match(js, /messages\.addEventListener\("scroll"/);
   assert.match(js, /MutationObserver/);
   assert.match(js, /ResizeObserver/);
+  assert.match(js, /resizer\.observe\(messages\)/);
+  assert.match(js, /requestAnimationFrame\(\(\)=>\{expectedScrollTop=null;\}\)/);
   assert.match(js, /orb-layout-active/);
   assert.doesNotMatch(js, /addEventListener\("wheel"|addEventListener\("touchmove"|preventDefault/);
   assert.doesNotMatch(js, /innerHTML|eval\(|new Function|\.style\./);
