@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.34
+
+- Desktop: synchronize the download page asset cache versions with the current release.
+
+
 ## 1.12.33
 
 - Chat: make the conversation wrapper a flex scroll viewport, pause auto-follow on every real upward scroll (even within the near-bottom tolerance), and synchronize the Help Center asset cache with the release version.
