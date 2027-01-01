@@ -71,3 +71,30 @@ test("no inline handlers or styles were added to the new markup", () => {
   const view = html.match(/<section class="plugins-view"[\s\S]*?<\/section>/)[0];
   assert.doesNotMatch(view, /\son\w+=|style=/);
 });
+test("agent dropdown placement stays inside the viewport", () => {
+  const vp = { width: 1600, height: 900 };
+  // plenty of room above: opens above the trigger
+  let p = agents.computePlacement({ left: 1170, right: 1260, top: 700, bottom: 736 }, vp, 380);
+  assert.equal(p.side, "above");
+  assert.ok(p.top >= 0 && p.top + Math.min(380, p.maxHeight) <= 700);
+  // welcome view: little room above, lots below: opens below, never negative
+  p = agents.computePlacement({ left: 1170, right: 1260, top: 440, bottom: 476 }, vp, 440);
+  assert.equal(p.side, "below");
+  assert.ok(p.top >= 440 && p.top + Math.min(440, p.maxHeight) <= vp.height);
+  // tiny window: capped height, still on screen horizontally
+  p = agents.computePlacement({ left: 300, right: 380, top: 250, bottom: 286 }, { width: 390, height: 500 }, 440);
+  assert.ok(p.maxHeight < 440 && p.top >= 0 && p.left >= 0 && p.left + p.width <= 390);
+});
+test("old glowing scroll rail is gone and disclaimer is generic by default", () => {
+  assert.doesNotMatch(html, /chat-scroll-rail/);
+  assert.equal(fs.existsSync(path.join(__dirname, "chat-scroll-rail.js")), false);
+  assert.match(html, /id="composerDisclaimer">Primesupa can make mistakes\. Check important information\.</);
+  assert.match(app, /Review generated diagrams before using them/);
+  assert.match(app, /function updateComposerDisclaimer/);
+});
+test("composer is compact and the chat column is shared", () => {
+  const css = read("chatgpt-ui.css");
+  assert.match(css, /--chat-column:\s*840px/);
+  assert.match(css, /row-gap:\s*0/);
+  assert.doesNotMatch(css, /\.composer-area \.composer[^{]*\{[^}]*transform:\s*scale/);
+});

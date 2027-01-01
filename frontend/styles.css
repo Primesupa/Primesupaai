@@ -2741,49 +2741,7 @@ body:has(.legal-shell) .legal-shell {
 
 
 .main-panel,.workspace{background:transparent!important}
-/* Chat scroll rail: the same draggable glowing Primesupa mark as Privacy. */
 .conversation { position:relative; overflow:visible; }
-.messages { padding-right:8px; scrollbar-width:none; -ms-overflow-style:none; }
-.messages::-webkit-scrollbar { display:none; width:0; height:0; }
-.chat-scroll-rail {
-  --chat-rail-height:clamp(180px,48vh,390px);
-  position:absolute;z-index:8;top:50%;right:-43px;width:34px;height:var(--chat-rail-height);
-  transform:translateY(-50%);pointer-events:auto;touch-action:none;user-select:none;
-}
-.chat-scroll-rail[hidden] { display:none !important; }
-.chat-scroll-rail__track {
-  position:absolute;top:17px;bottom:17px;left:50%;width:3px;overflow:hidden;
-  transform:translateX(-50%);border-radius:4px;background:rgba(220,230,240,.18);cursor:pointer;
-}
-.chat-scroll-rail__progress {
-  position:absolute;inset:0;transform:scaleY(0);transform-origin:top center;
-  border-radius:inherit;background:rgba(220,230,240,.62);
-}
-.chat-scroll-rail__marker {
-  --marker-y:0px;position:absolute;top:0;left:50%;width:34px;height:34px;
-  display:grid;place-items:center;padding:0;transform:translate3d(-50%,var(--marker-y),0);
-  border:0;border-radius:0;background:transparent;box-shadow:none;cursor:grab;touch-action:none;z-index:2;
-  transition:transform 90ms linear;
-}
-.chat-scroll-rail__marker:active,.chat-scroll-rail__marker.is-dragging { cursor:grabbing;transition:none; }
-.chat-scroll-rail__marker:focus-visible { outline:1px solid var(--text);outline-offset:4px;border-radius:3px; }
-.chat-scroll-rail__marker img {
-  display:block;width:29px;height:29px;object-fit:contain;
-  filter:drop-shadow(0 0 3px rgba(190,225,255,.98)) drop-shadow(0 0 9px rgba(115,190,255,.82)) drop-shadow(0 0 18px rgba(90,150,255,.58));
-  opacity:1;animation:chatScrollLogoBreath 3.8s ease-in-out infinite;
-}
-@keyframes chatScrollLogoBreath { 0%,100%{transform:scale(.92);opacity:.78} 50%{transform:scale(1.06);opacity:1} }
-@media(max-width:900px) { .chat-scroll-rail { right:-28px; } }
-@media(max-width:680px) {
-  .chat-scroll-rail { --chat-rail-height:clamp(160px,38vh,280px);right:-9px;width:30px; }
-  .chat-scroll-rail__marker { width:30px;height:30px; }
-  .chat-scroll-rail__marker img { width:26px;height:26px; }
-  .messages { padding-right:30px; }
-}
-@media(prefers-reduced-motion:reduce) {
-  .chat-scroll-rail__marker img { animation:none; }
-  .chat-scroll-rail__marker { transition:none; }
-}
 
 .cosmic-arrival-layer{position:fixed;inset:0;z-index:24;overflow:hidden;pointer-events:none;contain:layout style}
 .cosmic-arrival-comet{position:absolute;left:0;top:0;width:176px;height:3px;border-radius:50%;transform-origin:0 50%;background:linear-gradient(90deg,transparent 0%,rgba(202,220,246,.08) 48%,rgba(255,255,255,.82) 88%,rgba(246,130,31,.3) 100%);filter:drop-shadow(0 0 5px rgba(255,255,255,.6))}
@@ -2985,12 +2943,7 @@ body:has(.legal-shell) .legal-shell {
 /* Sidebar footer inherits the sidebar surface in both themes. */
 .sidebar-bottom{background:transparent;box-shadow:none;border-top:1px solid var(--border)}
 
-/* Keep the mobile scroll mark centred in the conversation, away from the dock. */
 @media(max-width:760px){
-  .chat-scroll-rail{--chat-rail-height:clamp(132px,28vh,210px);top:46%;right:2px;width:28px}
-  .chat-scroll-rail__marker{width:28px;height:28px}
-  .chat-scroll-rail__marker img{width:24px;height:24px}
-  .messages{padding-right:34px}
   .cosmic-arrival-comet{width:128px}
 }
 

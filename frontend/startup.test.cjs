@@ -243,19 +243,14 @@ test("sign-in clears auth hashes and Turnstile remains collapsed until interacti
  assert.match(css,/\.captcha-mount\.is-expanded\{max-height:180px/);
  assert.doesNotMatch(app,/textContent="Verifying…"/);
 });
-test("chat scroll rail reuses the Privacy logo scrollbar",()=>{
+test("the old glowing chat scroll rail and its logo orb are gone",()=>{
  const fs=require("node:fs");
  const path=require("node:path");
  const html=fs.readFileSync(path.join(__dirname,"index.html"),"utf8");
  const css=fs.readFileSync(path.join(__dirname,"styles.css"),"utf8");
- const script=fs.readFileSync(path.join(__dirname,"chat-scroll-rail.js"),"utf8");
- assert.match(html,/class="chat-scroll-rail"[^>]*aria-label="Chat scroll control"/);
- assert.match(html,/role="scrollbar"[^>]*aria-controls="messages"/);
- assert.match(html,/src="\/brand-mark\.svg"/);
- assert.match(html,/chat-scroll-rail\.js\?v=20261217-logo-scroll-1/);
- assert.match(css,/\.chat-scroll-rail__marker img[\s\S]*?chatScrollLogoBreath/);
- assert.match(css,/\.messages::-webkit-scrollbar\s*\{\s*display:none/);
- for(const feature of ["pointerdown","pointermove","pointerup","ArrowDown","PageDown","Home","End","scrollHeight","scrollTo"])assert.ok(script.includes(feature),"missing chat scrollbar behavior "+feature);
+ assert.doesNotMatch(html,/chat-scroll-rail|chatScrollRail|chatScrollMarker/);
+ assert.doesNotMatch(css,/chat-scroll-rail|chatScrollLogoBreath/);
+ assert.equal(fs.existsSync(path.join(__dirname,"chat-scroll-rail.js")),false);
 });
 
 

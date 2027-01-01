@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.42
+
+- Agent dropdown is now placed by measuring the space around the composer: it opens above or below, is capped in height and scrolls inside, and follows window resizes and sidebar changes.
+- Removed the old glowing scroll rail and logo orb on the right of the conversation.
+- The composer disclaimer is generic by default; the diagram warning appears only when the chat contains a diagram.
+- Conversation and composer share one wider column that adapts to the window.
+- Compact composer (52px), smaller controls, multi-line input capped with internal scrolling.
+
 ## 1.12.41
 
 - Fix: synchronize the live dictation script cache key in the main app with VERSION; retain the existing dictation regression assertion.

@@ -2445,6 +2445,17 @@ let savedChats = [];
 let activeChatId = null;
 let activeChatTitle = "New chat";
 let activeChatTitleSource = "auto-first-message";
+// The footer note stays generic. The diagram reminder appears only while the chat actually contains a diagram.
+const composerDisclaimer = document.querySelector("#composerDisclaimer");
+const GENERIC_DISCLAIMER = "Primesupa can make mistakes. Check important information.";
+const DIAGRAM_DISCLAIMER = "Primesupa can make mistakes. Review generated diagrams before using them.";
+function updateComposerDisclaimer() {
+  if (!composerDisclaimer) return;
+  const hasDiagram = conversationHistory.some(item => item.role === "assistant" && extractPlantUml(item.content));
+  const text = hasDiagram ? DIAGRAM_DISCLAIMER : GENERIC_DISCLAIMER;
+  if (composerDisclaimer.textContent !== text) composerDisclaimer.textContent = text;
+}
+if (typeof MutationObserver === "function") new MutationObserver(updateComposerDisclaimer).observe(messages, { childList: true });
 let showArchivedChats = false;
 const historyClear = document.querySelector("#clearChatHistory");
 const chatDialog = document.querySelector("#chatDialog");
