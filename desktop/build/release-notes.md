@@ -1,16 +1,14 @@
-## Agents, Plugins and a compact composer
+## A quieter Supacactus
 
-Primesupa now has six agents, a Plugins workspace and a smaller, cleaner message bar.
+Supacactus is now one small capsule. The technical panel and the floating orb are gone.
 
 ### New
-- **Agents** — pick Auto or one of six agents (Research, Coding, Computer, Planning, Security, Creative) from the message bar.
-- **Plugins** — a new sidebar page to install, turn on and configure agents, skills and tools.
+- **Siri-style capsule** — dark grey when idle, flowing colour while you speak (it follows your real microphone level), and a calm sweep while it works on a task. Speaking and working are separate states.
+- **Notes that stay out of the way** — each note picks a spot on the screen you are working on, away from your pointer and the control it just used, and moves to a new spot next time.
+- **Exit X in the top-right corner** — it fades in when you point at that corner and fades out again. A small stop square shows in the top-left corner only while a task runs.
 
-### Improved
-- **Compact composer** — a slimmer message bar with smaller controls; long messages scroll inside it.
-- **Wider conversation** — messages use the window more naturally.
-- **Agent menu** — opens above or below the bar and always stays inside the window.
+### Removed
+- The Sees / Understands / Plan / Doing panel, frame-rate and timeout text, the action log, the thinking dots badge, and the orb with its particles and music notes. Diagnostics and telemetry still run internally.
 
-### Fixed
-- **Old glow line and orb** on the right of the conversation are gone.
-- **Disclaimer** — the diagram warning now only appears in chats that contain a diagram.
+### Also in this version
+- Agents and Plugins, the compact message bar and a wider conversation (from the web app).

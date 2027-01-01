@@ -1,6 +1,6 @@
 {
   "name": "primesupa-desktop",
-  "version": "1.8.61",
+  "version": "1.8.62",
   "private": true,
   "description": "Primesupa desktop app",
   "author": "Primesupa",
@@ -55,7 +55,8 @@
       "note-geometry.js",
       "note-overlay.js",
       "agent-bar.js",
-      "agent-bar-orb.js",
+      "agent-bar-indicator.js",
+      "indicator-model.js",
       "agent-bar-preload.js",
       "agent-onboarding.html",
       "agent-onboarding.css",

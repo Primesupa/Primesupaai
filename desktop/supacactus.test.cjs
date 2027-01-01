@@ -79,10 +79,9 @@ test("pointer input uses real absolute SendInput moves so Paint strokes and hove
   assert.doesNotMatch(ps.slice(ps.indexOf("function Run-Ops")), /mouse_event\(/);
 });
 
-test("the orb is sky blue and black, and the game sequence tool is wired end to end", () => {
-  const orb = read("agent-bar-orb.js");
-  assert.match(orb, /sky blue and black/);
-  assert.doesNotMatch(orb, /magenta|236, 72, 200/);
+test("the capsule has one indicator (no orb particles), and the game sequence tool is wired end to end", () => {
+  assert.equal(require("node:fs").existsSync(path.join(__dirname, "agent-bar-orb.js")), false);
+  assert.match(read("agent-bar-indicator.js"), /indicator-model|PrimesupaIndicatorModel/);
   const ps = read("windows-input.ps1");
   assert.match(ps, /\$kind -eq "seq"/);
   assert.match(ps, /finally \{[\s\S]*ScanKey\(\[uint16\]\$k, \$true\)/);
@@ -123,14 +122,12 @@ test("the overlay cursor exists before its script runs, and teaching notes are s
   assert.match(read("agent-overlay-renderer.js"), /item\.type==="note"/);
 });
 
-test("lag fixes: the helper is warmed up, timeouts follow the action length, and chips show timings", () => {
+test("lag fixes: the helper is warmed up, and timeouts follow the action length", () => {
   const input = read("windows-input.js");
   assert.match(input, /function warm\(\)/);
   assert.match(input, /\(state\.ready \? 6000 : 12000\) \+ estimate\(ops\)/);
   const main = read("main.js");
   assert.match(main, /inputService\.warm\(\)/);
-  assert.match(main, /Date\.now\(\) - startedAt/);
-  assert.match(read("agent-bar.js"), /toFixed\(1\)/);
 });
 
 test("memory stays local, can be turned off and cleared, and only reaches the opening message", () => {
@@ -153,7 +150,7 @@ test("macOS builds in its own workflow so the main desktop run never waits for t
   assert.match(mac, /gh release upload/);
 });
 
-test("windows, apps and orb: win key, maximize, desktop shortcuts, active window, wave line, music notes", () => {
+test("windows and apps: win key, maximize, desktop shortcuts, active window", () => {
   const input = require("./windows-input");
   assert.deepEqual(input.validate({ t: "keys", keys: "win+up" }).mods, [0x5b]);
   assert.equal(input.validate({ t: "keys", keys: "alt+tab" }).vk, 9);
@@ -164,11 +161,8 @@ test("windows, apps and orb: win key, maximize, desktop shortcuts, active window
   const main = read("main.js");
   assert.match(main, /activeWindow/);
   assert.match(main, /agent:voice-level/);
-  assert.match(main, /agent:music/);
   assert.match(main, /state: input\.state|input\.state/);
-  const orb = read("agent-bar-orb.js");
-  assert.match(orb, /drawWave/);
-  assert.match(orb, /drawMusic/);
+  assert.doesNotMatch(read("agent-bar-indicator.js"), /drawMusic|points\.push/);
   assert.match(read("../frontend/live-agent.js"), /ACTIVE WINDOW when the user asked/);
   assert.match(read("../frontend/live-agent.js"), /set_music_playing/);
 });

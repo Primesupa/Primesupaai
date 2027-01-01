@@ -82,10 +82,17 @@ function write(note, keepDot) {
   raf = requestAnimationFrame(frame);
 }
 
+// The bubble hugs the corner or edge of its window that the placement chose (alignH / alignV), so it sits exactly where it was placed.
+function applyPlacement(payload) {
+  const stage = $("stage");
+  stage.dataset.placement = ["above", "below", "left", "right"].includes(payload.placement) ? payload.placement : "below";
+  stage.dataset.h = ["start", "center", "end"].includes(payload.alignH) ? payload.alignH : "";
+  stage.dataset.v = ["start", "center", "end"].includes(payload.alignV) ? payload.alignV : "";
+}
 function show(payload) {
   if (!payload || !payload.note) return;
   const note = payload.note, el = $("note");
-  $("stage").dataset.placement = ["above", "below", "left", "right"].includes(payload.placement) ? payload.placement : "below";
+  applyPlacement(payload);
   clearTimeout(closeTimer);
   const wasOpen = !el.hidden && el.dataset.phase !== "out";
   current = note; shownId = note.id;
@@ -110,7 +117,7 @@ document.addEventListener("pointerover", event => {
 document.addEventListener("pointerleave", () => setInteractive(false));
 $("body").addEventListener("click", () => { if (shownId && current && !(current.actions && current.actions.length)) window.agentNote.dismiss(shownId); });
 
-window.agentNote.onPlace(payload => { if (payload) $("stage").dataset.placement = ["above", "below", "left", "right"].includes(payload.placement) ? payload.placement : "below"; });
+window.agentNote.onPlace(payload => { if (payload) applyPlacement(payload); });
 window.agentNote.onShow(show);
 window.agentNote.onHide(hide);
 window.agentNote.onTheme(theme => { document.documentElement.dataset.appTheme = theme === "light" ? "light" : "dark"; });

@@ -1,8 +1,11 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Supacactus</title><link rel="stylesheet" href="agent-bar.css"><link rel="stylesheet" href="agent-theme.css"></head>
-<body><main id="bar" class="bar" data-state="idle" aria-label="Supacactus">
-  <button id="orb" class="orb" title="Supacactus" aria-label="Open or close the typing bar"><canvas id="orb-canvas" width="64" height="64"></canvas></button>
-  <div id="badge" class="badge" hidden role="status" aria-label="Working"><span id="think" class="think" aria-hidden="true"><i></i><i></i><i></i></span><button id="badge-stop" class="badge-stop" type="button" title="Stop" aria-label="Stop"></button></div>
+<body><main id="bar" class="bar" data-mic="off" data-busy="off" data-voice="0.00" aria-label="Supacactus">
+  <div class="capsule">
+    <button id="orb" class="orb" title="Supacactus" aria-label="Open or close the typing bar"><canvas id="indicator" width="72" height="34"></canvas></button>
+    <span class="corner corner-stop"><button id="badge-stop" class="corner-btn" type="button" title="Stop" aria-label="Stop" hidden><i aria-hidden="true"></i></button></span>
+    <span class="corner corner-exit"><button id="hide" class="corner-btn" type="button" title="Close Supacactus" aria-label="Close Supacactus">&times;</button></span>
+  </div>
   <section id="panel" class="panel" hidden>
     <div class="pill">
       <input id="task" maxlength="1000" placeholder="Ask Supacactus to do anything…" autocomplete="off" aria-label="Ask Supacactus">
@@ -10,20 +13,6 @@
       <button id="send" class="round go" type="button" aria-label="Send">&uarr;</button>
       <button id="stop" class="round stop" type="button" title="Stop" aria-label="Stop" hidden>Stop</button>
       <button id="settings" class="round" type="button" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
-      <button id="hide" class="round" type="button" title="Close Supacactus" aria-label="Close Supacactus">&times;</button>
     </div>
-    <section id="status-panel" class="status-panel" hidden aria-label="Live status">
-      <dl class="status-rows">
-        <div class="status-row" id="st-sees"><dt>Sees</dt><dd><span class="dot" data-s="off"></span><span class="txt"></span></dd></div>
-        <div class="status-row" id="st-understands"><dt>Understands</dt><dd><span class="txt"></span></dd></div>
-        <div class="status-row" id="st-plans"><dt>Plan</dt><dd><span class="txt"></span></dd></div>
-        <ol id="st-plan" class="status-plan" aria-label="Plan steps" hidden></ol>
-        <div class="status-row" id="st-doing"><dt>Doing</dt><dd><span class="dot" data-s="idle"></span><span class="txt"></span></dd></div>
-      </dl>
-      <div id="st-progress" class="status-progress" hidden></div>
-      <ol id="st-actions" class="status-actions" aria-label="Recent actions"></ol>
-      <p id="st-error" class="status-error" role="status" hidden></p>
-    </section>
-    <section id="action-log" class="action-log" hidden aria-label="Recent computer actions"><ol id="action-log-list"></ol></section>
   </section>
-</main><script src="agent-bar-orb.js"></script><script src="agent-bar.js"></script></body></html>
+</main><script src="indicator-model.js"></script><script src="agent-bar-indicator.js"></script><script src="agent-bar.js"></script></body></html>

@@ -29,6 +29,53 @@ function placeNote({ bar, area, size = NOTE_SIZE, avoid = null }) {
   return { x, y, width: size.width, height: size.height, placement: pick.placement, tailX: Math.round(clamp(centre - x, 28, size.width - 28)) };
 }
 
+
+// ---- Intelligent placement --------------------------------------------------------------------------------------------------------------
+// A note is not attached to the capsule. It picks one of eight spots along the edges of the display where the person is working, scores each by
+// how much of the bubble would cover something that must stay visible (the mouse pointer area, the control the agent last used, the capsule),
+// prefers spots near where the note is relevant, and avoids repeating the last spot so it moves between notifications.
+// Everything is in Electron DIPs, so Windows display scaling is already applied. `area` is the work area of one display.
+const SLOTS = Object.freeze(["top-right", "bottom-right", "bottom-left", "top-left", "top-center", "bottom-center", "middle-right", "middle-left"]);
+const BUBBLE = Object.freeze({ width: 340, height: 120 }); // the largest the visible bubble normally gets inside its window
+const SLOT_ALIGN = Object.freeze({
+  "top-right": ["end", "start"], "bottom-right": ["end", "end"], "bottom-left": ["start", "end"], "top-left": ["start", "start"],
+  "top-center": ["center", "start"], "bottom-center": ["center", "end"], "middle-right": ["end", "center"], "middle-left": ["start", "center"]
+});
+const overlap = (a, b) => Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
+
+// A square of `radius` around a point, for the mouse pointer.
+const around = (point, radius = 90) => ({ x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2 });
+
+function placeNoteSmart({ area, size = NOTE_SIZE, avoid = [], hint = null, previous = "" }) {
+  const w = Math.min(size.width, area.width - EDGE * 2), h = Math.min(size.height, area.height - EDGE * 2);
+  const left = area.x + EDGE, right = area.x + area.width - w - EDGE, centreX = Math.round(area.x + (area.width - w) / 2);
+  const top = area.y + EDGE, bottom = area.y + area.height - h - EDGE, centreY = Math.round(area.y + (area.height - h) / 2);
+  const origin = {
+    "top-right": [right, top], "bottom-right": [right, bottom], "bottom-left": [left, bottom], "top-left": [left, top],
+    "top-center": [centreX, top], "bottom-center": [centreX, bottom], "middle-right": [right, centreY], "middle-left": [left, centreY]
+  };
+  const diagonal = Math.hypot(area.width, area.height) || 1;
+  const rects = (avoid || []).filter(r => r && Number.isFinite(r.x) && Number.isFinite(r.y) && r.width > 0 && r.height > 0);
+  let best = null;
+  SLOTS.forEach((slot, order) => {
+    const [x, y] = origin[slot], [alignH, alignV] = SLOT_ALIGN[slot];
+    const bw = Math.min(BUBBLE.width, w), bh = Math.min(BUBBLE.height, h);
+    // Where the visible bubble sits inside the window for this slot.
+    const foot = { x: alignH === "start" ? x : alignH === "end" ? x + w - bw : x + Math.round((w - bw) / 2), y: alignV === "start" ? y : alignV === "end" ? y + h - bh : y + Math.round((h - bh) / 2), width: bw, height: bh };
+    let score = 0;
+    for (const r of rects) score += (overlap(foot, r) / (bw * bh)) * 100;
+    if (hint && Number.isFinite(hint.x) && Number.isFinite(hint.y)) score += (Math.hypot(foot.x + bw / 2 - hint.x, foot.y + bh / 2 - hint.y) / diagonal) * 8;
+    if (slot === previous) score += 3;
+    score += order * 0.01; // a stable order settles ties
+    if (!best || score < best.score) best = { score, slot, x, y, alignH, alignV };
+  });
+  return {
+    x: Math.round(best.x), y: Math.round(best.y), width: w, height: h, slot: best.slot, alignH: best.alignH, alignV: best.alignV,
+    // Kept for the note window's older field names: which edge of the window the bubble hugs vertically.
+    placement: best.alignV === "end" ? "above" : "below", tailX: 0, score: Math.round(best.score * 100) / 100
+  };
+}
+
 // Where to put the capsule: the remembered spot if a display still shows it, otherwise the top centre of the primary display.
 // saved: {cx, y} (centre x, top y). displays: [{workArea}] ; primary: {workArea}.
 function restoreBarPosition({ saved, displays, primary, width = 84, height = 84 }) {
@@ -53,4 +100,4 @@ function keepOnScreen({ bounds, displays, primary }) {
   return { x: Math.round(a.x + (a.width - bounds.width) / 2), y: a.y + 8 };
 }
 
-module.exports = { placeNote, restoreBarPosition, keepOnScreen, NOTE_SIZE };
+module.exports = { placeNote, placeNoteSmart, around, restoreBarPosition, keepOnScreen, NOTE_SIZE, SLOTS };

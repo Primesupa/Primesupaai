@@ -3,7 +3,7 @@ const test=require("node:test"),assert=require("node:assert/strict"),fs=require(
 const read=f=>fs.readFileSync(path.join(__dirname,f),"utf8");
 test("agent bar is only the orb until it is clicked, then a small typing pill, with no permission clutter",()=>{
  const html=read("agent-bar.html"),js=read("agent-bar.js"),css=read("agent-bar.css"),preload=read("agent-bar-preload.js");
- assert.match(html,/id="orb"/);assert.match(html,/id="panel" class="panel" hidden/);assert.match(html,/id="badge"/);
+ assert.match(html,/id="orb"/);assert.match(html,/id="panel" class="panel" hidden/);assert.match(html,/id="indicator"/);
  assert.doesNotMatch(html,/data-permission|id="permissions"|id="setup"|id="access"/);
  assert.doesNotMatch(js,/permissions\.grant|permissions\.revoke|refreshPermissions/);
  assert.match(js,/window\.agentBar\.stop/);assert.match(js,/onEmergencyStop/);assert.match(css,/backdrop-filter/);
@@ -13,12 +13,30 @@ test("agent bar is only the orb until it is clicked, then a small typing pill, w
  assert.doesNotMatch(preload,/agent:permissions/);
 });
 
-test("the capsule shows quiet thinking dots with a stop button while Supacactus is working, and no words",()=>{
- const html=read("agent-bar.html"),js=read("agent-bar.js"),preload=read("agent-bar-preload.js");
- assert.match(html,/id="badge-stop"/);assert.match(html,/id="think"/);
- for (const word of ["Listening","Speaking","Working","Starting"]) assert.ok(!js.includes('"'+word+'"'),word);
- assert.doesNotMatch(js,/onLiveMessage|live-output/);
- assert.doesNotMatch(preload,/agent:live:message/);assert.match(preload,/agent:live:state/);assert.match(preload,/agent:badge/);
+test("the capsule is one indicator with no status panel, no words, and a quick stop that only appears while a task runs",()=>{
+ const html=read("agent-bar.html"),js=read("agent-bar.js"),preload=read("agent-bar-preload.js"),css=read("agent-bar.css");
+ assert.match(html,/id="badge-stop"/);assert.match(html,/id="indicator"/);
+ assert.doesNotMatch(html,/status-panel|st-sees|st-understands|st-plan|st-doing|id="think"|id="badge"|action-log|orb-canvas/);
+ assert.doesNotMatch(css,/\.status-|\.action-log|\.think|\.badge/);
+ for (const word of ["Listening","Speaking","Working","Starting","SEES","DOING","UNDERSTANDS"]) assert.ok(!js.includes('"'+word+'"'),word);
+ assert.doesNotMatch(js,/onLiveMessage|live-output|renderStatus|renderActionLog|onStatus|onControlResult/);
+ assert.doesNotMatch(preload,/agent:live:message|onStatus|onControlResult|onMusic|agent:badge/);assert.match(preload,/agent:live:state/);
+ assert.match(js,/badge-stop"\)\.hidden = !\(active && !expanded\)/);
+});
+test("microphone and processing are two separate facts, and the indicator reads the real microphone level",()=>{
+ const js=read("agent-bar.js"),ind=read("agent-bar-indicator.js");
+ assert.match(js,/dataset\.mic = liveConnected && micEnabled/);assert.match(js,/dataset\.busy = active/);
+ assert.match(js,/onVoiceLevel/);assert.match(js,/dataset\.voice/);
+ assert.match(ind,/bar\.dataset\.mic/);assert.match(ind,/bar\.dataset\.busy/);assert.match(ind,/bar\.dataset\.voice/);
+ assert.match(ind,/document\.hidden/);
+});
+test("the exit X sits in the capsule's top-right corner, fades in on hover or focus, and keeps the existing exit behaviour",()=>{
+ const html=read("agent-bar.html"),css=read("agent-bar.css"),js=read("agent-bar.js");
+ assert.match(html,/corner corner-exit"><button id="hide"/);
+ assert.doesNotMatch(html.slice(html.indexOf('<div class="pill">')),/id="hide"/,"not beside the microphone, send or stop controls");
+ assert.match(css,/\.corner-btn\{[^}]*opacity:0/);assert.match(css,/\.corner:hover \.corner-btn,\.corner-btn:focus-visible\{opacity:1\}/);
+ assert.match(css,/\.corner-exit\{right:/);
+ assert.match(js,/\$\("hide"\)\.addEventListener\("click", \(\) => \{ if \(active\) stopAll\(\); expanded = false; window\.agentBar\.hide\(\)/);
 });
 
 test("the microphone button doubles as the mute control and is gated on availability",()=>{
@@ -43,19 +61,10 @@ test("Control confirmation copy is scoped to the approved action, not just scree
  assert.doesNotMatch(js,/in the selected window/);
 });
 
-test("Control Mode shows a local-only recent action log without recording entered text",()=>{
- const html=read("agent-bar.html"),css=read("agent-bar.css"),js=read("agent-bar.js"),preload=read("agent-bar-preload.js"),main=read("main.js");
- assert.match(html,/id="action-log"/);
- assert.match(html,/id="action-log-list"/);
- assert.match(js,/onControlResult/);
- assert.match(js,/actionLog\.slice\(0, ?4\)/);
- assert.match(js,/item\.textContent/);
- assert.match(preload,/agent:control:result/);
- assert.match(main,/publishControlResult/);
- assert.match(main,/agent:control:result/);
- assert.match(main,/const target = String\(action && \(action\.targetName \|\| action\.appName\)/);
- assert.doesNotMatch(main.slice(main.indexOf("function publishControlResult"),main.indexOf("function stateFile")),/action\.text|action\.content/);
- assert.match(css,/\.action-log/);
+test("the recent action log is gone from the capsule and nothing sends it any more",()=>{
+ const html=read("agent-bar.html"),js=read("agent-bar.js"),preload=read("agent-bar-preload.js"),main=read("main.js");
+ assert.doesNotMatch(html,/action-log/);assert.doesNotMatch(js,/actionLog/);assert.doesNotMatch(preload,/agent:control:result/);
+ assert.doesNotMatch(main,/publishControlResult|agent:control:result/);
 });
 
 test("orb UI supports voice start and follow-up typing, opens settings, hides, and collapses with Esc",()=>{
@@ -63,8 +72,7 @@ test("orb UI supports voice start and follow-up typing, opens settings, hides, a
  assert.match(html,/id="settings"/);assert.match(html,/id="hide"/);assert.match(js,/openSettings/);assert.match(js,/agentBar\.hide/);
  assert.match(js,/submitTask\("", true\)/);
  assert.match(js,/event\.key === "Escape" && !active/);
- assert.match(js,/data-state|dataset\.state/);
- for (const state of ["listening","thinking","speaking"]) assert.ok(css.includes("data-state="+state),state+" orb style missing");
+ assert.match(js,/dataset\.mic/);
  assert.match(css,/prefers-reduced-motion/);
  assert.doesNotMatch(js,/innerHTML/);
 });

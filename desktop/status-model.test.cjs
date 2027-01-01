@@ -60,9 +60,9 @@ test("main.js and the bar are wired to the real events, not hardcoded", () => {
   const fs = require("node:fs"), path = require("node:path");
   const main = fs.readFileSync(path.join(__dirname, "main.js"), "utf8"), bar = fs.readFileSync(path.join(__dirname, "agent-bar.js"), "utf8"), pre = fs.readFileSync(path.join(__dirname, "agent-bar-preload.js"), "utf8");
   assert.match(main, /statusModel\.actionStarted\(/); assert.match(main, /statusModel\.actionFinished\(id, result\)/);
-  assert.match(main, /statusModel\.waitStarted\(reason\)/); assert.match(main, /barSend\("agent:status", buildStatus\(\)\)/);
+  assert.match(main, /statusModel\.waitStarted\(reason\)/); assert.match(main, /lastStatus = buildStatus\(\)/); assert.doesNotMatch(main, /barSend\("agent:status"/); // kept for diagnostics, never sent to the capsule
   assert.match(main, /frames: telemetry\.snapshot\(\), task: taskState\.snapshot\(\)/);
-  assert.match(pre, /onStatus/); assert.match(bar, /window\.agentBar\.onStatus/);
+  assert.doesNotMatch(pre, /onStatus/); assert.doesNotMatch(bar, /onStatus|status-panel|st-sees/);
   assert.doesNotMatch(bar, /status\s*=\s*\{\s*sees/); // no placeholder status object in the UI
 });
 

@@ -8,6 +8,8 @@ html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden
 .stage[data-placement=above]{align-items:flex-end}
 .stage[data-placement=right]{align-items:center;justify-content:flex-start}
 .stage[data-placement=left]{align-items:center;justify-content:flex-end}
+.stage[data-v=start]{align-items:flex-start}.stage[data-v=center]{align-items:center}.stage[data-v=end]{align-items:flex-end}
+.stage[data-h=start]{justify-content:flex-start}.stage[data-h=center]{justify-content:center}.stage[data-h=end]{justify-content:flex-end}
 .note{position:relative;max-width:100%}
 .body{padding:10px 15px;border-radius:15px;background:var(--bubble);box-shadow:var(--shadow);border:1px solid var(--hairline);max-width:340px;min-width:44px}
 .text{margin:0;color:var(--ink);overflow-wrap:anywhere;white-space:pre-wrap}

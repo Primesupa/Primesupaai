@@ -278,7 +278,9 @@ test("real mouse and keyboard input is gated by the live Control session and shi
   assert.match(preload, /agent:input/);
   assert.ok(pkg.build.files.includes("windows-input.js"));
   assert.ok(pkg.build.files.includes("app-launcher.js"));
-  assert.ok(pkg.build.files.includes("agent-bar-orb.js"));
+  assert.ok(pkg.build.files.includes("agent-bar-indicator.js"));
+  assert.ok(pkg.build.files.includes("indicator-model.js"));
+  assert.ok(!pkg.build.files.includes("agent-bar-orb.js"), "the old orb is gone");
   assert.ok(pkg.build.extraResources.some(item => item.from === "windows-input.ps1" && item.to === "windows-input.ps1"));
 });
 

@@ -75,30 +75,21 @@ function runBar() {
   vm.runInNewContext(read("agent-bar.js"), sandbox);
   return { els, callbacks };
 }
-test("the real bar script renders plan steps with their done, current and pending states", () => {
+test("the real bar script only passes two flags to the indicator and shows no plan or status", () => {
   const { els, callbacks } = runBar();
-  const sm = createStatusModel(), ts = createTaskState();
-  ts.start("x"); ts.set({ state: "working", plan: ["One", "Two", "Three"], completed: 1 });
+  assert.equal(callbacks.onStatus, undefined, "the bar does not subscribe to status any more");
   callbacks.onState({ active: true, message: "" });
-  callbacks.onStatus(sm.snapshot({ connected: true, frames: { lastFrameAgeMs: 50, deliveredFps: 2 }, task: ts.snapshot() }));
-  const items = els["st-plan"].children;
-  assert.deepEqual(items.map(i => i.textContent), ["One", "Two", "Three"]);
-  assert.deepEqual(items.map(i => i.dataset.s), ["done", "current", "pending"]);
-  assert.equal(els["st-plan"].hidden, false); assert.equal(els["status-panel"].hidden, false);
-  assert.match(els["st-plans"].querySelector(".txt").textContent, /1 of 3 steps done/);
+  assert.equal(els.bar.dataset.busy, "on"); assert.equal(els.bar.dataset.mic, "off");
+  assert.equal(els["badge-stop"].hidden, false, "quick stop while a task runs");
+  callbacks.onLiveState(true); callbacks.onMicState({ available: true, enabled: true });
+  assert.equal(els.bar.dataset.mic, "on"); assert.equal(els.bar.dataset.busy, "on", "speaking-capable and processing are separate flags");
+  callbacks.onVoiceLevel(0.4); assert.equal(els.bar.dataset.voice, "0.40");
+  assert.ok(!Object.keys(els).some(id => /^st-|status-panel/.test(id)), "no status rows are touched");
 });
-test("the bar shows an honest message, not a fake plan, when none was declared", () => {
+test("the capsule goes quiet when the agent is not active", () => {
   const { els, callbacks } = runBar();
-  const sm = createStatusModel(), ts = createTaskState(); ts.start("x");
-  callbacks.onState({ active: true, message: "" });
-  callbacks.onStatus(sm.snapshot({ connected: true, frames: { lastFrameAgeMs: 50, deliveredFps: 2 }, task: ts.snapshot() }));
-  assert.equal(els["st-plan"].hidden, true); assert.equal(els["st-plan"].children.length, 0);
-  assert.equal(els["st-plans"].querySelector(".txt").textContent, "Asking the model for a plan");
-});
-test("the panel stays hidden when the agent is not active", () => {
-  const { els, callbacks } = runBar();
-  callbacks.onState({ active: false, message: "" }); callbacks.onStatus(createStatusModel().snapshot({ connected: false }));
-  assert.equal(els["status-panel"].hidden, true);
+  callbacks.onState({ active: true, message: "" }); callbacks.onState({ active: false, message: "" });
+  assert.equal(els.bar.dataset.busy, "off"); assert.equal(els["badge-stop"].hidden, true);
 });
 
 // ---- check_ready: blank vs loading vs ready, and fresh samples ----

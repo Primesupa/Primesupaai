@@ -29,9 +29,8 @@ An AI workspace for the web, and **Supacactus**, a desktop agent that sees your 
 
 <br>
 
-<img src="docs/media/orb-states.gif" alt="The Supacactus orb: idle, thinking, listening, a wave line while someone is talking, and musical notes turning on a round staff while a song plays" width="520">
 
-<sub>The Supacactus orb changes with what is happening: it breathes when idle, spins while thinking, becomes a wave line while someone talks, and turns into notes on a round staff while music plays.</sub>
+<sub>Supacactus is one small capsule: dark grey when idle, colourful waves while you speak (driven by your real microphone level), and a quiet sweep while it works on a task. No status dashboard; notes appear only when there is something to say.</sub>
 
 </div>
 
@@ -58,7 +57,7 @@ It is powered by the **Fleurbyte engine**, the application layer that the Fleurb
 
 ## Supacactus desktop agent
 
-Supacactus is a small orb that lives on your desktop. Click it (or press <kbd>Ctrl</kbd> + <kbd>0</kbd>), then type or talk. It sees your screen in real time, opens apps, clicks, scrolls, types and draws, and you stay in control the whole time. It never opens on its own at startup.
+Supacactus is a small capsule that lives on your desktop. Click it (or press <kbd>Ctrl</kbd> + <kbd>0</kbd>), then type or talk. It sees your screen in real time, opens apps, clicks, scrolls, types and draws, and you stay in control the whole time. It never opens on its own at startup.
 
 <div align="center">
 <img src="docs/screenshots/agent-live.webp" alt="Supacactus typing bar showing a reply and its recent actions with timings" width="760">
@@ -70,7 +69,7 @@ Supacactus is a small orb that lives on your desktop. Click it (or press <kbd>Ct
 2. A short **welcome tour** explains what Supacactus can and cannot do and how to open it.
 3. Press **Allow** once on the permission screen (screen and computer access, plus an optional microphone).
 4. Press <kbd>Ctrl</kbd> + <kbd>0</kbd> anywhere, or use the **Supacactus** button at the bottom left of the sidebar, next to your profile.
-5. Click the orb, type or talk, and watch it work.
+5. Click the capsule, type or talk, and watch it work.
 
 <table>
 <tr>
@@ -83,7 +82,7 @@ Supacactus is a small orb that lives on your desktop. Click it (or press <kbd>Ct
 
 | | | |
 |---|---|---|
-| 🪐 | **Orb interface** | Just the orb until you need it. Click it for a small typing bar; a Listening, Working or Speaking badge sits under it while it runs. |
+| 🪐 | **Minimal capsule** | Just a small capsule until you need it. Click it for a typing bar. Dark grey when idle, colour while you speak, a quiet sweep while it works; the exit X appears when you point at its top-right corner. |
 | 🌊 | **Reacts to voice and music** | A Siri-style wave line while someone is talking, and musical notes turning on a round staff while a song plays. |
 | 🎙️ | **Speak or type** | Talk through the microphone or type. You can type follow-ups while it works, even if you started with voice. |
 | 👁️ | **Sees your screen** | The whole screen is shared live at about two small frames per second, only while a session is active. |
@@ -281,7 +280,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    U[You: type or talk] --> BAR[Orb and typing bar]
+    U[You: type or talk] --> BAR[Capsule and typing bar]
     BAR --> HOST[Hidden session page]
     HOST -->|live screen and voice| API[Java API]
     API <--> ENGINE[Fleurbyte engine]
@@ -303,7 +302,7 @@ Every tool call passes through the desktop main process, which checks who sent i
 | Diagrams | PlantUML source workflows |
 | Data | MongoDB for persistent application data |
 | Voice | Browser MediaRecorder with authenticated server-side transcription |
-| Visual effects | WebGL2 with accessibility fallbacks; canvas orb for Supacactus |
+| Visual effects | WebGL2 with accessibility fallbacks; canvas capsule indicator for Supacactus |
 | Sign-in | Server-side OAuth (authorization code with PKCE) for GitHub and Discord, Google identity sign-in, email and password |
 | Desktop | Electron shell with a Windows UI Automation and input helper, built with GitHub Actions and published through GitHub Releases |
 | Deployment | Docker on Render, deployed from `main` |

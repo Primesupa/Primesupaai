@@ -91,6 +91,9 @@ jobs:
       - name: Desktop shell guard tests
         run: |
           node --check desktop/main.js
+          node --check desktop/indicator-model.js
+          node --check desktop/agent-bar-indicator.js
+          node --test desktop/capsule-redesign.test.cjs
           node --check desktop/update-preload.js
           node --check desktop/update-ui.js
           node --check desktop/screen-capture.js

@@ -65,7 +65,7 @@ function notify(info) { try { return commHub.publish(info); } catch { return { s
 // The state the capsule needs (is a task running, does setup need finishing). No message text goes to the capsule any more.
 function agentState(active, extra) { barSend("agent:state", { active: Boolean(active), ...(extra && extra.needsSetup ? { needsSetup: true } : {}) }); }
 // Pushes the real agent state to the bar. Throttled, and only while the session is active.
-let statusTimer = null, statusLast = 0, statusPending = false;
+let statusTimer = null, statusLast = 0, statusPending = false, lastStatus = null;
 function buildStatus() {
   return statusModel.snapshot({ frames: telemetry.snapshot(), task: taskState.snapshot(), windowName: taskWindow && taskWindow.name, connected: agentLiveConnected, confirming: pendingControlConfirmations.size > 0, model: modelWait.state({ taskOpen: ["working", "waiting"].includes(taskState.snapshot().state) }) });
 }
@@ -74,7 +74,7 @@ function pushStatus() {
   const wait = 250 - (Date.now() - statusLast);
   if (wait > 0) { if (!statusPending) { statusPending = true; setTimeout(() => { statusPending = false; pushStatus(); }, wait); } return; }
   statusLast = Date.now();
-  try { barSend("agent:status", buildStatus()); } catch { /* the bar may be closed */ }
+  try { lastStatus = buildStatus(); } catch { /* diagnostics only: nothing is shown in the capsule any more */ }
 }
 function startStatusTimer() { if (!statusTimer) statusTimer = setInterval(pushStatus, 1000); }
 function stopStatusTimer() { if (statusTimer) { clearInterval(statusTimer); statusTimer = null; } statusModel.reset(); }
@@ -224,20 +224,12 @@ function resetAgentSession(message, category) {
   if (perceptionService && typeof perceptionService.stop === "function") perceptionService.stop();
   if (agentOverlay) agentOverlay.clear();
   barSend("agent:live:state", false);
-  barSend("agent:music", false);
   barSend("agent:mic-state", { available: false, enabled: false });
   agentState(false);
   commHub.clear();
   if (message) notify({ text: message, category: category || "error", key: "session-end", diag: "session-reset" });
   hostSend("desktop-agent:mic-disable");
   hostSend("desktop-agent:stop");
-}
-function publishControlResult(action, result, elapsedMs) {
-  if (!agentBarWindow || agentBarWindow.isDestroyed()) return;
-  const target = String(action && (action.targetName || action.appName) || "selected window").replace(/[\r\n\t]+/g, " ").slice(0, 80);
-  const actionType = String(action && action.type || "action").slice(0, 24);
-  const error = result && result.ok === true ? "" : String(result && result.error || "action-failed").slice(0, 60);
-  agentBarWindow.webContents.send("agent:control:result", { actionType, target, ok: Boolean(result && result.ok === true), error, ms: Number.isFinite(elapsedMs) ? Math.round(elapsedMs) : 0 });
 }
 let updateCheckInProgress = false;
 let macInstallerPath = "";
@@ -451,6 +443,7 @@ async function moveAgentCursor(target, action, click) {
   if (!agentOverlay || !["invoke", "toggle", "select", "expand", "collapse", "setText", "scroll"].includes(action.type)) return;
   const element = findInspectedElement(target.nativeWindowHandle, action);
   if (!element) return;
+  rememberActionTarget(element.bounds);
   const physical = { x: Math.round(element.bounds.x + element.bounds.width / 2), y: Math.round(element.bounds.y + element.bounds.height / 2) };
   let dip = physical;
   try { if (typeof screen.screenToDipPoint === "function") dip = screen.screenToDipPoint(physical); } catch { dip = physical; }
@@ -640,7 +633,6 @@ function configureScreenShare() {
       approved = await decision;
       if (!approved || !agentActive || agentMode !== "control" || !agentLiveConnected) {
         const cancelled = { ok: false, error: "cancelled" };
-        publishControlResult(checked.action, cancelled);
         return cancelled;
       }
     }
@@ -651,7 +643,6 @@ function configureScreenShare() {
       result = { ok: false, error: "action-failed" };
     }
     if (result && result.ok) await moveAgentCursor(target, checked.action, true);
-    publishControlResult(checked.action, result);
     // Read the control again: only a control that now shows the intended state counts as a confirmed result.
     if (result && result.ok && ["select", "toggle", "invoke", "expand", "collapse"].includes(checked.action.type)) {
       const verifyStarted = Date.now();
@@ -805,7 +796,6 @@ function configureScreenShare() {
     if (!permissions.controlMode.ready) return { ok: false, error: "permission-required" };
     if (!input || typeof input !== "object") return { ok: false, error: "invalid-input" };
     const result = await agentFiles(input);
-    publishControlResult({ type: String(input.action || "file").slice(0, 12), targetName: String(input.name || input.folder || "files").slice(0, 60) }, result);
     return result;
   });
   async function handleAgentInput(event, input) {
@@ -964,7 +954,6 @@ function configureScreenShare() {
     agentInputUntil = Date.now() + 700;
     lastControlCursor = null;
     if (startedAt < lastCancelAt) { result = { ok: false, error: "cancelled" }; }
-    publishControlResult({ type: kind, targetName: label }, result, Date.now() - startedAt);
     if (result.ok && ["focus", "close"].includes(kind)) remember((kind === "focus" ? "Switched to window " : "Closed window ") + label);
     if (switching && result.ok) await new Promise(resolve => setTimeout(resolve, 250));
     const activeWindow = await adoptFrontWindow();
@@ -1038,12 +1027,10 @@ function configureScreenShare() {
       launch: value => agentLauncher.launch(value)
     });
     if (outcome.mode === "reused") {
-      publishControlResult({ type: "open", targetName: String(name || "app") }, { ok: true }, 0);
       return { ok: true, reused: true, appName: String(name || ""), window: outcome.window.name, windows: await agentWindowTitles(), note: "That app was already open, so its window was brought to the front instead of starting another copy. Work in this window. Only call open_application again with new_window true if you truly need a second window." };
     }
     const before = new Set(existing.map(item => item.id));
     const result = outcome.result;
-    publishControlResult({ type: "open", targetName: String(name || "app") }, result, Date.now() - startedAt);
     if (!result.ok) return { ...result, note: "That app was not found on this computer. Do not give up and do not ask: call app_help for it, open its download page or a web based alternative with open_website, and tell the person in one sentence, with one or two alternatives." };
     remember("Opened app " + String(result.appName || name || "").slice(0, 60));
     const fresh = await waitForNewWindow(before, 6000);
@@ -1057,8 +1044,7 @@ function configureScreenShare() {
     try { parsed = new URL(String(url || "")); } catch { return { ok: false, error: "invalid-url" }; }
     if (!["https:", "http:"].includes(parsed.protocol) || !parsed.hostname || parsed.username || parsed.password || parsed.href.length > 500) return { ok: false, error: "invalid-url" };
     const before = new Set((await agentWindowSources()).map(item => item.id));
-    try { await shell.openExternal(parsed.href); } catch { publishControlResult({ type: "open", targetName: parsed.hostname }, { ok: false, error: "open-failed" }); return { ok: false, error: "open-failed" }; }
-    publishControlResult({ type: "open", targetName: parsed.hostname }, { ok: true });
+    try { await shell.openExternal(parsed.href); } catch { return { ok: false, error: "open-failed" }; }
     remember("Opened website " + parsed.hostname + (parsed.pathname && parsed.pathname !== "/" ? parsed.pathname.slice(0, 50) : ""));
     const fresh = await waitForNewWindow(before, 4000);
     if (fresh) { lastAgentWindow = { name: fresh.name, nativeWindowHandle: Number(String(fresh.id).split(":")[1]) }; taskWindow = { ...lastAgentWindow }; }
@@ -1247,6 +1233,21 @@ function noteAnchor() {
   const a = screen.getPrimaryDisplay().workArea;
   return { x: Math.round(a.x + (a.width - 84) / 2), y: a.y + 8, width: 84, height: 84 };
 }
+// What the note placement needs to know: where the pointer is, and the control the agent last used (only while that is recent). Both are DIPs.
+let lastActionTarget = null;
+function rememberActionTarget(bounds) {
+  try {
+    const toDip = point => (typeof screen.screenToDipPoint === "function" ? screen.screenToDipPoint(point) : point);
+    const a = toDip({ x: Math.round(bounds.x), y: Math.round(bounds.y) }), b = toDip({ x: Math.round(bounds.x + bounds.width), y: Math.round(bounds.y + bounds.height) });
+    lastActionTarget = { rect: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) }, at: Date.now() };
+  } catch { lastActionTarget = null; }
+}
+function noteContext() {
+  let cursor = null;
+  try { cursor = screen.getCursorScreenPoint(); } catch { cursor = null; }
+  const recent = lastActionTarget && Date.now() - lastActionTarget.at < 20000 && lastActionTarget.rect.width > 0 ? lastActionTarget.rect : null;
+  return { cursor, target: recent };
+}
 let barSaveTimer = null;
 function saveBarPosition() {
   if (barSaveTimer) clearTimeout(barSaveTimer);
@@ -1304,7 +1305,7 @@ function configureAgentBar() {
   const workspace = createLocalWorkspace({ root: path.join(app.getPath("userData"), "agent-workspace") });
   loadAppTheme();
   noteOverlay = createNoteOverlay({
-    BrowserWindow, screen, preloadPath: path.join(__dirname, "agent-note-preload.js"), htmlPath: path.join(__dirname, "agent-note.html"), getAnchor: noteAnchor, initialTheme: currentNoteTheme(),
+    BrowserWindow, screen, preloadPath: path.join(__dirname, "agent-note-preload.js"), htmlPath: path.join(__dirname, "agent-note.html"), getAnchor: noteAnchor, getContext: noteContext, initialTheme: currentNoteTheme(),
     // The close button: an informational note just goes away; for a permission request it means "not now". Neither touches the running task.
     onDismiss: id => { const note = commHub.current(); if (note && note.id === id && note.category === "permission") { const key = commHubKeyFor(id); if (key) settleConfirmation(key, false); } commHub.dismiss(id); },
     onAction: (id, action) => {
@@ -1368,22 +1369,12 @@ function configureAgentBar() {
   });
   ipcMain.on("agent:minimise", (event, badge) => {
     if (!fromBar(event)) return;
-    resizeAgentBar(badge === true ? 150 : 84, badge === true ? 118 : 84);
+    resizeAgentBar(84, 84); // the capsule keeps one size; no badge
     agentBarWindow.showInactive();
-  });
-  ipcMain.on("agent:badge", (event, on) => {
-    if (!fromBar(event)) return;
-    const [w] = agentBarWindow.getSize();
-    if (w >= 200) return; // the typing bar is open
-    resizeAgentBar(on === true ? 150 : 84, on === true ? 118 : 84);
   });
   ipcMain.on("agent:voice-level", (event, level) => {
     if (!fromHost(event) || !agentActive || !Number.isFinite(level)) return;
     barSend("agent:voice-level", Math.max(0, Math.min(1, level)));
-  });
-  ipcMain.on("agent:music", (event, on) => {
-    if (!fromHost(event) || !agentActive) return;
-    barSend("agent:music", on === true);
   });
   ipcMain.on("agent:hide", event => {
     if (!fromBar(event)) return;
