@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.41
+
+- Fix: synchronize the live dictation script cache key in the main app with VERSION; retain the existing dictation regression assertion.
+
 ## 1.12.40
 
 - Fix: synchronize the desktop download page JavaScript and CSS cache keys with VERSION; keep the existing regression test enforcing both references.
