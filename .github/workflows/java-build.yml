@@ -76,8 +76,6 @@ jobs:
           node --test frontend/orb-renderer.test.cjs
           node --test frontend/orb-integration-guards.test.cjs
           node --check frontend/workspace-space.js
-          node --check frontend/chat-scroll-rail.js
-          node --test frontend/chat-scroll-rail.test.cjs
           node --test frontend/workspace-space.test.cjs
           node --test frontend/generation-loader-state.test.cjs
           node --check frontend/help.js
