@@ -215,7 +215,7 @@ test("all desktop emergency stop paths terminate a running native UI Automation 
  assert.match(uia,/child\.kill\(\)/);
  assert.match(uia,/return Object\.freeze\(\{inspect,execute,validateAction,stop\}\)/);
  assert.match(main,/perceptionService && typeof perceptionService\.stop === "function"/);
- const reset=main.slice(main.indexOf("function resetAgentSession"),main.indexOf("function resetAgentSession")+900);
+ const reset=main.slice(main.indexOf("function resetAgentSession"),main.indexOf("function resetAgentSession")+1500);
  assert.match(reset,/agentOverlay\.clear\(\)/);
  assert.match(reset,/perceptionService\.stop\(\)/);
  assert.match(main,/ipcMain\.on\("agent:stop"[\s\S]{0,200}resetAgentSession/);

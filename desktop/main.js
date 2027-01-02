@@ -81,6 +81,13 @@ function stopStatusTimer() { if (statusTimer) { clearInterval(statusTimer); stat
 const { createAgentSettings } = require("./agent-settings-store");
 const { createAgentMemory } = require("./agent-memory");
 const { createAppLauncher } = require("./app-launcher");
+// The BUA-Dive-derived engine (see agent-engine/NOTICE.md): one source of truth for the task, cancellation generations, the action ledger,
+// real-time steering, local reflexes and the session chain. It owns no desktop access; main.js feeds it and asks it.
+const { createEngine: createSupaEngine } = require("./agent-engine/core");
+const { createGate: createSupaGate } = require("./agent-engine/gate");
+const supaSteer = require("./agent-engine/steer");
+const supaReflex = require("./agent-engine/reflex");
+const { createSessionChain } = require("./agent-engine/session-chain");
 // A hidden window that is "occluded" by the OS stops painting, which would freeze the live screen stream. Keep it painting.
 app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
 
@@ -109,10 +116,39 @@ let perceptionService = null;
 let inputService = null;
 // Anything the model asked for before this moment is obsolete once the person stops it or gives a new instruction.
 let lastCancelAt = 0;
+const supaEngine = createSupaEngine();
+const supaGate = createSupaGate();
+let supaSession = null; // created once userData is known
+function sessionChain() {
+  if (!supaSession) {
+    const file = path.join(app.getPath("userData"), "agent-session.json");
+    supaSession = createSessionChain({ store: { read: () => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; } }, write: data => { try { fs.writeFileSync(file, JSON.stringify(data)); } catch { /* best effort */ } } } });
+    supaSession.load();
+  }
+  return supaSession;
+}
+// One task in the engine per request; a request while one runs is steering, never a second task.
+function beginEngineTask(text) {
+  const started = supaEngine.startTask(text);
+  if (started.ok) { try { sessionChain().begin(text, { taskId: started.taskId }); } catch { /* memory is best effort */ } }
+  return started;
+}
+function endEngineTask(outcome, summary) {
+  try { if (supaEngine.running) supaEngine.finish(outcome, summary || ""); } catch { /* already finished */ }
+  try { sessionChain().end(outcome, summary || ""); } catch { /* memory is best effort */ }
+}
+// What happened to an action, as evidence: recorded in the engine's ledger and in the session (typed text in protected fields is stored as [hidden]).
+function ledgerAction(kind, input, result, verification, startedAt, generation) {
+  const status = !result.ok ? (result.error === "cancelled" ? "cancelled" : "failed") : verification && verification.status ? verification.status : "executed";
+  const record = { id: "i" + startedAt, taskId: supaEngine.snapshot().taskId, kind, target: String(input && (input.targetName || input.window || input.appName || input.shape) || "").slice(0, 80), status, generation, args: { targetName: input && input.targetName, text: input && input.text, protected: input && input.protected === true }, verification: verification ? { status: verification.status, reason: String(verification.method || "").slice(0, 40) } : null, times: { startedAt, finishedAt: Date.now() } };
+  try { supaEngine.recordAction(record); sessionChain().action(record); } catch { /* the ledger never breaks an action */ }
+}
 // Phases feed the optional status panel only. They are internal task events and are never shown as notes or text on the capsule.
 function publishPhase() { pushStatus(); }
 function cancelAgentWork() {
   lastCancelAt = Date.now();
+  // A new generation: every plan, model reply and queued action stamped with the old one is dead, and the gate forgets its navigation barrier.
+  try { if (supaEngine.running) supaEngine.cancel("stopped or changed by the person"); supaGate.onCancel(); } catch { /* engine is advisory here */ }
   if (inputService) void inputService.cancel();
 }
 let agentInputUntil = 0;
@@ -213,6 +249,7 @@ async function watchTick() {
 function resetAgentSession(message, category) {
   if (agentStartTimer) { clearTimeout(agentStartTimer); agentStartTimer = null; }
   cancelPendingControlConfirmations();
+  try { if (supaEngine.running) supaEngine.cancel(message || "session ended"); supaGate.onCancel(); sessionChain().end("cancelled", ""); supaEngine.release(); } catch { /* engine is advisory here */ }
   agentActive = false; agentLiveConnected = false; pendingAgentRequest = null; lastInspection = null; lastAgentWindow = null; taskWindow = null; agentDisplayCache = null;
   lastCancelAt = Date.now();
   taskState.clear(); lastLookAt = 0; taskStartedAt = 0; lastResultGrid = null; prevTickGrid = null; waitingNow = false; consecutiveWaitTimeouts = 0;
@@ -553,6 +590,15 @@ async function runFastCommand(task) {
       notify({ text: "Opened " + new URL(site).hostname.replace(/^www\./, "") + ".", category: "explanation", key: "quick" });
       return true;
     }
+    const reflex = supaReflex.match(text);
+    if (reflex && inputService && ["keys", "scroll", "window"].includes(reflex.type) && supaReflex.mayRunNow(reflex, { window: taskWindow || { title: "front" } }).ok) {
+      const op = reflex.type === "scroll" ? { t: "scroll", x: 500, y: 500, direction: reflex.direction, amount: reflex.amount } : { t: "keys", keys: reflex.type === "window" ? (reflex.state === "minimize" ? "win+down" : "win+up") : reflex.keys };
+      if (reflex.type === "scroll") { const display = await agentCaptureDisplay(); const p = mapAgentPoint(display, 500, 500); op.x = p.physical.x; op.y = p.physical.y; }
+      const result = await inputService.run([op]);
+      if (!result.ok) return false;
+      notify({ text: "Done.", category: "explanation", key: "quick" });
+      return true;
+    }
     const open = /^(?:open|launch|start)\s+(?:the\s+)?([\w][\w .+&'-]{0,50})$/i.exec(text);
     if (!open || !agentLauncher || /\b(?:and|then|to|in|on|for|search|play|with)\b/i.test(open[1])) return false;
     const target = open[1].trim();
@@ -804,6 +850,10 @@ function configureScreenShare() {
     if (!permissions.screenRecording.ready || !permissions.accessibility.ready || !permissions.controlMode.ready) return { ok: false, error: "permission-required" };
     if (!input || typeof input !== "object") return { ok: false, error: "invalid-input" };
     const startedAt = Date.now();
+    // The cancellation generation this action was accepted under. It is checked again immediately before anything is sent.
+    const engineGeneration = supaEngine.generation;
+    if (supaEngine.state === "paused") return { ok: false, error: "paused", note: "The person paused you. Do nothing until they tell you to continue." };
+    if (!supaEngine.running) beginEngineTask("the person's current request");
     if (Number(input.issuedAt) > 0 && Number(input.issuedAt) < lastCancelAt) { telemetry.action({ name: String(input.kind || "input"), ok: false, reason: "cancelled-obsolete" }); return { ok: false, error: "cancelled", note: "The person stopped or changed the task after you asked for this, so it was NOT run. Follow their newest instruction." }; }
     const kind = String(input.kind || "");
     let artChunks = null;
@@ -934,6 +984,7 @@ function configureScreenShare() {
     let beforeGrid = null;
     if (verifyKinds.includes(kind) && screenService) { try { beforeGrid = await screenService.sampleGrid(); } catch { beforeGrid = null; } }
     let result;
+    if (supaEngine.generation !== engineGeneration || supaEngine.state === "paused") { telemetry.action({ name: kind, ok: false, reason: "cancelled-before-send" }); return { ok: false, error: "cancelled", note: "The person stopped or changed the task before this was sent. Nothing was done." }; }
     try { result = await inputService.run(ops); } catch (error) { result = { ok: false, error: "input-exception", detail: describeError(error) }; }
     if (artChunks) {
       for (let i = 1; i < artChunks.length && result.ok && startedAt >= lastCancelAt; i++) {
@@ -953,7 +1004,7 @@ function configureScreenShare() {
     }
     agentInputUntil = Date.now() + 700;
     lastControlCursor = null;
-    if (startedAt < lastCancelAt) { result = { ok: false, error: "cancelled" }; }
+    if (startedAt < lastCancelAt || supaEngine.generation !== engineGeneration) { result = { ok: false, error: "cancelled" }; void inputService.cancel(); }
     if (result.ok && ["focus", "close"].includes(kind)) remember((kind === "focus" ? "Switched to window " : "Closed window ") + label);
     if (switching && result.ok) await new Promise(resolve => setTimeout(resolve, 250));
     const activeWindow = await adoptFrontWindow();
@@ -971,6 +1022,7 @@ function configureScreenShare() {
       verification = verdict(kind, diff);
       if (afterGrid && afterGrid.ok) { lastResultGrid = afterGrid; prevTickGrid = null; }
     }
+    ledgerAction(kind, input, result, verification, startedAt, engineGeneration);
     if (taskState.snapshot().state === "idle") taskState.start("the person's current request");
     consecutiveWaitTimeouts = 0;
     if (verification && ["click", "drag", "shape", "art"].includes(kind)) {
@@ -1457,10 +1509,18 @@ function configureAgentBar() {
     if (agentLiveConnected) {
       // Typing while it works: steer the running session instead of starting a new one.
       if (voice) { hostSend("desktop-agent:mic-toggle"); return; }
+      // Real-time steering: what the person says is classified and applied to the ONE running task. It never starts a second one.
+      const steering = supaSteer.classify(task);
+      if (steering.kind === "stop") { resetAgentSession("Stopped.", "explanation"); return; }
+      if (steering.kind === "pause") { supaEngine.steer({ kind: "pause" }); hostSend("desktop-agent:live-text", { text: "The person paused you. Do nothing until they say to continue." }); return; }
+      if (steering.kind === "resume") { supaEngine.steer({ kind: "resume" }); hostSend("desktop-agent:live-text", { text: "The person said to continue. Look at the screen again, then carry on." }); return; }
       cancelAgentWork();
-      taskState.start(task); taskStartedAt = Date.now(); lastLookAt = 0; statusModel.clearError(); consecutiveWaitTimeouts = 0; publishPhase("working", "New instruction received");
+      // cancelAgentWork moved the generation on; the task itself continues with an amended objective.
+      if (!beginEngineTask(task).ok) { try { supaEngine.release(); beginEngineTask(task); } catch { /* keep going */ } }
+      try { sessionChain().correction(task); } catch { /* memory is best effort */ }
+      taskState.start(task); taskStartedAt = Date.now(); lastLookAt = 0; statusModel.clearError(); consecutiveWaitTimeouts = 0; publishPhase("working", steering.kind === "replace" ? "New instruction received" : "Correction received");
       await adoptFrontWindow();
-      hostSend("desktop-agent:live-text", { text: task });
+      hostSend("desktop-agent:live-text", { text: steering.kind === "queue" ? "The person added: " + steering.text + ". Finish the current work first, then do this." : steering.kind === "replace" ? "The person replaced the task. New task: " + steering.text + ". Forget the earlier instruction." : "The person corrected the current task: " + steering.text + ". Keep the same goal, change what they asked, and check the screen before acting." });
       return;
     }
     if (agentActive) return; // still starting: the capsule already shows it is working
@@ -1468,6 +1528,7 @@ function configureAgentBar() {
     if (!voice && !agentActive && permissions.controlMode.ready && process.platform === "win32" && await runFastCommand(task)) return;
     agentActive = true;
     telemetry.reset();
+    try { supaEngine.release(); beginEngineTask(task); } catch { /* the engine is advisory for the live session */ }
     taskState.start(task); taskStartedAt = Date.now(); lastLookAt = 0; lastResultGrid = null; prevTickGrid = null; consecutiveWaitTimeouts = 0;
     publishPhase("working", "Starting");
     startWatchdog();
